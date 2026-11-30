@@ -15,7 +15,8 @@ use Shopware\Core\Framework\Migration\MigrationStep;
  * - ld_opus_log:      Protokoll aller Status- und Datenänderungen
  *
  * Fremdschlüssel nur auf Shopware-Kern (Bestellung, Position) und innerhalb von Opus.
- * Benutzer und Protokollverweise auf Schritt/Station sind lose IDs. Stationen mit Schritten
+ * Felder passend zum Vertrag docs/contract (Admin-API 0.1). Benutzer, Regeln und Protokollverweise auf
+ * Schritt/Station sind lose IDs, Namen als Schnappschuss. Stationen mit Schritten
  * lassen sich nicht löschen (RESTRICT), nur deaktivieren. Routing-Regeln folgen mit eigener Migration.
  */
 class Migration1796000000OpusCore extends MigrationStep
@@ -31,6 +32,7 @@ class Migration1796000000OpusCore extends MigrationStep
 CREATE TABLE IF NOT EXISTS `ld_opus_station` (
     `id` BINARY(16) NOT NULL,
     `name` VARCHAR(255) NOT NULL,
+    `short_name` VARCHAR(8) NOT NULL,
     `code` VARCHAR(32) NOT NULL,
     `position` INT NOT NULL DEFAULT 0,
     `color` VARCHAR(16) NULL,
@@ -52,6 +54,7 @@ CREATE TABLE IF NOT EXISTS `ld_opus_job` (
     `order_version_id` BINARY(16) NOT NULL,
     `order_line_item_id` BINARY(16) NOT NULL,
     `order_line_item_version_id` BINARY(16) NOT NULL,
+    `job_number` VARCHAR(64) NOT NULL,
     `status` VARCHAR(32) NOT NULL,
     `label` VARCHAR(255) NULL,
     `quantity` INT UNSIGNED NULL,
@@ -64,6 +67,7 @@ CREATE TABLE IF NOT EXISTS `ld_opus_job` (
     `created_at` DATETIME(3) NOT NULL,
     `updated_at` DATETIME(3) NULL,
     PRIMARY KEY (`id`),
+    UNIQUE KEY `uniq.ld_opus_job.job_number` (`job_number`),
     KEY `idx.ld_opus_job.line_item` (`order_line_item_id`, `order_line_item_version_id`),
     KEY `idx.ld_opus_job.order` (`order_id`, `order_version_id`),
     KEY `idx.ld_opus_job.status_due` (`status`, `due_at`),
@@ -83,10 +87,18 @@ CREATE TABLE IF NOT EXISTS `ld_opus_job_step` (
     `station_id` BINARY(16) NOT NULL,
     `position` INT NOT NULL DEFAULT 0,
     `status` VARCHAR(32) NOT NULL,
+    `origin_type` VARCHAR(16) NOT NULL DEFAULT 'route',
+    `origin_rule_id` BINARY(16) NULL,
+    `origin_rule_name` VARCHAR(255) NULL,
+    `ready_at` DATETIME(3) NULL,
     `started_at` DATETIME(3) NULL,
+    `started_by_type` VARCHAR(16) NULL,
+    `started_by_id` BINARY(16) NULL,
+    `started_by_name` VARCHAR(255) NULL,
     `finished_at` DATETIME(3) NULL,
-    `user_id` BINARY(16) NULL,
-    `user_name` VARCHAR(255) NULL,
+    `finished_by_type` VARCHAR(16) NULL,
+    `finished_by_id` BINARY(16) NULL,
+    `finished_by_name` VARCHAR(255) NULL,
     `note` VARCHAR(1000) NULL,
     `block_reason` VARCHAR(1000) NULL,
     `created_at` DATETIME(3) NOT NULL,
@@ -94,6 +106,7 @@ CREATE TABLE IF NOT EXISTS `ld_opus_job_step` (
     PRIMARY KEY (`id`),
     KEY `idx.ld_opus_job_step.job` (`job_id`, `position`),
     KEY `idx.ld_opus_job_step.station_status` (`station_id`, `status`),
+    KEY `idx.ld_opus_job_step.station_finished` (`station_id`, `finished_at`),
     CONSTRAINT `fk.ld_opus_job_step.job` FOREIGN KEY (`job_id`)
         REFERENCES `ld_opus_job` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `fk.ld_opus_job_step.station` FOREIGN KEY (`station_id`)

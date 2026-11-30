@@ -50,7 +50,7 @@ class OpusJobDefinition extends EntityDefinition
 
     public function getDefaults(): array
     {
-        return ['status' => JobStatus::OPEN, 'priority' => 0, 'express' => false];
+        return ['status' => JobStatus::WAITING, 'priority' => 0, 'express' => false];
     }
 
     protected function defineFields(): FieldCollection
@@ -61,6 +61,7 @@ class OpusJobDefinition extends EntityDefinition
             (new ReferenceVersionField(OrderDefinition::class))->addFlags(new Required()),
             (new FkField('order_line_item_id', 'orderLineItemId', OrderLineItemDefinition::class))->addFlags(new Required()),
             (new ReferenceVersionField(OrderLineItemDefinition::class))->addFlags(new Required()),
+            (new StringField('job_number', 'jobNumber', 64))->addFlags(new Required()), // {Bestellnummer}-{Position}, eindeutig, steht auf dem Laufzettel
             (new StringField('status', 'status', 32))->addFlags(new Required()), // JobStatus
             new StringField('label', 'label', 255), // Positionstext, nur zur Anzeige
             new IntField('quantity', 'quantity', 0),

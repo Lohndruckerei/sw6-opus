@@ -13,6 +13,7 @@ class OpusStationEntity extends Entity
     use EntityIdTrait;
 
     protected string $name;
+    protected string $shortName;
     protected string $code;
     protected int $position = 0;
     protected ?string $color = null;
@@ -23,6 +24,8 @@ class OpusStationEntity extends Entity
 
     public function getName(): string { return $this->name; }
     public function setName(string $name): void { $this->name = $name; }
+    public function getShortName(): string { return $this->shortName; }
+    public function setShortName(string $shortName): void { $this->shortName = $shortName; }
     public function getCode(): string { return $this->code; }
     public function setCode(string $code): void { $this->code = $code; }
     public function getPosition(): int { return $this->position; }

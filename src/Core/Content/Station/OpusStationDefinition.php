@@ -49,9 +49,10 @@ class OpusStationDefinition extends EntityDefinition
         return new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
             (new StringField('name', 'name', 255))->addFlags(new Required()), // z. B. „Laminieren“
-            (new StringField('code', 'code', 32))->addFlags(new Required()), // technischer Schlüssel für Regeln, z. B. „laminate“
+            (new StringField('short_name', 'shortName', 8))->addFlags(new Required()), // Kürzel für Laufzettel und Chips, z. B. „LA“
+            (new StringField('code', 'code', 32))->addFlags(new Required()), // technischer Schlüssel für Regeln, z. B. „laminate“ (nicht im Vertrag)
             (new IntField('position', 'position', 0))->addFlags(new Required()), // Reihenfolge der Standard-Route
-            new StringField('color', 'color', 16), // z. B. #2b8a3e
+            new StringField('color', 'color', 16), // Kategorie-Farbe aus dem Admin-Design: c1–c4
             new StringField('icon', 'icon', 64), // Shopware-Icon, z. B. regular-layer-group
             (new BoolField('active', 'active'))->addFlags(new Required()),
             new IntField('capacity', 'capacity', 0), // Jobs gleichzeitig in Arbeit (optional)

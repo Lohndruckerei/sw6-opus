@@ -19,7 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 
 /**
  * Arbeitsschritt = Job an einer Station (KONZEPT Abschnitt 1 und 4).
- * Benutzer ist eine lose ID (Protokoll bleibt nachvollziehbar, wenn der Benutzer gelöscht wird).
+ * Benutzer und Regel sind lose IDs mit Namen als Schnappschuss (bleibt nachvollziehbar, wenn sie gelöscht werden).
  */
 class OpusJobStepDefinition extends EntityDefinition
 {
@@ -42,7 +42,7 @@ class OpusJobStepDefinition extends EntityDefinition
 
     public function getDefaults(): array
     {
-        return ['status' => StepStatus::WAITING];
+        return ['status' => StepStatus::WAITING, 'originType' => StepOrigin::ROUTE];
     }
 
     protected function defineFields(): FieldCollection
@@ -53,11 +53,19 @@ class OpusJobStepDefinition extends EntityDefinition
             (new FkField('station_id', 'stationId', OpusStationDefinition::class))->addFlags(new Required()),
             (new IntField('position', 'position', 0))->addFlags(new Required()), // Reihenfolge innerhalb des Jobs
             (new StringField('status', 'status', 32))->addFlags(new Required()), // StepStatus
+            (new StringField('origin_type', 'originType', 16))->addFlags(new Required()), // StepOrigin
+            new IdField('origin_rule_id', 'originRuleId'), // Routing-Regel (lose ID)
+            new StringField('origin_rule_name', 'originRuleName', 255), // Name der Regel beim Anlegen (Schnappschuss)
+            new DateTimeField('ready_at', 'readyAt'), // seit wann der Schritt dran ist (Vertrag: waitingSince)
             new DateTimeField('started_at', 'startedAt'),
+            new StringField('started_by_type', 'startedByType', 16), // LogActor
+            new IdField('started_by_id', 'startedById'),
+            new StringField('started_by_name', 'startedByName', 255), // Name zum Zeitpunkt der Aktion
             new DateTimeField('finished_at', 'finishedAt'),
-            new IdField('user_id', 'userId'), // wer zuletzt gestartet/beendet hat
-            new StringField('user_name', 'userName', 255), // Name zum Zeitpunkt der Aktion
-            new StringField('note', 'note', 1000), // Hinweis für die Station (aus Regel oder von Hand)
+            new StringField('finished_by_type', 'finishedByType', 16), // LogActor
+            new IdField('finished_by_id', 'finishedById'),
+            new StringField('finished_by_name', 'finishedByName', 255),
+            new StringField('note', 'note', 1000), // Hinweis für die Station (aus Regel, von Hand oder von der vorigen Station)
             new StringField('block_reason', 'blockReason', 1000), // Sperrgrund bei Status blocked
             new ManyToOneAssociationField('job', 'job_id', OpusJobDefinition::class, 'id', false),
             new ManyToOneAssociationField('station', 'station_id', OpusStationDefinition::class, 'id', false),
