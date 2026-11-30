@@ -1,0 +1,481 @@
+// Opus-eigene Seitenstile. Bausteine und Tokens kommen aus ld-admin-design (--lu-*, .lu-status, .lu-chip, .lu-tiles …);
+// hier nur Aufbau der Arbeitsoberfläche. Keine Hex-Farben (DESIGN.md 8).
+
+$lu-text2: var(--color-text-secondary-default, #52667a);
+$lu-border: var(--color-border-primary-default, #d1d9e0);
+$lu-surface: var(--color-elevation-surface-raised, #ffffff);
+$lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
+
+.lu-info-card {
+    margin-bottom: 16px;
+
+    &__reopen {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 8px;
+        border: 0;
+        background: none;
+        color: $lu-text2;
+        cursor: pointer;
+    }
+}
+
+// ---------- Vollbild (eigene Route ohne Shopware-Menü) ----------
+.lu-workspace {
+    min-height: 100vh;
+    background: var(--color-background-secondary-default, #f9fafb);
+    color: var(--color-text-primary-default);
+
+    &__bar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        padding: 8px 24px;
+        border-top: 4px solid var(--lu-brand);
+        border-bottom: 1px solid $lu-border;
+        background: $lu-surface;
+    }
+
+    &__brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--lu-brand-ink);
+        font-size: 18px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    &__tabs {
+        margin: 0;
+        border-bottom: 0;
+    }
+
+    &__spacer {
+        flex: 1;
+    }
+
+    &__user {
+        color: $lu-text2;
+    }
+
+    &__main {
+        max-width: 1800px;
+        margin: 0 auto;
+        padding: 24px;
+    }
+
+    &__demo {
+        margin-bottom: 16px;
+    }
+
+    &__heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 16px;
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    &__back {
+        margin-bottom: 16px;
+    }
+
+    &__tile {
+        cursor: pointer;
+    }
+
+    &__tile-counts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        color: $lu-text2;
+
+        b {
+            color: var(--color-text-primary-default);
+            font-size: 22px;
+            font-variant-numeric: tabular-nums;
+        }
+    }
+
+    @media (max-width: 1000px) {
+        &__bar {
+            padding: 8px 16px;
+        }
+
+        &__main {
+            padding: 16px;
+        }
+    }
+}
+
+// Design A: ohne Markenbalken (Shopware-nah)
+.lu-design--a .lu-workspace__bar {
+    border-top-width: 0;
+}
+
+// ---------- Suche in der Kopfleiste ----------
+.lu-job-search {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+
+    &__field {
+        width: 220px;
+        margin-bottom: 0;
+    }
+
+    &__hits {
+        position: absolute;
+        top: 100%;
+        right: 0;
+        z-index: 20;
+        min-width: 360px;
+        margin: 4px 0 0;
+        padding: 4px 0;
+        border: 1px solid $lu-border;
+        border-radius: 8px;
+        background: $lu-surface;
+        list-style: none;
+
+        button {
+            display: grid;
+            width: 100%;
+            padding: 8px 12px;
+            border: 0;
+            background: none;
+            text-align: left;
+            cursor: pointer;
+
+            &:hover,
+            &:focus {
+                background: $lu-sunken;
+            }
+        }
+    }
+}
+
+// ---------- Stationsansicht ----------
+.lu-station-view {
+    &__toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 12px 16px;
+        margin-bottom: 16px;
+
+        .lu-filters {
+            margin-bottom: 4px;
+        }
+    }
+
+    &__term {
+        width: 280px;
+        margin-bottom: 0;
+    }
+
+    &__spacer {
+        flex: 1;
+    }
+
+    &__stand {
+        margin-bottom: 8px;
+        font-size: 13px;
+    }
+
+    &__columns {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        align-items: start;
+    }
+
+    &__column {
+        display: grid;
+        gap: 12px;
+        padding: 12px;
+        border-radius: 8px;
+        background: $lu-sunken;
+    }
+
+    &__column-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    &__count {
+        padding: 0 8px;
+        border-radius: 99px;
+        background: $lu-surface;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__none {
+        margin: 8px 4px;
+        font-size: 13px;
+    }
+
+    @media (max-width: 1000px) {
+        &__columns {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        &__term {
+            width: 100%;
+        }
+    }
+}
+
+// ---------- Karte eines Arbeitsschritts ----------
+.lu-job-card {
+    display: grid;
+    gap: 6px;
+    padding: 14px 16px;
+    border: 1px solid $lu-border;
+    border-left: 4px solid transparent;
+    border-radius: 8px;
+    background: $lu-surface;
+
+    &.is--express {
+        border-left-color: var(--lu-c2);
+    }
+
+    &.is--overdue {
+        border-left-color: var(--lu-err);
+    }
+
+    &.is--done {
+        opacity: .8;
+    }
+
+    p {
+        margin: 0;
+    }
+
+    &__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+    }
+
+    &__number {
+        font-size: 18px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        text-decoration: none;
+    }
+
+    &__due {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: auto;
+        color: $lu-text2;
+        font-size: 13px;
+    }
+
+    &__label {
+        font-weight: 500;
+    }
+
+    &__meta,
+    &__flow {
+        color: $lu-text2;
+        font-size: 13px;
+    }
+
+    &__note {
+        display: flex;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: color-mix(in srgb, var(--lu-brand) 10%, transparent);
+        font-size: 13px;
+        white-space: pre-line;
+
+        .mt-icon {
+            flex: none;
+            margin-top: 3px;
+            color: var(--lu-brand-ink);
+        }
+    }
+
+    // große Knöpfe (KONZEPT 3, E10)
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 6px;
+
+        .mt-button {
+            flex: 1 1 140px;
+        }
+    }
+}
+
+// ---------- Job-Akte ----------
+.lu-job-file {
+    &__label {
+        margin: 4px 0 0;
+        font-size: 15px;
+    }
+
+    &__grid {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+        gap: 24px;
+        align-items: start;
+
+        @media (max-width: 1000px) {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    &__side {
+        display: grid;
+        gap: 24px;
+    }
+
+    &__steps {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__step {
+        display: flex;
+        gap: 12px;
+        padding: 12px 0;
+        border-bottom: 1px solid $lu-border;
+
+        &:last-child {
+            border-bottom: 0;
+        }
+
+        &.is--current {
+            margin: 0 -12px;
+            padding: 12px;
+            border-radius: 8px;
+            background: color-mix(in srgb, var(--lu-brand) 8%, transparent);
+        }
+
+        &.is--off {
+            opacity: .65;
+        }
+    }
+
+    &__pos {
+        display: grid;
+        flex: none;
+        width: 28px;
+        height: 28px;
+        place-items: center;
+        border-radius: 99px;
+        background: $lu-sunken;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__step-main {
+        display: grid;
+        flex: 1;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    &__step-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+    }
+
+    &__step-times {
+        font-size: 13px;
+    }
+
+    &__note,
+    &__reason {
+        margin: 0;
+        font-size: 13px;
+        white-space: pre-line;
+    }
+
+    &__note {
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: $lu-sunken;
+    }
+
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 4px;
+    }
+
+    &__facts {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 8px 24px;
+        margin: 0;
+
+        dt {
+            color: $lu-text2;
+        }
+
+        dd {
+            margin: 0;
+        }
+    }
+
+    &__log {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+
+        li {
+            padding: 10px 0;
+            border-top: 1px solid $lu-border;
+
+            &:first-child {
+                border-top: 0;
+                padding-top: 0;
+            }
+        }
+    }
+
+    &__reason {
+        margin-top: 4px;
+        font-style: italic;
+    }
+}
+
+.lu-num-inline {
+    font-variant-numeric: tabular-nums;
+}
+
+// Design A: keine Kopfkarte, nur Titel (Shopware-nah, DESIGN.md 7.5)
+.lu-design--a .lu-job-file__header {
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.lu-finish__text {
+    margin-bottom: 16px;
+}

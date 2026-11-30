@@ -1,0 +1,72 @@
+import opusApi, { apiError } from '../../service/opus-api';
+
+const { Mixin } = Shopware;
+
+/**
+ * Suche in der Kopfleiste (GET job/search): Bestellnummer, Jobnummer oder Inhalt des QR-Codes vom Laufzettel.
+ * Ein Treffer öffnet direkt die Akte, mehrere zeigen eine Auswahl. Ein QR-Leser, der wie eine Tastatur tippt und
+ * Enter sendet, funktioniert damit ohne weitere Einrichtung.
+ */
+export default {
+    template: `
+<form class="lu-job-search" role="search" @submit.prevent="search">
+    <mt-text-field
+        v-model="term"
+        class="lu-job-search__field"
+        :label="$tc('ld-opus.search.label')"
+        :help-text="$tc('ld-opus.search.help')"
+        :placeholder="$tc('ld-opus.search.placeholder')"
+        size="small"
+    />
+    <mt-button variant="secondary" size="small" type="submit" :disabled="term.trim().length < 2 || isLoading">
+        <mt-icon name="regular-search" size="14px" />
+        {{ $tc('ld-opus.search.button') }}
+    </mt-button>
+    <ul v-if="hits.length > 1" class="lu-job-search__hits" :aria-label="$tc('ld-opus.search.hits')">
+        <li v-for="hit in hits" :key="hit.id">
+            <button type="button" @click="open(hit)">
+                <strong>{{ hit.jobNumber }}</strong>
+                <span class="lu-muted">{{ hit.lineItem.label }}</span>
+                <span class="lu-muted">{{ hit.currentStation ? hit.currentStation.name : $tc('ld-opus.jobStatus.' + hit.status) }}</span>
+            </button>
+        </li>
+    </ul>
+</form>`,
+
+    mixins: [Mixin.getByName('notification')],
+
+    emits: ['open-job'],
+
+    data() {
+        return { term: '', hits: [], isLoading: false };
+    },
+
+    methods: {
+        async search() {
+            const term = this.term.trim();
+            if (term.length < 2) {
+                return;
+            }
+            this.isLoading = true;
+            try {
+                const { items } = await opusApi.search(term);
+                this.hits = items;
+                if (items.length === 1) {
+                    this.open(items[0]);
+                } else if (!items.length) {
+                    this.createNotificationInfo({ message: this.$tc('ld-opus.search.none', 0, { term }) });
+                }
+            } catch (error) {
+                this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.errors.load') });
+            } finally {
+                this.isLoading = false;
+            }
+        },
+
+        open(hit) {
+            this.hits = [];
+            this.term = '';
+            this.$emit('open-job', hit);
+        },
+    },
+};

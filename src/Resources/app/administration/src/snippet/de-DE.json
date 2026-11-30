@@ -1,1 +1,167 @@
-{ "ld-opus": { "general": { "name": "Opus" } } }
+{
+    "ld-opus": {
+        "general": {
+            "name": "Opus",
+            "mainMenuItem": "Opus",
+            "description": "Interne Produktion: Stationen, Jobs, Laufzettel",
+            "showExplanation": "Erklärung anzeigen"
+        },
+        "workspace": {
+            "title": "Opus · Produktion",
+            "stationsLabel": "Stationen",
+            "toAdministration": "Zur Administration",
+            "logout": "Abmelden",
+            "back": "Zur Stationsauswahl",
+            "backTo": "Zurück zu {station}",
+            "pickTitle": "Station wählen",
+            "infoTitle": "So arbeiten Sie mit Opus",
+            "infoText": "Wählen Sie Ihre Station. Dort sehen Sie, was wartet, was gerade in Arbeit ist und was heute fertig wurde. Mit „Start“ übernehmen Sie einen Job, mit „Fertig“ geht er automatisch zur nächsten Station. Über die Suche oben finden Sie jeden Job per Bestell- oder Jobnummer, z. B. 10061 oder 10061-1.",
+            "noStationsTitle": "Noch keine Station",
+            "noStationsText": "Stationen wie Druck, Laminieren oder Schneiden legt die Produktionsleitung an. Danach erscheinen sie hier.",
+            "demoTitle": "Testdaten",
+            "demoText": "Die Produktionsdaten sind noch nicht angebunden. Sie sehen die Beispielfälle aus dem Vertrag (docs/contract). „Start“ und „Fertig“ funktionieren, werden aber nicht gespeichert – nach dem Neuladen ist alles wieder wie vorher."
+        },
+        "station": {
+            "infoTitle": "Stationsansicht",
+            "infoText": "Oben in „Wartet“ steht, was als Nächstes dran ist: zuerst Überfälliges, dann heute Fälliges und Express. „Start“ zeigt den Kollegen, dass Sie den Job übernommen haben. „Fertig“ gibt ihn an die nächste Station weiter; ein Hinweis, z. B. „Rolle 2 m Rest“, geht mit. Die Liste lädt alle 30 Sekunden neu.",
+            "filterLabel": "Liste filtern",
+            "filterHelp": "Zeigt nur Jobs, deren Nummer, Kunde oder Material den Text enthält, z. B. „10061“, „Beispiel GmbH“ oder „monomer“.",
+            "filterPlaceholder": "Nummer, Kunde, Material …",
+            "materialLabel": "Nach Material filtern",
+            "materialAll": "Alle",
+            "upcoming": "nichts kommt nach | 1 Job kommt noch | {n} Jobs kommen noch",
+            "updated": "Stand {time}",
+            "reload": "Neu laden",
+            "emptyTitle": "Nichts zu tun an {station}",
+            "emptyText": "Sobald ein Job hier an der Reihe ist, erscheint er in „Wartet“.",
+            "columns": {
+                "waiting": "Wartet",
+                "inProgress": "In Arbeit",
+                "done": "Heute fertig"
+            },
+            "columnsEmpty": {
+                "waiting": "Kein Job wartet.",
+                "inProgress": "Gerade arbeitet niemand an einem Job.",
+                "done": "Heute ist noch nichts fertig."
+            },
+            "waitingSince": "wartet seit {since}",
+            "from": "von {station}",
+            "next": "danach {station}",
+            "last": "letzter Schritt",
+            "nowAt": "jetzt bei {station}",
+            "startedBy": "gestartet von {name} um {time}",
+            "finishedBy": "fertig von {name} um {time}",
+            "overdueCount": "keiner überfällig | 1 überfällig | {n} überfällig",
+            "capacity": "Kapazität {n} gleichzeitig"
+        },
+        "job": {
+            "order": "Bestellung {number}",
+            "dueDate": "Termin",
+            "express": "Express",
+            "stepsTitle": "Arbeitsschritte",
+            "configurationTitle": "Konfiguration",
+            "logTitle": "Protokoll",
+            "calculation": "Kalkulation",
+            "material": "Material",
+            "format": "Format",
+            "quantity": "Menge",
+            "motifs": "Motive",
+            "readySince": "dran seit {time}",
+            "originManual": "von Hand",
+            "origin": {
+                "route": "aus der Standard-Route",
+                "rule": "durch eine Routing-Regel hinzugefügt",
+                "manual": "von Hand hinzugefügt"
+            },
+            "notFoundTitle": "Job nicht gefunden",
+            "notFoundText": "Den Job gibt es nicht oder nicht mehr. Suche oben nach der Bestell- oder Jobnummer, z. B. 10061-1."
+        },
+        "jobStatus": {
+            "waiting": "Wartet",
+            "in_progress": "In Produktion",
+            "blocked": "Blockiert",
+            "done": "Fertig",
+            "cancelled": "Storniert"
+        },
+        "stepStatus": {
+            "waiting": "Kommt noch",
+            "ready": "Ist dran",
+            "in_progress": "In Arbeit",
+            "done": "Fertig",
+            "blocked": "Blockiert",
+            "skipped": "Übersprungen"
+        },
+        "urgency": {
+            "overdue": "Überfällig",
+            "today": "Heute fällig",
+            "normal": "Im Plan",
+            "none": "Ohne Termin"
+        },
+        "actions": {
+            "start": "Start",
+            "finish": "Fertig"
+        },
+        "finish": {
+            "title": "{number} an {station} fertig",
+            "textNext": "Der Job geht danach automatisch an {station}.",
+            "textLast": "Das ist der letzte Schritt. Der Job ist danach fertig und für den Versand bereit.",
+            "noteLabel": "Hinweis für die nächste Station",
+            "noteHelp": "Optional. Steht danach am nächsten Schritt und im Protokoll, z. B. „Rolle 2 m Rest, bitte zuerst schneiden“.",
+            "notePlaceholder": "z. B. Kanten leicht gewellt, vorsichtig schneiden",
+            "buttonNext": "Fertig, weiter an {station}",
+            "buttonLast": "Fertig, Job abschließen"
+        },
+        "search": {
+            "label": "Job suchen",
+            "help": "Bestellnummer (10061), Jobnummer (10061-1) oder QR-Code vom Laufzettel. Ein Treffer öffnet direkt die Akte.",
+            "placeholder": "10061-1",
+            "button": "Suchen",
+            "hits": "Treffer",
+            "none": "Kein Job zu „{term}“ gefunden."
+        },
+        "notify": {
+            "started": "{number} an {station} gestartet.",
+            "finishedNext": "{number} ist weiter an {station}.",
+            "finishedLast": "{number} ist fertig."
+        },
+        "errors": {
+            "load": "Die Daten konnten nicht geladen werden. Bitte neu laden; hilft das nicht, die Produktionsleitung informieren.",
+            "action": "Die Aktion hat nicht geklappt. Bitte neu laden und noch einmal versuchen.",
+            "conflict": "Der Job wurde inzwischen geändert. Die Liste ist jetzt aktuell – bitte prüfen, ob noch etwas zu tun ist."
+        },
+        "log": {
+            "job": {
+                "created": "Job angelegt",
+                "finished": "Job fertig"
+            },
+            "step": {
+                "started": "Gestartet",
+                "finished": "Fertig gemeldet",
+                "blocked": "Problem gemeldet",
+                "skipped": "Übersprungen",
+                "added": "Schritt hinzugefügt",
+                "moved": "Reihenfolge geändert"
+            }
+        },
+        "time": {
+            "minutes": "{n} Min. | {n} Min. | {n} Min.",
+            "hours": "{n} Std. | {n} Std. | {n} Std.",
+            "days": "{n} Tg. | {n} Tg. | {n} Tg."
+        }
+    },
+    "sw-privileges": {
+        "permissions": {
+            "ld_opus": {
+                "label": "Opus (interne Produktion)"
+            }
+        },
+        "additional_permissions": {
+            "ld_opus": {
+                "label": "Opus – Produktion",
+                "worker": "Schritte starten und fertig melden",
+                "planner": "Schritte hinzufügen, überspringen, umordnen (folgt)",
+                "admin": "Stationen und Routing-Regeln pflegen (folgt)"
+            }
+        }
+    }
+}

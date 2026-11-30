@@ -1,1 +1,167 @@
-{ "ld-opus": { "general": { "name": "Opus" } } }
+{
+    "ld-opus": {
+        "general": {
+            "name": "Opus",
+            "mainMenuItem": "Opus",
+            "description": "In-house production: stations, jobs, job tickets",
+            "showExplanation": "Show explanation"
+        },
+        "workspace": {
+            "title": "Opus · Production",
+            "stationsLabel": "Stations",
+            "toAdministration": "To administration",
+            "logout": "Log out",
+            "back": "To station selection",
+            "backTo": "Back to {station}",
+            "pickTitle": "Choose a station",
+            "infoTitle": "How to work with Opus",
+            "infoText": "Choose your station. There you see what is waiting, what is in progress and what was finished today. “Start” takes over a job, “Done” passes it on to the next station automatically. Use the search at the top to find any job by order or job number, e.g. 10061 or 10061-1.",
+            "noStationsTitle": "No stations yet",
+            "noStationsText": "Stations such as printing, laminating or cutting are created by production management. They appear here afterwards.",
+            "demoTitle": "Test data",
+            "demoText": "Production data is not connected yet. You see the sample cases from the contract (docs/contract). “Start” and “Done” work but are not saved – after reloading everything is back as before."
+        },
+        "station": {
+            "infoTitle": "Station view",
+            "infoText": "“Waiting” shows what is next: overdue first, then due today and express. “Start” tells your colleagues that you have taken over the job. “Done” passes it on to the next station; a note such as “2 m left on the roll” goes with it. The list reloads every 30 seconds.",
+            "filterLabel": "Filter list",
+            "filterHelp": "Shows only jobs whose number, customer or material contains the text, e.g. “10061”, “Beispiel GmbH” or “monomer”.",
+            "filterPlaceholder": "Number, customer, material …",
+            "materialLabel": "Filter by material",
+            "materialAll": "All",
+            "upcoming": "nothing coming | 1 more job coming | {n} more jobs coming",
+            "updated": "As of {time}",
+            "reload": "Reload",
+            "emptyTitle": "Nothing to do at {station}",
+            "emptyText": "As soon as a job is due here, it appears under “Waiting”.",
+            "columns": {
+                "waiting": "Waiting",
+                "inProgress": "In progress",
+                "done": "Done today"
+            },
+            "columnsEmpty": {
+                "waiting": "No job is waiting.",
+                "inProgress": "Nobody is working on a job right now.",
+                "done": "Nothing finished today yet."
+            },
+            "waitingSince": "waiting for {since}",
+            "from": "from {station}",
+            "next": "then {station}",
+            "last": "last step",
+            "nowAt": "now at {station}",
+            "startedBy": "started by {name} at {time}",
+            "finishedBy": "done by {name} at {time}",
+            "overdueCount": "none overdue | 1 overdue | {n} overdue",
+            "capacity": "capacity {n} at a time"
+        },
+        "job": {
+            "order": "Order {number}",
+            "dueDate": "Due",
+            "express": "Express",
+            "stepsTitle": "Work steps",
+            "configurationTitle": "Configuration",
+            "logTitle": "Log",
+            "calculation": "Calculation",
+            "material": "Material",
+            "format": "Format",
+            "quantity": "Quantity",
+            "motifs": "Motifs",
+            "readySince": "due since {time}",
+            "originManual": "manual",
+            "origin": {
+                "route": "from the standard route",
+                "rule": "added by a routing rule",
+                "manual": "added manually"
+            },
+            "notFoundTitle": "Job not found",
+            "notFoundText": "This job does not exist (any more). Search at the top for the order or job number, e.g. 10061-1."
+        },
+        "jobStatus": {
+            "waiting": "Waiting",
+            "in_progress": "In production",
+            "blocked": "Blocked",
+            "done": "Done",
+            "cancelled": "Cancelled"
+        },
+        "stepStatus": {
+            "waiting": "Coming up",
+            "ready": "Next up",
+            "in_progress": "In progress",
+            "done": "Done",
+            "blocked": "Blocked",
+            "skipped": "Skipped"
+        },
+        "urgency": {
+            "overdue": "Overdue",
+            "today": "Due today",
+            "normal": "On schedule",
+            "none": "No due date"
+        },
+        "actions": {
+            "start": "Start",
+            "finish": "Done"
+        },
+        "finish": {
+            "title": "{number} done at {station}",
+            "textNext": "The job then goes to {station} automatically.",
+            "textLast": "This is the last step. The job is then done and ready for shipping.",
+            "noteLabel": "Note for the next station",
+            "noteHelp": "Optional. Shown at the next step and in the log, e.g. “2 m left on the roll, please cut first”.",
+            "notePlaceholder": "e.g. edges slightly wavy, cut carefully",
+            "buttonNext": "Done, pass on to {station}",
+            "buttonLast": "Done, close job"
+        },
+        "search": {
+            "label": "Find job",
+            "help": "Order number (10061), job number (10061-1) or QR code from the job ticket. A single hit opens the job file directly.",
+            "placeholder": "10061-1",
+            "button": "Search",
+            "hits": "Results",
+            "none": "No job found for “{term}”."
+        },
+        "notify": {
+            "started": "{number} started at {station}.",
+            "finishedNext": "{number} passed on to {station}.",
+            "finishedLast": "{number} is done."
+        },
+        "errors": {
+            "load": "The data could not be loaded. Please reload; if that does not help, inform production management.",
+            "action": "The action failed. Please reload and try again.",
+            "conflict": "The job has changed in the meantime. The list is up to date now – please check whether anything is left to do."
+        },
+        "log": {
+            "job": {
+                "created": "Job created",
+                "finished": "Job done"
+            },
+            "step": {
+                "started": "Started",
+                "finished": "Reported done",
+                "blocked": "Problem reported",
+                "skipped": "Skipped",
+                "added": "Step added",
+                "moved": "Order changed"
+            }
+        },
+        "time": {
+            "minutes": "{n} min | {n} min | {n} min",
+            "hours": "{n} h | {n} h | {n} h",
+            "days": "{n} days | {n} day | {n} days"
+        }
+    },
+    "sw-privileges": {
+        "permissions": {
+            "ld_opus": {
+                "label": "Opus (in-house production)"
+            }
+        },
+        "additional_permissions": {
+            "ld_opus": {
+                "label": "Opus – production",
+                "worker": "Start steps and report them done",
+                "planner": "Add, skip and reorder steps (coming)",
+                "admin": "Maintain stations and routing rules (coming)"
+            }
+        }
+    }
+}

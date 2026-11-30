@@ -1,0 +1,250 @@
+import opusApi, { apiError } from '../../service/opus-api';
+import { COLUMNS, REFRESH_MS } from '../../constants';
+import { formatTime } from '../../format';
+
+const { Mixin } = Shopware;
+
+/**
+ * Stationsansicht (KONZEPT 3): drei Spalten „wartet / in Arbeit / fertig heute“ aus POST station/{id}/queue.
+ * Sortierung macht der Server (überfällig, heute, Express/Priorität, Termin, Wartezeit). Gruppieren nach Material
+ * (Sammeldruck) über die Filterchips. Lädt alle 30 s neu, solange das Fenster sichtbar ist.
+ */
+export default {
+    template: `
+<section class="lu-station-view">
+    <lu-info-card name="station" :title="$tc('ld-opus.station.infoTitle')">
+        {{ $tc('ld-opus.station.infoText') }}
+    </lu-info-card>
+
+    <div class="lu-station-view__toolbar">
+        <mt-text-field
+            v-model="term"
+            class="lu-station-view__term"
+            :label="$tc('ld-opus.station.filterLabel')"
+            :help-text="$tc('ld-opus.station.filterHelp')"
+            :placeholder="$tc('ld-opus.station.filterPlaceholder')"
+            @update:model-value="onTermInput"
+        />
+        <div v-if="materials.length > 1" class="lu-filters" role="group" :aria-label="$tc('ld-opus.station.materialLabel')">
+            <button
+                type="button"
+                class="lu-filter"
+                :class="{ 'is--active': !material }"
+                :aria-pressed="!material ? 'true' : 'false'"
+                @click="material = null"
+            >
+                {{ $tc('ld-opus.station.materialAll') }} <b>{{ openItems.length }}</b>
+            </button>
+            <button
+                v-for="entry in materials"
+                :key="entry.key"
+                type="button"
+                class="lu-filter"
+                :class="{ 'is--active': material === entry.key }"
+                :aria-pressed="material === entry.key ? 'true' : 'false'"
+                @click="material = entry.key"
+            >
+                {{ entry.label }} <b>{{ entry.count }}</b>
+            </button>
+        </div>
+        <span class="lu-station-view__spacer"></span>
+        <span v-if="queue" class="lu-muted lu-station-view__stand">
+            {{ $tc('ld-opus.station.upcoming', queue.upcoming, { n: queue.upcoming }) }} ·
+            {{ $tc('ld-opus.station.updated', 0, { time: formatTime(queue.generatedAt) }) }}
+        </span>
+        <mt-button variant="secondary" size="small" :disabled="isLoading" @click="load">
+            <mt-icon name="regular-sync" size="14px" />
+            {{ $tc('ld-opus.station.reload') }}
+        </mt-button>
+    </div>
+
+    <mt-empty-state
+        v-if="queue && !hasAnything"
+        :headline="$tc('ld-opus.station.emptyTitle', 0, { station: station.name })"
+        :description="$tc('ld-opus.station.emptyText')"
+        icon="regular-checkmark-s"
+        :button-text="$tc('ld-opus.station.reload')"
+        @button-click="load"
+    />
+
+    <div v-else class="lu-station-view__columns">
+        <section
+            v-for="column in columns"
+            :key="column.key"
+            class="lu-station-view__column"
+            :class="'lu-station-view__column--' + column.key"
+            :aria-label="column.title"
+        >
+            <h2 class="lu-station-view__column-title">
+                <mt-icon :name="column.icon" size="16px" />
+                {{ column.title }}
+                <span class="lu-station-view__count">{{ column.items.length }}</span>
+            </h2>
+            <lu-job-card
+                v-for="item in column.items"
+                :key="item.stepId"
+                :item="item"
+                :can-work="canWork"
+                :busy="busyStep === item.stepId"
+                @start="start"
+                @finish="askFinish"
+                @open="$emit('open-job', $event.job.id)"
+            />
+            <p v-if="!column.items.length" class="lu-station-view__none lu-muted">{{ column.empty }}</p>
+        </section>
+    </div>
+
+    <lu-finish-modal
+        v-if="finishing"
+        :job-number="finishing.job.jobNumber"
+        :station-name="station.name"
+        :next-station="finishing.nextStation"
+        :busy="busyStep === finishing.stepId"
+        @close="finishing = null"
+        @confirm="finish"
+    />
+</section>`,
+
+    mixins: [Mixin.getByName('notification')],
+
+    emits: ['open-job', 'changed'],
+
+    props: {
+        station: { type: Object, required: true },
+        canWork: { type: Boolean, default: false },
+    },
+
+    data() {
+        return {
+            queue: null,
+            isLoading: false,
+            term: '',
+            material: null,
+            busyStep: null,
+            finishing: null,
+            timer: null,
+            termTimer: null,
+        };
+    },
+
+    computed: {
+        openItems() {
+            return this.queue ? [...this.queue.waiting, ...this.queue.inProgress] : [];
+        },
+        materials() {
+            const map = new Map();
+            this.openItems.forEach((item) => {
+                const material = item.job.lineItem.material;
+                if (material) {
+                    const entry = map.get(material.key) || { key: material.key, label: material.label, count: 0 };
+                    entry.count += 1;
+                    map.set(material.key, entry);
+                }
+            });
+            return [...map.values()];
+        },
+        columns() {
+            const keep = (items) => (this.material ? items.filter((item) => item.job.lineItem.material?.key === this.material) : items);
+            return COLUMNS.map((column) => ({
+                ...column,
+                title: this.$tc(`ld-opus.station.columns.${column.key}`),
+                empty: this.$tc(`ld-opus.station.columnsEmpty.${column.key}`),
+                items: keep(this.queue?.[column.key] || []),
+            }));
+        },
+        hasAnything() {
+            return !!this.queue && ['waiting', 'inProgress', 'blocked', 'done'].some((key) => this.queue[key].length) || !!this.term;
+        },
+    },
+
+    watch: {
+        'station.id'() {
+            this.queue = null;
+            this.material = null;
+            this.load();
+        },
+    },
+
+    created() {
+        this.load();
+        this.timer = window.setInterval(() => {
+            if (document.visibilityState === 'visible' && !this.finishing && !this.busyStep) {
+                this.load();
+            }
+        }, REFRESH_MS);
+    },
+
+    beforeUnmount() {
+        window.clearInterval(this.timer);
+        window.clearTimeout(this.termTimer);
+    },
+
+    methods: {
+        formatTime,
+
+        onTermInput() {
+            window.clearTimeout(this.termTimer);
+            this.termTimer = window.setTimeout(() => this.load(), 300);
+        },
+
+        async load() {
+            this.isLoading = true;
+            try {
+                const request = this.term.trim() ? { term: this.term.trim() } : {};
+                this.queue = await opusApi.queue(this.station.id, request);
+                this.$emit('changed', this.queue.station);
+            } catch (error) {
+                this.showError(error, 'ld-opus.errors.load');
+            } finally {
+                this.isLoading = false;
+            }
+        },
+
+        async start(item) {
+            this.busyStep = item.stepId;
+            try {
+                await opusApi.start(item.stepId, item.status);
+                this.createNotificationSuccess({
+                    message: this.$tc('ld-opus.notify.started', 0, { number: item.job.jobNumber, station: this.station.name }),
+                });
+            } catch (error) {
+                this.showError(error, 'ld-opus.errors.action');
+            } finally {
+                this.busyStep = null;
+                this.load();
+            }
+        },
+
+        askFinish(item) {
+            this.finishing = item;
+        },
+
+        async finish(note) {
+            const item = this.finishing;
+            this.busyStep = item.stepId;
+            try {
+                await opusApi.finish(item.stepId, item.status, note);
+                this.createNotificationSuccess({
+                    message: item.nextStation
+                        ? this.$tc('ld-opus.notify.finishedNext', 0, { number: item.job.jobNumber, station: item.nextStation.name })
+                        : this.$tc('ld-opus.notify.finishedLast', 0, { number: item.job.jobNumber }),
+                });
+            } catch (error) {
+                this.showError(error, 'ld-opus.errors.action');
+            } finally {
+                this.busyStep = null;
+                this.finishing = null;
+                this.load();
+            }
+        },
+
+        showError(error, fallback) {
+            const { status, detail } = apiError(error);
+            if (status === 409) {
+                this.createNotificationWarning({ message: detail || this.$tc('ld-opus.errors.conflict') });
+                return;
+            }
+            this.createNotificationError({ message: detail || this.$tc(fallback) });
+        },
+    },
+};
