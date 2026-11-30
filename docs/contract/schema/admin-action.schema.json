@@ -38,7 +38,7 @@
             "properties": {
               "status": { "type": "string" },
               "code": {
-                "enum": ["OPUS__STEP_STATUS_CHANGED", "OPUS__STEP_NOT_READY", "OPUS__STEP_NOT_FOUND", "OPUS__JOB_NOT_FOUND", "OPUS__JOB_CANCELLED"]
+                "enum": ["OPUS__STEP_STATUS_CHANGED", "OPUS__STEP_NOT_READY", "OPUS__STEP_NOT_FOUND", "OPUS__JOB_NOT_FOUND", "OPUS__STATION_NOT_FOUND", "OPUS__JOB_CANCELLED"]
               },
               "title": { "type": "string" },
               "detail": { "type": "string", "description": "Satz in der Sprache des Benutzers: was los ist und was zu tun ist" },
