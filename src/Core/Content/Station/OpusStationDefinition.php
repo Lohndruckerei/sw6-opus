@@ -41,7 +41,7 @@ class OpusStationDefinition extends EntityDefinition
 
     public function getDefaults(): array
     {
-        return ['position' => 0, 'active' => true];
+        return ['position' => 0, 'active' => true, 'inDefaultRoute' => true];
     }
 
     protected function defineFields(): FieldCollection
@@ -55,6 +55,7 @@ class OpusStationDefinition extends EntityDefinition
             new StringField('color', 'color', 16), // Kategorie-Farbe aus dem Admin-Design: c1–c4
             new StringField('icon', 'icon', 64), // Shopware-Icon, z. B. regular-layer-group
             (new BoolField('active', 'active'))->addFlags(new Required()),
+            (new BoolField('in_default_route', 'inDefaultRoute'))->addFlags(new Required()), // sonst nur über Routing-Regeln (z. B. Laminieren)
             new IntField('capacity', 'capacity', 0), // Jobs gleichzeitig in Arbeit (optional)
             (new OneToManyAssociationField('steps', OpusJobStepDefinition::class, 'station_id'))->addFlags(new RestrictDelete()),
         ]);
