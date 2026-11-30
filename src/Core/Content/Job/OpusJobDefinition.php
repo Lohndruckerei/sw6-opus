@@ -75,6 +75,7 @@ class OpusJobDefinition extends EntityDefinition
             (new BoolField('express', 'express'))->addFlags(new Required()),
             new JsonField('route', 'route'), // Schnappschuss: geordnete Stationen mit Regel-Herkunft und Hinweisen
             new JsonField('configuration', 'configuration'), // Schnappschuss der Mensura-Konfiguration (ldMensura)
+            new JsonField('ticket', 'ticket'), // zuletzt gedruckter Laufzettel {documentId, documentNumber, deepLinkCode, printedAt}
             new DateTimeField('finished_at', 'finishedAt'),
             new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('orderLineItem', 'order_line_item_id', OrderLineItemDefinition::class, 'id', false),

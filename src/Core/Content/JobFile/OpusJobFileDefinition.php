@@ -56,6 +56,7 @@ class OpusJobFileDefinition extends EntityDefinition
             (new StringField('kind', 'kind', 16))->addFlags(new Required()), // JobFileKind: artwork | job_sheet
             (new StringField('name', 'name', 255))->addFlags(new Required()),
             new IdField('archive_file_id', 'archiveFileId'), // Ordo Archiv (lose, kann nachgeliefert werden)
+            new IdField('document_id', 'documentId'), // Shopware-Dokument (Probas Auftragsblatt, kind job_sheet), lose
             new StringField('path', 'path', 1000), // Rückfall: Probas privates Dateisystem
             new StringField('sha256', 'sha256', 64),
             new IntField('page_count', 'pageCount', 0),

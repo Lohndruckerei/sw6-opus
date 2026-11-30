@@ -19,6 +19,7 @@ class OpusJobFileEntity extends Entity
     protected string $kind = JobFileKind::ARTWORK;
     protected string $name;
     protected ?string $archiveFileId = null;
+    protected ?string $documentId = null;
     protected ?string $path = null;
     protected ?string $sha256 = null;
     protected ?int $pageCount = null;
@@ -42,6 +43,8 @@ class OpusJobFileEntity extends Entity
     public function setName(string $name): void { $this->name = $name; }
     public function getArchiveFileId(): ?string { return $this->archiveFileId; }
     public function setArchiveFileId(?string $archiveFileId): void { $this->archiveFileId = $archiveFileId; }
+    public function getDocumentId(): ?string { return $this->documentId; }
+    public function setDocumentId(?string $documentId): void { $this->documentId = $documentId; }
     public function getPath(): ?string { return $this->path; }
     public function setPath(?string $path): void { $this->path = $path; }
     public function getSha256(): ?string { return $this->sha256; }

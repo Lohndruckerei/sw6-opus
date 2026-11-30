@@ -160,6 +160,7 @@ class ArtworkHandoverService
             'kind' => $kind,
             'name' => mb_substr($file['name'], 0, 255),
             'archiveFileId' => self::uuidOrNull($file['archiveFileId'] ?? null),
+            'documentId' => self::uuidOrNull($file['documentId'] ?? null), // Auftragsblatt als Shopware-Dokument
             'path' => \is_string($file['path'] ?? null) ? mb_substr($file['path'], 0, 1000) : null,
             'sha256' => $sha,
             'pageCount' => isset($file['pageCount']) ? max(0, (int) $file['pageCount']) : null,

@@ -1,0 +1,97 @@
+{#
+Laufzettel (Opus, Dokumenttyp ld_opus_job_ticket). Liegt beim Material und wird an jeder Station abgehakt.
+
+Anpassen: im eigenen Theme bzw. Plugin diese Datei mit sw_extends erweitern und einzelne Blöcke
+ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Sprache der Bestellung unter
+`ldOpus.labels`), dazu wie bei allen Dokumenten `order` und `config`. Nie Preise.
+#}
+{% sw_extends '@Framework/documents/base.html.twig' %}
+
+{% block document_title_tag %}{{ ldOpus.title }} {{ ldOpus.jobNumber }} – {{ config.documentNumber }}{% endblock %}
+
+{% block document_headline %}
+    <h1 class="headline">{{ ldOpus.title }} {{ ldOpus.jobNumber }}</h1>
+{% endblock %}
+
+{% block document_body %}
+    {% set l = ldOpus.labels %}
+    <style>
+        .lo-ticket table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+        .lo-ticket th, .lo-ticket td { text-align: left; vertical-align: top; padding: 1.2mm 1.5mm; border-bottom: 0.2mm solid #bbb; font-size: 9.5pt; }
+        .lo-ticket th { width: 32%; font-weight: bold; }
+        .lo-ticket h2 { font-size: 11pt; margin: 5mm 0 1.5mm; }
+        .lo-ticket .lo-head td { border: none; vertical-align: middle; }
+        .lo-ticket .lo-number { font-size: 26pt; font-weight: bold; letter-spacing: 0.5mm; }
+        .lo-ticket .lo-express { font-size: 14pt; font-weight: bold; border: 0.6mm solid #000; padding: 1mm 3mm; display: inline-block; }
+        .lo-ticket .lo-qr img { width: 32mm; height: 32mm; }
+        .lo-ticket .lo-small { font-size: 7.5pt; color: #444; }
+        .lo-ticket .lo-route td.lo-box { width: 8mm; text-align: center; font-size: 12pt; }
+        .lo-ticket .lo-route td.lo-pos { width: 8mm; }
+        .lo-ticket .lo-route td.lo-short { width: 14mm; font-weight: bold; }
+        .lo-ticket .lo-note { font-size: 8.5pt; font-style: italic; }
+    </style>
+    <div class="lo-ticket">
+        {% block ld_opus_job_ticket_head %}
+            <table class="lo-head">
+                <tr>
+                    <td>
+                        <div class="lo-number">{{ ldOpus.jobNumber }}</div>
+                        {% if ldOpus.express %}<div class="lo-express">{{ l.express }}</div>{% endif %}
+                        <div>{{ l.due }}: <strong>{{ ldOpus.dueDate ?: '–' }}</strong> · {{ l.priority }} {{ ldOpus.priority }}</div>
+                    </td>
+                    <td class="lo-qr" style="text-align: right; width: 36mm;">
+                        {% if ldOpus.qr %}
+                            <img src="{{ ldOpus.qr }}" alt="{{ ldOpus.jobId }}">
+                            <div class="lo-small">{{ l.scan }}</div>
+                        {% endif %}
+                    </td>
+                </tr>
+            </table>
+        {% endblock %}
+
+        {% block ld_opus_job_ticket_order %}
+            <table>
+                <tr><th>{{ l.order }}</th><td>{{ ldOpus.order.number }}{% if ldOpus.order.date %} {{ l.order_date }} {{ ldOpus.order.date }}{% endif %}</td></tr>
+                <tr><th>{{ l.customer }}</th><td>{{ ldOpus.order.customer }}</td></tr>
+                <tr><th>{{ l.position }}</th><td>{% if ldOpus.position.number %}{{ ldOpus.position.number }} – {% endif %}{{ ldOpus.position.label }}</td></tr>
+                <tr><th>{{ l.quantity }}</th><td>{{ ldOpus.position.quantity }} {{ l.pieces }}</td></tr>
+            </table>
+        {% endblock %}
+
+        {% block ld_opus_job_ticket_configuration %}
+            {% if ldOpus.configuration is not empty %}
+                <h2>{{ l.configuration }}</h2>
+                <table>
+                    {% for row in ldOpus.configuration %}
+                        <tr><th>{{ row.label }}</th><td>{{ row.value }}</td></tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+        {% endblock %}
+
+        {% block ld_opus_job_ticket_route %}
+            <h2>{{ l.route }}</h2>
+            <table class="lo-route">
+                {% for step in ldOpus.route %}
+                    <tr>
+                        <td class="lo-box">{% if step.done %}&#9746;{% else %}&#9744;{% endif %}</td>
+                        <td class="lo-pos">{{ step.position }}</td>
+                        <td class="lo-short">{{ step.shortName }}</td>
+                        <td>
+                            {{ step.name }}
+                            {% if step.note %}<div class="lo-note">{{ step.note|nl2br }}</div>{% endif %}
+                        </td>
+                        <td style="width: 38mm;" class="lo-small">{{ step.finished ?: step.status }}</td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% endblock %}
+
+        {% block ld_opus_job_ticket_attachment %}
+            <table>
+                <tr><th>{{ l.attachment }}</th><td>{% if ldOpus.jobSheet %}{{ l.job_sheet }} {{ ldOpus.jobSheet.number }}{% else %}{{ l.no_job_sheet }}{% endif %}</td></tr>
+            </table>
+            <div class="lo-small">{{ config.documentNumber }} · {{ l.printed }} {{ ldOpus.printedAt }} · {{ ldOpus.jobId }}</div>
+        {% endblock %}
+    </div>
+{% endblock %}

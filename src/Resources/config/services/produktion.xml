@@ -62,6 +62,18 @@
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
         </service>
 
+        <!-- Laufzettel (Shopware-Dokumenttyp ld_opus_job_ticket) -->
+        <service id="Lohndruckerei\Opus\Document\JobTicketSheetFinder"/>
+        <service id="Lohndruckerei\Opus\Document\JobTicketRenderer" public="true">
+            <argument key="$orderRepository" type="service" id="order.repository"/>
+            <tag name="document.renderer"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Document\JobTicketService" public="true">
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+            <argument key="$ldOpusLogRepository" type="service" id="ld_opus_log.repository"/>
+            <argument key="$documentRepository" type="service" id="document.repository"/>
+        </service>
+
         <!-- Übergabe aus Proba (INTEGRATION „Proba → Opus“): lose über den Ereignisnamen -->
         <service id="Lohndruckerei\Opus\Service\ArtworkHandoverService" public="true">
             <argument key="$ldOpusJobFileRepository" type="service" id="ld_opus_job_file.repository"/>
