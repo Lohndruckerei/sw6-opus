@@ -69,9 +69,11 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
   Station abschließen und weiterleiten, Stand verfolgen) ohne Umbau andocken kann. Kein Scanner nötig;
   QR auf dem Laufzettel bleibt optional (Smartphone-Kamera).
 - Ordo → Opus: `JobService::createForLineItem($orderLineItemId)` (beim Freigabe-Tor).
-- Opus → Ordo: Events/Flow `opus.job.created`, `opus.step.started`, `opus.step.finished`,
-  `opus.step.blocked`, `opus.job.finished` (Position versandbereit).
-- Status je Position für Kundenservice: `JobStatusProvider::forOrder($orderId)`.
+- Proba → Opus: `proba.artwork.released` (target `opus`) legt den Job an bzw. übernimmt die Version und erledigt
+  die Datenprüfung; Datentausch über `proba.artwork.exchange_*` (Details: docs/INTEGRATION.md).
+- Opus → Ordo/Proba: Events/Flow `opus.job.created`, `opus.job.started` (erster Schritt nach der Datenprüfung),
+  `opus.step.started`, `opus.step.finished`, `opus.step.blocked`, `opus.job.finished` (Position versandbereit).
+- Status für Kundenservice und Proba: `JobStatusProvider::forOrder($orderId)` und `forLineItem($lineItemId)`.
 
 ## 6. Fahrplan
 
