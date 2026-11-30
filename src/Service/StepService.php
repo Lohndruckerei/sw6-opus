@@ -69,10 +69,17 @@ class StepService
             ]], $context);
             $this->log($job, $step, 'step.started', ['status' => StepStatus::WAITING], ['status' => StepStatus::IN_PROGRESS], null, $actor, $now, $context);
 
+            $productionStarted = StepFlow::productionStartedAt($sorted) !== null;
             $step->setStatus(StepStatus::IN_PROGRESS);
+            $step->setStartedAt($now);
             $this->updateJobStatus($job, $sorted, $actor, $now, $context);
 
-            return [$this->event(OpusStepEvent::STEP_STARTED, $job, $step, $context)];
+            $events = [$this->event(OpusStepEvent::STEP_STARTED, $job, $step, $context)];
+            if (!$productionStarted && StepFlow::productionStartedAt($sorted) !== null) {
+                $events[] = $this->event(OpusStepEvent::JOB_STARTED, $job, $step, $context);
+            }
+
+            return $events;
         });
 
         $this->dispatch($events);
@@ -140,6 +147,11 @@ class StepService
                 $update += ['startedAt' => $now, ...$this->actorFields('startedBy', $actor)];
                 $this->log($job, $step, 'step.started', ['status' => StepStatus::WAITING], ['status' => StepStatus::IN_PROGRESS], null, $actor, $now, $context);
                 $events[] = $this->event(OpusStepEvent::STEP_STARTED, $job, $step, $context);
+                $productionStarted = StepFlow::productionStartedAt($sorted) !== null;
+                $step->setStartedAt($now);
+                if (!$productionStarted && StepFlow::productionStartedAt($sorted) !== null) {
+                    $events[] = $this->event(OpusStepEvent::JOB_STARTED, $job, $step, $context);
+                }
             }
             $oldStatus = $step->getStatus() === StepStatus::WAITING ? StepStatus::IN_PROGRESS : $step->getStatus();
             $this->ldOpusJobStepRepository->update([$update], $context);

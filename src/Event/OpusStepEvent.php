@@ -9,13 +9,16 @@ use Shopware\Core\Framework\Event\ShopwareEvent;
 use Symfony\Contracts\EventDispatcher\Event;
 
 /**
- * Ereignis der Produktion (KONZEPT 5): opus.job.created, opus.step.started, opus.step.finished, opus.job.finished.
+ * Ereignis der Produktion (KONZEPT 5): opus.job.created, opus.job.started, opus.step.started, opus.step.finished,
+ * opus.job.finished.
  * Andere Plugins (Ordo) hören auf den Namen; Felder sind nur IDs und Nummern, keine Preise.
  * Die Anbindung an den Flow Builder folgt in einem eigenen Schritt.
  */
 class OpusStepEvent extends Event implements ShopwareEvent
 {
     public const JOB_CREATED = 'opus.job.created';
+    /** erster Schritt nach der Datenprüfung begonnen: ab jetzt Datentausch nur noch über die Klärung (Q31) */
+    public const JOB_STARTED = 'opus.job.started';
     public const STEP_STARTED = 'opus.step.started';
     public const STEP_FINISHED = 'opus.step.finished';
     public const JOB_FINISHED = 'opus.job.finished';
