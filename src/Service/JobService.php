@@ -11,6 +11,8 @@ use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\LogActor;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
+use Lohndruckerei\Opus\Routing\RoutingEngine;
+use Lohndruckerei\Opus\Routing\RoutingInput;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -42,6 +44,7 @@ class JobService
         private readonly ActorResolver $actorResolver,
         private readonly Connection $connection,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly RoutingEngine $routingEngine,
     ) {
     }
 
@@ -84,31 +87,38 @@ class JobService
                 return $existing;
             }
 
-            $stations = $this->connection->fetchAllAssociative(
-                'SELECT LOWER(HEX(id)) AS id, short_name FROM ld_opus_station WHERE active = 1 ORDER BY position, name',
-            );
-            if ($stations === []) {
-                throw JobCreationException::noActiveStation();
-            }
-
             $payload = \is_string($item['payload']) ? (json_decode($item['payload'], true) ?: []) : [];
             $mensura = \is_array($payload['ldMensura'] ?? null) ? $payload['ldMensura'] : null;
+            $configuration = $mensura !== null ? self::configuration($mensura) : null;
             $orderFields = \is_string($item['order_custom_fields']) ? (json_decode($item['order_custom_fields'], true) ?: []) : [];
             $express = self::isExpress($mensura);
+            $quantity = max(1, (int) $item['quantity']);
+
+            // Route aus Standard-Route und Routing-Regeln (Schnappschuss: spätere Regeländerungen ändern den Job nicht)
+            $route = $this->routingEngine->route(RoutingInput::fromConfiguration($configuration, $quantity, $express));
+            if ($route['steps'] === []) {
+                throw JobCreationException::noActiveStation();
+            }
             $now = OpusTime::now();
             $jobId = Uuid::randomHex();
 
             $steps = [];
-            foreach ($stations as $index => $station) {
+            foreach ($route['steps'] as $index => $routeStep) {
                 $steps[] = [
                     'id' => Uuid::randomHex(),
-                    'stationId' => $station['id'],
+                    'stationId' => $routeStep['stationId'],
                     'position' => $index + 1,
                     'status' => StepStatus::WAITING,
-                    'originType' => StepOrigin::ROUTE,
+                    'originType' => $routeStep['origin']['type'],
+                    'originRuleId' => $routeStep['origin']['ruleId'],
+                    'originRuleName' => $routeStep['origin']['ruleName'] !== null ? mb_substr($routeStep['origin']['ruleName'], 0, 255) : null,
+                    'note' => $routeStep['note'] !== null ? mb_substr($routeStep['note'], 0, 1000) : null,
                     'readyAt' => $index === 0 ? $now : null,
                 ];
             }
+            $ruleNames = array_map(static fn (array $r) => '„' . $r['name'] . '“', $route['rules']);
+            $reason = trim(($reason ?? '') . ($ruleNames !== [] ? ($reason !== null ? '; ' : '') . 'Regeln ' . implode(', ', $ruleNames) : ''));
+            $reason = $reason === '' ? null : $reason;
 
             // System-Scope: der Aufrufer (Ordo, Proba) braucht keine Entity-Rechte auf ld_opus_*; protokolliert wird er trotzdem
             $context->scope(Context::SYSTEM_SCOPE, fn () => $this->ldOpusJobRepository->create([[
@@ -118,17 +128,21 @@ class JobService
                 'jobNumber' => $this->jobNumber((string) $item['order_number'], (int) $item['position']),
                 'status' => JobStatus::WAITING,
                 'label' => mb_substr((string) $item['label'], 0, 255),
-                'quantity' => max(1, (int) $item['quantity']),
+                'quantity' => $quantity,
                 'dueAt' => self::dueAt($payload['ldDeliveryDate'] ?? null) ?? self::dueAt($orderFields['ld_delivery_date'] ?? null),
-                'priority' => $express ? self::EXPRESS_PRIORITY : 0,
+                'priority' => $route['priority'],
                 'express' => $express,
-                'route' => ['type' => 'standard', 'stations' => array_column($stations, 'id')],
-                'configuration' => $mensura !== null ? self::configuration($mensura) : null,
+                'route' => [
+                    'type' => $route['rules'] === [] ? 'standard' : 'rules',
+                    'stations' => array_column($route['steps'], 'stationId'),
+                    'rules' => $route['rules'],
+                ],
+                'configuration' => $configuration,
                 'steps' => $steps,
                 'logs' => [[
                     'action' => 'job.created',
                     'oldValue' => null,
-                    'newValue' => ['status' => JobStatus::WAITING, 'route' => array_column($stations, 'short_name')],
+                    'newValue' => ['status' => JobStatus::WAITING, 'route' => array_column($route['steps'], 'shortName')],
                     'reason' => $reason !== null ? mb_substr($reason, 0, 1000) : null,
                     'actorType' => $actor->type,
                     'userId' => $actor->userId,

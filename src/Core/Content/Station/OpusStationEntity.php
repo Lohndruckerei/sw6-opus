@@ -19,6 +19,7 @@ class OpusStationEntity extends Entity
     protected ?string $color = null;
     protected ?string $icon = null;
     protected bool $active = true;
+    protected bool $inDefaultRoute = true;
     protected ?int $capacity = null;
     protected ?OpusJobStepCollection $steps = null;
 
@@ -36,6 +37,8 @@ class OpusStationEntity extends Entity
     public function setIcon(?string $icon): void { $this->icon = $icon; }
     public function isActive(): bool { return $this->active; }
     public function setActive(bool $active): void { $this->active = $active; }
+    public function isInDefaultRoute(): bool { return $this->inDefaultRoute; }
+    public function setInDefaultRoute(bool $inDefaultRoute): void { $this->inDefaultRoute = $inDefaultRoute; }
     public function getCapacity(): ?int { return $this->capacity; }
     public function setCapacity(?int $capacity): void { $this->capacity = $capacity; }
     public function getSteps(): ?OpusJobStepCollection { return $this->steps; }

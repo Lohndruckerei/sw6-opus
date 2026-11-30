@@ -22,6 +22,21 @@
         <service id="Lohndruckerei\Opus\Core\Content\JobFile\OpusJobFileDefinition">
             <tag name="shopware.entity.definition" entity="ld_opus_job_file"/>
         </service>
+        <service id="Lohndruckerei\Opus\Core\Content\RoutingRule\OpusRoutingRuleDefinition">
+            <tag name="shopware.entity.definition" entity="ld_opus_routing_rule"/>
+        </service>
+
+        <!-- Routing (KONZEPT 2): Bedingungstypen per Tag opus.routing_condition erweiterbar -->
+        <service id="Lohndruckerei\Opus\Routing\Condition\CalculationCondition"><tag name="opus.routing_condition"/></service>
+        <service id="Lohndruckerei\Opus\Routing\Condition\MaterialCondition"><tag name="opus.routing_condition"/></service>
+        <service id="Lohndruckerei\Opus\Routing\Condition\OptionCondition"><tag name="opus.routing_condition"/></service>
+        <service id="Lohndruckerei\Opus\Routing\Condition\FormatCondition"><tag name="opus.routing_condition"/></service>
+        <service id="Lohndruckerei\Opus\Routing\Condition\QuantityCondition"><tag name="opus.routing_condition"/></service>
+        <service id="Lohndruckerei\Opus\Routing\Condition\ExpressCondition"><tag name="opus.routing_condition"/></service>
+        <service id="Lohndruckerei\Opus\Routing\RoutingEngine" public="true">
+            <argument key="$conditions" type="tagged_iterator" tag="opus.routing_condition"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Routing\RoutingRuleValidator" public="true"/>
 
         <!-- Dienste für den Arbeitsplatz (docs/contract/README.md, „Dienste der Produktion“) -->
         <service id="Lohndruckerei\Opus\Service\ActorResolver"/>
