@@ -1,0 +1,195 @@
+openapi: 3.1.0
+info:
+  title: Opus Admin-API (Arbeitsplatz, später Android-App)
+  version: 0.1.0
+  description: |
+    Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
+    Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*). Stand 2026-11-30,
+    **0.1 für Fahrplan-Schritt 2, mit der Produktion abgestimmt** (Dienste: docs/contract/README.md) (KONZEPT 3: Stationen, Stationsansicht „wartet / in Arbeit / fertig“,
+    Start/Fertig, Job-Akte, Suche per Auftragsnummer).
+
+    Aufteilung: Die Produktion liefert die Dienste (z. B. Schritt starten/abschließen mit Protokoll und Ereignis,
+    nächsten Schritt freigeben, Akte und Liste lesen); der Arbeitsplatz stellt diese Routen bereit, prüft die Rechte
+    und baut die Oberfläche. Beide Seiten halten sich an diese Bodies und Antworten. Die Android-App nutzt dieselben
+    Routen.
+
+    Aufruf wie jede Shopware-Admin-API: `Authorization: Bearer …`, Präfix `/api`. Fehler im Format `errors`,
+    Texte in der Sprache des Benutzers. Zeiten mit Zeitzone (ISO 8601), Termine als Datum.
+
+    **Keine Preise:** Keine Antwort enthält Preise, EK oder Marge – die Schemas sind geschlossen
+    (`additionalProperties: false`), ein zusätzliches Feld ist ein Vertragsbruch.
+
+    **Nie mit veralteten Daten arbeiten:** Jede Aktion schickt `expectedStatus` (den Status, den der Mitarbeiter sieht).
+    Passt er nicht mehr – z. B. hat ein Kollege den Schritt schon gestartet –, antwortet der Server 409 mit der
+    aktuellen Akte in `meta.job`. Die Oberfläche zeigt sie an, statt die Aktion auszuführen.
+
+    **Weiterleiten:** „Fertig“ setzt den Schritt auf `done`. Der nächste Schritt (nach `position`, übersprungene
+    ausgelassen) wird `ready` und erscheint bei seiner Station unter „wartet“. War es der letzte Schritt, wird der
+    Job `done` (Ereignis `opus.job.finished`). Ereignisse: `opus.step.started`, `opus.step.finished`,
+    `opus.job.finished`. Jede Änderung steht im Protokoll (wer, wann, alter/neuer Wert).
+
+    Rechte (Shopware-Rollen, Privilegien `ld_opus.*`):
+    `ld_opus.viewer` Stationen, Listen, Akten lesen ·
+    `ld_opus.worker` Schritte starten und fertig melden (setzt viewer voraus) ·
+    `ld_opus.planner` Schritte hinzufügen, überspringen, umordnen (ab 0.2) ·
+    `ld_opus.admin` Stationen und Routing-Regeln pflegen (ab 0.2).
+    Was der Benutzer nicht darf, fehlt in `allowedActions`; die Oberfläche blendet es aus.
+servers:
+  - url: /api
+paths:
+  /_action/ld-opus/stations:
+    get:
+      summary: Stationen mit Zählern (Auswahl und Kopfzeile der Stationsansicht)
+      description: Nach `position` sortiert. Standard nur aktive Stationen; `?inactive=1` zeigt auch inaktive (z. B. für die Pflege).
+      operationId: opusStations
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: inactive, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Stationen
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-station.schema.json#/$defs/stationsResponse' }
+              examples:
+                standard: { externalValue: 'fixtures/admin/stations.json' }
+
+  /_action/ld-opus/station/{stationId}/queue:
+    post:
+      summary: Liste einer Station – wartet / in Arbeit / fertig (KONZEPT 3)
+      description: |
+        `waiting` enthält nur Schritte, die dran sind (`ready`). Sortierung „wartet“: überfällig, heute fällig, dann
+        Priorität (Express zuerst), dann Termin, dann am längsten wartend. Gruppieren nach Material macht die
+        Oberfläche anhand `job.lineItem.material`. POST, damit Filter wachsen können, ohne die URL zu ändern.
+      operationId: opusStationQueue
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-queue.schema.json#/$defs/queueRequest' }
+      responses:
+        '200':
+          description: Liste der Station
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-queue.schema.json#/$defs/queueResponse' }
+              examples:
+                laminieren: { externalValue: 'fixtures/admin/queue-laminieren.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /_action/ld-opus/job/{jobId}:
+    get:
+      summary: Job-Akte mit allen Schritten und Protokoll
+      operationId: opusJobGet
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Akte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json' }
+              examples:
+                wartetAufLaminieren: { externalValue: 'fixtures/admin/job-folie-laminat-freiform.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /_action/ld-opus/job/search:
+    get:
+      summary: Job suchen – Bestellnummer, Jobnummer oder Inhalt des QR-Codes vom Laufzettel
+      description: |
+        `10061` findet alle Jobs der Bestellung, `10061-1` genau einen, eine 32-stellige ID (QR-Code) ebenso.
+        Höchstens 25 Treffer, laufende Jobs zuerst. Ein Treffer → die Oberfläche öffnet direkt die Akte.
+      operationId: opusJobSearch
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: term, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
+      responses:
+        '200':
+          description: Treffer (auch leer)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json#/$defs/searchResponse' }
+              examples:
+                bestellung: { externalValue: 'fixtures/admin/search-10061.json' }
+
+  /_action/ld-opus/step/{stepId}/start:
+    post:
+      summary: Schritt starten („Start“)
+      description: |
+        Nur wenn der Schritt `waiting` und `ready` ist. Setzt `in_progress`, `startedAt`, `startedBy` (angemeldeter
+        Benutzer), Protokoll `step.started`, Ereignis `opus.step.started`. Mehrere Schritte derselben Station dürfen
+        gleichzeitig in Arbeit sein (`capacity` ist nur Anzeige).
+      operationId: opusStepStart
+      x-acl: ld_opus.worker
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/stepStart' }
+            examples:
+              start: { externalValue: 'fixtures/admin/step-start-request.json' }
+      responses:
+        '200':
+          description: neue Akte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /_action/ld-opus/step/{stepId}/finish:
+    post:
+      summary: Schritt fertig melden („Fertig“) – Job wandert zur nächsten Station
+      description: |
+        Aus `in_progress` (normal) oder direkt aus `waiting`/`ready` (Start und Ende mit derselben Zeit). Setzt `done`,
+        `finishedAt`, `finishedBy`, Protokoll `step.finished`, Ereignis `opus.step.finished`; der nächste Schritt wird
+        `ready`. Ein `note` geht ins Protokoll und als Hinweis an den nächsten Schritt. Letzter Schritt → Job `done`,
+        Protokoll `job.finished`, Ereignis `opus.job.finished` (Position versandbereit für Ordo).
+      operationId: opusStepFinish
+      x-acl: ld_opus.worker
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/stepFinish' }
+            examples:
+              fertig: { externalValue: 'fixtures/admin/step-finish-request.json' }
+      responses:
+        '200':
+          description: neue Akte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json' }
+              examples:
+                weiterAnPlotter: { externalValue: 'fixtures/admin/job-after-finish-laminieren.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+components:
+  schemas:
+    Id: { type: string, pattern: '^[0-9a-f]{32}$' }
+  responses:
+    NotFound:
+      description: Station, Job oder Schritt unbekannt (`OPUS__STEP_NOT_FOUND`, `OPUS__JOB_NOT_FOUND`)
+      content:
+        application/json:
+          schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+    Conflict:
+      description: |
+        `OPUS__STEP_STATUS_CHANGED`: Der Status ist nicht mehr der erwartete (z. B. schon von einem Kollegen gestartet).
+        `OPUS__STEP_NOT_READY`: Ein früherer Schritt ist noch nicht fertig.
+        `OPUS__JOB_CANCELLED`: Bestellung/Position storniert.
+        `meta.job` enthält immer die aktuelle Akte.
+      content:
+        application/json:
+          schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+          examples:
+            schonGestartet: { externalValue: 'fixtures/admin/conflict-step-already-started.json' }
