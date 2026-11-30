@@ -7,6 +7,7 @@ namespace Lohndruckerei\Opus\Service;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
+use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 
 /**
  * Regeln des Ablaufs innerhalb eines Jobs (Vertrag 0.1, Punkte 1–3). Arbeitet auf den nach Position
@@ -144,6 +145,27 @@ final class StepFlow
         }
 
         return JobStatus::WAITING;
+    }
+
+    /**
+     * Produktion gestartet = ein Schritt nach der Datenprüfung (Station mit code data_check) wurde begonnen
+     * (INTEGRATION „Proba → Opus“, Rückmeldung). Ab dann tauscht Proba Dateien nur noch über die Klärung.
+     *
+     * @param list<OpusJobStepEntity> $sorted
+     */
+    public static function productionStartedAt(array $sorted): ?\DateTimeInterface
+    {
+        $first = null;
+        foreach ($sorted as $step) {
+            if ($step->getStation()?->getCode() === StationCode::DATA_CHECK || $step->getStartedAt() === null) {
+                continue;
+            }
+            if ($first === null || $step->getStartedAt() < $first) {
+                $first = $step->getStartedAt();
+            }
+        }
+
+        return $first;
     }
 
     /**
