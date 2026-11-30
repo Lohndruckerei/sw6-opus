@@ -8,7 +8,7 @@ Kommt die Android-App (eigenes Projekt), spricht sie nur über die Admin-API.
 | Bereich (Sitzung) | Ordner | Inhalt |
 |---|---|---|
 | **Produktion** („Opus Produktion“) | `src/Core/`, `src/Migration/`, `src/Service/`, `src/Routing/`, `src/Event/`, `src/Subscriber/`, `src/Command/`, `src/Document/`, `src/Resources/config/services/produktion.xml`, `tests/Backend/Produktion/` | **Datenmodell** (alle `ld_opus_*`-Entities: Station, Routing-Regel, Job, Arbeitsschritt, Protokoll), Statuswechsel mit Protokoll, **Routing-Engine** (Bedingungen per Tag `opus.routing_condition`, Aktionen, Simulator-Dienst), `JobService::createForLineItem()`, `JobStatusProvider::forOrder()`, Events/Flow `opus.*`, **Laufzettel** (PDF mit QR) |
-| **Arbeitsplatz** („Opus Arbeitsplatz“) | `src/Resources/app/administration/` (ohne `ld-admin-design/`), `src/Resources/public/administration/`, `src/Controller/Admin/`, `src/Resources/config/services/arbeitsplatz.xml`, `tests/Backend/Arbeitsplatz/` | **Eigene Arbeitsoberfläche** (Vollbild wie Ordo): Stationsansicht (wartet / in Arbeit / fertig, Start/Fertig, Problem melden), Job-Akte mit Schritten (hinzufügen, überspringen, umordnen), Pflege von Stationen und Routing-Regeln mit Simulator, Kennzahlen, **Admin-API** `/api/_action/ld-opus/…`, ACL `ld_opus.*` |
+| **Arbeitsplatz** („Opus Arbeitsplatz“) | `src/Resources/app/administration/` (ohne `ld-admin-design/`), `src/Resources/public/administration/`, `src/Controller/Admin/`, `src/Resources/config/routes.xml` (bindet nur `src/Controller/Admin/` ein), `src/Resources/config/services/arbeitsplatz.xml`, `tests/Backend/Arbeitsplatz/` | **Eigene Arbeitsoberfläche** (Vollbild wie Ordo): Stationsansicht (wartet / in Arbeit / fertig, Start/Fertig, Problem melden), Job-Akte mit Schritten (hinzufügen, überspringen, umordnen), Pflege von Stationen und Routing-Regeln mit Simulator, Kennzahlen, **Admin-API** `/api/_action/ld-opus/…`, ACL `ld_opus.*` |
 | **Vertrag** | `docs/contract/` | Admin-API (Produktion → Arbeitsplatz, später Android-App): Routen, Schemas, Beispielfälle |
 | gemeinsam (Hauptsitzung) | `docs/`, `README.md`, `CLAUDE.md`, `composer.json`, `.github/`, `src/LdOpus.php`, `src/Resources/config/services.xml`, `config.xml` | Doku, Version, Prüfungen, Plugin-Klasse. Version und CLAUDE.md nur in der Hauptsitzung ändern |
 
@@ -46,6 +46,17 @@ arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht ver
 
 Testen im Shop: Den Branch kurz im Hauptordner auschecken, aber nur, wenn dort nichts offen ist und keine andere
 Sitzung gerade testet. Danach zurück auf `main`. Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
+
+Regeln für den Hauptordner (es testet immer nur eine Sitzung):
+1. Vor dem Test bei der Hauptsitzung anfragen und auf „frei“ warten. Meldet die Hauptsitzung gerade einen anderen
+   Test, warten.
+2. Vor dem Auschecken prüfen: `git -C sw6-opus status -sb` sauber, `HEAD` auf `main`, `git reflog -3` ohne fremden
+   Checkout der letzten Minuten.
+3. Vorher DB-Dump nach `../docker/backups/`, wenn eine Migration läuft. Migrationen bleiben in der DB; das ist
+   gewollt, weil derselbe Stand später nach `main` geht.
+4. Danach zurück auf `main`, Build-Dateien verwerfen (falls gebaut), `cache:clear`, und der Hauptsitzung das Ende melden.
+5. Ein Admin-Build im Container baut **alle** Plugins und schreibt auch in deren `src/Resources/public`. Fremde
+   Build-Dateien nie verwerfen, sondern melden.
 
 Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Du bist die Sitzung „Opus <Bereich>“. Lies CLAUDE.md, docs/ENTWICKLUNG.md (dein Bereich und die Regeln),
