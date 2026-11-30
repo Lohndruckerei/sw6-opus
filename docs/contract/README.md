@@ -23,6 +23,7 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag |
 | `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis |
 | `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*` |
+| `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
 
 ## Beispielfälle
