@@ -39,5 +39,5 @@ class OpusStationEntity extends Entity
     public function getCapacity(): ?int { return $this->capacity; }
     public function setCapacity(?int $capacity): void { $this->capacity = $capacity; }
     public function getSteps(): ?OpusJobStepCollection { return $this->steps; }
-    public function setSteps(?OpusJobStepCollection $steps): void { $this->steps = $steps; }
+    public function setSteps(OpusJobStepCollection $steps): void { $this->steps = $steps; }
 }

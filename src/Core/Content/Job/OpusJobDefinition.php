@@ -28,6 +28,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
  * Job = eine Bestellposition in der internen Produktion (KONZEPT Abschnitt 1 und 4).
  * Route und Konfiguration sind Schnappschüsse beim Anlegen: spätere Regel- oder
  * Konfigurationsänderungen ändern laufende Jobs nicht.
+ *
+ * Rück-Assoziationen an order/order_line_item (EntityExtension) fehlen bewusst: Opus koppelt nur lose an den
+ * Shopware-Kern, Bestellungen in der Admin-API sollen keine Produktionsdaten mitliefern, und Ordo liest den Stand
+ * über JobStatusProvider bzw. die Ereignisse opus.*. dal:validate meldet das als Hinweis; das ist so gewollt.
  */
 class OpusJobDefinition extends EntityDefinition
 {

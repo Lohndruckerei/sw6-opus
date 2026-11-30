@@ -67,7 +67,7 @@ class OpusJobEntity extends Entity
     public function getOrderLineItem(): ?OrderLineItemEntity { return $this->orderLineItem; }
     public function setOrderLineItem(?OrderLineItemEntity $orderLineItem): void { $this->orderLineItem = $orderLineItem; }
     public function getSteps(): ?OpusJobStepCollection { return $this->steps; }
-    public function setSteps(?OpusJobStepCollection $steps): void { $this->steps = $steps; }
+    public function setSteps(OpusJobStepCollection $steps): void { $this->steps = $steps; }
     public function getLogs(): ?OpusLogCollection { return $this->logs; }
-    public function setLogs(?OpusLogCollection $logs): void { $this->logs = $logs; }
+    public function setLogs(OpusLogCollection $logs): void { $this->logs = $logs; }
 }
