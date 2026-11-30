@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Opus\Core\Content\Job;
+
+use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepDefinition;
+use Lohndruckerei\Opus\Core\Content\Log\OpusLogDefinition;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemDefinition;
+use Shopware\Core\Checkout\Order\OrderDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+
+/**
+ * Job = eine Bestellposition in der internen Produktion (KONZEPT Abschnitt 1 und 4).
+ * Route und Konfiguration sind Schnappschüsse beim Anlegen: spätere Regel- oder
+ * Konfigurationsänderungen ändern laufende Jobs nicht.
+ */
+class OpusJobDefinition extends EntityDefinition
+{
+    public const ENTITY_NAME = 'ld_opus_job';
+
+    public function getEntityName(): string
+    {
+        return self::ENTITY_NAME;
+    }
+
+    public function getEntityClass(): string
+    {
+        return OpusJobEntity::class;
+    }
+
+    public function getCollectionClass(): string
+    {
+        return OpusJobCollection::class;
+    }
+
+    public function getDefaults(): array
+    {
+        return ['status' => JobStatus::OPEN, 'priority' => 0, 'express' => false];
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            (new FkField('order_id', 'orderId', OrderDefinition::class))->addFlags(new Required()),
+            (new ReferenceVersionField(OrderDefinition::class))->addFlags(new Required()),
+            (new FkField('order_line_item_id', 'orderLineItemId', OrderLineItemDefinition::class))->addFlags(new Required()),
+            (new ReferenceVersionField(OrderLineItemDefinition::class))->addFlags(new Required()),
+            (new StringField('status', 'status', 32))->addFlags(new Required()), // JobStatus
+            new StringField('label', 'label', 255), // Positionstext, nur zur Anzeige
+            new IntField('quantity', 'quantity', 0),
+            new DateTimeField('due_at', 'dueAt'), // Termin
+            (new IntField('priority', 'priority'))->addFlags(new Required()), // höher = früher
+            (new BoolField('express', 'express'))->addFlags(new Required()),
+            new JsonField('route', 'route'), // Schnappschuss: geordnete Stationen mit Regel-Herkunft und Hinweisen
+            new JsonField('configuration', 'configuration'), // Schnappschuss der Mensura-Konfiguration (ldMensura)
+            new DateTimeField('finished_at', 'finishedAt'),
+            new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
+            new ManyToOneAssociationField('orderLineItem', 'order_line_item_id', OrderLineItemDefinition::class, 'id', false),
+            (new OneToManyAssociationField('steps', OpusJobStepDefinition::class, 'job_id'))->addFlags(new CascadeDelete()),
+            (new OneToManyAssociationField('logs', OpusLogDefinition::class, 'job_id'))->addFlags(new CascadeDelete()),
+        ]);
+    }
+}

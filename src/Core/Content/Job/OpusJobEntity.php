@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Opus\Core\Content\Job;
+
+use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepCollection;
+use Lohndruckerei\Opus\Core\Content\Log\OpusLogCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+
+class OpusJobEntity extends Entity
+{
+    use EntityIdTrait;
+
+    protected string $orderId;
+    protected string $orderVersionId;
+    protected string $orderLineItemId;
+    protected string $orderLineItemVersionId;
+    protected string $status;
+    protected ?string $label = null;
+    protected ?int $quantity = null;
+    protected ?\DateTimeInterface $dueAt = null;
+    protected int $priority = 0;
+    protected bool $express = false;
+    protected ?array $route = null;
+    protected ?array $configuration = null;
+    protected ?\DateTimeInterface $finishedAt = null;
+    protected ?OrderEntity $order = null;
+    protected ?OrderLineItemEntity $orderLineItem = null;
+    protected ?OpusJobStepCollection $steps = null;
+    protected ?OpusLogCollection $logs = null;
+
+    public function getOrderId(): string { return $this->orderId; }
+    public function setOrderId(string $orderId): void { $this->orderId = $orderId; }
+    public function getOrderVersionId(): string { return $this->orderVersionId; }
+    public function setOrderVersionId(string $orderVersionId): void { $this->orderVersionId = $orderVersionId; }
+    public function getOrderLineItemId(): string { return $this->orderLineItemId; }
+    public function setOrderLineItemId(string $orderLineItemId): void { $this->orderLineItemId = $orderLineItemId; }
+    public function getOrderLineItemVersionId(): string { return $this->orderLineItemVersionId; }
+    public function setOrderLineItemVersionId(string $orderLineItemVersionId): void { $this->orderLineItemVersionId = $orderLineItemVersionId; }
+    public function getStatus(): string { return $this->status; }
+    public function setStatus(string $status): void { $this->status = $status; }
+    public function getLabel(): ?string { return $this->label; }
+    public function setLabel(?string $label): void { $this->label = $label; }
+    public function getQuantity(): ?int { return $this->quantity; }
+    public function setQuantity(?int $quantity): void { $this->quantity = $quantity; }
+    public function getDueAt(): ?\DateTimeInterface { return $this->dueAt; }
+    public function setDueAt(?\DateTimeInterface $dueAt): void { $this->dueAt = $dueAt; }
+    public function getPriority(): int { return $this->priority; }
+    public function setPriority(int $priority): void { $this->priority = $priority; }
+    public function isExpress(): bool { return $this->express; }
+    public function setExpress(bool $express): void { $this->express = $express; }
+    public function getRoute(): ?array { return $this->route; }
+    public function setRoute(?array $route): void { $this->route = $route; }
+    public function getConfiguration(): ?array { return $this->configuration; }
+    public function setConfiguration(?array $configuration): void { $this->configuration = $configuration; }
+    public function getFinishedAt(): ?\DateTimeInterface { return $this->finishedAt; }
+    public function setFinishedAt(?\DateTimeInterface $finishedAt): void { $this->finishedAt = $finishedAt; }
+    public function getOrder(): ?OrderEntity { return $this->order; }
+    public function setOrder(?OrderEntity $order): void { $this->order = $order; }
+    public function getOrderLineItem(): ?OrderLineItemEntity { return $this->orderLineItem; }
+    public function setOrderLineItem(?OrderLineItemEntity $orderLineItem): void { $this->orderLineItem = $orderLineItem; }
+    public function getSteps(): ?OpusJobStepCollection { return $this->steps; }
+    public function setSteps(?OpusJobStepCollection $steps): void { $this->steps = $steps; }
+    public function getLogs(): ?OpusLogCollection { return $this->logs; }
+    public function setLogs(?OpusLogCollection $logs): void { $this->logs = $logs; }
+}
