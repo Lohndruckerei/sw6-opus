@@ -7,7 +7,7 @@ Kommt die Android-App (eigenes Projekt), spricht sie nur über die Admin-API.
 
 | Bereich (Sitzung) | Ordner | Inhalt |
 |---|---|---|
-| **Produktion** („Opus Produktion“) | `src/Core/`, `src/Migration/`, `src/Service/`, `src/Routing/`, `src/Event/`, `src/Subscriber/`, `src/Command/`, `src/Document/`, `src/Resources/config/services/produktion.xml`, `tests/Backend/Produktion/` | **Datenmodell** (alle `ld_opus_*`-Entities: Station, Routing-Regel, Job, Arbeitsschritt, Protokoll), Statuswechsel mit Protokoll, **Routing-Engine** (Bedingungen per Tag `opus.routing_condition`, Aktionen, Simulator-Dienst), `JobService::createForLineItem()`, `JobStatusProvider::forOrder()`, Events/Flow `opus.*`, **Laufzettel** (PDF mit QR) |
+| **Produktion** („Opus Produktion“) | `src/Core/`, `src/Migration/`, `src/Service/`, `src/Routing/`, `src/Event/`, `src/Subscriber/`, `src/Command/`, `src/Document/`, `src/Resources/views/documents/` (Vorlage des Laufzettels), `src/Resources/config/services/produktion.xml`, `tests/Backend/Produktion/` | **Datenmodell** (alle `ld_opus_*`-Entities: Station, Routing-Regel, Job, Arbeitsschritt, Protokoll), Statuswechsel mit Protokoll, **Routing-Engine** (Bedingungen per Tag `opus.routing_condition`, Aktionen, Simulator-Dienst), `JobService::createForLineItem()`, `JobStatusProvider::forOrder()`, Events/Flow `opus.*`, **Laufzettel** (PDF mit QR) |
 | **Arbeitsplatz** („Opus Arbeitsplatz“) | `src/Resources/app/administration/` (ohne `ld-admin-design/`), `src/Resources/public/administration/`, `src/Controller/Admin/`, `src/Resources/config/routes.xml` (bindet nur `src/Controller/Admin/` ein), `src/Resources/config/services/arbeitsplatz.xml`, `tests/Backend/Arbeitsplatz/` | **Eigene Arbeitsoberfläche** (Vollbild wie Ordo): Stationsansicht (wartet / in Arbeit / fertig, Start/Fertig, Problem melden), Job-Akte mit Schritten (hinzufügen, überspringen, umordnen), Pflege von Stationen und Routing-Regeln mit Simulator, Kennzahlen, **Admin-API** `/api/_action/ld-opus/…`, ACL `ld_opus.*` |
 | **Vertrag** | `docs/contract/` | Admin-API (Produktion → Arbeitsplatz, später Android-App): Routen, Schemas, Beispielfälle |
 | gemeinsam (Hauptsitzung) | `docs/`, `README.md`, `CLAUDE.md`, `composer.json`, `.github/`, `src/LdOpus.php`, `src/Resources/config/services.xml`, `config.xml` | Doku, Version, Prüfungen, Plugin-Klasse. Version und CLAUDE.md nur in der Hauptsitzung ändern |
@@ -78,6 +78,11 @@ docker exec shopware bash -c "cd /var/www/html && bin/console plugin:refresh && 
 docker exec shopware bash -c "cd /var/www/html && SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
 ```
 Die gebauten Dateien unter `src/Resources/public` werden mit eingecheckt.
+
+Composer-Bibliotheken (z. B. `chillerlan/php-qrcode` für den QR-Code des Laufzettels) stehen in `composer.json`
+unter `require`. `LdOpus::executeComposerCommands()` liefert `true`, deshalb installiert Shopware sie bei
+`plugin:install` bzw. `plugin:update` über das Projekt-Composer (wie beim LieferLotse). Nach einer neuen Bibliothek:
+`docker exec shopware bash -c "cd /var/www/html && bin/console plugin:update LdOpus"`. Nur die Hauptsitzung ändert `composer.json`.
 
 ## Admin-Design
 ```bash

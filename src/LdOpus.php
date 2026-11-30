@@ -31,6 +31,15 @@ class LdOpus extends Plugin
     ];
 
     /**
+     * Shopware installiert beim Installieren/Aktualisieren die Composer-Abhängigkeiten
+     * (chillerlan/php-qrcode für den QR-Code auf dem Laufzettel) über das Projekt-Composer.
+     */
+    public function executeComposerCommands(): bool
+    {
+        return true;
+    }
+
+    /**
      * Ohne „Daten behalten“ werden alle Tabellen des Plugins entfernt.
      */
     public function uninstall(UninstallContext $uninstallContext): void
