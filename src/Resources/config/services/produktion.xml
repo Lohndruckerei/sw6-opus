@@ -25,6 +25,7 @@
 
         <!-- Dienste für den Arbeitsplatz (docs/contract/README.md, „Dienste der Produktion“) -->
         <service id="Lohndruckerei\Opus\Service\ActorResolver"/>
+        <service id="Lohndruckerei\Opus\Service\StationReader" public="true"/>
         <service id="Lohndruckerei\Opus\Service\JobReader" public="true">
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
         </service>
