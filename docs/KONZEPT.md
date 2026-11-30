@@ -85,7 +85,18 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
   die Datenprüfung; Datentausch über `proba.artwork.exchange_*` (Details: docs/INTEGRATION.md).
 - Opus → Ordo/Proba: Events/Flow `opus.job.created`, `opus.job.started` (erster Schritt nach der Datenprüfung),
   `opus.step.started`, `opus.step.finished`, `opus.step.blocked`, `opus.job.finished` (Position versandbereit).
-- Status für Kundenservice und Proba: `JobStatusProvider::forOrder($orderId)` und `forLineItem($lineItemId)`.
+- Status für Kundenservice, Ordo und Proba: `Lohndruckerei\Opus\Service\JobStatusProvider`
+  - `forLineItem(string $lineItemId, Context $context): ?array` mit
+    `{lineItemId, jobId, jobNumber, status, started, currentStation: ?{id, name, shortName}, startedAt}`;
+    `null` = kein Job.
+  - `forOrder(string $orderId, Context $context): list` desselben Eintrags; `forLineItems(array $ids, Context $context)`:
+    `lineItemId` → Eintrag (für Listen in Ordo).
+  - Je Position zählt der neueste nicht abgebrochene Job, sonst der neueste abgebrochene. `currentStation` ist null,
+    wenn der Job fertig oder abgebrochen ist. `startedAt` als ISO 8601 in Europe/Berlin.
+- `opus.job.started` kommt genau einmal je Job, sobald der erste Schritt nach der Datenprüfung (Station
+  `code = data_check`) beginnt, auch bei „Fertig ohne Start“; ohne Datenprüfung in der Route zählt der erste Start.
+  Ereignisklasse `OpusStepEvent` (`getJobId`, `getJobNumber`, `getOrderId`, `getOrderLineItemId`, `getStepId`,
+  `getStationId`).
 - Laufzettel: Opus druckt für interne Aufträge seinen eigenen; Probas Auftragsblatt hängt als Anhang dran.
 
 ## 6. Fahrplan
