@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-station.schema.json",
+  "title": "Arbeitsplatz: Stationen mit Zählern",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "stationsResponse": {
+      "type": "object",
+      "required": ["stations"],
+      "additionalProperties": false,
+      "properties": {
+        "stations": { "type": "array", "items": { "$ref": "#/$defs/station" } }
+      }
+    },
+    "station": {
+      "type": "object",
+      "required": ["id", "name", "shortName", "position", "active", "counts"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "description": "Anzeigename, z. B. „Laminieren“ (übersetzbar)" },
+        "shortName": { "type": "string", "maxLength": 8, "description": "Kürzel für Laufzettel und Chips, z. B. „LA“" },
+        "position": { "type": "integer", "minimum": 0, "description": "Reihenfolge in der Standard-Route" },
+        "color": { "enum": ["c1", "c2", "c3", "c4", null], "description": "Kategorie-Farbe aus dem Admin-Design, keine Hex-Werte" },
+        "icon": { "type": ["string", "null"], "pattern": "^regular-[a-z0-9-]+$", "description": "Meteor-Icon, z. B. regular-printer" },
+        "active": { "type": "boolean" },
+        "capacity": { "type": ["integer", "null"], "minimum": 1, "description": "optional: wie viele Jobs gleichzeitig in Arbeit sein sollen (nur Anzeige, keine Sperre)" },
+        "counts": { "$ref": "#/$defs/stationCounts" }
+      }
+    },
+    "stationCounts": {
+      "type": "object",
+      "required": ["waiting", "inProgress", "blocked", "doneToday", "upcoming", "overdue"],
+      "additionalProperties": false,
+      "properties": {
+        "waiting": { "type": "integer", "minimum": 0, "description": "Schritte `waiting`, die dran sind (ready)" },
+        "inProgress": { "type": "integer", "minimum": 0 },
+        "blocked": { "type": "integer", "minimum": 0 },
+        "doneToday": { "type": "integer", "minimum": 0, "description": "heute fertig gemeldet (Zeitzone des Shops)" },
+        "upcoming": { "type": "integer", "minimum": 0, "description": "Schritte `waiting`, deren Vorgänger noch nicht fertig sind (kommt noch)" },
+        "overdue": { "type": "integer", "minimum": 0, "description": "davon wartend oder in Arbeit mit überschrittenem Termin" }
+      }
+    }
+  }
+}

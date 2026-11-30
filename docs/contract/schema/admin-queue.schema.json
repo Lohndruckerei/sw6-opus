@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-queue.schema.json",
+  "title": "Arbeitsplatz: Liste einer Station (wartet / in Arbeit / fertig)",
+  "$defs": {
+    "queueRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "term": { "type": "string", "maxLength": 100, "description": "Bestell- oder Jobnummer, Kunde, Material" },
+        "materials": { "type": "array", "items": { "type": "string" }, "description": "nur diese Material-Schlüssel (Sammeldruck)" },
+        "doneSince": { "type": "string", "format": "date-time", "description": "Spalte „fertig“ ab diesem Zeitpunkt; Standard: heute 00:00 (Zeitzone des Shops)" },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 100, "description": "Höchstzahl je Spalte" }
+      }
+    },
+    "queueResponse": {
+      "type": "object",
+      "required": ["station", "generatedAt", "waiting", "inProgress", "blocked", "done", "upcoming"],
+      "additionalProperties": false,
+      "properties": {
+        "station": { "$ref": "admin-station.schema.json#/$defs/station" },
+        "generatedAt": { "type": "string", "format": "date-time", "description": "Stand der Liste; die Oberfläche lädt regelmäßig neu" },
+        "waiting": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/queueItem" },
+          "description": "status waiting und ready; Sortierung: overdue, today, dann Priorität absteigend, dann Termin, dann waitingSince"
+        },
+        "inProgress": { "type": "array", "items": { "$ref": "#/$defs/queueItem" }, "description": "nach startedAt, älteste zuerst" },
+        "blocked": { "type": "array", "items": { "$ref": "#/$defs/queueItem" }, "description": "0.1 immer leer (Problem melden kommt später)" },
+        "done": { "type": "array", "items": { "$ref": "#/$defs/queueItem" }, "description": "seit doneSince, neueste zuerst" },
+        "upcoming": { "type": "integer", "minimum": 0, "description": "Anzahl Schritte, die noch nicht dran sind (nur Zahl in 0.1)" }
+      }
+    },
+    "queueItem": {
+      "type": "object",
+      "required": ["stepId", "status", "ready", "job", "waitingSince", "startedAt", "startedBy", "finishedAt", "finishedBy", "note", "previousStation", "nextStation", "allowedActions"],
+      "additionalProperties": false,
+      "properties": {
+        "stepId": { "$ref": "admin-job.schema.json#/$defs/id" },
+        "status": { "$ref": "admin-job.schema.json#/$defs/stepStatus" },
+        "ready": { "type": "boolean" },
+        "job": { "$ref": "admin-job.schema.json#/$defs/jobBrief" },
+        "waitingSince": { "$ref": "admin-job.schema.json#/$defs/nullableDateTime" },
+        "startedAt": { "$ref": "admin-job.schema.json#/$defs/nullableDateTime" },
+        "startedBy": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/actor" }, { "type": "null" }] },
+        "finishedAt": { "$ref": "admin-job.schema.json#/$defs/nullableDateTime" },
+        "finishedBy": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/actor" }, { "type": "null" }] },
+        "note": { "type": ["string", "null"] },
+        "previousStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "woher der Job kommt (letzter Schritt done)" },
+        "nextStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wohin er nach „Fertig“ geht; null = letzter Schritt" },
+        "allowedActions": { "type": "array", "items": { "$ref": "admin-job.schema.json#/$defs/allowedAction" }, "uniqueItems": true }
+      }
+    }
+  }
+}

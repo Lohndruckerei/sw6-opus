@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-job.schema.json",
+  "title": "Arbeitsplatz: Job-Akte mit Schritten und Protokoll",
+  "description": "Antwort von GET job/{jobId} und von jeder Schritt-Aktion. Enthält nie Preise, EK oder Marge: alle Objekte sind geschlossen (additionalProperties false).",
+  "$ref": "#/$defs/job",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "dateTime": { "type": "string", "format": "date-time" },
+    "nullableDateTime": { "type": ["string", "null"], "format": "date-time" },
+    "stepStatus": {
+      "enum": ["waiting", "in_progress", "done", "blocked", "skipped"],
+      "description": "KONZEPT 1. `waiting` gilt für alle noch nicht begonnenen Schritte; ob ein Schritt dran ist, sagt `ready`."
+    },
+    "jobStatus": {
+      "enum": ["waiting", "in_progress", "blocked", "done", "cancelled"],
+      "description": "abgeleitet aus den Schritten: waiting = noch nichts begonnen, in_progress = mindestens ein Schritt begonnen, blocked = ein Schritt blockiert, done = alle Schritte done/skipped, cancelled = Bestellung/Position storniert"
+    },
+    "urgency": {
+      "enum": ["overdue", "today", "normal", "none"],
+      "description": "Ampel aus dueDate (none = kein Termin). In der Oberfläche immer mit Text, nie nur Farbe."
+    },
+    "allowedAction": {
+      "enum": ["start", "finish"],
+      "description": "0.1. Kommt später hinzu: block, unblock, skip, move, add (nur erweitern). Berücksichtigt Status, ready und die Rechte des Benutzers – die Oberfläche blendet alles andere aus."
+    },
+    "actor": {
+      "type": "object",
+      "required": ["type", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["user", "system"] },
+        "name": { "type": "string", "description": "Vor- und Nachname des Admin-Benutzers bzw. „Automatik“" },
+        "userId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] }
+      }
+    },
+    "stationBrief": {
+      "type": "object",
+      "required": ["id", "name", "shortName"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "shortName": { "type": "string" },
+        "color": { "enum": ["c1", "c2", "c3", "c4", null] },
+        "icon": { "type": ["string", "null"] }
+      }
+    },
+    "order": {
+      "type": "object",
+      "required": ["id", "orderNumber", "orderDate"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "orderNumber": { "type": "string" },
+        "orderDate": { "$ref": "#/$defs/dateTime" },
+        "adminUrl": { "type": ["string", "null"], "description": "Link in die Shopware-Bestellung; nur mit Recht order.viewer, sonst null" }
+      }
+    },
+    "customer": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "company": { "type": ["string", "null"] },
+        "customerNumber": { "type": ["string", "null"] }
+      }
+    },
+    "keyLabel": {
+      "type": "object",
+      "required": ["key", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "description": "technischer Schlüssel aus Mensura (Routing arbeitet nur darauf)" },
+        "label": { "type": "string", "description": "Anzeige in der Sprache des Benutzers" }
+      }
+    },
+    "lineItem": {
+      "type": "object",
+      "required": ["id", "label", "quantity"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "position": { "type": ["integer", "null"], "minimum": 1, "description": "Positionsnummer in der Bestellung" },
+        "label": { "type": "string" },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "calculation": { "oneOf": [{ "$ref": "#/$defs/keyLabel" }, { "type": "null" }] },
+        "material": { "oneOf": [{ "$ref": "#/$defs/keyLabel" }, { "type": "null" }], "description": "für Gruppierung nach Material (Sammeldruck)" },
+        "format": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["widthMm", "heightMm"],
+              "additionalProperties": false,
+              "properties": { "widthMm": { "type": "number" }, "heightMm": { "type": "number" } }
+            },
+            { "type": "null" }
+          ]
+        },
+        "motifs": { "type": ["integer", "null"], "minimum": 1 },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["group", "value", "groupLabel", "valueLabel"],
+            "additionalProperties": false,
+            "properties": {
+              "group": { "type": "string" },
+              "value": { "type": "string" },
+              "groupLabel": { "type": "string" },
+              "valueLabel": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "jobBrief": {
+      "type": "object",
+      "required": ["id", "jobNumber", "status", "order", "customer", "lineItem", "dueDate", "urgency", "express", "priority"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "jobNumber": { "type": "string", "description": "{Bestellnummer}-{Position}, steht auf dem Laufzettel" },
+        "status": { "$ref": "#/$defs/jobStatus" },
+        "order": { "$ref": "#/$defs/order" },
+        "customer": { "$ref": "#/$defs/customer" },
+        "lineItem": { "$ref": "#/$defs/lineItem" },
+        "dueDate": { "type": ["string", "null"], "format": "date", "description": "Termin des Jobs (beim Anlegen aus dem Liefertermin der Position übernommen)" },
+        "urgency": { "$ref": "#/$defs/urgency" },
+        "express": { "type": "boolean" },
+        "priority": { "type": "integer", "description": "höher = dringender; Standard 0, Express 10, Regeln können ändern" },
+        "currentStation": { "oneOf": [{ "$ref": "#/$defs/stationBrief" }, { "type": "null" }], "description": "wo der Job gerade liegt (Schritt in Arbeit, sonst erster wartender); null wenn fertig" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id", "position", "station", "status", "ready", "origin", "startedAt", "startedBy", "finishedAt", "finishedBy", "note", "blockReason", "allowedActions"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "position": { "type": "integer", "minimum": 1 },
+        "station": { "$ref": "#/$defs/stationBrief" },
+        "status": { "$ref": "#/$defs/stepStatus" },
+        "ready": { "type": "boolean", "description": "true, wenn alle früheren Schritte done oder skipped sind (der Schritt ist dran)" },
+        "origin": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "enum": ["route", "rule", "manual"], "description": "Standard-Route, Routing-Regel oder von Hand hinzugefügt" },
+            "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+            "ruleName": { "type": ["string", "null"], "description": "Name der Regel zum Zeitpunkt der Anlage (Schnappschuss)" }
+          }
+        },
+        "waitingSince": { "$ref": "#/$defs/nullableDateTime", "description": "seit wann der Schritt dran ist (Vorgänger fertig bzw. Job angelegt); null solange nicht ready" },
+        "startedAt": { "$ref": "#/$defs/nullableDateTime" },
+        "startedBy": { "oneOf": [{ "$ref": "#/$defs/actor" }, { "type": "null" }] },
+        "finishedAt": { "$ref": "#/$defs/nullableDateTime" },
+        "finishedBy": { "oneOf": [{ "$ref": "#/$defs/actor" }, { "type": "null" }] },
+        "note": { "type": ["string", "null"], "description": "Hinweis für die Station (aus Regel oder von Hand)" },
+        "blockReason": { "type": ["string", "null"], "description": "0.1 immer null; ab „Problem melden“ gefüllt" },
+        "allowedActions": { "type": "array", "items": { "$ref": "#/$defs/allowedAction" }, "uniqueItems": true }
+      }
+    },
+    "logEntry": {
+      "type": "object",
+      "required": ["action", "actor", "createdAt"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "z. B. job.created, step.started, step.finished, job.finished; später step.blocked, step.skipped, step.added, step.moved",
+          "examples": ["job.created", "step.started", "step.finished", "job.finished"]
+        },
+        "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "stationName": { "type": ["string", "null"] },
+        "actor": { "$ref": "#/$defs/actor" },
+        "oldValue": { "type": ["object", "null"] },
+        "newValue": { "type": ["object", "null"] },
+        "reason": { "type": ["string", "null"] },
+        "createdAt": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "job": {
+      "type": "object",
+      "required": ["id", "jobNumber", "status", "order", "customer", "lineItem", "dueDate", "urgency", "express", "priority", "currentStation", "currentStepId", "createdAt", "steps", "log"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "jobNumber": { "type": "string" },
+        "status": { "$ref": "#/$defs/jobStatus" },
+        "order": { "$ref": "#/$defs/order" },
+        "customer": { "$ref": "#/$defs/customer" },
+        "lineItem": { "$ref": "#/$defs/lineItem" },
+        "dueDate": { "type": ["string", "null"], "format": "date" },
+        "urgency": { "$ref": "#/$defs/urgency" },
+        "express": { "type": "boolean" },
+        "priority": { "type": "integer" },
+        "currentStation": { "oneOf": [{ "$ref": "#/$defs/stationBrief" }, { "type": "null" }] },
+        "currentStepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "createdAt": { "$ref": "#/$defs/dateTime" },
+        "finishedAt": { "$ref": "#/$defs/nullableDateTime" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "nach position sortiert" },
+        "log": { "type": "array", "items": { "$ref": "#/$defs/logEntry" }, "description": "neueste zuerst" }
+      }
+    },
+    "searchResponse": {
+      "type": "object",
+      "required": ["items"],
+      "additionalProperties": false,
+      "properties": {
+        "items": { "type": "array", "maxItems": 25, "items": { "$ref": "#/$defs/jobBrief" } }
+      }
+    }
+  }
+}

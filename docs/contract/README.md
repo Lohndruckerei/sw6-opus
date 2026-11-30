@@ -5,18 +5,52 @@ Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. So
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
-Stand: 2026-11-30 · Admin-API: **noch kein Entwurf**. Den ersten Entwurf (0.1, Fahrplan-Schritt 2: Stationen,
-Jobs, Stationsansicht) schreibt der Arbeitsplatz auf `contract/admin-api` und stimmt ihn mit der Produktion ab.
+Stand: 2026-11-30 · Admin-API **0.1 (Entwurf, in Abstimmung mit der Produktion)** für Fahrplan-Schritt 2:
+Stationen mit Zählern, Stationsansicht „wartet / in Arbeit / fertig“, Start/Fertig, Job-Akte, Suche per
+Auftragsnummer. Schritte von Hand ändern, Stationen und Routing-Regeln pflegen, Simulator, Problem melden,
+Laufzettel und Kennzahlen kommen mit 0.2 ff.
 
 ## Admin-API (Produktion ↔ Arbeitsplatz)
 Die Produktion liefert Dienste (Statuswechsel der Schritte mit Protokoll, Routing und Simulator, Laufzettel,
 Ereignisse `opus.*`), der Arbeitsplatz stellt die Routen unter `/api/_action/ld-opus/…` bereit, prüft die Rechte
-`ld_opus.*` und baut die Oberfläche. Preise, EK und Marge kommen in keiner Antwort für Stationen vor.
-
-Geplanter Aufbau (wie bei Proba):
+`ld_opus.*` und baut die Oberfläche. Preise, EK und Marge kommen in keiner Antwort vor (Schemas geschlossen).
+Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Server 409 mit der aktuellen Akte.
 
 | Datei | Inhalt |
 |---|---|
-| `admin-api.yaml` | OpenAPI-Beschreibung der Routen |
-| `schema/*.schema.json` | Stationen, Stationsliste, Job-Akte mit Schritten, Bodies der Aktionen, Routing-Regel, Simulator |
+| `admin-api.yaml` | Routen: Stationen, Liste einer Station, Job-Akte, Suche, Schritt starten, Schritt fertig melden; Rechte |
+| `schema/admin-station.schema.json` | Station mit Zählern (wartet, in Arbeit, blockiert, heute fertig, kommt noch, überfällig) |
+| `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag |
+| `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis |
+| `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*` |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
+
+## Beispielfälle
+Alle in `fixtures/admin/`, IDs durchgängig (Präfix `019600000000700080000000`, Stationen `…5101`–`…5108`,
+Jobs `…a001`–`…a004`, Schritte `…b101`–`…b107` bzw. `…b204`/`…b304`/`…b404`), Stand 30.11.2026 11:20 Uhr.
+
+| Datei | Fall |
+|---|---|
+| `stations.json` | 8 Stationen der Standard-Route (Datenprüfung, Rip, Druck, Laminieren, Schneiden Plotter/Hand, Verpacken, Versand) mit Zählern |
+| `queue-laminieren.json` | Laminieren: wartet 2 (Express überfällig zuerst, dann normal), in Arbeit 1 (seit 10:42, Max Muster), heute fertig 1, kommt noch 7 |
+| `job-folie-laminat-freiform.json` | Beispiel aus KONZEPT 2: Folie 500 × 300 mm, glänzend laminiert, Freiformschnitt; Datenprüfung, Rip, Druck fertig; wartet auf Laminieren (Regel), danach Plotter (Regel statt Hand) |
+| `search-10061.json` | Suche „10061“ → ein Treffer |
+| `step-start-request.json` | Body „Start“ |
+| `step-finish-request.json` | Body „Fertig“ mit Hinweis an die nächste Station |
+| `job-after-finish-laminieren.json` | Akte nach „Fertig“ an Laminieren: Plotter ist dran, Hinweis übernommen, Protokoll ergänzt |
+| `conflict-step-already-started.json` | 409: Kollegin hat Laminieren inzwischen gestartet, aktuelle Akte in `meta.job` |
+
+## Offene Punkte zur Abstimmung (0.1)
+1. **Status der Schritte:** `waiting` für alle noch nicht begonnenen Schritte, „ist dran“ als abgeleitetes `ready`
+   (alle früheren `done`/`skipped`) – statt eines eigenen Status wie `planned`.
+2. **Status des Jobs:** `waiting`, `in_progress`, `blocked`, `done`, `cancelled`, abgeleitet aus den Schritten.
+3. **Weiterschalten** macht der Dienst der Produktion (nicht der Controller): `done` → nächster Schritt `ready`,
+   Hinweis aus „Fertig“ an den nächsten Schritt, letzter Schritt → Job `done` und `opus.job.finished`.
+4. **„Fertig“ ohne „Start“** ist erlaubt (Start und Ende gleiche Zeit).
+5. **Termin, Express, Priorität** werden beim Anlegen des Jobs übernommen (Termin aus dem Liefertermin der
+   Position, Express aus der Option, Priorität Standard 0 / Express 10); die Ampel wird beim Lesen berechnet.
+6. **Jobnummer** `{Bestellnummer}-{Position}` (steht auf dem Laufzettel); der QR-Code enthält die Job-ID.
+7. **Konfiguration der Position** als Schnappschuss am Job (Kalkulation, Material, Format, Motive, Optionen mit
+   Schlüssel und Anzeige), damit Liste und Akte ohne Mensura auskommen.
+8. **Welche Stationen ein Mitarbeiter sieht** („nur seine Stationen“): in 0.1 alle aktiven; Zuordnung
+   Benutzer ↔ Station kommt mit 0.2.

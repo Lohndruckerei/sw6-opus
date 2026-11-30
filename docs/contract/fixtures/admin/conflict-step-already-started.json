@@ -1,0 +1,454 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "OPUS__STEP_STATUS_CHANGED",
+      "title": "Schritt wurde inzwischen geändert",
+      "detail": "Jana Folie hat „Laminieren“ für 10061-1 um 11:18 Uhr gestartet. Die Liste wurde aktualisiert – bitte prüfen, ob noch etwas zu tun ist.",
+      "meta": {
+        "stepId": "0196000000007000800000000000b104",
+        "expectedStatus": "waiting",
+        "currentStatus": "in_progress",
+        "job": {
+          "id": "0196000000007000800000000000a001",
+          "jobNumber": "10061-1",
+          "status": "in_progress",
+          "order": {
+            "id": "0196000000007000800000000000c061",
+            "orderNumber": "10061",
+            "orderDate": "2026-11-27T14:05:00+01:00",
+            "adminUrl": "#/sw/order/detail/0196000000007000800000000000c061"
+          },
+          "customer": {
+            "name": "Anna Beispiel",
+            "company": "Beispiel GmbH",
+            "customerNumber": "10023"
+          },
+          "lineItem": {
+            "id": "0196000000007000800000000000d061",
+            "position": 1,
+            "label": "Folie 500 × 300 mm, 50 Stück, glänzend laminiert, Freiformschnitt",
+            "quantity": 50,
+            "calculation": {
+              "key": "folie",
+              "label": "Folie"
+            },
+            "material": {
+              "key": "folie-monomer-weiss",
+              "label": "Folie monomer weiß glänzend"
+            },
+            "format": {
+              "widthMm": 500,
+              "heightMm": 300
+            },
+            "motifs": 1,
+            "options": [
+              {
+                "group": "laminat",
+                "value": "glaenzend",
+                "groupLabel": "Laminat",
+                "valueLabel": "glänzend"
+              },
+              {
+                "group": "schnitt",
+                "value": "freiform",
+                "groupLabel": "Schnitt",
+                "valueLabel": "Freiformschnitt"
+              },
+              {
+                "group": "express",
+                "value": "nein",
+                "groupLabel": "Express",
+                "valueLabel": "nein"
+              }
+            ]
+          },
+          "dueDate": "2026-12-02",
+          "urgency": "normal",
+          "express": false,
+          "priority": 0,
+          "currentStation": {
+            "id": "01960000000070008000000000005104",
+            "name": "Laminieren",
+            "shortName": "LA",
+            "color": "c3",
+            "icon": "regular-layer-group"
+          },
+          "currentStepId": "0196000000007000800000000000b104",
+          "createdAt": "2026-11-28T08:00:00+01:00",
+          "finishedAt": null,
+          "steps": [
+            {
+              "id": "0196000000007000800000000000b101",
+              "position": 1,
+              "station": {
+                "id": "01960000000070008000000000005101",
+                "name": "Datenprüfung",
+                "shortName": "DP",
+                "color": "c1",
+                "icon": "regular-search"
+              },
+              "status": "done",
+              "ready": true,
+              "origin": {
+                "type": "route",
+                "ruleId": null,
+                "ruleName": null
+              },
+              "waitingSince": "2026-11-28T08:00:00+01:00",
+              "startedAt": "2026-11-28T08:40:00+01:00",
+              "startedBy": {
+                "type": "user",
+                "name": "Mia Prüfer",
+                "userId": "0196000000007000800000000000f001"
+              },
+              "finishedAt": "2026-11-28T09:10:00+01:00",
+              "finishedBy": {
+                "type": "user",
+                "name": "Mia Prüfer",
+                "userId": "0196000000007000800000000000f001"
+              },
+              "note": null,
+              "blockReason": null,
+              "allowedActions": []
+            },
+            {
+              "id": "0196000000007000800000000000b102",
+              "position": 2,
+              "station": {
+                "id": "01960000000070008000000000005102",
+                "name": "Druckdaten (Rip)",
+                "shortName": "RIP",
+                "color": "c1",
+                "icon": "regular-file-export"
+              },
+              "status": "done",
+              "ready": true,
+              "origin": {
+                "type": "route",
+                "ruleId": null,
+                "ruleName": null
+              },
+              "waitingSince": "2026-11-28T09:10:00+01:00",
+              "startedAt": "2026-11-28T13:05:00+01:00",
+              "startedBy": {
+                "type": "user",
+                "name": "Tom Rip",
+                "userId": "0196000000007000800000000000f002"
+              },
+              "finishedAt": "2026-11-28T13:40:00+01:00",
+              "finishedBy": {
+                "type": "user",
+                "name": "Tom Rip",
+                "userId": "0196000000007000800000000000f002"
+              },
+              "note": "Kontur aus Druckdaten (CutContour) übernehmen",
+              "blockReason": null,
+              "allowedActions": []
+            },
+            {
+              "id": "0196000000007000800000000000b103",
+              "position": 3,
+              "station": {
+                "id": "01960000000070008000000000005103",
+                "name": "Druck",
+                "shortName": "DR",
+                "color": "c2",
+                "icon": "regular-printer"
+              },
+              "status": "done",
+              "ready": true,
+              "origin": {
+                "type": "route",
+                "ruleId": null,
+                "ruleName": null
+              },
+              "waitingSince": "2026-11-28T13:40:00+01:00",
+              "startedAt": "2026-11-30T07:30:00+01:00",
+              "startedBy": {
+                "type": "user",
+                "name": "Lea Druck",
+                "userId": "0196000000007000800000000000f003"
+              },
+              "finishedAt": "2026-11-30T09:55:00+01:00",
+              "finishedBy": {
+                "type": "user",
+                "name": "Lea Druck",
+                "userId": "0196000000007000800000000000f003"
+              },
+              "note": null,
+              "blockReason": null,
+              "allowedActions": []
+            },
+            {
+              "id": "0196000000007000800000000000b104",
+              "position": 4,
+              "station": {
+                "id": "01960000000070008000000000005104",
+                "name": "Laminieren",
+                "shortName": "LA",
+                "color": "c3",
+                "icon": "regular-layer-group"
+              },
+              "status": "in_progress",
+              "ready": true,
+              "origin": {
+                "type": "rule",
+                "ruleId": "0196000000007000800000000000e001",
+                "ruleName": "Laminat ≠ ohne → Laminieren"
+              },
+              "waitingSince": "2026-11-30T09:55:00+01:00",
+              "startedAt": "2026-11-30T11:18:00+01:00",
+              "startedBy": {
+                "type": "user",
+                "name": "Jana Folie",
+                "userId": "0196000000007000800000000000f005"
+              },
+              "finishedAt": null,
+              "finishedBy": null,
+              "note": "Laminat glänzend",
+              "blockReason": null,
+              "allowedActions": [
+                "finish"
+              ]
+            },
+            {
+              "id": "0196000000007000800000000000b105",
+              "position": 5,
+              "station": {
+                "id": "01960000000070008000000000005105",
+                "name": "Schneiden (Plotter)",
+                "shortName": "SP",
+                "color": "c4",
+                "icon": "regular-crop"
+              },
+              "status": "waiting",
+              "ready": false,
+              "origin": {
+                "type": "rule",
+                "ruleId": "0196000000007000800000000000e002",
+                "ruleName": "Freiformschnitt → Schneiden (Plotter) statt Hand"
+              },
+              "waitingSince": null,
+              "startedAt": null,
+              "startedBy": null,
+              "finishedAt": null,
+              "finishedBy": null,
+              "note": "Freiform: Kontur CutContour",
+              "blockReason": null,
+              "allowedActions": []
+            },
+            {
+              "id": "0196000000007000800000000000b106",
+              "position": 6,
+              "station": {
+                "id": "01960000000070008000000000005107",
+                "name": "Verpacken",
+                "shortName": "VP",
+                "color": null,
+                "icon": "regular-archive"
+              },
+              "status": "waiting",
+              "ready": false,
+              "origin": {
+                "type": "route",
+                "ruleId": null,
+                "ruleName": null
+              },
+              "waitingSince": null,
+              "startedAt": null,
+              "startedBy": null,
+              "finishedAt": null,
+              "finishedBy": null,
+              "note": null,
+              "blockReason": null,
+              "allowedActions": []
+            },
+            {
+              "id": "0196000000007000800000000000b107",
+              "position": 7,
+              "station": {
+                "id": "01960000000070008000000000005108",
+                "name": "Versand",
+                "shortName": "VS",
+                "color": null,
+                "icon": "regular-truck"
+              },
+              "status": "waiting",
+              "ready": false,
+              "origin": {
+                "type": "route",
+                "ruleId": null,
+                "ruleName": null
+              },
+              "waitingSince": null,
+              "startedAt": null,
+              "startedBy": null,
+              "finishedAt": null,
+              "finishedBy": null,
+              "note": null,
+              "blockReason": null,
+              "allowedActions": []
+            }
+          ],
+          "log": [
+            {
+              "action": "step.started",
+              "stepId": "0196000000007000800000000000b104",
+              "stationName": "Laminieren",
+              "actor": {
+                "type": "user",
+                "name": "Jana Folie",
+                "userId": "0196000000007000800000000000f005"
+              },
+              "oldValue": {
+                "status": "waiting"
+              },
+              "newValue": {
+                "status": "in_progress"
+              },
+              "reason": null,
+              "createdAt": "2026-11-30T11:18:00+01:00"
+            },
+            {
+              "action": "step.finished",
+              "stepId": "0196000000007000800000000000b103",
+              "stationName": "Druck",
+              "actor": {
+                "type": "user",
+                "name": "Lea Druck",
+                "userId": "0196000000007000800000000000f003"
+              },
+              "oldValue": {
+                "status": "in_progress"
+              },
+              "newValue": {
+                "status": "done",
+                "next": "Laminieren"
+              },
+              "reason": null,
+              "createdAt": "2026-11-30T09:55:00+01:00"
+            },
+            {
+              "action": "step.started",
+              "stepId": "0196000000007000800000000000b103",
+              "stationName": "Druck",
+              "actor": {
+                "type": "user",
+                "name": "Lea Druck",
+                "userId": "0196000000007000800000000000f003"
+              },
+              "oldValue": {
+                "status": "waiting"
+              },
+              "newValue": {
+                "status": "in_progress"
+              },
+              "reason": null,
+              "createdAt": "2026-11-30T07:30:00+01:00"
+            },
+            {
+              "action": "step.finished",
+              "stepId": "0196000000007000800000000000b102",
+              "stationName": "Druckdaten (Rip)",
+              "actor": {
+                "type": "user",
+                "name": "Tom Rip",
+                "userId": "0196000000007000800000000000f002"
+              },
+              "oldValue": {
+                "status": "in_progress"
+              },
+              "newValue": {
+                "status": "done",
+                "next": "Druck"
+              },
+              "reason": null,
+              "createdAt": "2026-11-28T13:40:00+01:00"
+            },
+            {
+              "action": "step.started",
+              "stepId": "0196000000007000800000000000b102",
+              "stationName": "Druckdaten (Rip)",
+              "actor": {
+                "type": "user",
+                "name": "Tom Rip",
+                "userId": "0196000000007000800000000000f002"
+              },
+              "oldValue": {
+                "status": "waiting"
+              },
+              "newValue": {
+                "status": "in_progress"
+              },
+              "reason": null,
+              "createdAt": "2026-11-28T13:05:00+01:00"
+            },
+            {
+              "action": "step.finished",
+              "stepId": "0196000000007000800000000000b101",
+              "stationName": "Datenprüfung",
+              "actor": {
+                "type": "user",
+                "name": "Mia Prüfer",
+                "userId": "0196000000007000800000000000f001"
+              },
+              "oldValue": {
+                "status": "in_progress"
+              },
+              "newValue": {
+                "status": "done",
+                "next": "Druckdaten (Rip)"
+              },
+              "reason": null,
+              "createdAt": "2026-11-28T09:10:00+01:00"
+            },
+            {
+              "action": "step.started",
+              "stepId": "0196000000007000800000000000b101",
+              "stationName": "Datenprüfung",
+              "actor": {
+                "type": "user",
+                "name": "Mia Prüfer",
+                "userId": "0196000000007000800000000000f001"
+              },
+              "oldValue": {
+                "status": "waiting"
+              },
+              "newValue": {
+                "status": "in_progress"
+              },
+              "reason": null,
+              "createdAt": "2026-11-28T08:40:00+01:00"
+            },
+            {
+              "action": "job.created",
+              "stepId": null,
+              "stationName": null,
+              "actor": {
+                "type": "system",
+                "name": "Automatik",
+                "userId": null
+              },
+              "oldValue": null,
+              "newValue": {
+                "status": "waiting",
+                "route": [
+                  "DP",
+                  "RIP",
+                  "DR",
+                  "LA",
+                  "SP",
+                  "VP",
+                  "VS"
+                ]
+              },
+              "reason": "Freigabe-Tor in Ordo: interne Produktion; Regeln „Laminat ≠ ohne → Laminieren“, „Freiformschnitt → Schneiden (Plotter) statt Hand“",
+              "createdAt": "2026-11-28T08:00:00+01:00"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
