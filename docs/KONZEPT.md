@@ -74,6 +74,8 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
 - Opus → Ordo/Proba: Events/Flow `opus.job.created`, `opus.job.started` (erster Schritt nach der Datenprüfung),
   `opus.step.started`, `opus.step.finished`, `opus.step.blocked`, `opus.job.finished` (Position versandbereit).
 - Status für Kundenservice und Proba: `JobStatusProvider::forOrder($orderId)` und `forLineItem($lineItemId)`.
+- Für Probas Auftragsblatt: `JobPlanProvider::forLineItem($lineItemId)` (Station, Maschine, geplant) und Ereignis
+  `opus.job.planned`. Opus druckt zusätzlich seinen eigenen Laufzettel.
 
 ## 6. Fahrplan
 
