@@ -68,10 +68,36 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
 - Alle Stationsaktionen auch über die Admin-API, damit eine spätere **Android-App** (eigenes Projekt:
   Station abschließen und weiterleiten, Stand verfolgen) ohne Umbau andocken kann. Kein Scanner nötig;
   QR auf dem Laufzettel bleibt optional (Smartphone-Kamera).
-- Ordo → Opus: `JobService::createForLineItem($orderLineItemId)` (beim Freigabe-Tor).
-- Opus → Ordo: Events/Flow `opus.job.created`, `opus.step.started`, `opus.step.finished`,
-  `opus.step.blocked`, `opus.job.finished` (Position versandbereit).
-- Status je Position für Kundenservice: `JobStatusProvider::forOrder($orderId)`.
+- Ordo → Opus: `JobService::createForLineItem($orderLineItemId)` (beim Freigabe-Tor). Signatur:
+  `Lohndruckerei\Opus\Service\JobService::createForLineItem(string $orderLineItemId, Context $context,
+  ?string $integrationName = null, ?string $reason = null): string` (Job-ID).
+  - Idempotent je Position: Gibt es schon einen nicht abgebrochenen Job, kommt dessen ID zurück; die Position wird
+    gesperrt, damit Ordo und Proba nicht gleichzeitig zwei Jobs anlegen.
+  - `$integrationName` („Ordo“, „Proba“) steht als Akteur `integration` im Protokoll; ohne ihn gilt der Benutzer
+    bzw. die Automatik aus dem Context. `$reason` geht ins Protokoll.
+  - Fehler: `JobCreationException` (Position unbekannt, keine aktive Station).
+  - Route vorerst Standard (alle aktiven Stationen). Termin aus `payload.ldDeliveryDate`, sonst
+    `order.customFields.ld_delivery_date`. Express aus `ldMensura.delivery` (express/overnight/sameday) bzw. Option
+    `group = express`, dann Priorität 10.
+  - Jobnummer `{Bestellnummer}-{Position}`; nach einem Abbruch mit Zähler, z. B. `10072-2-2`.
+  - Ereignis `opus.job.created` nur beim Neuanlegen.
+- Proba → Opus: `proba.artwork.released` (target `opus`) legt den Job an bzw. übernimmt die Version und erledigt
+  die Datenprüfung; Datentausch über `proba.artwork.exchange_*` (Details: docs/INTEGRATION.md).
+- Opus → Ordo/Proba: Events/Flow `opus.job.created`, `opus.job.started` (erster Schritt nach der Datenprüfung),
+  `opus.step.started`, `opus.step.finished`, `opus.step.blocked`, `opus.job.finished` (Position versandbereit).
+- Status für Kundenservice, Ordo und Proba: `Lohndruckerei\Opus\Service\JobStatusProvider`
+  - `forLineItem(string $lineItemId, Context $context): ?array` mit
+    `{lineItemId, jobId, jobNumber, status, started, currentStation: ?{id, name, shortName}, startedAt}`;
+    `null` = kein Job.
+  - `forOrder(string $orderId, Context $context): list` desselben Eintrags; `forLineItems(array $ids, Context $context)`:
+    `lineItemId` → Eintrag (für Listen in Ordo).
+  - Je Position zählt der neueste nicht abgebrochene Job, sonst der neueste abgebrochene. `currentStation` ist null,
+    wenn der Job fertig oder abgebrochen ist. `startedAt` als ISO 8601 in Europe/Berlin.
+- `opus.job.started` kommt genau einmal je Job, sobald der erste Schritt nach der Datenprüfung (Station
+  `code = data_check`) beginnt, auch bei „Fertig ohne Start“; ohne Datenprüfung in der Route zählt der erste Start.
+  Ereignisklasse `OpusStepEvent` (`getJobId`, `getJobNumber`, `getOrderId`, `getOrderLineItemId`, `getStepId`,
+  `getStationId`).
+- Laufzettel: Opus druckt für interne Aufträge seinen eigenen; Probas Auftragsblatt hängt als Anhang dran.
 
 ## 6. Fahrplan
 

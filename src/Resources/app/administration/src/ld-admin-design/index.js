@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.1.0 (3d22274) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.1.1 (2333c77) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Lohndruckerei Admin-Design (A · Hafen, B · Druckbogen, C · Kompass) für LdOpus.
  *
@@ -49,11 +49,16 @@ Shopware.Store.register({
         },
 
         async load() {
-            try {
-                const values = await Shopware.Service('systemConfigApiService').getValues(SYSTEM_CONFIG_DOMAIN);
-                this.defaultDesign = normalize(values?.[SYSTEM_CONFIG_KEY]) ?? DEFAULT_DESIGN;
-            } catch {
-                // Ohne Leserecht auf die Systemkonfiguration gilt der eingebaute Standard.
+            // Ohne Leserecht auf die Systemkonfiguration gilt der eingebaute Standard. Vorher prüfen,
+            // sonst meldet Shopware jede Abfrage als „Fehlende Berechtigungen“ (je Plugin einmal).
+            if (Shopware.Service('acl')?.can('system_config:read')) {
+                try {
+                    const values = await Shopware.Service('systemConfigApiService').getValues(SYSTEM_CONFIG_DOMAIN);
+                    this.defaultDesign = normalize(values?.[SYSTEM_CONFIG_KEY]) ?? DEFAULT_DESIGN;
+                } catch {
+                    this.defaultDesign = DEFAULT_DESIGN;
+                }
+            } else {
                 this.defaultDesign = DEFAULT_DESIGN;
             }
 

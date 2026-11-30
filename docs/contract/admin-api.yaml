@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.1.0
+  version: 0.1.1
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*). Stand 2026-11-30,
@@ -178,7 +178,7 @@ components:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }
   responses:
     NotFound:
-      description: Station, Job oder Schritt unbekannt (`OPUS__STEP_NOT_FOUND`, `OPUS__JOB_NOT_FOUND`)
+      description: Station, Job oder Schritt unbekannt (`OPUS__STATION_NOT_FOUND`, `OPUS__JOB_NOT_FOUND`, `OPUS__STEP_NOT_FOUND`)
       content:
         application/json:
           schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }

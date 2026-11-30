@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Opus\Service;
+
+use Doctrine\DBAL\Connection;
+use Lohndruckerei\Opus\Core\Content\JobFile\JobFileKind;
+use Lohndruckerei\Opus\Core\Content\JobFile\OpusJobFileCollection;
+use Lohndruckerei\Opus\Core\Content\Log\LogActor;
+use Lohndruckerei\Opus\Core\Content\Log\OpusLogCollection;
+use Lohndruckerei\Opus\Core\Content\Station\StationCode;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\Uuid\Uuid;
+
+/**
+ * Übergabe der Druckdaten aus Proba (INTEGRATION „Proba → Opus“, Q28/Q29/Q32).
+ *
+ * Bei proba.artwork.released mit Ziel opus:
+ * 1. Job anlegen bzw. den bestehenden nehmen (JobService::createForLineItem, idempotent).
+ * 2. Version übernehmen: Dateiverweise speichern; eine ältere Version wird als ersetzt markiert (bleibt erhalten).
+ *    Dieselbe Version noch einmal ändert nichts.
+ * 3. Schritt „Datenprüfung“ (Station mit code data_check) automatisch erledigen, Akteur Proba.
+ *
+ * Die Felder kommen aus dem Ereignis (artwork-Array); Proba-Klassen werden nicht gebraucht.
+ */
+class ArtworkHandoverService
+{
+    public const TARGET_OPUS = 'opus';
+    public const ACTOR_NAME = 'Proba';
+
+    /**
+     * @param EntityRepository<OpusJobFileCollection> $ldOpusJobFileRepository
+     * @param EntityRepository<OpusLogCollection> $ldOpusLogRepository
+     */
+    public function __construct(
+        private readonly JobService $jobService,
+        private readonly StepService $stepService,
+        private readonly EntityRepository $ldOpusJobFileRepository,
+        private readonly EntityRepository $ldOpusLogRepository,
+        private readonly Connection $connection,
+    ) {
+    }
+
+    /**
+     * @param array<string, mixed> $artwork artwork aus proba.artwork.released
+     *
+     * @return string|null Job-ID, null wenn das Ziel nicht Opus ist
+     */
+    public function released(array $artwork, Context $context): ?string
+    {
+        if (($artwork['target'] ?? null) !== self::TARGET_OPUS) {
+            return null;
+        }
+        $lineItemId = $artwork['lineItemId'] ?? $artwork['orderLineItemId'] ?? null;
+        if (!\is_string($lineItemId) || !Uuid::isValid($lineItemId)) {
+            throw JobCreationException::lineItemNotFound((string) $lineItemId);
+        }
+
+        $versionNumber = isset($artwork['versionNumber']) ? (int) $artwork['versionNumber'] : null;
+        $versionLabel = $versionNumber !== null ? ' (Version ' . $versionNumber . ')' : '';
+        $actor = new Actor(LogActor::INTEGRATION, self::ACTOR_NAME);
+
+        $jobId = $this->jobService->createForLineItem($lineItemId, $context, self::ACTOR_NAME, 'Übergabe aus Proba' . $versionLabel);
+
+        $context->scope(Context::SYSTEM_SCOPE, fn () => $this->takeOverVersion($jobId, $artwork, $versionNumber, $actor, $context));
+
+        $dataCheckStepId = $this->connection->fetchOne(
+            'SELECT LOWER(HEX(s.id)) FROM ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id
+             WHERE s.job_id = :job AND st.code = :code ORDER BY s.position LIMIT 1',
+            ['job' => Uuid::fromHexToBytes($jobId), 'code' => StationCode::DATA_CHECK],
+        );
+        if (\is_string($dataCheckStepId)) {
+            $this->stepService->finishByIntegration($dataCheckStepId, $actor, 'Geprüft und freigegeben in Proba' . $versionLabel, $context);
+        }
+
+        return $jobId;
+    }
+
+    /**
+     * @param array<string, mixed> $artwork
+     */
+    private function takeOverVersion(string $jobId, array $artwork, ?int $versionNumber, Actor $actor, Context $context): void
+    {
+        $files = array_values(array_filter(array_map(self::file(...), \is_array($artwork['files'] ?? null) ? $artwork['files'] : [])));
+        $artworkId = self::uuidOrNull($artwork['artworkId'] ?? $artwork['id'] ?? null);
+        $versionId = self::uuidOrNull($artwork['versionId'] ?? null);
+
+        $this->connection->transactional(function () use ($jobId, $files, $artworkId, $versionId, $versionNumber, $actor, $context): void {
+            $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
+            $current = $this->connection->fetchAllAssociative(
+                'SELECT LOWER(HEX(id)) AS id, LOWER(HEX(artwork_version_id)) AS version_id, version_number, kind, name, sha256
+                 FROM ld_opus_job_file WHERE job_id = :job AND superseded_at IS NULL ORDER BY name',
+                ['job' => Uuid::fromHexToBytes($jobId)],
+            );
+
+            // dieselbe Version (oder ohne Versions-ID: dieselben Dateien) → nichts zu tun
+            $sameVersion = $versionId !== null
+                ? $current !== [] && array_unique(array_column($current, 'version_id')) === [$versionId]
+                : self::fingerprint($current) === self::fingerprint($files);
+            if ($sameVersion || ($files === [] && $current === [])) {
+                return;
+            }
+
+            $now = OpusTime::now();
+            if ($current !== []) {
+                $this->ldOpusJobFileRepository->update(
+                    array_map(static fn (array $row) => ['id' => $row['id'], 'supersededAt' => $now], $current),
+                    $context,
+                );
+            }
+            if ($files !== []) {
+                $this->ldOpusJobFileRepository->create(array_map(static fn (array $file) => $file + [
+                    'id' => Uuid::randomHex(),
+                    'jobId' => $jobId,
+                    'artworkId' => $artworkId,
+                    'artworkVersionId' => $versionId,
+                    'versionNumber' => $versionNumber,
+                ], $files), $context);
+            }
+
+            $this->ldOpusLogRepository->create([[
+                'jobId' => $jobId,
+                'action' => 'files.version',
+                'oldValue' => $current === [] ? null : [
+                    'versionNumber' => $current[0]['version_number'] !== null ? (int) $current[0]['version_number'] : null,
+                    ...self::namesByKind($current),
+                ],
+                'newValue' => ['versionNumber' => $versionNumber, ...self::namesByKind($files)],
+                'reason' => $current === [] ? 'Druckdaten aus Proba übernommen' : 'Neue Version aus Proba übernommen, vorige ersetzt',
+                'actorType' => $actor->type,
+                'userId' => $actor->userId,
+                'actorName' => $actor->name,
+                'createdAt' => $now,
+            ]], $context);
+        });
+    }
+
+    /**
+     * Ein Eintrag aus artwork.files[] → Felder von ld_opus_job_file; ohne Namen wird er übersprungen.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function file(mixed $file): ?array
+    {
+        if (!\is_array($file) || !\is_string($file['name'] ?? null) || $file['name'] === '') {
+            return null;
+        }
+        // Art (Proba-Vertrag 1.5): ohne Angabe Druckdaten; unbekannte Arten werden ignoriert
+        $kind = $file['kind'] ?? null;
+        $kind = $kind === null || $kind === '' ? JobFileKind::ARTWORK : $kind;
+        if (!\in_array($kind, JobFileKind::ALL, true)) {
+            return null;
+        }
+        $preview = \is_array($file['preview'] ?? null) ? $file['preview'] : null;
+        $sha = \is_string($file['sha256'] ?? null) && preg_match('/^[0-9a-f]{64}$/i', $file['sha256']) ? strtolower($file['sha256']) : null;
+
+        return [
+            'kind' => $kind,
+            'name' => mb_substr($file['name'], 0, 255),
+            'archiveFileId' => self::uuidOrNull($file['archiveFileId'] ?? null),
+            'path' => \is_string($file['path'] ?? null) ? mb_substr($file['path'], 0, 1000) : null,
+            'sha256' => $sha,
+            'pageCount' => isset($file['pageCount']) ? max(0, (int) $file['pageCount']) : null,
+            'distribution' => \is_array($file['distribution'] ?? null) ? $file['distribution'] : null,
+            'answers' => \is_array($file['answers'] ?? null) ? $file['answers'] : null,
+            'preview' => $preview !== null ? [
+                'path' => \is_string($preview['path'] ?? null) ? $preview['path'] : null,
+                'archiveFileId' => self::uuidOrNull($preview['archiveFileId'] ?? null),
+            ] : null,
+        ];
+    }
+
+    /**
+     * Für das Protokoll: Druckdaten unter files, Auftragsblatt unter jobSheets (nur wenn vorhanden).
+     *
+     * @param list<array<string, mixed>> $files
+     *
+     * @return array{files: list<string>, jobSheets?: list<string>}
+     */
+    private static function namesByKind(array $files): array
+    {
+        $names = ['files' => []];
+        foreach ($files as $file) {
+            if (($file['kind'] ?? JobFileKind::ARTWORK) === JobFileKind::JOB_SHEET) {
+                $names['jobSheets'][] = (string) $file['name'];
+            } else {
+                $names['files'][] = (string) $file['name'];
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $files
+     */
+    private static function fingerprint(array $files): string
+    {
+        $keys = array_map(static fn (array $f) => ($f['kind'] ?? JobFileKind::ARTWORK) . '#' . ($f['name'] ?? '') . '#' . ($f['sha256'] ?? ''), $files);
+        sort($keys);
+
+        return implode('|', $keys);
+    }
+
+    private static function uuidOrNull(mixed $value): ?string
+    {
+        return \is_string($value) && Uuid::isValid($value) ? strtolower($value) : null;
+    }
+}

@@ -18,7 +18,15 @@ class LdOpus extends Plugin
     /**
      * Tabellen des Plugins, abhängige zuerst. Mit jeder neuen Migration ergänzen.
      */
-    public const TABLES = [];
+    public const TABLES = [
+        // Migration1796000000OpusCore
+        'ld_opus_log',
+        'ld_opus_job_step',
+        // Migration1796000100OpusJobFile
+        'ld_opus_job_file',
+        'ld_opus_job',
+        'ld_opus_station',
+    ];
 
     /**
      * Ohne „Daten behalten“ werden alle Tabellen des Plugins entfernt.

@@ -54,7 +54,12 @@ Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 
 ## Prüfen
 - Lokal im Container: `docker exec -w /var/www/html/custom/plugins/LdOpus shopware bash .github/scripts/check-all.sh`
-- Prüft PHP-Syntax und Vollständigkeit der Snippets (de-DE/en-GB). Tests kommen nach `tests/`.
+- Prüft PHP-Syntax, Vollständigkeit der Snippets (de-DE/en-GB) und den **Vertrag** (`check-contract.py`:
+  Schemas gültig, jeder Beispielfall gegen sein Schema laut `docs/contract/fixtures/checks.json`, keine
+  Preisfelder, alle Verweise in `admin-api.yaml` vorhanden). Tests kommen nach `tests/`.
+- Im Container fehlen jsonschema/PyYAML; dort meldet `check-all.sh` „Vertrag NICHT geprüft“. Dann in WSL im
+  Plugin- bzw. Worktree-Ordner `python3 .github/scripts/check-contract.py` aufrufen. Die CI prüft den Vertrag immer.
+- Neuer Beispielfall: auf dem `contract/<thema>`-Branch zugleich in `checks.json` eintragen, sonst schlägt die Prüfung fehl.
 
 ## Installieren und bauen
 ```bash

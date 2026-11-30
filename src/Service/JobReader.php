@@ -1,0 +1,509 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Opus\Service;
+
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
+use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
+use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
+use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
+use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
+use Lohndruckerei\Opus\Core\Content\Log\OpusLogEntity;
+use Lohndruckerei\Opus\Core\Content\Station\OpusStationEntity;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\Uuid\Uuid;
+
+/**
+ * Lesedienst für den Arbeitsplatz: liefert Arrays genau in Vertragsform (docs/contract/schema).
+ * Preise, EK und Marge kommen nie vor.
+ */
+class JobReader
+{
+    /**
+     * @param EntityRepository<OpusJobCollection> $ldOpusJobRepository
+     */
+    public function __construct(
+        private readonly EntityRepository $ldOpusJobRepository,
+        private readonly ActorResolver $actorResolver,
+        private readonly StationReader $stationReader,
+        private readonly Connection $connection,
+    ) {
+    }
+
+    public const SEARCH_LIMIT = 25;
+    public const QUEUE_LIMIT = 100;
+    public const QUEUE_LIMIT_MAX = 200;
+
+    /** Reihenfolge der Suche: laufende Jobs zuerst */
+    private const SEARCH_STATUS_ORDER = [JobStatus::IN_PROGRESS, JobStatus::BLOCKED, JobStatus::WAITING, JobStatus::DONE, JobStatus::CANCELLED];
+
+    /**
+     * Liste einer Station (admin-queue.schema.json#/$defs/queueResponse).
+     *
+     * @param array<string, mixed> $request queueRequest: term, materials, doneSince, limit
+     *
+     * @return array<string, mixed>
+     */
+    public function queue(string $stationId, array $request, Context $context): array
+    {
+        $station = $this->stationReader->station($stationId, $context);
+        if ($station === null) {
+            throw OpusException::stationNotFound($stationId, $this->actorResolver->resolve($context)->german);
+        }
+        $stationId = $station['id'];
+        $term = \is_string($request['term'] ?? null) ? mb_strtolower(trim(mb_substr($request['term'], 0, 100))) : '';
+        $materials = array_values(array_filter(\is_array($request['materials'] ?? null) ? $request['materials'] : [], 'is_string'));
+        $limit = max(1, min(self::QUEUE_LIMIT_MAX, (int) ($request['limit'] ?? self::QUEUE_LIMIT)));
+        $doneSince = self::parseDateTime($request['doneSince'] ?? null) ?? new \DateTimeImmutable('today', OpusTime::zone());
+
+        $jobIds = $this->connection->fetchFirstColumn(
+            'SELECT DISTINCT LOWER(HEX(s.job_id))
+             FROM ld_opus_job_step s JOIN ld_opus_job j ON j.id = s.job_id
+             WHERE s.station_id = :station AND j.status <> :cancelled
+               AND (s.status IN (:open) OR (s.status = :done AND s.finished_at >= :doneSince))',
+            [
+                'station' => Uuid::fromHexToBytes($stationId),
+                'cancelled' => JobStatus::CANCELLED,
+                'open' => [StepStatus::WAITING, StepStatus::IN_PROGRESS, StepStatus::BLOCKED],
+                'done' => StepStatus::DONE,
+                'doneSince' => $doneSince->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.v'),
+            ],
+            ['open' => ArrayParameterType::STRING],
+        );
+
+        $columns = ['waiting' => [], 'inProgress' => [], 'blocked' => [], 'done' => []];
+        $upcoming = 0;
+        foreach ($this->loadMany($jobIds, $context) as $job) {
+            $brief = $this->brief($job, $context);
+            if (!self::matches($brief, $term, $materials)) {
+                continue;
+            }
+            $sorted = StepFlow::sorted($job->getSteps() ?? []);
+            $ready = StepFlow::readiness($sorted);
+            foreach ($sorted as $index => $step) {
+                if ($step->getStationId() !== $stationId) {
+                    continue;
+                }
+                $isReady = $ready[$step->getId()];
+                $column = match ($step->getStatus()) {
+                    StepStatus::WAITING => $isReady ? 'waiting' : null,
+                    StepStatus::IN_PROGRESS => 'inProgress',
+                    StepStatus::BLOCKED => 'blocked',
+                    StepStatus::DONE => $step->getFinishedAt() !== null && $step->getFinishedAt() >= $doneSince ? 'done' : null,
+                    default => null,
+                };
+                if ($step->getStatus() === StepStatus::WAITING && !$isReady) {
+                    ++$upcoming;
+                }
+                if ($column !== null) {
+                    $columns[$column][] = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus());
+                }
+            }
+        }
+
+        $rank = static fn (array $item) => ['overdue' => 0, 'today' => 1][$item['job']['urgency']] ?? 2;
+        usort($columns['waiting'], static fn (array $a, array $b) => [$rank($a), -$a['job']['priority'], $a['job']['dueDate'] ?? '9999', $a['waitingSince'] ?? '9999']
+            <=> [$rank($b), -$b['job']['priority'], $b['job']['dueDate'] ?? '9999', $b['waitingSince'] ?? '9999']);
+        usort($columns['inProgress'], static fn (array $a, array $b) => [$a['startedAt'] ?? '', $a['stepId']] <=> [$b['startedAt'] ?? '', $b['stepId']]);
+        usort($columns['blocked'], static fn (array $a, array $b) => [$a['waitingSince'] ?? '', $a['stepId']] <=> [$b['waitingSince'] ?? '', $b['stepId']]);
+        usort($columns['done'], static fn (array $a, array $b) => [$b['finishedAt'] ?? '', $b['stepId']] <=> [$a['finishedAt'] ?? '', $a['stepId']]);
+
+        return [
+            'station' => $station,
+            'generatedAt' => OpusTime::dateTime(OpusTime::now()),
+            'waiting' => \array_slice($columns['waiting'], 0, $limit),
+            'inProgress' => \array_slice($columns['inProgress'], 0, $limit),
+            'blocked' => \array_slice($columns['blocked'], 0, $limit),
+            'done' => \array_slice($columns['done'], 0, $limit),
+            'upcoming' => $upcoming,
+        ];
+    }
+
+    /**
+     * Suche (admin-job.schema.json#/$defs/searchResponse): Bestellnummer findet alle Jobs der Bestellung,
+     * Jobnummer genau diesen, eine 32-stellige ID (QR-Code) den Job. Höchstens 25, laufende zuerst.
+     *
+     * @return array{items: list<array<string, mixed>>}
+     */
+    public function search(string $term, Context $context): array
+    {
+        $term = trim(mb_substr($term, 0, 100));
+        if (mb_strlen($term) < 2) {
+            return ['items' => []];
+        }
+
+        if (Uuid::isValid($term)) {
+            $ids = [strtolower($term)];
+        } else {
+            $sql = 'SELECT LOWER(HEX(j.id)) FROM ld_opus_job j
+                    JOIN `order` o ON o.id = j.order_id AND o.version_id = j.order_version_id
+                    WHERE j.job_number = :term OR o.order_number = :term';
+            $params = ['term' => $term];
+            if (!str_contains($term, '-')) {
+                // Bestellnummer: auch Jobs mit Zähler (Nachdruck) bzw. ohne passende Bestellnummer
+                $sql .= ' OR j.job_number LIKE :prefix';
+                $params['prefix'] = addcslashes($term, '%_\\') . '-%';
+            }
+            $sql .= ' ORDER BY FIELD(j.status, :order), j.created_at DESC LIMIT ' . self::SEARCH_LIMIT;
+            $params['order'] = self::SEARCH_STATUS_ORDER;
+            $ids = $this->connection->fetchFirstColumn($sql, $params, ['order' => ArrayParameterType::STRING]);
+        }
+
+        $jobs = $this->loadMany($ids, $context);
+        $items = [];
+        foreach ($ids as $id) {
+            $job = $jobs->get($id);
+            if ($job !== null) {
+                $items[] = $this->brief($job, $context);
+            }
+        }
+
+        return ['items' => \array_slice($items, 0, self::SEARCH_LIMIT)];
+    }
+
+    /**
+     * Kurzform eines Jobs für Liste und Suche (admin-job.schema.json#/$defs/jobBrief).
+     *
+     * @return array<string, mixed>
+     */
+    public function brief(OpusJobEntity $job, Context $context): array
+    {
+        $current = StepFlow::current(StepFlow::sorted($job->getSteps() ?? []));
+
+        return [
+            'id' => $job->getId(),
+            'jobNumber' => $job->getJobNumber(),
+            'status' => $job->getStatus(),
+            'order' => $this->formatOrder($job, $context),
+            'customer' => $this->formatCustomer($job),
+            'lineItem' => $this->formatLineItem($job),
+            'dueDate' => OpusTime::date($job->getDueAt()),
+            'urgency' => OpusTime::urgency($job->getDueAt()),
+            'express' => $job->isExpress(),
+            'priority' => $job->getPriority(),
+            'currentStation' => $current?->getStation() ? $this->stationBrief($current->getStation()) : null,
+        ];
+    }
+
+    /**
+     * @param list<string> $jobIds
+     */
+    private function loadMany(array $jobIds, Context $context): OpusJobCollection
+    {
+        if ($jobIds === []) {
+            return new OpusJobCollection();
+        }
+        $criteria = new Criteria($jobIds);
+        $criteria->addAssociation('steps.station');
+        $criteria->addAssociation('order.orderCustomer');
+        $criteria->addAssociation('orderLineItem');
+
+        /** @var OpusJobCollection $jobs */
+        $jobs = $context->scope(Context::SYSTEM_SCOPE, fn (Context $ctx) => $this->ldOpusJobRepository->search($criteria, $ctx)->getEntities());
+
+        return $jobs;
+    }
+
+    /**
+     * @param list<OpusJobStepEntity> $sorted
+     * @param array<string, mixed>    $brief
+     *
+     * @return array<string, mixed>
+     */
+    private function queueItem(OpusJobStepEntity $step, array $sorted, int $index, bool $ready, array $brief, string $jobStatus): array
+    {
+        // woher: letzter erledigter Schritt davor; wohin: nächster offener Schritt danach
+        $previous = null;
+        for ($i = $index - 1; $i >= 0; --$i) {
+            if ($sorted[$i]->getStatus() === StepStatus::DONE) {
+                $previous = $sorted[$i];
+                break;
+            }
+        }
+        $next = StepFlow::next($sorted, $step->getId());
+
+        return [
+            'stepId' => $step->getId(),
+            'status' => $step->getStatus(),
+            'ready' => $ready,
+            'job' => $brief,
+            'waitingSince' => $ready ? OpusTime::dateTime($step->getReadyAt()) : null,
+            'startedAt' => OpusTime::dateTime($step->getStartedAt()),
+            'startedBy' => self::actor($step->getStartedByType(), $step->getStartedByName(), $step->getStartedById()),
+            'finishedAt' => OpusTime::dateTime($step->getFinishedAt()),
+            'finishedBy' => self::actor($step->getFinishedByType(), $step->getFinishedByName(), $step->getFinishedById()),
+            'note' => $step->getNote(),
+            'previousStation' => $previous?->getStation() ? $this->stationBrief($previous->getStation()) : null,
+            'nextStation' => $next?->getStation() ? $this->stationBrief($next->getStation()) : null,
+            'allowedActions' => StepFlow::allowedActions($step, $ready, $jobStatus),
+        ];
+    }
+
+    /**
+     * Filter der Liste: Suchbegriff in Job-/Bestellnummer, Kunde, Material, Positionstext; Material-Schlüssel.
+     *
+     * @param array<string, mixed> $brief
+     * @param list<string>         $materials
+     */
+    private static function matches(array $brief, string $term, array $materials): bool
+    {
+        if ($materials !== [] && !\in_array($brief['lineItem']['material']['key'] ?? null, $materials, true)) {
+            return false;
+        }
+        if ($term === '') {
+            return true;
+        }
+        $haystack = mb_strtolower(implode(' ', array_filter([
+            $brief['jobNumber'], $brief['order']['orderNumber'], $brief['customer']['name'], $brief['customer']['company'],
+            $brief['customer']['customerNumber'], $brief['lineItem']['label'],
+            $brief['lineItem']['material']['label'] ?? null, $brief['lineItem']['material']['key'] ?? null,
+        ])));
+
+        return str_contains($haystack, $term);
+    }
+
+    private static function parseDateTime(mixed $value): ?\DateTimeImmutable
+    {
+        if (!\is_string($value) || $value === '') {
+            return null;
+        }
+        try {
+            return new \DateTimeImmutable($value);
+        } catch (\Exception) {
+            return null;
+        }
+    }
+
+    /**
+     * Job-Akte (admin-job.schema.json).
+     *
+     * @return array<string, mixed>
+     */
+    public function job(string $jobId, Context $context): array
+    {
+        $job = $this->load($jobId, $context);
+        if ($job === null) {
+            throw OpusException::jobNotFound($jobId, $this->actorResolver->resolve($context)->german);
+        }
+
+        return $this->format($job, $context);
+    }
+
+    /**
+     * Job mit allem, was die Akte braucht. Ohne Rechteprüfung auf Entity-Ebene (die macht der Controller).
+     */
+    public function load(string $jobId, Context $context): ?OpusJobEntity
+    {
+        if (!Uuid::isValid($jobId)) {
+            return null;
+        }
+        $criteria = new Criteria([$jobId]);
+        $criteria->addAssociation('steps.station');
+        $criteria->addAssociation('order.orderCustomer');
+        $criteria->addAssociation('orderLineItem');
+        $criteria->getAssociation('steps')->addSorting(new FieldSorting('position'));
+        $criteria->getAssociation('logs')->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING));
+
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $ctx) => $this->ldOpusJobRepository->search($criteria, $ctx)->first());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function format(OpusJobEntity $job, Context $context): array
+    {
+        $sorted = StepFlow::sorted($job->getSteps() ?? []);
+        $ready = StepFlow::readiness($sorted);
+        $current = StepFlow::current($sorted);
+
+        $steps = [];
+        foreach ($sorted as $index => $step) {
+            $steps[] = $this->formatStep($step, $index + 1, $ready[$step->getId()], $job->getStatus());
+        }
+
+        $logs = [];
+        foreach ($job->getLogs() ?? [] as $log) {
+            $logs[] = $this->formatLog($log);
+        }
+        // Sortierung der Assoziation ist nicht garantiert, wenn die Logs nachgeladen werden
+        usort($logs, static fn (array $a, array $b) => strcmp($b['_sort'], $a['_sort']));
+        $logs = array_map(static function (array $l) { unset($l['_sort']); return $l; }, $logs);
+
+        return [
+            'id' => $job->getId(),
+            'jobNumber' => $job->getJobNumber(),
+            'status' => $job->getStatus(),
+            'order' => $this->formatOrder($job, $context),
+            'customer' => $this->formatCustomer($job),
+            'lineItem' => $this->formatLineItem($job),
+            'dueDate' => OpusTime::date($job->getDueAt()),
+            'urgency' => OpusTime::urgency($job->getDueAt()),
+            'express' => $job->isExpress(),
+            'priority' => $job->getPriority(),
+            'currentStation' => $current?->getStation() ? $this->stationBrief($current->getStation()) : null,
+            'currentStepId' => $current?->getId(),
+            'createdAt' => OpusTime::dateTime($job->getCreatedAt()),
+            'finishedAt' => OpusTime::dateTime($job->getFinishedAt()),
+            'steps' => $steps,
+            'log' => $logs,
+        ];
+    }
+
+    /**
+     * @return array{id: string, name: string, shortName: string, color: ?string, icon: ?string}
+     */
+    public function stationBrief(OpusStationEntity $station): array
+    {
+        return [
+            'id' => $station->getId(),
+            'name' => $station->getName(),
+            'shortName' => $station->getShortName(),
+            'color' => StationReader::color($station->getColor()),
+            'icon' => StationReader::icon($station->getIcon()),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatStep(OpusJobStepEntity $step, int $position, bool $ready, string $jobStatus): array
+    {
+        $station = $step->getStation();
+
+        return [
+            'id' => $step->getId(),
+            'position' => $position,
+            'station' => $station ? $this->stationBrief($station) : ['id' => $step->getStationId(), 'name' => '', 'shortName' => '', 'color' => null, 'icon' => null],
+            'status' => $step->getStatus(),
+            'ready' => $ready,
+            'origin' => [
+                'type' => $step->getOriginType(),
+                'ruleId' => $step->getOriginRuleId(),
+                'ruleName' => $step->getOriginRuleName(),
+            ],
+            'waitingSince' => $ready ? OpusTime::dateTime($step->getReadyAt()) : null,
+            'startedAt' => OpusTime::dateTime($step->getStartedAt()),
+            'startedBy' => self::actor($step->getStartedByType(), $step->getStartedByName(), $step->getStartedById()),
+            'finishedAt' => OpusTime::dateTime($step->getFinishedAt()),
+            'finishedBy' => self::actor($step->getFinishedByType(), $step->getFinishedByName(), $step->getFinishedById()),
+            'note' => $step->getNote(),
+            'blockReason' => $step->getBlockReason(),
+            'allowedActions' => StepFlow::allowedActions($step, $ready, $jobStatus),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatLog(OpusLogEntity $log): array
+    {
+        $created = $log->getCreatedAt();
+
+        return [
+            'action' => $log->getAction(),
+            'stepId' => $log->getJobStepId(),
+            'stationName' => $log->getStationName(),
+            'actor' => self::actor($log->getActorType(), $log->getActorName(), $log->getUserId()) ?? Actor::system()->toArray(),
+            'oldValue' => $log->getOldValue() ?: null,
+            'newValue' => $log->getNewValue() ?: null,
+            'reason' => $log->getReason(),
+            'createdAt' => OpusTime::dateTime($created),
+            '_sort' => $created ? $created->format('Y-m-d H:i:s.u') : '',
+        ];
+    }
+
+    /**
+     * @return array{type: string, name: string, userId: ?string}|null
+     */
+    private static function actor(?string $type, ?string $name, ?string $userId): ?array
+    {
+        if ($type === null) {
+            return null;
+        }
+
+        return ['type' => $type, 'name' => $name ?? '', 'userId' => $userId];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatOrder(OpusJobEntity $job, Context $context): array
+    {
+        $order = $job->getOrder();
+        $source = $context->getSource();
+        $mayOpenOrder = !$source instanceof AdminApiSource || $source->isAllowed('order:read');
+
+        return [
+            'id' => $job->getOrderId(),
+            'orderNumber' => (string) $order?->getOrderNumber(),
+            'orderDate' => OpusTime::dateTime($order?->getOrderDateTime()) ?? OpusTime::dateTime($job->getCreatedAt()),
+            'adminUrl' => $mayOpenOrder ? '#/sw/order/detail/' . $job->getOrderId() : null,
+        ];
+    }
+
+    /**
+     * @return array{name: string, company: ?string, customerNumber: ?string}
+     */
+    private function formatCustomer(OpusJobEntity $job): array
+    {
+        $customer = $job->getOrder()?->getOrderCustomer();
+
+        return [
+            'name' => $customer ? trim($customer->getFirstName() . ' ' . $customer->getLastName()) : '',
+            'company' => $customer?->getCompany() ?: null,
+            'customerNumber' => $customer?->getCustomerNumber() ?: null,
+        ];
+    }
+
+    /**
+     * Konfiguration aus dem Schnappschuss am Job (Form wie im Vertrag: calculation, material, format, motifs, options).
+     *
+     * @return array<string, mixed>
+     */
+    private function formatLineItem(OpusJobEntity $job): array
+    {
+        $lineItem = $job->getOrderLineItem();
+        $config = $job->getConfiguration() ?? [];
+
+        return [
+            'id' => $job->getOrderLineItemId(),
+            'position' => $lineItem?->getPosition() ?: null,
+            'label' => $job->getLabel() ?? $lineItem?->getLabel() ?? '',
+            'quantity' => max(1, $job->getQuantity() ?? $lineItem?->getQuantity() ?? 1),
+            'calculation' => self::keyLabel($config['calculation'] ?? null),
+            'material' => self::keyLabel($config['material'] ?? null),
+            'format' => isset($config['format']['widthMm'], $config['format']['heightMm'])
+                ? ['widthMm' => $config['format']['widthMm'], 'heightMm' => $config['format']['heightMm']]
+                : null,
+            'motifs' => isset($config['motifs']) && (int) $config['motifs'] >= 1 ? (int) $config['motifs'] : null,
+            'options' => array_values(array_map(
+                static fn (array $o) => [
+                    'group' => (string) ($o['group'] ?? ''),
+                    'value' => (string) ($o['value'] ?? ''),
+                    'groupLabel' => (string) ($o['groupLabel'] ?? $o['group'] ?? ''),
+                    'valueLabel' => (string) ($o['valueLabel'] ?? $o['value'] ?? ''),
+                ],
+                array_filter($config['options'] ?? [], 'is_array'),
+            )),
+        ];
+    }
+
+    /**
+     * @return array{key: string, label: string}|null
+     */
+    private static function keyLabel(mixed $value): ?array
+    {
+        if (!\is_array($value) || !isset($value['key'])) {
+            return null;
+        }
+
+        return ['key' => (string) $value['key'], 'label' => (string) ($value['label'] ?? $value['key'])];
+    }
+}

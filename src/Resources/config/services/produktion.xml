@@ -5,5 +5,55 @@
            xsi:schemaLocation="http://symfony.com/schema/dic/services http://symfony.com/schema/dic/services/services-1.0.xsd">
     <services>
         <defaults autowire="true" autoconfigure="true"/>
+
+        <!-- Datenmodell -->
+        <service id="Lohndruckerei\Opus\Core\Content\Station\OpusStationDefinition">
+            <tag name="shopware.entity.definition" entity="ld_opus_station"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Core\Content\Job\OpusJobDefinition">
+            <tag name="shopware.entity.definition" entity="ld_opus_job"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepDefinition">
+            <tag name="shopware.entity.definition" entity="ld_opus_job_step"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Core\Content\Log\OpusLogDefinition">
+            <tag name="shopware.entity.definition" entity="ld_opus_log"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Core\Content\JobFile\OpusJobFileDefinition">
+            <tag name="shopware.entity.definition" entity="ld_opus_job_file"/>
+        </service>
+
+        <!-- Dienste für den Arbeitsplatz (docs/contract/README.md, „Dienste der Produktion“) -->
+        <service id="Lohndruckerei\Opus\Service\ActorResolver"/>
+        <service id="Lohndruckerei\Opus\Service\StationReader" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\JobReader" public="true">
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Service\StepService" public="true">
+            <argument key="$ldOpusJobStepRepository" type="service" id="ld_opus_job_step.repository"/>
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+            <argument key="$ldOpusLogRepository" type="service" id="ld_opus_log.repository"/>
+            <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
+        </service>
+
+        <!-- Für Ordo und Proba (docs/INTEGRATION.md): Job je Bestellposition anlegen -->
+        <service id="Lohndruckerei\Opus\Service\JobService" public="true">
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+            <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
+        </service>
+
+        <!-- Für Ordo und Proba: Stand je Position (lesend) -->
+        <service id="Lohndruckerei\Opus\Service\JobStatusProvider" public="true">
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+        </service>
+
+        <!-- Übergabe aus Proba (INTEGRATION „Proba → Opus“): lose über den Ereignisnamen -->
+        <service id="Lohndruckerei\Opus\Service\ArtworkHandoverService" public="true">
+            <argument key="$ldOpusJobFileRepository" type="service" id="ld_opus_job_file.repository"/>
+            <argument key="$ldOpusLogRepository" type="service" id="ld_opus_log.repository"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Subscriber\ProbaHandoverSubscriber">
+            <tag name="kernel.event_subscriber"/>
+        </service>
     </services>
 </container>

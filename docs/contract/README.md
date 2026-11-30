@@ -5,7 +5,8 @@ Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. So
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
-Stand: 2026-11-30 · Admin-API **0.1 (mit der Produktion abgestimmt am 30.11.2026)** für Fahrplan-Schritt 2:
+Stand: 2026-11-30 · Admin-API **0.1.1** (0.1 mit der Produktion abgestimmt am 30.11.2026; 0.1.1: Fehlercode
+`OPUS__STATION_NOT_FOUND` für unbekannte Stationen) für Fahrplan-Schritt 2:
 Stationen mit Zählern, Stationsansicht „wartet / in Arbeit / fertig“, Start/Fertig, Job-Akte, Suche per
 Auftragsnummer. Schritte von Hand ändern, Stationen und Routing-Regeln pflegen, Simulator, Problem melden,
 Laufzettel und Kennzahlen kommen mit 0.2 ff.
@@ -23,6 +24,7 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag |
 | `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis |
 | `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*` |
+| `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
 
 ## Beispielfälle
@@ -46,7 +48,7 @@ Controller gibt sie unverändert als JSON aus.
 
 | Dienst | Route | Ergebnis |
 |---|---|---|
-| `StationReader::withCounts(Context)` | `GET stations` | `stationsResponse` |
+| `StationReader::withCounts(Context, bool $includeInactive = false)` | `GET stations` (`?inactive=1`) | `stationsResponse` |
 | `JobReader::queue(string $stationId, array $request, Context)` | `POST station/{id}/queue` | `queueResponse` |
 | `JobReader::job(string $jobId, Context)` | `GET job/{id}` | `job` |
 | `JobReader::search(string $term, Context)` | `GET job/search` | `searchResponse` |
