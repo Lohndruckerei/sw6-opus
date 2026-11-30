@@ -1,4 +1,4 @@
-import{D as s}from"./ld-opus-D3LBR5uw.js";const r={template:`
+import{D as s}from"./ld-opus-BRhSWUZ7.js";const r={template:`
 <div class="lu-design-switch" role="group" :aria-label="$tc('lu-design.switchLabel')">
     <span class="lu-design-switch__label">{{ $tc('lu-design.switchLabel') }}</span>
     <button
