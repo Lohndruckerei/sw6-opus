@@ -165,7 +165,7 @@ class StepService
                 throw OpusException::stepNotFound($stepId, $actor->german);
             }
             if ($job->getStatus() === JobStatus::CANCELLED) {
-                throw OpusException::jobCancelled($job->getJobNumber(), $stepId, $actor->german);
+                throw OpusException::jobCancelled($job->getJobNumber(), $stepId, $step->getStatus(), $this->jobReader->format($job, $context), $actor->german);
             }
 
             // Context::scope setzt den Scope am selben Objekt: die Aktion schreibt mit $context im System-Scope

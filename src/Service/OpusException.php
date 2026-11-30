@@ -10,7 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Fehler der Produktion mit den Codes aus dem Vertrag (admin-action.schema.json#/$defs/errors).
  * getErrors() liefert die Einträge genau in Vertragsform: title und detail in der Sprache des Benutzers,
- * meta ohne Shopware-Hülle (bei 409 mit der aktuellen Akte in meta.job).
+ * meta ohne Shopware-Hülle. Status laut admin-api.yaml: 404 (NotFound) und 409 (Conflict, immer mit der aktuellen
+ * Akte in meta.job); 422 kommt in 0.1 nicht vor.
  */
 class OpusException extends HttpException
 {
@@ -58,16 +59,19 @@ class OpusException extends HttpException
         );
     }
 
-    public static function jobCancelled(string $jobNumber, string $stepId, bool $german): self
+    /**
+     * @param array<string, mixed> $job aktuelle Akte in Vertragsform
+     */
+    public static function jobCancelled(string $jobNumber, string $stepId, string $currentStatus, array $job, bool $german): self
     {
         return new self(
-            Response::HTTP_UNPROCESSABLE_ENTITY,
+            Response::HTTP_CONFLICT,
             self::JOB_CANCELLED,
             $german ? 'Job abgebrochen' : 'Job cancelled',
             $german
                 ? \sprintf('Job %s ist abgebrochen. Schritte lassen sich nicht mehr ändern – bitte beim Kundenservice nachfragen.', $jobNumber)
                 : \sprintf('Job %s has been cancelled. Its steps can no longer be changed – please ask customer service.', $jobNumber),
-            ['stepId' => $stepId],
+            ['stepId' => $stepId, 'currentStatus' => $currentStatus, 'job' => $job],
         );
     }
 
@@ -79,7 +83,7 @@ class OpusException extends HttpException
         $previous = $previousStationName ?? ($german ? 'der vorige Schritt' : 'the previous step');
 
         return new self(
-            Response::HTTP_UNPROCESSABLE_ENTITY,
+            Response::HTTP_CONFLICT,
             self::STEP_NOT_READY,
             $german ? 'Schritt ist noch nicht dran' : 'Step is not ready yet',
             $german
