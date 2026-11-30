@@ -68,7 +68,19 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
 - Alle Stationsaktionen auch über die Admin-API, damit eine spätere **Android-App** (eigenes Projekt:
   Station abschließen und weiterleiten, Stand verfolgen) ohne Umbau andocken kann. Kein Scanner nötig;
   QR auf dem Laufzettel bleibt optional (Smartphone-Kamera).
-- Ordo → Opus: `JobService::createForLineItem($orderLineItemId)` (beim Freigabe-Tor).
+- Ordo → Opus: `JobService::createForLineItem($orderLineItemId)` (beim Freigabe-Tor). Signatur:
+  `Lohndruckerei\Opus\Service\JobService::createForLineItem(string $orderLineItemId, Context $context,
+  ?string $integrationName = null, ?string $reason = null): string` (Job-ID).
+  - Idempotent je Position: Gibt es schon einen nicht abgebrochenen Job, kommt dessen ID zurück; die Position wird
+    gesperrt, damit Ordo und Proba nicht gleichzeitig zwei Jobs anlegen.
+  - `$integrationName` („Ordo“, „Proba“) steht als Akteur `integration` im Protokoll; ohne ihn gilt der Benutzer
+    bzw. die Automatik aus dem Context. `$reason` geht ins Protokoll.
+  - Fehler: `JobCreationException` (Position unbekannt, keine aktive Station).
+  - Route vorerst Standard (alle aktiven Stationen). Termin aus `payload.ldDeliveryDate`, sonst
+    `order.customFields.ld_delivery_date`. Express aus `ldMensura.delivery` (express/overnight/sameday) bzw. Option
+    `group = express`, dann Priorität 10.
+  - Jobnummer `{Bestellnummer}-{Position}`; nach einem Abbruch mit Zähler, z. B. `10072-2-2`.
+  - Ereignis `opus.job.created` nur beim Neuanlegen.
 - Proba → Opus: `proba.artwork.released` (target `opus`) legt den Job an bzw. übernimmt die Version und erledigt
   die Datenprüfung; Datentausch über `proba.artwork.exchange_*` (Details: docs/INTEGRATION.md).
 - Opus → Ordo/Proba: Events/Flow `opus.job.created`, `opus.job.started` (erster Schritt nach der Datenprüfung),
