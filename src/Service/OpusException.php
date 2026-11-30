@@ -20,6 +20,7 @@ class OpusException extends HttpException
     public const STEP_NOT_FOUND = 'OPUS__STEP_NOT_FOUND';
     public const JOB_NOT_FOUND = 'OPUS__JOB_NOT_FOUND';
     public const JOB_CANCELLED = 'OPUS__JOB_CANCELLED';
+    public const STATION_NOT_FOUND = 'OPUS__STATION_NOT_FOUND';
 
     /**
      * @param array<string, mixed> $meta
@@ -44,6 +45,21 @@ class OpusException extends HttpException
                 ? 'Diesen Arbeitsschritt gibt es nicht mehr. Bitte die Liste neu laden.'
                 : 'This work step no longer exists. Please reload the list.',
             ['stepId' => $stepId],
+        );
+    }
+
+    /**
+     * Station unbekannt (Liste einer Station). Code noch nicht im Vertrag 0.1, Erweiterung vorgeschlagen.
+     */
+    public static function stationNotFound(string $stationId, bool $german): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::STATION_NOT_FOUND,
+            $german ? 'Station nicht gefunden' : 'Station not found',
+            $german
+                ? 'Diese Station gibt es nicht (mehr). Bitte eine Station aus der Liste wählen.'
+                : 'This station does not exist (any more). Please choose a station from the list.',
         );
     }
 
