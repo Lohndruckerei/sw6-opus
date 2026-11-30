@@ -19,6 +19,9 @@
         <service id="Lohndruckerei\Opus\Core\Content\Log\OpusLogDefinition">
             <tag name="shopware.entity.definition" entity="ld_opus_log"/>
         </service>
+        <service id="Lohndruckerei\Opus\Core\Content\JobFile\OpusJobFileDefinition">
+            <tag name="shopware.entity.definition" entity="ld_opus_job_file"/>
+        </service>
 
         <!-- Dienste für den Arbeitsplatz (docs/contract/README.md, „Dienste der Produktion“) -->
         <service id="Lohndruckerei\Opus\Service\ActorResolver"/>
@@ -36,6 +39,15 @@
         <service id="Lohndruckerei\Opus\Service\JobService" public="true">
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
             <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
+        </service>
+
+        <!-- Übergabe aus Proba (INTEGRATION „Proba → Opus“): lose über den Ereignisnamen -->
+        <service id="Lohndruckerei\Opus\Service\ArtworkHandoverService" public="true">
+            <argument key="$ldOpusJobFileRepository" type="service" id="ld_opus_job_file.repository"/>
+            <argument key="$ldOpusLogRepository" type="service" id="ld_opus_log.repository"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Subscriber\ProbaHandoverSubscriber">
+            <tag name="kernel.event_subscriber"/>
         </service>
     </services>
 </container>

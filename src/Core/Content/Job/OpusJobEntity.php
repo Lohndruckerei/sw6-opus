@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Core\Content\Job;
 
+use Lohndruckerei\Opus\Core\Content\JobFile\OpusJobFileCollection;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepCollection;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
@@ -33,6 +34,7 @@ class OpusJobEntity extends Entity
     protected ?OrderLineItemEntity $orderLineItem = null;
     protected ?OpusJobStepCollection $steps = null;
     protected ?OpusLogCollection $logs = null;
+    protected ?OpusJobFileCollection $files = null;
 
     public function getOrderId(): string { return $this->orderId; }
     public function setOrderId(string $orderId): void { $this->orderId = $orderId; }
@@ -70,4 +72,6 @@ class OpusJobEntity extends Entity
     public function setSteps(OpusJobStepCollection $steps): void { $this->steps = $steps; }
     public function getLogs(): ?OpusLogCollection { return $this->logs; }
     public function setLogs(OpusLogCollection $logs): void { $this->logs = $logs; }
+    public function getFiles(): ?OpusJobFileCollection { return $this->files; }
+    public function setFiles(OpusJobFileCollection $files): void { $this->files = $files; }
 }

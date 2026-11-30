@@ -91,15 +91,52 @@ class StepService
         $note = $note !== null ? trim($note) : null;
         $note = $note === '' ? null : $note;
 
-        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $note, $actor, $context): array {
-            $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS], $actor, $context);
+        $jobId = $this->runFinish($stepId, $expectedStatus, $note, $note, $actor, $context);
+
+        return $this->jobReader->job($jobId, $context);
+    }
+
+    /**
+     * „Fertig“ durch eine Integration (z. B. Proba erledigt die Datenprüfung, Q32): ohne erwarteten Status und ohne
+     * „dran“-Prüfung, der Grund steht nur im Protokoll (kein Hinweis an den nächsten Schritt).
+     * Schon erledigte oder übersprungene Schritte bleiben unverändert.
+     *
+     * @return bool true, wenn der Schritt dadurch erledigt wurde
+     */
+    public function finishByIntegration(string $stepId, Actor $actor, ?string $reason, Context $context): bool
+    {
+        $done = false;
+        $this->runFinish($stepId, null, null, $reason, $actor, $context, $done);
+
+        return $done;
+    }
+
+    /**
+     * @param string|null $expectedStatus null = Integration (keine Status- und „dran“-Prüfung)
+     * @param string|null $handoverNote   Hinweis an den nächsten Schritt („Von <Station>: …“)
+     * @param string|null $reason         Grund im Protokoll
+     *
+     * @return string Job-ID
+     */
+    private function runFinish(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false): string
+    {
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $handoverNote, $reason, $actor, $context, &$done): array {
+            if ($expectedStatus !== null) {
+                $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS], $actor, $context);
+            } elseif (!\in_array($step->getStatus(), [StepStatus::WAITING, StepStatus::IN_PROGRESS], true)) {
+                return [];
+            }
+            $done = true;
+            $note = $handoverNote;
             $events = [];
             $now = OpusTime::now();
             $update = ['id' => $step->getId(), 'status' => StepStatus::DONE, 'finishedAt' => $now, ...$this->actorFields('finishedBy', $actor)];
 
             if ($step->getStatus() === StepStatus::WAITING) {
                 // „Fertig“ ohne „Start“: Start mit derselben Zeit protokollieren
-                $this->assertReady($job, $step, $sorted, $actor, $context);
+                if ($expectedStatus !== null) {
+                    $this->assertReady($job, $step, $sorted, $actor, $context);
+                }
                 $update += ['startedAt' => $now, ...$this->actorFields('startedBy', $actor)];
                 $this->log($job, $step, 'step.started', ['status' => StepStatus::WAITING], ['status' => StepStatus::IN_PROGRESS], null, $actor, $now, $context);
                 $events[] = $this->event(OpusStepEvent::STEP_STARTED, $job, $step, $context);
@@ -124,7 +161,7 @@ class StepService
                 $newValue['next'] = $next->getStation()?->getName() ?? '';
             }
             // ein Tausendstel später als ein gleichzeitiges step.started, damit die Reihenfolge im Protokoll stimmt
-            $this->log($job, $step, 'step.finished', ['status' => $oldStatus], $newValue, $note, $actor, $now->modify('+1 millisecond'), $context);
+            $this->log($job, $step, 'step.finished', ['status' => $oldStatus], $newValue, $reason, $actor, $now->modify('+1 millisecond'), $context);
             $events[] = $this->event(OpusStepEvent::STEP_FINISHED, $job, $step, $context);
 
             if ($this->updateJobStatus($job, $sorted, $actor, $now->modify('+2 milliseconds'), $context) === JobStatus::DONE) {
@@ -136,7 +173,7 @@ class StepService
 
         $this->dispatch($events);
 
-        return $this->jobReader->job($job->getId(), $context);
+        return $job->getId();
     }
 
     /**

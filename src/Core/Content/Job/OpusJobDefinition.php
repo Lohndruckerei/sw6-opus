@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Core\Content\Job;
 
+use Lohndruckerei\Opus\Core\Content\JobFile\OpusJobFileDefinition;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepDefinition;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemDefinition;
@@ -79,6 +80,7 @@ class OpusJobDefinition extends EntityDefinition
             new ManyToOneAssociationField('orderLineItem', 'order_line_item_id', OrderLineItemDefinition::class, 'id', false),
             (new OneToManyAssociationField('steps', OpusJobStepDefinition::class, 'job_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('logs', OpusLogDefinition::class, 'job_id'))->addFlags(new CascadeDelete()),
+            (new OneToManyAssociationField('files', OpusJobFileDefinition::class, 'job_id'))->addFlags(new CascadeDelete()),
         ]);
     }
 }
