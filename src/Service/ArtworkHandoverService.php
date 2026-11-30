@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Opus\Service;
 
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Opus\Core\Content\JobFile\JobFileKind;
 use Lohndruckerei\Opus\Core\Content\JobFile\OpusJobFileCollection;
 use Lohndruckerei\Opus\Core\Content\Log\LogActor;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogCollection;
@@ -89,7 +90,7 @@ class ArtworkHandoverService
         $this->connection->transactional(function () use ($jobId, $files, $artworkId, $versionId, $versionNumber, $actor, $context): void {
             $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
             $current = $this->connection->fetchAllAssociative(
-                'SELECT LOWER(HEX(id)) AS id, LOWER(HEX(artwork_version_id)) AS version_id, version_number, name, sha256
+                'SELECT LOWER(HEX(id)) AS id, LOWER(HEX(artwork_version_id)) AS version_id, version_number, kind, name, sha256
                  FROM ld_opus_job_file WHERE job_id = :job AND superseded_at IS NULL ORDER BY name',
                 ['job' => Uuid::fromHexToBytes($jobId)],
             );
@@ -124,9 +125,9 @@ class ArtworkHandoverService
                 'action' => 'files.version',
                 'oldValue' => $current === [] ? null : [
                     'versionNumber' => $current[0]['version_number'] !== null ? (int) $current[0]['version_number'] : null,
-                    'files' => array_column($current, 'name'),
+                    ...self::namesByKind($current),
                 ],
-                'newValue' => ['versionNumber' => $versionNumber, 'files' => array_column($files, 'name')],
+                'newValue' => ['versionNumber' => $versionNumber, ...self::namesByKind($files)],
                 'reason' => $current === [] ? 'Druckdaten aus Proba übernommen' : 'Neue Version aus Proba übernommen, vorige ersetzt',
                 'actorType' => $actor->type,
                 'userId' => $actor->userId,
@@ -146,10 +147,17 @@ class ArtworkHandoverService
         if (!\is_array($file) || !\is_string($file['name'] ?? null) || $file['name'] === '') {
             return null;
         }
+        // Art (Proba-Vertrag 1.5): ohne Angabe Druckdaten; unbekannte Arten werden ignoriert
+        $kind = $file['kind'] ?? null;
+        $kind = $kind === null || $kind === '' ? JobFileKind::ARTWORK : $kind;
+        if (!\in_array($kind, JobFileKind::ALL, true)) {
+            return null;
+        }
         $preview = \is_array($file['preview'] ?? null) ? $file['preview'] : null;
         $sha = \is_string($file['sha256'] ?? null) && preg_match('/^[0-9a-f]{64}$/i', $file['sha256']) ? strtolower($file['sha256']) : null;
 
         return [
+            'kind' => $kind,
             'name' => mb_substr($file['name'], 0, 255),
             'archiveFileId' => self::uuidOrNull($file['archiveFileId'] ?? null),
             'path' => \is_string($file['path'] ?? null) ? mb_substr($file['path'], 0, 1000) : null,
@@ -165,11 +173,32 @@ class ArtworkHandoverService
     }
 
     /**
+     * Für das Protokoll: Druckdaten unter files, Auftragsblatt unter jobSheets (nur wenn vorhanden).
+     *
+     * @param list<array<string, mixed>> $files
+     *
+     * @return array{files: list<string>, jobSheets?: list<string>}
+     */
+    private static function namesByKind(array $files): array
+    {
+        $names = ['files' => []];
+        foreach ($files as $file) {
+            if (($file['kind'] ?? JobFileKind::ARTWORK) === JobFileKind::JOB_SHEET) {
+                $names['jobSheets'][] = (string) $file['name'];
+            } else {
+                $names['files'][] = (string) $file['name'];
+            }
+        }
+
+        return $names;
+    }
+
+    /**
      * @param list<array<string, mixed>> $files
      */
     private static function fingerprint(array $files): string
     {
-        $keys = array_map(static fn (array $f) => ($f['name'] ?? '') . '#' . ($f['sha256'] ?? ''), $files);
+        $keys = array_map(static fn (array $f) => ($f['kind'] ?? JobFileKind::ARTWORK) . '#' . ($f['name'] ?? '') . '#' . ($f['sha256'] ?? ''), $files);
         sort($keys);
 
         return implode('|', $keys);

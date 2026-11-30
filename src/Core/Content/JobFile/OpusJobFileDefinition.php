@@ -40,6 +40,11 @@ class OpusJobFileDefinition extends EntityDefinition
         return OpusJobFileCollection::class;
     }
 
+    public function getDefaults(): array
+    {
+        return ['kind' => JobFileKind::ARTWORK];
+    }
+
     protected function defineFields(): FieldCollection
     {
         return new FieldCollection([
@@ -48,6 +53,7 @@ class OpusJobFileDefinition extends EntityDefinition
             new IdField('artwork_id', 'artworkId'), // Proba (lose)
             new IdField('artwork_version_id', 'artworkVersionId'), // Proba-Version (lose)
             new IntField('version_number', 'versionNumber', 0),
+            (new StringField('kind', 'kind', 16))->addFlags(new Required()), // JobFileKind: artwork | job_sheet
             (new StringField('name', 'name', 255))->addFlags(new Required()),
             new IdField('archive_file_id', 'archiveFileId'), // Ordo Archiv (lose, kann nachgeliefert werden)
             new StringField('path', 'path', 1000), // Rückfall: Probas privates Dateisystem

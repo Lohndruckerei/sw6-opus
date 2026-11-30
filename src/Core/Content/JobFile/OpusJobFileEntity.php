@@ -16,6 +16,7 @@ class OpusJobFileEntity extends Entity
     protected ?string $artworkId = null;
     protected ?string $artworkVersionId = null;
     protected ?int $versionNumber = null;
+    protected string $kind = JobFileKind::ARTWORK;
     protected string $name;
     protected ?string $archiveFileId = null;
     protected ?string $path = null;
@@ -35,6 +36,8 @@ class OpusJobFileEntity extends Entity
     public function setArtworkVersionId(?string $artworkVersionId): void { $this->artworkVersionId = $artworkVersionId; }
     public function getVersionNumber(): ?int { return $this->versionNumber; }
     public function setVersionNumber(?int $versionNumber): void { $this->versionNumber = $versionNumber; }
+    public function getKind(): string { return $this->kind; }
+    public function setKind(string $kind): void { $this->kind = $kind; }
     public function getName(): string { return $this->name; }
     public function setName(string $name): void { $this->name = $name; }
     public function getArchiveFileId(): ?string { return $this->archiveFileId; }
