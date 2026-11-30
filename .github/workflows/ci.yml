@@ -26,3 +26,10 @@ jobs:
           exit $status
       - name: Snippets de-DE/en-GB vollständig
         run: node .github/scripts/check-snippets.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Vertrag (Schemas, Beispielfälle, admin-api.yaml)
+        run: |
+          pip install --quiet jsonschema referencing pyyaml
+          python .github/scripts/check-contract.py docs/contract

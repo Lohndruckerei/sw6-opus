@@ -1,0 +1,10 @@
+{
+    "admin/stations.json": "admin-station.schema.json#/$defs/stationsResponse",
+    "admin/queue-laminieren.json": "admin-queue.schema.json#/$defs/queueResponse",
+    "admin/job-folie-laminat-freiform.json": "admin-job.schema.json",
+    "admin/job-after-finish-laminieren.json": "admin-job.schema.json",
+    "admin/search-10061.json": "admin-job.schema.json#/$defs/searchResponse",
+    "admin/step-start-request.json": "admin-action.schema.json#/$defs/stepStart",
+    "admin/step-finish-request.json": "admin-action.schema.json#/$defs/stepFinish",
+    "admin/conflict-step-already-started.json": "admin-action.schema.json#/$defs/errors"
+}
