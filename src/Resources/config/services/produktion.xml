@@ -19,5 +19,17 @@
         <service id="Lohndruckerei\Opus\Core\Content\Log\OpusLogDefinition">
             <tag name="shopware.entity.definition" entity="ld_opus_log"/>
         </service>
+
+        <!-- Dienste für den Arbeitsplatz (docs/contract/README.md, „Dienste der Produktion“) -->
+        <service id="Lohndruckerei\Opus\Service\ActorResolver"/>
+        <service id="Lohndruckerei\Opus\Service\JobReader" public="true">
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Service\StepService" public="true">
+            <argument key="$ldOpusJobStepRepository" type="service" id="ld_opus_job_step.repository"/>
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+            <argument key="$ldOpusLogRepository" type="service" id="ld_opus_log.repository"/>
+            <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
+        </service>
     </services>
 </container>
