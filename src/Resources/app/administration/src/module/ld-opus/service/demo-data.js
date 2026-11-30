@@ -312,7 +312,7 @@ export function createDemo() {
         queue(stationId, request = {}) {
             const station = stations.find((s) => s.id === stationId);
             if (!station) {
-                throw opusError(404, 'OPUS__STEP_NOT_FOUND', 'Diese Station ist unbekannt.');
+                throw opusError(404, 'OPUS__STATION_NOT_FOUND', 'Diese Station ist unbekannt.');
             }
             const limit = request.limit || 100;
             const doneSince = request.doneSince ? Date.parse(request.doneSince) : startOfToday();
