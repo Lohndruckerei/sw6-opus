@@ -45,6 +45,7 @@ class OpusLogDefinition extends EntityDefinition
             (new FkField('job_id', 'jobId', OpusJobDefinition::class))->addFlags(new Required()),
             new IdField('job_step_id', 'jobStepId'),
             new IdField('station_id', 'stationId'),
+            new StringField('station_name', 'stationName', 255), // Name der Station zum Zeitpunkt der Aktion
             (new StringField('action', 'action', 64))->addFlags(new Required()), // z. B. job.created, step.status, step.added
             new JsonField('old_value', 'oldValue'),
             new JsonField('new_value', 'newValue'),

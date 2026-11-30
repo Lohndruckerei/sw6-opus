@@ -120,6 +120,7 @@ CREATE TABLE IF NOT EXISTS `ld_opus_log` (
     `job_id` BINARY(16) NOT NULL,
     `job_step_id` BINARY(16) NULL,
     `station_id` BINARY(16) NULL,
+    `station_name` VARCHAR(255) NULL,
     `action` VARCHAR(64) NOT NULL,
     `old_value` JSON NULL,
     `new_value` JSON NULL,

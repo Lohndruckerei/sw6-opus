@@ -15,6 +15,7 @@ class OpusLogEntity extends Entity
     protected string $jobId;
     protected ?string $jobStepId = null;
     protected ?string $stationId = null;
+    protected ?string $stationName = null;
     protected string $action;
     protected ?array $oldValue = null;
     protected ?array $newValue = null;
@@ -30,6 +31,8 @@ class OpusLogEntity extends Entity
     public function setJobStepId(?string $jobStepId): void { $this->jobStepId = $jobStepId; }
     public function getStationId(): ?string { return $this->stationId; }
     public function setStationId(?string $stationId): void { $this->stationId = $stationId; }
+    public function getStationName(): ?string { return $this->stationName; }
+    public function setStationName(?string $stationName): void { $this->stationName = $stationName; }
     public function getAction(): string { return $this->action; }
     public function setAction(string $action): void { $this->action = $action; }
     public function getOldValue(): ?array { return $this->oldValue; }
