@@ -1,0 +1,105 @@
+import{o,a as n}from"./opus-api-CruxuepZ.js";import{L as e}from"./constants-Db9ZpIHA.js";import{i as c}from"./ld-opus-BRhSWUZ7.js";const{Mixin:i}=Shopware,p={template:`
+<div class="lu-workspace" :class="luDesignClass">
+    <header class="lu-workspace__bar">
+        <a href="#" class="lu-workspace__brand" @click.prevent="toPicker">
+            <mt-icon name="regular-printer" size="20px" />
+            {{ $tc('ld-opus.workspace.title') }}
+        </a>
+        <lu-tabs
+            v-if="stationItems.length"
+            class="lu-workspace__tabs"
+            :items="stationItems"
+            :active="activeStation ? activeStation.id : ''"
+            :aria-label="$tc('ld-opus.workspace.stationsLabel')"
+            @select="selectStation"
+        />
+        <span class="lu-workspace__spacer"></span>
+        <lu-job-search @open-job="openJob($event.id, $event.currentStation?.id)" />
+        <lu-design-switch />
+        <span class="lu-workspace__user">{{ userName }}</span>
+        <mt-button v-if="!opusOnly" variant="secondary" size="small" @click="toAdministration">
+            {{ $tc('ld-opus.workspace.toAdministration') }}
+        </mt-button>
+        <mt-button variant="secondary" size="small" @click="logout">{{ $tc('ld-opus.workspace.logout') }}</mt-button>
+    </header>
+
+    <main class="lu-workspace__main">
+        <mt-banner v-if="isDemo" class="lu-workspace__demo" variant="attention" :title="$tc('ld-opus.workspace.demoTitle')">
+            {{ $tc('ld-opus.workspace.demoText') }}
+        </mt-banner>
+
+        <template v-if="jobId">
+            <mt-button class="lu-workspace__back" variant="secondary" @click="closeJob">
+                <mt-icon name="regular-chevron-left-xs" size="12px" />
+                {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
+            </mt-button>
+            <lu-job-file :job-id="jobId" :can-work="canWork" />
+        </template>
+
+        <template v-else-if="activeStation">
+            <h1 class="lu-workspace__heading">
+                <span class="lu-sicon"><mt-icon :name="activeStation.icon || 'regular-cog'" size="18px" /></span>
+                {{ activeStation.name }}
+                <lu-status
+                    v-if="activeStation.counts.overdue"
+                    state="err"
+                    :label="$tc('ld-opus.station.overdueCount', activeStation.counts.overdue, { n: activeStation.counts.overdue })"
+                />
+            </h1>
+            <lu-station-view
+                :station="activeStation"
+                :can-work="canWork"
+                @open-job="openJob($event, activeStation.id)"
+                @changed="updateStation"
+            />
+        </template>
+
+        <template v-else>
+            <h1 class="lu-workspace__heading">{{ $tc('ld-opus.workspace.pickTitle') }}</h1>
+            <lu-info-card name="workspace" :title="$tc('ld-opus.workspace.infoTitle')">
+                {{ $tc('ld-opus.workspace.infoText') }}
+            </lu-info-card>
+
+            <div v-if="stations.length" class="lu-tiles">
+                <a
+                    v-for="station in stations"
+                    :key="station.id"
+                    href="#"
+                    class="lu-tile lu-workspace__tile"
+                    :class="{ 'is--inactive': !station.active }"
+                    @click.prevent="selectStation(station.id)"
+                >
+                    <div class="lu-tile__top">
+                        <span class="lu-sicon"><mt-icon :name="station.icon || 'regular-cog'" size="18px" /></span>
+                        <div>
+                            <b>{{ station.name }}</b>
+                            <small>{{ station.shortName }}</small>
+                        </div>
+                        <lu-status
+                            v-if="station.counts.overdue"
+                            class="lu-tile__status"
+                            state="err"
+                            :label="$tc('ld-opus.station.overdueCount', station.counts.overdue, { n: station.counts.overdue })"
+                        />
+                    </div>
+                    <div class="lu-workspace__tile-counts">
+                        <span><b>{{ station.counts.waiting }}</b> {{ $tc('ld-opus.station.columns.waiting') }}</span>
+                        <span><b>{{ station.counts.inProgress }}</b> {{ $tc('ld-opus.station.columns.inProgress') }}</span>
+                        <span><b>{{ station.counts.doneToday }}</b> {{ $tc('ld-opus.station.columns.done') }}</span>
+                    </div>
+                    <div class="lu-tile__meta">
+                        <span>{{ $tc('ld-opus.station.upcoming', station.counts.upcoming, { n: station.counts.upcoming }) }}</span>
+                        <span v-if="station.capacity">{{ $tc('ld-opus.station.capacity', 0, { n: station.capacity }) }}</span>
+                    </div>
+                </a>
+            </div>
+
+            <mt-empty-state
+                v-else-if="!isLoading"
+                :headline="$tc('ld-opus.workspace.noStationsTitle')"
+                :description="$tc('ld-opus.workspace.noStationsText')"
+                icon="regular-cog"
+            />
+        </template>
+    </main>
+</div>`,inject:["acl","loginService"],mixins:[i.getByName("lu-design"),i.getByName("notification")],props:{stationId:{type:String,default:null},jobId:{type:String,default:null}},metaInfo(){return{title:this.activeStation?`${this.activeStation.name} · Opus`:this.$tc("ld-opus.workspace.title")}},data(){return{stations:[],isLoading:!1,isDemo:!1}},computed:{activeStation(){return this.stations.find(t=>t.id===this.stationId)||null},stationItems(){return this.stations.map(t=>({name:t.id,label:t.name,icon:t.icon||"regular-cog",count:t.counts.waiting+t.counts.inProgress,warn:t.counts.overdue>0,warnText:this.$tc("ld-opus.station.overdueCount",t.counts.overdue,{n:t.counts.overdue})}))},canWork(){return this.acl.can("ld_opus.worker")},opusOnly(){return c()},userName(){const t=Shopware.Store.get("session").currentUser;return t?`${t.firstName||""} ${t.lastName||""}`.trim()||t.username:""}},watch:{jobId(){this.scrollTop()},stationId(t){this.scrollTop(),this.remember(t),this.jobId||this.loadStations()}},created(){this.loadStations(),this.remember(this.stationId)},methods:{scrollTop(){this.$el&&typeof this.$el.scrollTo=="function"&&this.$el.scrollTo({top:0})},async loadStations(){this.isLoading=!0;try{this.isDemo=await o.isDemo();const{stations:t}=await o.stations();this.stations=t,!this.stationId&&!this.jobId&&this.openLastStation()}catch(t){this.createNotificationError({message:n(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},openLastStation(){if(this.$route.query.pick)return;let t=null;try{t=window.localStorage.getItem(e)}catch{t=null}t&&this.stations.some(s=>s.id===t)&&this.selectStation(t,!0)},remember(t){if(!(!t||!this.stations.length||!this.stations.some(s=>s.id===t)))try{window.localStorage.setItem(e,t)}catch{}},updateStation(t){const s=this.stations.findIndex(a=>a.id===t.id);s>=0&&this.stations.splice(s,1,t),this.remember(t.id)},selectStation(t,s=!1){const a={name:"ld.opus.workspace",params:{stationId:t}};return s?this.$router.replace(a):this.$router.push(a)},toPicker(){this.$router.push({name:"ld.opus.workspace",params:{stationId:null},query:{pick:"1"}})},openJob(t,s){this.$router.push({name:"ld.opus.job",params:{stationId:this.stationId||s||"-",jobId:t}})},closeJob(){if(this.activeStation){this.selectStation(this.activeStation.id);return}this.toPicker()},toAdministration(){this.$router.push({name:"sw.dashboard.index"})},logout(){this.loginService.logout(),this.$router.push({name:"sw.login.index"})}}};export{p as default};

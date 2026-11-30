@@ -1,0 +1,103 @@
+/**
+ * Zugriff auf die Admin-API von Opus (docs/contract/admin-api.yaml, 0.1). Alle Antworten haben genau die Form der
+ * Schemas in docs/contract/schema/.
+ *
+ * Testdaten: Solange die Routen noch fehlen (Server antwortet auf GET stations mit 404 ohne OPUS-Code), arbeitet die
+ * Oberfläche mit den Beispielfällen des Vertrags (demo-data.js). Die Oberfläche zeigt das mit einem Hinweis an;
+ * Aktionen ändern dann nur den Stand im Browser. Sobald die Controller da sind, greift automatisch die echte API.
+ */
+const BASE = '/_action/ld-opus';
+
+let mode = null; // 'api' | 'demo'
+let demo = null;
+
+function http() {
+    return Shopware.Application.getContainer('init').httpClient;
+}
+
+function headers() {
+    return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
+}
+
+/** Fehler der API in eine einheitliche Form bringen: { status, code, detail, meta }. */
+export function apiError(error) {
+    const first = error?.response?.data?.errors?.[0] || {};
+    return {
+        status: error?.response?.status || error?.status || 0,
+        code: first.code || error?.code || null,
+        detail: first.detail || error?.detail || null,
+        meta: first.meta || error?.meta || {},
+    };
+}
+
+async function demoData() {
+    if (!demo) {
+        const { createDemo } = await import('./demo-data');
+        demo = createDemo();
+    }
+    return demo;
+}
+
+async function detectMode() {
+    if (mode) {
+        return mode;
+    }
+    try {
+        await http().get(`${BASE}/stations`, { headers: headers() });
+        mode = 'api';
+    } catch (error) {
+        const { status, code } = apiError(error);
+        mode = status === 404 && !String(code || '').startsWith('OPUS__') ? 'demo' : 'api';
+    }
+    return mode;
+}
+
+async function call(demoFn, apiFn) {
+    if ((await detectMode()) === 'demo') {
+        return demoFn(await demoData());
+    }
+    const { data } = await apiFn(http(), { headers: headers() });
+    return data;
+}
+
+export default {
+    async isDemo() {
+        return (await detectMode()) === 'demo';
+    },
+
+    stations() {
+        return call((d) => d.stations(), (h, o) => h.get(`${BASE}/stations`, o));
+    },
+
+    queue(stationId, request = {}) {
+        return call((d) => d.queue(stationId, request), (h, o) => h.post(`${BASE}/station/${stationId}/queue`, request, o));
+    },
+
+    job(jobId) {
+        return call((d) => d.job(jobId), (h, o) => h.get(`${BASE}/job/${jobId}`, o));
+    },
+
+    search(term) {
+        return call((d) => d.search(term), (h, o) => h.get(`${BASE}/job/search`, { ...o, params: { term } }));
+    },
+
+    start(stepId, expectedStatus) {
+        return call(
+            (d) => d.start(stepId, expectedStatus, currentActor()),
+            (h, o) => h.post(`${BASE}/step/${stepId}/start`, { expectedStatus }, o),
+        );
+    },
+
+    finish(stepId, expectedStatus, note = null) {
+        return call(
+            (d) => d.finish(stepId, expectedStatus, note, currentActor()),
+            (h, o) => h.post(`${BASE}/step/${stepId}/finish`, { expectedStatus, note }, o),
+        );
+    },
+};
+
+function currentActor() {
+    const user = Shopware.Store.get('session').currentUser;
+    const name = user ? (`${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username) : 'Test';
+    return { type: 'user', name, userId: user?.id || null };
+}
