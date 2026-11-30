@@ -1,3 +1,5 @@
+# Worktrees und lokale Daten der Claude-Sitzungen, nie committen
+/.claude/
 /vendor/
 /node_modules/
 src/Resources/app/administration/node_modules/

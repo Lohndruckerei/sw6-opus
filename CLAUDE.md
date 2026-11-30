@@ -2,7 +2,8 @@
 
 Arbeitsname „Opus“ – interne Produktion: Arbeitsstationen, regelbasiertes Routing anhand der Konfiguration, Jobs, Laufzettel, Stationsansichten.
 Konzept und offene Entscheidungen: docs/KONZEPT.md · Schnittstellen: docs/INTEGRATION.md ·
-Branches und Prüfung: docs/ENTWICKLUNG.md (bei Änderungen mitpflegen).
+Arbeitsbereiche, Sitzungen, Branches und Prüfung: docs/ENTWICKLUNG.md (bei Änderungen mitpflegen) ·
+Vertrag Produktion ↔ Arbeitsplatz: docs/contract/.
 Gesamtablauf der Familie Ordo/Proba/Opus: ../sw6-ordo/docs/KONZEPT.md
 
 ## Umgebung

@@ -1,14 +1,56 @@
 # Entwicklung Opus
 
-Opus hat **kein Shop-Frontend**: Stationsansichten und Regeln liegen in der Administration. Deshalb eine Sitzung
-„Opus“ ohne Aufteilung. Kommt die Android-App (eigenes Projekt), spricht sie nur über die Admin-API.
+Opus ist **ein Plugin und ein Repository** mit zwei Arbeitsbereichen. Opus hat kein Shop-Frontend:
+Stationsansichten und Regeln liegen in der Administration. Jeder Bereich wird in einer eigenen Claude-Sitzung
+und einem eigenen Worktree entwickelt. Dazu kommt die Hauptsitzung „Opus-Entwicklung“, die koordiniert.
+Kommt die Android-App (eigenes Projekt), spricht sie nur über die Admin-API.
+
+| Bereich (Sitzung) | Ordner | Inhalt |
+|---|---|---|
+| **Produktion** („Opus Produktion“) | `src/Core/`, `src/Migration/`, `src/Service/`, `src/Routing/`, `src/Event/`, `src/Subscriber/`, `src/Command/`, `src/Document/`, `src/Resources/config/services/produktion.xml`, `tests/Backend/Produktion/` | **Datenmodell** (alle `ld_opus_*`-Entities: Station, Routing-Regel, Job, Arbeitsschritt, Protokoll), Statuswechsel mit Protokoll, **Routing-Engine** (Bedingungen per Tag `opus.routing_condition`, Aktionen, Simulator-Dienst), `JobService::createForLineItem()`, `JobStatusProvider::forOrder()`, Events/Flow `opus.*`, **Laufzettel** (PDF mit QR) |
+| **Arbeitsplatz** („Opus Arbeitsplatz“) | `src/Resources/app/administration/` (ohne `ld-admin-design/`), `src/Resources/public/administration/`, `src/Controller/Admin/`, `src/Resources/config/services/arbeitsplatz.xml`, `tests/Backend/Arbeitsplatz/` | **Eigene Arbeitsoberfläche** (Vollbild wie Ordo): Stationsansicht (wartet / in Arbeit / fertig, Start/Fertig, Problem melden), Job-Akte mit Schritten (hinzufügen, überspringen, umordnen), Pflege von Stationen und Routing-Regeln mit Simulator, Kennzahlen, **Admin-API** `/api/_action/ld-opus/…`, ACL `ld_opus.*` |
+| **Vertrag** | `docs/contract/` | Admin-API (Produktion → Arbeitsplatz, später Android-App): Routen, Schemas, Beispielfälle |
+| gemeinsam (Hauptsitzung) | `docs/`, `README.md`, `CLAUDE.md`, `composer.json`, `.github/`, `src/LdOpus.php`, `src/Resources/config/services.xml`, `config.xml` | Doku, Version, Prüfungen, Plugin-Klasse. Version und CLAUDE.md nur in der Hauptsitzung ändern |
+
+Regeln für die Zusammenarbeit:
+- Jeder Bereich ändert nur seine eigenen Ordner. Braucht ein Bereich etwas aus einem anderen, wird es zuerst im
+  **Vertrag** beschrieben (Branch `contract/<thema>`). Erst danach wird es umgesetzt.
+- **Das Datenmodell gehört der Sitzung Produktion.** Sie liefert es als Erstes nach `main` (Entities, Migration,
+  Status der Schritte, `JobStatusProvider`). Bis dahin arbeitet der Arbeitsplatz gegen den Vertrag und die
+  Beispielfälle in `docs/contract/fixtures/`.
+- Die Produktion liefert Dienste (Statuswechsel mit Protokoll, Routing, Simulator, Laufzettel, Ereignisse), der
+  Arbeitsplatz stellt die Admin-API-Routen bereit, prüft die Rechte `ld_opus.*` und baut die Oberfläche.
+- Migrationen: Produktion ab `1796000000`, Arbeitsplatz ab `1796050000`. So kommen sich die Zeitstempel nicht in die Quere.
+- Services registriert jeder Bereich in seiner eigenen Datei unter `src/Resources/config/services/`; `services.xml`
+  bindet alle Dateien dort ein.
+- Opus hat eine **eigene Arbeitsoberfläche wie Ordo** (Vollbild ohne Shopware-Menü). Ordo verlinkt nur dorthin.
+  Opus bleibt allein lauffähig.
 
 ## Branches
 - `main` ist immer lauffähig und im Shop getestet.
-- Arbeits-Branches `backend/<thema>` bzw. `frontend/<thema>` (Storefront), regelmäßig `main` holen.
+- `contract/<thema>`: Vertragsänderung, geht zuerst nach `main`.
+- Arbeits-Branches `produktion/<thema>` bzw. `arbeitsplatz/<thema>`, regelmäßig `main` holen.
 - Schnittstellen zu anderen Plugins zuerst in docs/INTEGRATION.md beschreiben (und im anderen Plugin
   abstimmen), dann umsetzen. Nur erweitern, nie brechen.
 - Zusammenführen nur bei grüner Prüfung (.github/workflows/ci.yml); kein Force-Push.
+
+## Sitzungen und Worktrees
+Der Container lädt das Plugin aus dem Hauptordner `sw6-opus` (Hauptsitzung, Branch `main`). Die zwei Bereiche
+arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht versioniert):
+
+| Sitzung | Ordner | Start-Branch |
+|---|---|---|
+| Opus-Entwicklung (Hauptsitzung) | `sw6-opus` | `main` |
+| Opus Produktion | `sw6-opus/.claude/worktrees/produktion` | `produktion/datenmodell` |
+| Opus Arbeitsplatz | `sw6-opus/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/stationsansicht` |
+
+Testen im Shop: Den Branch kurz im Hauptordner auschecken, aber nur, wenn dort nichts offen ist und keine andere
+Sitzung gerade testet. Danach zurück auf `main`. Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
+
+Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
+> Du bist die Sitzung „Opus <Bereich>“. Lies CLAUDE.md, docs/ENTWICKLUNG.md (dein Bereich und die Regeln),
+> docs/KONZEPT.md, docs/INTEGRATION.md und docs/contract/. Arbeite nur in deinen Ordnern und auf deinem Branch.
+> Verschaffe dir einen Überblick und schlage mir den ersten kleinen Schritt vor, bevor du loslegst.
 
 ## Prüfen
 - Lokal im Container: `docker exec -w /var/www/html/custom/plugins/LdOpus shopware bash .github/scripts/check-all.sh`
