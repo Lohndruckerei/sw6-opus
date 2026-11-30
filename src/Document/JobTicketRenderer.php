@@ -79,7 +79,8 @@ class JobTicketRenderer extends AbstractDocumentRenderer
                     continue;
                 }
 
-                $locale = $order->getLanguage()?->getLocale()?->getCode() ?? 'de-DE';
+                // Sprache dessen, der druckt (Laufzettel ist für die Halle), sonst die der Bestellung
+                $locale = \is_string($custom['ldOpusLocale'] ?? null) ? $custom['ldOpusLocale'] : ($order->getLanguage()?->getLocale()?->getCode() ?? 'de-DE');
                 $doc->setParameters(['ldOpus' => $this->data((string) ($custom['ldOpusJobId'] ?? ''), $locale, $context)]);
                 $doc->setTemplate(self::TEMPLATE);
                 $doc->setOrder($order);

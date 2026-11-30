@@ -54,7 +54,7 @@ class JobTicketService
         // Als Automatik erzeugen (wie Proba): Shopware legt eine Version der Bestellung an; der Mitarbeiter braucht dafür
         // keine Rechte auf die Bestellung. Wer gedruckt hat, steht im Opus-Protokoll.
         $system = new Context(new SystemSource(), [], $context->getCurrencyId(), $context->getLanguageIdChain(), $context->getVersionId());
-        $operation = new DocumentGenerateOperation($job->getOrderId(), 'pdf', ['custom' => ['ldOpusJobId' => $jobId, 'ldOpusJobNumber' => $job->getJobNumber()]]);
+        $operation = new DocumentGenerateOperation($job->getOrderId(), 'pdf', ['custom' => ['ldOpusJobId' => $jobId, 'ldOpusJobNumber' => $job->getJobNumber()] + ($actor->type === 'user' ? ['ldOpusLocale' => $actor->german ? 'de-DE' : 'en-GB'] : [])]);
         $result = $this->documentGenerator->generate(JobTicketRenderer::TYPE, [$job->getOrderId() => $operation], $system);
         $errors = $result->getErrors();
         if ($errors !== []) {

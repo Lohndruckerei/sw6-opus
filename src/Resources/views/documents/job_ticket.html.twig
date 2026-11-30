@@ -9,12 +9,11 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
 
 {% block document_title_tag %}{{ ldOpus.title }} {{ ldOpus.jobNumber }} – {{ config.documentNumber }}{% endblock %}
 
-{% block document_headline %}
-    <h1 class="headline">{{ ldOpus.title }} {{ ldOpus.jobNumber }}</h1>
-{% endblock %}
-
 {% block document_body %}
     {% set l = ldOpus.labels %}
+    {% block document_headline %}
+        <h1 class="headline">{{ ldOpus.title }} · {{ config.documentNumber }}</h1>
+    {% endblock %}
     <style>
         .lo-ticket table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
         .lo-ticket th, .lo-ticket td { text-align: left; vertical-align: top; padding: 1.2mm 1.5mm; border-bottom: 0.2mm solid #bbb; font-size: 9.5pt; }
