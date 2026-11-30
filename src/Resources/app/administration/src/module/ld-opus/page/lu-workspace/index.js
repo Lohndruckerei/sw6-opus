@@ -160,7 +160,11 @@ export default {
     },
 
     watch: {
+        jobId() {
+            this.scrollTop();
+        },
         stationId(id) {
+            this.scrollTop();
             this.remember(id);
             if (!this.jobId) {
                 this.loadStations();
@@ -174,6 +178,13 @@ export default {
     },
 
     methods: {
+        /** Das Vollbild scrollt selbst (opus.scss); beim Wechsel von Station oder Akte wieder nach oben. */
+        scrollTop() {
+            if (this.$el && typeof this.$el.scrollTo === 'function') {
+                this.$el.scrollTo({ top: 0 });
+            }
+        },
+
         async loadStations() {
             this.isLoading = true;
             try {

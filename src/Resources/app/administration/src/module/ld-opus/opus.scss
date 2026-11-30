@@ -23,7 +23,9 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
 // ---------- Vollbild (eigene Route ohne Shopware-Menü) ----------
 .lu-workspace {
-    min-height: 100vh;
+    // Das Admin-Wurzelelement (#app, body) hat overflow: hidden – das Vollbild scrollt selbst
+    height: 100vh;
+    overflow-y: auto;
     background: var(--color-background-secondary-default, #f9fafb);
     color: var(--color-text-primary-default);
 
@@ -106,7 +108,9 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     }
 
     @media (max-width: 1000px) {
+        // schmal bricht die Kopfleiste in mehrere Zeilen um – dann nicht festhalten, sonst bleibt kaum Platz
         &__bar {
+            position: static;
             padding: 8px 16px;
         }
 

@@ -114,7 +114,7 @@
         "search": {
             "label": "Job suchen",
             "help": "Bestellnummer (10061), Jobnummer (10061-1) oder QR-Code vom Laufzettel. Ein Treffer öffnet direkt die Akte.",
-            "placeholder": "10061-1",
+            "placeholder": "z. B. 10061-1",
             "button": "Suchen",
             "hits": "Treffer",
             "none": "Kein Job zu „{term}“ gefunden."

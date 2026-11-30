@@ -96,11 +96,12 @@ export function createDemo() {
                 allowedActions: [],
             };
             if (index < 3) {
-                const finished = minus(laWaiting, (2 - index) * 3);
+                // frühere Schritte im Abstand von 1,5 Std. vor „Laminieren“, je 45 Min. Arbeit
+                const finished = minus(laWaiting, (2 - index) * 1.5);
                 Object.assign(step, {
                     status: 'done',
-                    waitingSince: minus(finished, 2),
-                    startedAt: minus(finished, 1),
+                    waitingSince: minus(finished, 1.25),
+                    startedAt: minus(finished, 0.75),
                     startedBy: workers[short],
                     finishedAt: finished,
                     finishedBy: workers[short],

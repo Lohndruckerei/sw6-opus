@@ -114,7 +114,7 @@
         "search": {
             "label": "Find job",
             "help": "Order number (10061), job number (10061-1) or QR code from the job ticket. A single hit opens the job file directly.",
-            "placeholder": "10061-1",
+            "placeholder": "e.g. 10061-1",
             "button": "Search",
             "hits": "Results",
             "none": "No job found for “{term}”."
