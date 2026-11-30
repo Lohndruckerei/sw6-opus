@@ -29,8 +29,8 @@
       "required": ["type", "name"],
       "additionalProperties": false,
       "properties": {
-        "type": { "enum": ["user", "system"] },
-        "name": { "type": "string", "description": "Vor- und Nachname des Admin-Benutzers bzw. „Automatik“" },
+        "type": { "enum": ["user", "system", "integration"], "description": "user = Admin-Benutzer, system = Automatik in Opus, integration = anderes Plugin (z. B. Ordo beim Freigabe-Tor)" },
+        "name": { "type": "string", "description": "Vor- und Nachname des Admin-Benutzers, „Automatik“ bzw. Name des Plugins („Ordo“)" },
         "userId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] }
       }
     },

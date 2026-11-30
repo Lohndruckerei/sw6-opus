@@ -18,7 +18,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string", "description": "Anzeigename, z. B. „Laminieren“ (übersetzbar)" },
+        "name": { "type": "string", "description": "Anzeigename, z. B. „Laminieren“ (in 0.1 einsprachig, übersetzbar erst später)" },
         "shortName": { "type": "string", "maxLength": 8, "description": "Kürzel für Laufzettel und Chips, z. B. „LA“" },
         "position": { "type": "integer", "minimum": 0, "description": "Reihenfolge in der Standard-Route" },
         "color": { "enum": ["c1", "c2", "c3", "c4", null], "description": "Kategorie-Farbe aus dem Admin-Design, keine Hex-Werte" },

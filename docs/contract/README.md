@@ -5,7 +5,7 @@ Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. So
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
-Stand: 2026-11-30 · Admin-API **0.1 (Entwurf, in Abstimmung mit der Produktion)** für Fahrplan-Schritt 2:
+Stand: 2026-11-30 · Admin-API **0.1 (mit der Produktion abgestimmt am 30.11.2026)** für Fahrplan-Schritt 2:
 Stationen mit Zählern, Stationsansicht „wartet / in Arbeit / fertig“, Start/Fertig, Job-Akte, Suche per
 Auftragsnummer. Schritte von Hand ändern, Stationen und Routing-Regeln pflegen, Simulator, Problem melden,
 Laufzettel und Kennzahlen kommen mit 0.2 ff.
@@ -40,7 +40,31 @@ Jobs `…a001`–`…a004`, Schritte `…b101`–`…b107` bzw. `…b204`/`…b3
 | `job-after-finish-laminieren.json` | Akte nach „Fertig“ an Laminieren: Plotter ist dran, Hinweis übernommen, Protokoll ergänzt |
 | `conflict-step-already-started.json` | 409: Kollegin hat Laminieren inzwischen gestartet, aktuelle Akte in `meta.job` |
 
-## Offene Punkte zur Abstimmung (0.1)
+## Dienste der Produktion (Aufruf aus den Controllern)
+Namespace `Lohndruckerei\Opus\Service`, alle mit `Context`. Lesedienste liefern Arrays genau in Schema-Form, der
+Controller gibt sie unverändert als JSON aus.
+
+| Dienst | Route | Ergebnis |
+|---|---|---|
+| `StationReader::withCounts(Context)` | `GET stations` | `stationsResponse` |
+| `JobReader::queue(string $stationId, array $request, Context)` | `POST station/{id}/queue` | `queueResponse` |
+| `JobReader::job(string $jobId, Context)` | `GET job/{id}` | `job` |
+| `JobReader::search(string $term, Context)` | `GET job/search` | `searchResponse` |
+| `StepService::start(string $stepId, string $expectedStatus, Context)` | `POST step/{id}/start` | `job` |
+| `StepService::finish(string $stepId, string $expectedStatus, ?string $note, Context)` | `POST step/{id}/finish` | `job` |
+
+- Der Benutzer (`startedBy`/`finishedBy`, Protokoll) kommt aus der `AdminApiSource` des Context.
+- `allowedActions` berechnet die Produktion **ohne** Rechteprüfung (nur nach Status und `ready`). Der Controller
+  prüft `ld_opus.*` und entfernt `start`/`finish`, wenn `ld_opus.worker` fehlt.
+- Fehler: `OpusException` (extends `HttpException`) mit Code `OPUS__*` und Status 404/409/422; bei 409 steht die
+  aktuelle Akte schon in `meta.job`.
+- Stationen haben intern zusätzlich ein `code` (technischer Schlüssel für Regeln); es steht bewusst nicht im Vertrag.
+  `shortName` ist nur Anzeige.
+
+## Abgestimmte Punkte (0.1)
+Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
+Stationsname in 0.1 einsprachig.
+
 1. **Status der Schritte:** `waiting` für alle noch nicht begonnenen Schritte, „ist dran“ als abgeleitetes `ready`
    (alle früheren `done`/`skipped`) – statt eines eigenen Status wie `planned`.
 2. **Status des Jobs:** `waiting`, `in_progress`, `blocked`, `done`, `cancelled`, abgeleitet aus den Schritten.
@@ -49,7 +73,8 @@ Jobs `…a001`–`…a004`, Schritte `…b101`–`…b107` bzw. `…b204`/`…b3
 4. **„Fertig“ ohne „Start“** ist erlaubt (Start und Ende gleiche Zeit).
 5. **Termin, Express, Priorität** werden beim Anlegen des Jobs übernommen (Termin aus dem Liefertermin der
    Position, Express aus der Option, Priorität Standard 0 / Express 10); die Ampel wird beim Lesen berechnet.
-6. **Jobnummer** `{Bestellnummer}-{Position}` (steht auf dem Laufzettel); der QR-Code enthält die Job-ID.
+6. **Jobnummer** `{Bestellnummer}-{Position}` (steht auf dem Laufzettel, als Schnappschuss am Job gespeichert);
+   der QR-Code enthält die Job-ID. Nachdrucke bekommen später ein Suffix (`10061-1-2`, Erweiterung).
 7. **Konfiguration der Position** als Schnappschuss am Job (Kalkulation, Material, Format, Motive, Optionen mit
    Schlüssel und Anzeige), damit Liste und Akte ohne Mensura auskommen.
 8. **Welche Stationen ein Mitarbeiter sieht** („nur seine Stationen“): in 0.1 alle aktiven; Zuordnung

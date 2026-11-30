@@ -5,7 +5,7 @@ info:
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*). Stand 2026-11-30,
-    **Entwurf 0.1 für Fahrplan-Schritt 2** (KONZEPT 3: Stationen, Stationsansicht „wartet / in Arbeit / fertig“,
+    **0.1 für Fahrplan-Schritt 2, mit der Produktion abgestimmt** (Dienste: docs/contract/README.md) (KONZEPT 3: Stationen, Stationsansicht „wartet / in Arbeit / fertig“,
     Start/Fertig, Job-Akte, Suche per Auftragsnummer).
 
     Aufteilung: Die Produktion liefert die Dienste (z. B. Schritt starten/abschließen mit Protokoll und Ereignis,

@@ -439,8 +439,8 @@
       "stepId": null,
       "stationName": null,
       "actor": {
-        "type": "system",
-        "name": "Automatik",
+        "type": "integration",
+        "name": "Ordo",
         "userId": null
       },
       "oldValue": null,
