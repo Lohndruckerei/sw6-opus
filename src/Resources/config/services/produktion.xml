@@ -31,5 +31,11 @@
             <argument key="$ldOpusLogRepository" type="service" id="ld_opus_log.repository"/>
             <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
         </service>
+
+        <!-- Für Ordo und Proba (docs/INTEGRATION.md): Job je Bestellposition anlegen -->
+        <service id="Lohndruckerei\Opus\Service\JobService" public="true">
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+            <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
+        </service>
     </services>
 </container>
