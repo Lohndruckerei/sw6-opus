@@ -59,7 +59,10 @@ Regeln für den Hauptordner und die Shop-DB (es testet immer nur eine Sitzung):
 4. Direkt nach dem Auschecken und direkt nach dem Zurückstellen auf `main` (in derselben Zeile)
    `docker/sw bin/console cache:clear` ausführen. Sonst fehlen Ordner, die nur der Branch hat (z. B. `views`), und
    der ganze Shop antwortet mit 500. Build-Dateien verwerfen (falls gebaut) und der Hauptsitzung das Ende melden.
-5. Ein Admin-Build im Container baut **alle** Plugins und schreibt auch in deren `src/Resources/public`. Fremde
+5. **Keine dauerhaften Opus-Daten im Entwicklungs-Shop** (Entscheidung des Benutzers, 2026-12-01): Jeder Test legt
+   Stationen, Regeln und Jobs selbst an (z. B. per Admin-API oder Seed) und räumt sie danach wieder ab, auch die
+   zugehörigen Einträge in `ld_opus_change_log`. Das gilt auch für Tests anderer Plugins (z. B. Proba → Opus).
+6. Ein Admin-Build im Container baut **alle** Plugins und schreibt auch in deren `src/Resources/public`. Fremde
    Build-Dateien nie verwerfen, sondern melden.
 
 **Sperre im gemeinsamen Container (Pflicht, `../CLAUDE.md`):** Alle Shopware-Befehle, die Cache oder Build anfassen
