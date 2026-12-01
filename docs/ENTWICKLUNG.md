@@ -54,9 +54,18 @@ Regeln für den Hauptordner (es testet immer nur eine Sitzung):
    Checkout der letzten Minuten.
 3. Vorher DB-Dump nach `../docker/backups/`, wenn eine Migration läuft. Migrationen bleiben in der DB; das ist
    gewollt, weil derselbe Stand später nach `main` geht.
-4. Danach zurück auf `main`, Build-Dateien verwerfen (falls gebaut), `cache:clear`, und der Hauptsitzung das Ende melden.
+4. Direkt nach dem Auschecken und direkt nach dem Zurückstellen auf `main` (in derselben Zeile)
+   `docker/sw bin/console cache:clear` ausführen. Sonst fehlen Ordner, die nur der Branch hat (z. B. `views`), und
+   der ganze Shop antwortet mit 500. Build-Dateien verwerfen (falls gebaut) und der Hauptsitzung das Ende melden.
 5. Ein Admin-Build im Container baut **alle** Plugins und schreibt auch in deren `src/Resources/public`. Fremde
    Build-Dateien nie verwerfen, sondern melden.
+
+**Sperre im gemeinsamen Container (Pflicht, `../CLAUDE.md`):** Alle Shopware-Befehle, die Cache oder Build anfassen
+(`cache:clear`, `theme:compile`, `assets:install`, `plugin:*`, `database:migrate`, `build-administration.sh`,
+`build-storefront.sh`), nur über `~/projekte/sw6-entwicklung-lohndruckerei/docker/sw` ausführen, nie direkt mit
+`docker exec`. Das Skript nimmt eine gemeinsame Sperre; ein zweiter Aufruf wartet. Zusammengehörige Schritte in
+einen Aufruf. Lesende Befehle (`debug:*`, `plugin:list`, `check-all.sh`) und Shop-Testläufe brauchen sie nicht.
+Im Folgenden steht `SW` für `~/projekte/sw6-entwicklung-lohndruckerei/docker/sw`.
 
 Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Du bist die Sitzung „Opus <Bereich>“. Lies CLAUDE.md, docs/ENTWICKLUNG.md (dein Bereich und die Regeln),
@@ -74,15 +83,18 @@ Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 
 ## Installieren und bauen
 ```bash
-docker exec shopware bash -c "cd /var/www/html && bin/console plugin:refresh && bin/console plugin:install --activate LdOpus"
-docker exec shopware bash -c "cd /var/www/html && SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
+SW="$HOME/projekte/sw6-entwicklung-lohndruckerei/docker/sw"
+$SW "bin/console plugin:refresh && bin/console plugin:install --activate LdOpus && bin/console cache:clear"
+$SW -u root chmod -R a+rwX custom/plugins/LdOpus/src/Resources/public
+$SW "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
+$SW -u root chown -R 1000:1000 custom/plugins/LdOpus/src/Resources/public
 ```
 Die gebauten Dateien unter `src/Resources/public` werden mit eingecheckt.
 
 Composer-Bibliotheken (z. B. `chillerlan/php-qrcode` für den QR-Code des Laufzettels) stehen in `composer.json`
 unter `require`. `LdOpus::executeComposerCommands()` liefert `true`, deshalb installiert Shopware sie bei
 `plugin:install` bzw. `plugin:update` über das Projekt-Composer (wie beim LieferLotse). Nach einer neuen Bibliothek:
-`docker exec shopware bash -c "cd /var/www/html && bin/console plugin:update LdOpus"`. Nur die Hauptsitzung ändert `composer.json`.
+`$SW "bin/console plugin:update LdOpus && bin/console cache:clear"`. Nur die Hauptsitzung ändert `composer.json`.
 
 ## Admin-Design
 ```bash

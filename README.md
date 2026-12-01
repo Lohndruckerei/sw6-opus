@@ -11,5 +11,7 @@ Teil der Familie [Ordo](https://github.com/Lohndruckerei/sw6-ordo) (Auftragswork
 
 ## Installation (Entwicklung)
 ```bash
-docker exec shopware bash -c "cd /var/www/html && bin/console plugin:refresh && bin/console plugin:install --activate LdOpus"
+~/projekte/sw6-entwicklung-lohndruckerei/docker/sw "bin/console plugin:refresh && bin/console plugin:install --activate LdOpus && bin/console cache:clear"
 ```
+Shopware-Befehle, die Cache oder Build anfassen, laufen im gemeinsamen Container nur über `docker/sw` (Sperre, siehe
+`docs/ENTWICKLUNG.md`).
