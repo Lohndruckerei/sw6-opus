@@ -95,6 +95,10 @@
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
             <argument key="$ldOpusLogRepository" type="service" id="ld_opus_log.repository"/>
         </service>
+        <!-- Flow Builder: Ereignisse opus.* auswählbar -->
+        <service id="Lohndruckerei\Opus\Subscriber\FlowEventCollectorSubscriber">
+            <tag name="kernel.event_subscriber"/>
+        </service>
         <service id="Lohndruckerei\Opus\Subscriber\ProbaHandoverSubscriber">
             <tag name="kernel.event_subscriber"/>
         </service>

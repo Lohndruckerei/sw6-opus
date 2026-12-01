@@ -135,6 +135,7 @@ class StepService
             $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => StepStatus::BLOCKED, 'blockReason' => mb_substr($reason, 0, 1000)]], $context);
             $this->log($job, $step, 'step.blocked', ['status' => $previous], ['status' => StepStatus::BLOCKED], $reason, $actor, $now, $context);
             $step->setStatus(StepStatus::BLOCKED);
+            $step->setBlockReason(mb_substr($reason, 0, 1000));
             $this->updateJobStatus($job, $sorted, $actor, $now, $context);
 
             return [$this->event(OpusStepEvent::STEP_BLOCKED, $job, $step, $context)];
@@ -409,7 +410,18 @@ class StepService
 
     private function event(string $name, OpusJobEntity $job, ?OpusJobStepEntity $step, Context $context): OpusStepEvent
     {
-        return new OpusStepEvent($name, $job->getId(), $job->getJobNumber(), $job->getOrderId(), $job->getOrderLineItemId(), $step?->getId(), $step?->getStationId(), $context);
+        $customer = $job->getOrder()?->getOrderCustomer();
+
+        return OpusStepEvent::create($name, $job->getId(), $job->getJobNumber(), $job->getOrderId(), $job->getOrderLineItemId(), $step?->getId(), $step?->getStationId(), $context, [
+            'lineItemLabel' => $job->getLabel(),
+            'jobStatus' => $job->getStatus(),
+            'stationName' => $step?->getStation()?->getName(),
+            'blockReason' => $name === OpusStepEvent::STEP_BLOCKED ? $step?->getBlockReason() : null,
+            'note' => $step?->getNote(),
+            'salesChannelId' => $job->getOrder()?->getSalesChannelId(),
+            'customerEmail' => $customer?->getEmail(),
+            'customerName' => $customer !== null ? trim($customer->getFirstName() . ' ' . $customer->getLastName()) : null,
+        ]);
     }
 
     /**

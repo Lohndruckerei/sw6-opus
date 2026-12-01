@@ -157,11 +157,22 @@ class JobService
 
         if ($created) {
             $job = $this->connection->fetchAssociative(
-                'SELECT job_number, LOWER(HEX(order_id)) AS order_id FROM ld_opus_job WHERE id = :id',
+                'SELECT j.job_number, LOWER(HEX(j.order_id)) AS order_id, j.label, j.status, LOWER(HEX(o.sales_channel_id)) AS sales_channel_id,
+                        oc.email, oc.first_name, oc.last_name
+                 FROM ld_opus_job j
+                 JOIN `order` o ON o.id = j.order_id AND o.version_id = j.order_version_id
+                 LEFT JOIN order_customer oc ON oc.order_id = o.id AND oc.order_version_id = o.version_id
+                 WHERE j.id = :id',
                 ['id' => Uuid::fromHexToBytes($jobId)],
             );
             $this->eventDispatcher->dispatch(
-                new OpusStepEvent(OpusStepEvent::JOB_CREATED, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, null, null, $context),
+                OpusStepEvent::create(OpusStepEvent::JOB_CREATED, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, null, null, $context, [
+                    'lineItemLabel' => $job['label'],
+                    'jobStatus' => $job['status'],
+                    'salesChannelId' => $job['sales_channel_id'],
+                    'customerEmail' => $job['email'],
+                    'customerName' => trim(($job['first_name'] ?? '') . ' ' . ($job['last_name'] ?? '')),
+                ]),
                 OpusStepEvent::JOB_CREATED,
             );
         }
