@@ -92,7 +92,7 @@ class OpusStepController extends AbstractController
             $this->text($body, 'note'),
             $this->int($body, 'expectedRevision', 0),
             $context,
-        ));
+        ), $context);
     }
 
     #[Route(path: self::PREFIX . '/step/{stepId}/move', name: 'api.action.ld-opus.step.move', defaults: ['_acl' => ['ld_opus.planner']], methods: ['POST'])]
@@ -105,7 +105,7 @@ class OpusStepController extends AbstractController
             $this->int($body, 'position', 1),
             $this->int($body, 'expectedRevision', 0),
             $context,
-        ));
+        ), $context);
     }
 
     #[Route(path: self::PREFIX . '/job/{jobId}/ticket', name: 'api.action.ld-opus.job.ticket', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]
