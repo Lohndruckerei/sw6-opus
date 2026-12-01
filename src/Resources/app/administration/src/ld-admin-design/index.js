@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.1.1 (2333c77) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.2.0 (b714abf) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Lohndruckerei Admin-Design (A · Hafen, B · Druckbogen, C · Kompass) für LdOpus.
  *
@@ -7,7 +7,8 @@
  *
  * Komponenten nutzen das Mixin `lu-design` (`luDesign`, `luDesignClass`) und setzen
  * `luDesignClass` an ihr Wurzelelement. Bausteine: lu-design-switch, lu-status,
- * lu-chip, lu-transport-chip, lu-tabs; Klassen siehe design.scss und DESIGN.md.
+ * lu-chip, lu-transport-chip, lu-tabs, lu-info-card, lu-workspace-frame (mit workspace.js);
+ * Klassen siehe design.scss und DESIGN.md.
  */
 import './design.scss';
 import deDE from './snippet/de-DE.json';
@@ -142,3 +143,6 @@ Shopware.Component.register('lu-status', () => import('./component/status'));
 Shopware.Component.register('lu-chip', () => import('./component/chip'));
 Shopware.Component.register('lu-transport-chip', () => import('./component/transport-chip'));
 Shopware.Component.register('lu-tabs', () => import('./component/tabs'));
+Shopware.Component.register('lu-info-card', () => import('./component/info-card'));
+// Vollbild-Arbeitsplatz (DESIGN.md 7.12); Routen und Guard: import { registerWorkspace, workspaceRoutes } from './ld-admin-design/workspace'
+Shopware.Component.register('lu-workspace-frame', () => import('./component/workspace-frame'));

@@ -1,0 +1,209 @@
+/* GENERIERT aus ld-admin-design 1.2.0 (b714abf) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/**
+ * Vollbild-Arbeitsplätze (DESIGN.md 7.12), gemeinsam für alle Lohndruckerei-Plugins.
+ *
+ * - `workspaceRoutes()` liefert die beiden coreRoutes für `Module.register` (Arbeitsplatz und Akte).
+ * - `registerWorkspace()` meldet den Arbeitsplatz im gemeinsamen Register `window.ldAdminWorkspaces` an.
+ *   Der erste geladene Stand richtet Register und Workspace-Guard ein, alle weiteren melden sich nur an.
+ * - Workspace-Guard: Wer nur Rechte für Arbeitsplätze hat (Rechte-Präfixe aller angemeldeten Arbeitsplätze
+ *   und deren erlaubte fremde Rechte), wird von jeder anderen Admin-Seite auf seinen ersten erlaubten
+ *   Arbeitsplatz geleitet. Das ist Bedienführung; die Daten schützt der Server.
+ * - `openWorkspaceWindow()` öffnet den Arbeitsplatz in einem eigenen Fenster (fester Name, kein zweites Fenster).
+ */
+
+/** Diese Routen leitet der Guard nie um (Anmeldung, Sperrbildschirm, Rechtefehler). */
+const OPEN_ROUTES = /^(sw\.login\.|sw\.inactivity\.login|sw\.privilege\.error)/;
+const WINDOW_PREFIX = 'ld-workspace-';
+const WINDOW_FEATURES = 'popup=yes,width=1440,height=900';
+
+function routerInstance() {
+    const root = Shopware.Application.getApplicationRoot?.();
+
+    return root ? (root.config?.globalProperties?.$router || null) : null;
+}
+
+function createRegistry() {
+    const workspaces = [];
+    let router = null;
+
+    /** Rechte-Schlüssel (Bereich.Rolle) des Benutzers ohne Entity-Rechte (entity:read); null für Admins. */
+    function privilegeKeys() {
+        const acl = Shopware.Service('acl');
+        if (!acl || acl.isAdmin()) {
+            return null;
+        }
+
+        return (acl.privileges || []).filter((privilege) => !privilege.includes(':'));
+    }
+
+    const belongs = (key) => workspaces.some((workspace) => key.startsWith(workspace.privilegePrefix));
+    // Erlaubte fremde Rechte: genauer Schlüssel ('ld_mensura.viewer') oder Präfix ('ld_mensura.*')
+    const foreignAllowed = (key) => workspaces.some((workspace) => workspace.allowedForeign.some((entry) => (
+        entry.endsWith('*') ? key.startsWith(entry.slice(0, -1)) : key === entry
+    )));
+    const isOwnRoute = (name) => workspaces.some((workspace) => (
+        [workspace.route, workspace.fileRoute, ...workspace.routes].includes(name)
+    ));
+
+    const registry = {
+        version: 1,
+        workspaces,
+
+        register(workspace) {
+            if (!workspaces.some((entry) => entry.route === workspace.route)) {
+                workspaces.push(workspace);
+                workspaces.sort((a, b) => a.order - b.order);
+            }
+            if (router) {
+                check();
+            }
+        },
+
+        /** Arbeitsplätze, die der aktuelle Benutzer öffnen darf (Recht `privilege`). */
+        allowed() {
+            const acl = Shopware.Service('acl');
+
+            return acl ? workspaces.filter((workspace) => acl.can(workspace.privilege)) : [];
+        },
+
+        /** true, wenn der Benutzer ausschließlich Arbeitsplatz-Rechte hat (dann ohne normale Administration). */
+        isWorkspaceOnly() {
+            const keys = privilegeKeys();
+            if (!keys) {
+                return false;
+            }
+            return keys.some(belongs) && keys.every((key) => belongs(key) || foreignAllowed(key));
+        },
+
+        /** Ziel des Guards für eine Route: true (bleiben) oder die Route des ersten erlaubten Arbeitsplatzes. */
+        target(to) {
+            const name = String(to?.name || '');
+            if (!name || OPEN_ROUTES.test(name) || isOwnRoute(name) || !registry.isWorkspaceOnly()) {
+                return true;
+            }
+            const home = registry.allowed()[0];
+
+            return home ? { name: home.route } : true;
+        },
+    };
+
+    function check() {
+        const redirect = registry.target(router.currentRoute.value);
+        if (redirect !== true) {
+            router.replace(redirect);
+        }
+    }
+
+    // Der Router ist beim Laden der Plugins noch nicht da: alle 50 ms erneut versuchen (höchstens 20 s).
+    function install(attempt = 0) {
+        router = routerInstance();
+        if (!router) {
+            if (attempt < 400) {
+                window.setTimeout(() => install(attempt + 1), 50);
+            }
+
+            return;
+        }
+        router.beforeEach((to) => registry.target(to));
+        check();
+        // Nach der Anmeldung kommen die Rechte erst mit dem Benutzer: dann die aktuelle Seite erneut prüfen.
+        Shopware.Store.get('session').$subscribe(() => check());
+    }
+
+    install();
+
+    return registry;
+}
+
+/**
+ * Arbeitsplatz anmelden (einmal je Plugin, z. B. in der index.js des Moduls).
+ *
+ * @param {object} options
+ * @param {string} options.route            Routenname des Arbeitsplatzes, z. B. 'ld.proba.workspace'
+ * @param {string} [options.fileRoute]      Routenname der Akte, z. B. 'ld.proba.workspaceFile'
+ * @param {string} options.privilege        Recht zum Öffnen, z. B. 'ld_proba.viewer'
+ * @param {string} options.privilegePrefix  Rechte-Präfix des Plugins, z. B. 'ld_proba.'
+ * @param {string[]} [options.routes]       weitere eigene Vollbild-Routen, die der Guard offen lässt
+ *                                          (z. B. 'ld.opus.setup')
+ * @param {string[]} [options.allowedForeign] fremde Rechte, die ein Arbeitsplatz-Benutzer zusätzlich haben darf:
+ *                                          Schlüssel ('ld_mensura.viewer') oder Präfix ('ld_mensura.*')
+ * @param {string} options.title            Snippet-Schlüssel des Titels (Umschalter, Fenstertitel)
+ * @param {string} [options.icon]           Icon (Meteor), Standard 'regular-clipboard'
+ * @param {string} [options.adminRoute]     Route „Zurück zur Administration“, z. B. 'ld.proba.index'
+ * @param {number} [options.order]          Reihenfolge im Umschalter und als Ziel des Guards (klein = zuerst)
+ */
+export function registerWorkspace(options) {
+    window.ldAdminWorkspaces ??= createRegistry();
+    window.ldAdminWorkspaces.register({
+        plugin: 'LdOpus',
+        prefix: 'lu',
+        fileRoute: null,
+        routes: [],
+        allowedForeign: [],
+        icon: 'regular-clipboard',
+        adminRoute: null,
+        order: 100,
+        ...options,
+    });
+}
+
+/**
+ * Die beiden coreRoutes (ohne Shopware-Menü) für `Module.register({ routes })`:
+ * `<path>/:area?` und `<path>/:area/akte/:id`. Die Komponente bekommt `area` und `fileProp` als Props.
+ *
+ *   routes: { ...workspaceRoutes({ component: 'lp-workspace-page', path: '/proba', privilege: 'ld_proba.viewer' }) }
+ *   → Routennamen 'ld.proba.workspace' und 'ld.proba.workspaceFile'
+ */
+export function workspaceRoutes({
+    component,
+    path,
+    privilege,
+    name = 'workspace',
+    fileName = `${name}File`,
+    fileProp = 'fileId',
+}) {
+    return {
+        [name]: {
+            component,
+            path: `${path}/:area?`,
+            coreRoute: true,
+            props: { default: (route) => ({ area: route.params.area || null }) },
+            meta: { privilege },
+        },
+        [fileName]: {
+            component,
+            path: `${path}/:area/akte/:id`,
+            coreRoute: true,
+            props: { default: (route) => ({ area: route.params.area || null, [fileProp]: route.params.id }) },
+            meta: { privilege },
+        },
+    };
+}
+
+/** Name des eigenen Fensters je Arbeitsplatz. */
+export function workspaceWindowName(route) {
+    return WINDOW_PREFIX + String(route).replace(/[^a-z0-9]+/gi, '-');
+}
+
+/** Läuft diese Seite bereits im eigenen Fenster eines Arbeitsplatzes? */
+export function isWorkspaceWindow() {
+    return typeof window.name === 'string' && window.name.startsWith(WINDOW_PREFIX);
+}
+
+/** Arbeitsplatz im eigenen Fenster öffnen; ein schon offenes Fenster wird wiederverwendet. */
+export function openWorkspaceWindow(route, params = {}) {
+    const router = routerInstance();
+    if (!router) {
+        return null;
+    }
+    const { href } = router.resolve({ name: route, params });
+    const target = window.open(href, workspaceWindowName(route), WINDOW_FEATURES);
+    target?.focus();
+
+    return target;
+}
+
+/** Register aller Arbeitsplätze (nach `registerWorkspace`). */
+export function workspaces() {
+    return window.ldAdminWorkspaces ?? null;
+}

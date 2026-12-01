@@ -31,6 +31,23 @@
             "next": "Next",
             "off": "Turn off",
             "shortcut": "Alt+Shift+M"
+        },
+        "tabs": {
+            "urgent": "urgent"
+        },
+        "infoCard": {
+            "show": "Show explanation"
+        },
+        "workspace": {
+            "areasLabel": "Work areas",
+            "switchLabel": "Other workspaces",
+            "openWindow": "Open in own window",
+            "openWindowHelp": "Opens this workspace without the Shopware menu in its own window, e.g. on a second screen.",
+            "toAdministration": "Back to administration",
+            "logout": "Log out",
+            "back": "Back to the list",
+            "noAreaTitle": "No work area enabled",
+            "noAreaText": "Your user has no rights for a work area of this workspace yet. Please ask an administrator to assign the matching role."
         }
     }
 }
