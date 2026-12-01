@@ -47,8 +47,10 @@ arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht ver
 Testen im Shop: Den Branch kurz im Hauptordner auschecken, aber nur, wenn dort nichts offen ist und keine andere
 Sitzung gerade testet. Danach zurück auf `main`. Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
 
-Regeln für den Hauptordner (es testet immer nur eine Sitzung):
-1. Vor dem Test bei der Hauptsitzung anfragen und auf „frei“ warten. Meldet die Hauptsitzung gerade einen anderen
+Regeln für den Hauptordner und die Shop-DB (es testet immer nur eine Sitzung):
+1. Vor dem Test bei der Hauptsitzung anfragen und auf „frei“ warten. Das gilt auch für Tests ohne Hauptordner,
+   die in die Shop-DB schreiben (z. B. Worktree-Klassen per `require_once`, Seed-Skripte), weil sie dieselben
+   Datensätze und Fixture-IDs nutzen. Meldet die Hauptsitzung gerade einen anderen
    Test, warten.
 2. Vor dem Auschecken prüfen: `git -C sw6-opus status -sb` sauber, `HEAD` auf `main`, `git reflog -3` ohne fremden
    Checkout der letzten Minuten.
