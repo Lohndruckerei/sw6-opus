@@ -8,8 +8,10 @@ use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
+use Lohndruckerei\Opus\Core\Content\JobStep\BlockReason;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepCollection;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
+use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogCollection;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
@@ -19,13 +21,16 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
- * Statuswechsel der Arbeitsschritte mit Protokoll (Vertrag 0.1: Start, Fertig, Weiterschalten).
+ * Statuswechsel der Arbeitsschritte mit Protokoll (Vertrag 0.1: Start, Fertig, Weiterschalten;
+ * 0.3: Problem melden, freigeben, überspringen, hinzufügen, verschieben).
  *
- * - Jede Aktion prüft den erwarteten Status (sonst 409 mit aktueller Akte) und läuft unter einer Sperre auf den Job,
- *   damit zwei Mitarbeiter denselben Schritt nicht gleichzeitig starten.
- * - „Fertig“ schaltet weiter: nächster Schritt ist dran (readyAt), ein Hinweis geht an ihn („Von <Station>: …“).
- *   Letzter Schritt → Job done, Protokoll job.finished, Ereignis opus.job.finished.
- * - Rechte (ld_opus.worker) prüft der Controller; geschrieben wird im System-Scope, protokolliert der echte Benutzer.
+ * - Jede Aktion läuft unter einer Sperre auf den Job. start/finish/block/unblock/skip prüfen den erwarteten Status
+ *   (sonst 409 mit aktueller Akte), add/move den Stand der Route (revision, sonst 409 OPUS__JOB_CHANGED).
+ * - revision steigt bei jeder Schrittänderung, auch durch Integrationen (Proba) und die Automatik.
+ * - Fest sind alle Schritte, die nicht mehr warten (done, skipped, in_progress, blocked); add/move nur dahinter.
+ * - „Fertig“ und „Überspringen“ schalten weiter: der nächste Schritt ist dran (readyAt). Letzter Schritt → Job done,
+ *   Protokoll job.finished, Ereignis opus.job.finished.
+ * - Rechte (ld_opus.worker/planner) prüft der Controller; geschrieben wird im System-Scope, protokolliert der echte Benutzer.
  */
 class StepService
 {
@@ -73,6 +78,7 @@ class StepService
             $step->setStatus(StepStatus::IN_PROGRESS);
             $step->setStartedAt($now);
             $this->updateJobStatus($job, $sorted, $actor, $now, $context);
+            $this->bump($job);
 
             $events = [$this->event(OpusStepEvent::STEP_STARTED, $job, $step, $context)];
             if (!$productionStarted && StepFlow::productionStartedAt($sorted) !== null) {
@@ -95,8 +101,7 @@ class StepService
     public function finish(string $stepId, string $expectedStatus, ?string $note, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $note = $note !== null ? trim($note) : null;
-        $note = $note === '' ? null : $note;
+        $note = self::clean($note);
 
         $jobId = $this->runFinish($stepId, $expectedStatus, $note, $note, $actor, $context);
 
@@ -119,26 +124,203 @@ class StepService
     }
 
     /**
-     * Schritt anhalten im Auftrag einer Integration (z. B. Datentausch mit Proba, Q3). Nur aus waiting oder in_progress.
+     * „Problem melden“ (0.3): laufender Schritt oder wartender, der dran ist → blocked mit Grund-Code.
+     *
+     * @return array<string, mixed> neue Akte
+     */
+    public function block(string $stepId, string $expectedStatus, string $reasonCode, ?string $note, Context $context): array
+    {
+        $actor = $this->actorResolver->resolve($context);
+        $note = self::clean($note);
+        $errors = [];
+        if (!\in_array($reasonCode, BlockReason::MANUAL, true)) {
+            $errors[] = ['path' => 'reasonCode', 'message' => $actor->german ? 'Grund wählen: Datenfehler, Material fehlt, Fehldruck, Maschine defekt oder Sonstiges.' : 'Choose a reason: data error, material missing, misprint, machine defect or other.'];
+        }
+        if ($reasonCode === BlockReason::OTHER && $note === null) {
+            $errors[] = ['path' => 'note', 'message' => $actor->german ? 'Bei „Sonstiges“ bitte kurz beschreiben, was los ist.' : 'For “other”, please describe briefly what is wrong.'];
+        }
+        if ($note !== null && mb_strlen($note) > self::NOTE_LENGTH) {
+            $errors[] = ['path' => 'note', 'message' => $actor->german ? 'Hinweis: höchstens 1000 Zeichen.' : 'Note: at most 1000 characters.'];
+        }
+        if ($errors !== []) {
+            throw OpusException::validationFailed($errors, $actor->german);
+        }
+
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $reasonCode, $note, $actor, $context): array {
+            $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS], $actor, $context);
+            if ($step->getStatus() === StepStatus::WAITING) {
+                $this->assertReady($job, $step, $sorted, $actor, $context);
+            }
+
+            return $this->applyBlock($job, $step, $sorted, $reasonCode, BlockReason::text($reasonCode, $note, $actor->german), $note, $actor, $context);
+        });
+        $this->dispatch($events);
+
+        return $this->jobReader->job($job->getId(), $context);
+    }
+
+    /**
+     * Problem gelöst (0.3): blocked → Status vor dem Anhalten. Nicht bei Datentausch (409 OPUS__STEP_BLOCKED_BY_EXCHANGE).
+     *
+     * @return array<string, mixed> neue Akte
+     */
+    public function unblock(string $stepId, string $expectedStatus, ?string $note, Context $context): array
+    {
+        $actor = $this->actorResolver->resolve($context);
+        $note = self::clean($note);
+
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $note, $actor, $context): array {
+            $this->assertStatus($job, $step, $expectedStatus, [StepStatus::BLOCKED], $actor, $context);
+            if ($step->getBlockReasonCode() === BlockReason::EXCHANGE) {
+                throw OpusException::stepBlockedByExchange($step->getId(), $step->getStation()?->getName() ?? '', $job->getJobNumber(), $this->jobReader->format($job, $context), $actor->german);
+            }
+
+            return $this->applyUnblock($job, $step, $sorted, $note, $actor, $context);
+        });
+        $this->dispatch($events);
+
+        return $this->jobReader->job($job->getId(), $context);
+    }
+
+    /**
+     * Überspringen (0.3): nur waiting; der nächste Schritt ist ggf. dran, letzter offener → Job done.
+     *
+     * @return array<string, mixed> neue Akte
+     */
+    public function skip(string $stepId, string $expectedStatus, string $reason, Context $context): array
+    {
+        $actor = $this->actorResolver->resolve($context);
+        $reason = self::clean($reason);
+        if ($reason === null || mb_strlen($reason) > self::NOTE_LENGTH) {
+            throw OpusException::validationFailed([['path' => 'reason', 'message' => $actor->german ? 'Grund angeben (bis 1000 Zeichen), z. B. „Kunde holt ungeschnitten ab“.' : 'Enter a reason (up to 1000 characters).']], $actor->german);
+        }
+
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $reason, $actor, $context): array {
+            $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING], $actor, $context);
+            $before = StepFlow::readiness($sorted);
+            $now = OpusTime::now();
+            $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => StepStatus::SKIPPED, 'skipReason' => $reason]], $context);
+            $step->setStatus(StepStatus::SKIPPED);
+            $step->setSkipReason($reason);
+            $this->log($job, $step, 'step.skipped', ['status' => StepStatus::WAITING], ['status' => StepStatus::SKIPPED], $reason, $actor, $now, $context);
+            $this->refreshReady($before, $sorted, $now, $context);
+            $this->bump($job);
+
+            return $this->updateJobStatus($job, $sorted, $actor, $now->modify('+1 millisecond'), $context) === JobStatus::DONE
+                ? [$this->event(OpusStepEvent::JOB_FINISHED, $job, null, $context)]
+                : [];
+        });
+        $this->dispatch($events);
+
+        return $this->jobReader->job($job->getId(), $context);
+    }
+
+    /**
+     * Schritt von Hand hinzufügen (0.3, origin manual) an Position (1 …), nur hinter dem letzten festen Schritt.
+     *
+     * @return array<string, mixed> neue Akte
+     */
+    public function add(string $jobId, string $stationId, int $position, ?string $note, int $expectedRevision, Context $context): array
+    {
+        $actor = $this->actorResolver->resolve($context);
+        $note = self::clean($note);
+        if ($note !== null && mb_strlen($note) > self::NOTE_LENGTH) {
+            throw OpusException::validationFailed([['path' => 'note', 'message' => $actor->german ? 'Hinweis: höchstens 1000 Zeichen.' : 'Note: at most 1000 characters.']], $actor->german);
+        }
+
+        $this->lockedJob($jobId, $actor, $context, function (OpusJobEntity $job, array $sorted) use ($stationId, $position, $note, $expectedRevision, $actor, $context): void {
+            $this->assertRevision($job, $expectedRevision, $actor, $context);
+            if ($job->getStatus() === JobStatus::DONE) {
+                throw OpusException::validationFailed([['path' => 'position', 'message' => $actor->german ? 'Der Job ist schon fertig, es lassen sich keine Schritte mehr hinzufügen.' : 'The job is already finished; no more steps can be added.']], $actor->german);
+            }
+            $station = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
+                'SELECT LOWER(HEX(id)) AS id, name, active FROM ld_opus_station WHERE id = :id',
+                ['id' => Uuid::fromHexToBytes($stationId)],
+            ) : false;
+            if ($station === false || !(bool) $station['active']) {
+                throw OpusException::validationFailed([['path' => 'stationId', 'message' => $actor->german ? 'Diese Station gibt es nicht oder sie ist inaktiv.' : 'This station does not exist or is inactive.']], $actor->german);
+            }
+            [$min, $max] = [self::firstFreePosition($sorted), \count($sorted) + 1];
+            if ($position < $min || $position > $max) {
+                throw OpusException::validationFailed([['path' => 'position', 'message' => self::positionMessage($min, $max, $actor->german)]], $actor->german);
+            }
+
+            $before = StepFlow::readiness($sorted);
+            $now = OpusTime::now();
+            $newId = Uuid::randomHex();
+            $new = new OpusJobStepEntity();
+            $new->setId($newId);
+            $new->setStationId($station['id']);
+            $new->setStatus(StepStatus::WAITING);
+            $new->setNote($note);
+            $ordered = $sorted;
+            array_splice($ordered, $position - 1, 0, [$new]);
+
+            $this->ldOpusJobStepRepository->create([[
+                'id' => $newId, 'jobId' => $job->getId(), 'stationId' => $station['id'], 'position' => $position,
+                'status' => StepStatus::WAITING, 'originType' => StepOrigin::MANUAL, 'note' => $note,
+            ]], $context);
+            $this->renumber($ordered, [$newId], $context);
+            $this->logStation($job, $newId, $station['id'], (string) $station['name'], 'step.added', null, ['position' => $position, 'origin' => StepOrigin::MANUAL], $note, $actor, $now, $context);
+            $this->refreshReady($before, $ordered, $now, $context);
+            $this->bump($job);
+        });
+
+        return $this->jobReader->job($jobId, $context);
+    }
+
+    /**
+     * Wartenden Schritt verschieben (0.3), nur hinter den letzten festen Schritt.
+     *
+     * @return array<string, mixed> neue Akte
+     */
+    public function move(string $stepId, int $position, int $expectedRevision, Context $context): array
+    {
+        $actor = $this->actorResolver->resolve($context);
+
+        [$job] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($position, $expectedRevision, $actor, $context): array {
+            $this->assertRevision($job, $expectedRevision, $actor, $context);
+            if ($step->getStatus() !== StepStatus::WAITING) {
+                throw OpusException::validationFailed([['path' => 'position', 'message' => $actor->german ? 'Nur wartende Schritte lassen sich verschieben.' : 'Only waiting steps can be moved.']], $actor->german);
+            }
+            $old = array_search($step, $sorted, true) + 1;
+            [$min, $max] = [self::firstFreePosition($sorted), \count($sorted)];
+            if ($position < $min || $position > $max) {
+                throw OpusException::validationFailed([['path' => 'position', 'message' => self::positionMessage($min, $max, $actor->german)]], $actor->german);
+            }
+            if ($position === $old) {
+                return [];
+            }
+            $before = StepFlow::readiness($sorted);
+            $now = OpusTime::now();
+            $ordered = array_values(array_filter($sorted, static fn ($s) => $s !== $step));
+            array_splice($ordered, $position - 1, 0, [$step]);
+            $this->renumber($ordered, [], $context);
+            $this->log($job, $step, 'step.moved', ['position' => $old], ['position' => $position], null, $actor, $now, $context);
+            $this->refreshReady($before, $ordered, $now, $context);
+            $this->bump($job);
+
+            return [];
+        });
+
+        return $this->jobReader->job($job->getId(), $context);
+    }
+
+    /**
+     * Schritt anhalten im Auftrag einer Integration (Datentausch mit Proba, Q3; Code exchange). Nur aus waiting oder in_progress.
      *
      * @return string|null voriger Status (zum Wiederherstellen), null wenn nichts angehalten wurde
      */
-    public function blockByIntegration(string $stepId, Actor $actor, string $reason, Context $context): ?string
+    public function blockByIntegration(string $stepId, Actor $actor, string $reason, Context $context, string $reasonCode = BlockReason::EXCHANGE): ?string
     {
         $previous = null;
-        [, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($actor, $reason, $context, &$previous): array {
+        [, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($actor, $reason, $reasonCode, $context, &$previous): array {
             if (!\in_array($step->getStatus(), [StepStatus::WAITING, StepStatus::IN_PROGRESS], true)) {
                 return [];
             }
             $previous = $step->getStatus();
-            $now = OpusTime::now();
-            $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => StepStatus::BLOCKED, 'blockReason' => mb_substr($reason, 0, 1000)]], $context);
-            $this->log($job, $step, 'step.blocked', ['status' => $previous], ['status' => StepStatus::BLOCKED], $reason, $actor, $now, $context);
-            $step->setStatus(StepStatus::BLOCKED);
-            $step->setBlockReason(mb_substr($reason, 0, 1000));
-            $this->updateJobStatus($job, $sorted, $actor, $now, $context);
 
-            return [$this->event(OpusStepEvent::STEP_BLOCKED, $job, $step, $context)];
+            return $this->applyBlock($job, $step, $sorted, $reasonCode, $reason, $reason, $actor, $context);
         });
         $this->dispatch($events);
 
@@ -155,15 +337,10 @@ class StepService
             if ($step->getStatus() !== StepStatus::BLOCKED) {
                 return [];
             }
-            $status = $restoreStatus === StepStatus::IN_PROGRESS ? StepStatus::IN_PROGRESS : StepStatus::WAITING;
-            $now = OpusTime::now();
-            $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => $status, 'blockReason' => null]], $context);
-            $this->log($job, $step, 'step.unblocked', ['status' => StepStatus::BLOCKED, 'blockReason' => $step->getBlockReason()], ['status' => $status], $reason, $actor, $now, $context);
-            $step->setStatus($status);
-            $this->updateJobStatus($job, $sorted, $actor, $now, $context);
+            $step->setBlockPreviousStatus($restoreStatus);
             $done = true;
 
-            return [$this->event(OpusStepEvent::STEP_UNBLOCKED, $job, $step, $context)];
+            return $this->applyUnblock($job, $step, $sorted, $reason, $actor, $context);
         });
         $this->dispatch($events);
 
@@ -180,14 +357,63 @@ class StepService
             if ($step->getStatus() !== StepStatus::BLOCKED || $step->getBlockReason() === $reason) {
                 return [];
             }
-            $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'blockReason' => mb_substr($reason, 0, 1000)]], $context);
+            $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'blockReason' => mb_substr($reason, 0, self::NOTE_LENGTH)]], $context);
             $this->log($job, $step, 'step.block_reason', ['blockReason' => $step->getBlockReason()], ['blockReason' => $reason], null, $actor, OpusTime::now(), $context);
+            $this->bump($job);
             $done = true;
 
             return [];
         });
 
         return $done;
+    }
+
+    /**
+     * @param list<OpusJobStepEntity> $sorted
+     *
+     * @return list<OpusStepEvent>
+     */
+    private function applyBlock(OpusJobEntity $job, OpusJobStepEntity $step, array $sorted, string $reasonCode, string $text, ?string $logReason, Actor $actor, Context $context): array
+    {
+        $previous = $step->getStatus();
+        $now = OpusTime::now();
+        $text = mb_substr($text, 0, self::NOTE_LENGTH);
+        $this->ldOpusJobStepRepository->update([[
+            'id' => $step->getId(), 'status' => StepStatus::BLOCKED, 'blockReason' => $text, 'blockReasonCode' => $reasonCode,
+            'blockedAt' => $now, 'blockPreviousStatus' => $previous, ...$this->actorFields('blockedBy', $actor),
+        ]], $context);
+        $this->log($job, $step, 'step.blocked', ['status' => $previous], ['status' => StepStatus::BLOCKED, 'blockReasonCode' => $reasonCode], $logReason, $actor, $now, $context);
+        $step->setStatus(StepStatus::BLOCKED);
+        $step->setBlockReason($text);
+        $step->setBlockReasonCode($reasonCode);
+        $step->setBlockPreviousStatus($previous);
+        $this->updateJobStatus($job, $sorted, $actor, $now, $context);
+        $this->bump($job);
+
+        return [$this->event(OpusStepEvent::STEP_BLOCKED, $job, $step, $context)];
+    }
+
+    /**
+     * @param list<OpusJobStepEntity> $sorted
+     *
+     * @return list<OpusStepEvent>
+     */
+    private function applyUnblock(OpusJobEntity $job, OpusJobStepEntity $step, array $sorted, ?string $reason, Actor $actor, Context $context): array
+    {
+        $status = $step->getBlockPreviousStatus() === StepStatus::IN_PROGRESS ? StepStatus::IN_PROGRESS : StepStatus::WAITING;
+        $now = OpusTime::now();
+        $this->ldOpusJobStepRepository->update([[
+            'id' => $step->getId(), 'status' => $status, 'blockReason' => null, 'blockReasonCode' => null, 'blockedAt' => null,
+            'blockedByType' => null, 'blockedById' => null, 'blockedByName' => null, 'blockPreviousStatus' => null,
+        ]], $context);
+        $this->log($job, $step, 'step.unblocked', ['status' => StepStatus::BLOCKED, 'blockReasonCode' => $step->getBlockReasonCode(), 'blockReason' => $step->getBlockReason()], ['status' => $status], $reason, $actor, $now, $context);
+        $step->setStatus($status);
+        $step->setBlockReason(null);
+        $step->setBlockReasonCode(null);
+        $this->updateJobStatus($job, $sorted, $actor, $now, $context);
+        $this->bump($job);
+
+        return [$this->event(OpusStepEvent::STEP_UNBLOCKED, $job, $step, $context)];
     }
 
     /**
@@ -247,6 +473,7 @@ class StepService
             // ein Tausendstel später als ein gleichzeitiges step.started, damit die Reihenfolge im Protokoll stimmt
             $this->log($job, $step, 'step.finished', ['status' => $oldStatus], $newValue, $reason, $actor, $now->modify('+1 millisecond'), $context);
             $events[] = $this->event(OpusStepEvent::STEP_FINISHED, $job, $step, $context);
+            $this->bump($job);
 
             if ($this->updateJobStatus($job, $sorted, $actor, $now->modify('+2 milliseconds'), $context) === JobStatus::DONE) {
                 $events[] = $this->event(OpusStepEvent::JOB_FINISHED, $job, null, $context);
@@ -297,6 +524,28 @@ class StepService
     }
 
     /**
+     * Wie locked(), aber für Aktionen am Job (add).
+     *
+     * @param callable(OpusJobEntity, list<OpusJobStepEntity>): void $action
+     */
+    private function lockedJob(string $jobId, Actor $actor, Context $context, callable $action): void
+    {
+        $this->connection->transactional(function () use ($jobId, $actor, $context, $action): void {
+            if (Uuid::isValid($jobId)) {
+                $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
+            }
+            $job = $this->jobReader->load($jobId, $context);
+            if ($job === null) {
+                throw OpusException::jobNotFound($jobId, $actor->german);
+            }
+            if ($job->getStatus() === JobStatus::CANCELLED) {
+                throw OpusException::jobCancelled($job->getJobNumber(), '', JobStatus::CANCELLED, $this->jobReader->format($job, $context), $actor->german);
+            }
+            $context->scope(Context::SYSTEM_SCOPE, fn () => $action($job, StepFlow::sorted($job->getSteps() ?? [])));
+        });
+    }
+
+    /**
      * @param list<string> $allowed Status, aus denen die Aktion möglich ist
      */
     private function assertStatus(OpusJobEntity $job, OpusJobStepEntity $step, string $expectedStatus, array $allowed, Actor $actor, Context $context): void
@@ -309,6 +558,7 @@ class StepService
         [$by, $at] = match ($current) {
             StepStatus::IN_PROGRESS => [$step->getStartedByName(), OpusTime::clock($step->getStartedAt())],
             StepStatus::DONE => [$step->getFinishedByName(), OpusTime::clock($step->getFinishedAt())],
+            StepStatus::BLOCKED => [$step->getBlockedByName(), OpusTime::clock($step->getBlockedAt())],
             default => [null, null],
         };
 
@@ -345,6 +595,107 @@ class StepService
         );
     }
 
+    private function assertRevision(OpusJobEntity $job, int $expected, Actor $actor, Context $context): void
+    {
+        if ($job->getRevision() === $expected) {
+            return;
+        }
+        $current = $this->jobReader->format($job, $context);
+        $last = $current['log'][0] ?? null;
+
+        throw OpusException::jobChanged(
+            $expected,
+            $job->getRevision(),
+            $job->getJobNumber(),
+            $last['actor']['name'] ?? null,
+            isset($last['createdAt']) ? OpusTime::clock(new \DateTimeImmutable($last['createdAt'])) : null,
+            $current,
+            $actor->german,
+        );
+    }
+
+    /**
+     * Erste Position, an die add/move dürfen: hinter dem letzten Schritt, der nicht mehr wartet.
+     *
+     * @param list<OpusJobStepEntity> $sorted
+     */
+    private static function firstFreePosition(array $sorted): int
+    {
+        $last = 0;
+        foreach ($sorted as $index => $step) {
+            if ($step->getStatus() !== StepStatus::WAITING) {
+                $last = $index + 1;
+            }
+        }
+
+        return $last + 1;
+    }
+
+    private static function positionMessage(int $min, int $max, bool $german): string
+    {
+        if ($min > $max) {
+            return $german ? 'Es gibt keinen Platz mehr: alle Schritte sind schon begonnen oder erledigt.' : 'No free position: all steps are already started or done.';
+        }
+
+        return $german
+            ? \sprintf('Position %d bis %d wählen – vor begonnene, angehaltene oder erledigte Schritte geht es nicht.', $min, $max)
+            : \sprintf('Choose position %d to %d – not before started, blocked or finished steps.', $min, $max);
+    }
+
+    /**
+     * Positionen 1 … n in neuer Reihenfolge speichern (nur geänderte, außer $skipIds).
+     *
+     * @param list<OpusJobStepEntity> $ordered
+     * @param list<string>            $skipIds schon mit richtiger Position angelegt
+     */
+    private function renumber(array $ordered, array $skipIds, Context $context): void
+    {
+        $updates = [];
+        foreach ($ordered as $index => $step) {
+            if (\in_array($step->getId(), $skipIds, true)) {
+                $step->setPosition($index + 1);
+                continue;
+            }
+            if ($step->getPosition() !== $index + 1) {
+                $updates[] = ['id' => $step->getId(), 'position' => $index + 1];
+                $step->setPosition($index + 1);
+            }
+        }
+        if ($updates !== []) {
+            $this->ldOpusJobStepRepository->update($updates, $context);
+        }
+    }
+
+    /**
+     * Wartende Schritte, die jetzt dran sind und es vorher nicht waren, bekommen readyAt (= wartet seit).
+     *
+     * @param array<string, bool>     $before
+     * @param list<OpusJobStepEntity> $ordered
+     */
+    private function refreshReady(array $before, array $ordered, \DateTimeImmutable $now, Context $context): void
+    {
+        $after = StepFlow::readiness($ordered);
+        $updates = [];
+        foreach ($ordered as $step) {
+            if ($step->getStatus() === StepStatus::WAITING && ($after[$step->getId()] ?? false) && !($before[$step->getId()] ?? false)) {
+                $updates[] = ['id' => $step->getId(), 'readyAt' => $now];
+                $step->setReadyAt($now);
+            }
+        }
+        if ($updates !== []) {
+            $this->ldOpusJobStepRepository->update($updates, $context);
+        }
+    }
+
+    /**
+     * Stand der Route erhöhen (0.3, revision).
+     */
+    private function bump(OpusJobEntity $job): void
+    {
+        $this->connection->executeStatement('UPDATE ld_opus_job SET revision = revision + 1 WHERE id = :id', ['id' => Uuid::fromHexToBytes($job->getId())]);
+        $job->setRevision($job->getRevision() + 1);
+    }
+
     /**
      * Leitet den Jobstatus aus den (im Speicher aktualisierten) Schritten ab und speichert ihn.
      * Protokolliert wird der Abschluss (job.finished); der Wechsel waiting → in_progress steckt im step.started.
@@ -379,16 +730,25 @@ class StepService
      */
     private function log(OpusJobEntity $job, ?OpusJobStepEntity $step, string $action, ?array $oldValue, ?array $newValue, ?string $reason, Actor $actor, \DateTimeImmutable $at, Context $context): void
     {
+        $this->logStation($job, $step?->getId(), $step?->getStationId(), $step?->getStation()?->getName(), $action, $oldValue, $newValue, $reason, $actor, $at, $context);
+    }
+
+    /**
+     * @param array<string, mixed>|null $oldValue
+     * @param array<string, mixed>|null $newValue
+     */
+    private function logStation(OpusJobEntity $job, ?string $stepId, ?string $stationId, ?string $stationName, string $action, ?array $oldValue, ?array $newValue, ?string $reason, Actor $actor, \DateTimeImmutable $at, Context $context): void
+    {
         $this->ldOpusLogRepository->create([[
             'id' => Uuid::randomHex(),
             'jobId' => $job->getId(),
-            'jobStepId' => $step?->getId(),
-            'stationId' => $step?->getStationId(),
-            'stationName' => $step?->getStation()?->getName(),
+            'jobStepId' => $stepId,
+            'stationId' => $stationId,
+            'stationName' => $stationName,
             'action' => $action,
             'oldValue' => $oldValue,
             'newValue' => $newValue,
-            'reason' => $reason !== null ? mb_substr($reason, 0, 1000) : null,
+            'reason' => $reason !== null ? mb_substr($reason, 0, self::NOTE_LENGTH) : null,
             'actorType' => $actor->type,
             'userId' => $actor->userId,
             'actorName' => $actor->name,
@@ -417,6 +777,7 @@ class StepService
             'jobStatus' => $job->getStatus(),
             'stationName' => $step?->getStation()?->getName(),
             'blockReason' => $name === OpusStepEvent::STEP_BLOCKED ? $step?->getBlockReason() : null,
+            'blockReasonCode' => $name === OpusStepEvent::STEP_BLOCKED ? $step?->getBlockReasonCode() : null,
             'note' => $step?->getNote(),
             'salesChannelId' => $job->getOrder()?->getSalesChannelId(),
             'customerEmail' => $customer?->getEmail(),
@@ -434,5 +795,12 @@ class StepService
         foreach ($events as $event) {
             $this->eventDispatcher->dispatch($event, $event->getName());
         }
+    }
+
+    private static function clean(?string $text): ?string
+    {
+        $text = $text !== null ? trim($text) : null;
+
+        return $text === '' ? null : $text;
     }
 }

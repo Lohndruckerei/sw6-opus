@@ -25,6 +25,48 @@ class OpusException extends HttpException
     public const RULE_NOT_FOUND = 'OPUS__RULE_NOT_FOUND';
     public const RULE_CHANGED = 'OPUS__RULE_CHANGED';
     public const STATION_IN_USE = 'OPUS__STATION_IN_USE';
+    public const STEP_BLOCKED_BY_EXCHANGE = 'OPUS__STEP_BLOCKED_BY_EXCHANGE';
+    public const JOB_CHANGED = 'OPUS__JOB_CHANGED';
+
+    /**
+     * 409 (0.3): von Hand freigeben geht nicht, solange der Datentausch mit Proba läuft.
+     *
+     * @param array<string, mixed> $job aktuelle Akte
+     */
+    public static function stepBlockedByExchange(string $stepId, string $stationName, string $jobNumber, array $job, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::STEP_BLOCKED_BY_EXCHANGE,
+            $german ? 'Angehalten durch Datentausch' : 'Blocked by artwork exchange',
+            $german
+                ? \sprintf('„%s“ für %s ist wegen eines Datentauschs angehalten. Freigeben kann nur die Datenprüfung in Proba, sobald der Datentausch entschieden ist.', $stationName, $jobNumber)
+                : \sprintf('“%s” for %s is blocked by an artwork exchange. Only the artwork check in Proba can release it once the exchange is decided.', $stationName, $jobNumber),
+            ['stepId' => $stepId, 'currentStatus' => 'blocked', 'job' => $job],
+        );
+    }
+
+    /**
+     * 409 (0.3): Stand der Route weicht ab (add/move mit expectedRevision).
+     *
+     * @param array<string, mixed> $job aktuelle Akte
+     */
+    public static function jobChanged(int $expected, int $current, string $jobNumber, ?string $byName, ?string $atTime, array $job, bool $german): self
+    {
+        $who = $byName !== null
+            ? ' (' . $byName . ($atTime !== null ? ', ' . $atTime . ($german ? ' Uhr' : '') : '') . ')'
+            : '';
+
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::JOB_CHANGED,
+            $german ? 'Job wurde inzwischen geändert' : 'Job was changed in the meantime',
+            $german
+                ? \sprintf('An %s hat inzwischen jemand anderes Schritte geändert%s. Die Akte ist jetzt aktuell – bitte die Änderung prüfen und noch einmal ausführen.', $jobNumber, $who)
+                : \sprintf('Someone else changed steps of %s in the meantime%s. The job file is now up to date – please check and try again.', $jobNumber, $who),
+            ['expectedRevision' => $expected, 'currentRevision' => $current, 'job' => $job],
+        );
+    }
 
     /**
      * 422 mit Fehlern je Feld (Admin-API 0.2).

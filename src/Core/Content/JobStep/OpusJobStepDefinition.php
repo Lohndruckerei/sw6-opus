@@ -66,7 +66,14 @@ class OpusJobStepDefinition extends EntityDefinition
             new IdField('finished_by_id', 'finishedById'),
             new StringField('finished_by_name', 'finishedByName', 255),
             new StringField('note', 'note', 1000), // Hinweis für die Station (aus Regel, von Hand oder von der vorigen Station)
-            new StringField('block_reason', 'blockReason', 1000), // Sperrgrund bei Status blocked
+            new StringField('block_reason', 'blockReason', 1000), // Sperrgrund bei Status blocked (lesbar)
+            new StringField('block_reason_code', 'blockReasonCode', 32), // BlockReason
+            new DateTimeField('blocked_at', 'blockedAt'),
+            new StringField('blocked_by_type', 'blockedByType', 16),
+            new IdField('blocked_by_id', 'blockedById'),
+            new StringField('blocked_by_name', 'blockedByName', 255),
+            new StringField('block_previous_status', 'blockPreviousStatus', 32), // Rückkehr bei unblock
+            new StringField('skip_reason', 'skipReason', 1000),
             new ManyToOneAssociationField('job', 'job_id', OpusJobDefinition::class, 'id', false),
             new ManyToOneAssociationField('station', 'station_id', OpusStationDefinition::class, 'id', false),
         ]);

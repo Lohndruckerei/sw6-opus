@@ -6,6 +6,7 @@ namespace Lohndruckerei\Opus\Service;
 
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
+use Lohndruckerei\Opus\Core\Content\JobStep\BlockReason;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 
@@ -180,9 +181,25 @@ final class StepFlow
         }
 
         return match (true) {
-            $step->getStatus() === StepStatus::WAITING && $ready => ['start', 'finish'],
-            $step->getStatus() === StepStatus::IN_PROGRESS => ['finish'],
+            $step->getStatus() === StepStatus::WAITING && $ready => ['start', 'finish', 'block', 'skip', 'move'],
+            $step->getStatus() === StepStatus::WAITING => ['skip', 'move'],
+            $step->getStatus() === StepStatus::IN_PROGRESS => ['finish', 'block'],
+            $step->getStatus() === StepStatus::BLOCKED => $step->getBlockReasonCode() === BlockReason::EXCHANGE ? [] : ['unblock'],
             default => [],
+        };
+    }
+
+    /**
+     * Aktionen am Job (0.3): addStep solange nicht fertig/storniert, ticket solange nicht storniert.
+     *
+     * @return list<string>
+     */
+    public static function jobActions(string $jobStatus): array
+    {
+        return match ($jobStatus) {
+            JobStatus::CANCELLED => [],
+            JobStatus::DONE => ['ticket'],
+            default => ['addStep', 'ticket'],
         };
     }
 }
