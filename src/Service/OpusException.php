@@ -21,6 +21,61 @@ class OpusException extends HttpException
     public const JOB_NOT_FOUND = 'OPUS__JOB_NOT_FOUND';
     public const JOB_CANCELLED = 'OPUS__JOB_CANCELLED';
     public const STATION_NOT_FOUND = 'OPUS__STATION_NOT_FOUND';
+    public const VALIDATION_FAILED = 'OPUS__VALIDATION_FAILED';
+    public const RULE_NOT_FOUND = 'OPUS__RULE_NOT_FOUND';
+    public const RULE_CHANGED = 'OPUS__RULE_CHANGED';
+    public const STATION_IN_USE = 'OPUS__STATION_IN_USE';
+
+    /**
+     * 422 mit Fehlern je Feld (Admin-API 0.2).
+     *
+     * @param list<array{path: string, message: string}> $errors
+     */
+    public static function validationFailed(array $errors, bool $german): self
+    {
+        return new self(
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+            self::VALIDATION_FAILED,
+            $german ? 'Eingaben prüfen' : 'Please check your input',
+            $german
+                ? (\count($errors) === 1 ? 'Ein Feld ist nicht in Ordnung.' : \sprintf('%d Felder sind nicht in Ordnung.', \count($errors)))
+                : (\count($errors) === 1 ? 'One field is not valid.' : \sprintf('%d fields are not valid.', \count($errors))),
+            ['errors' => $errors],
+        );
+    }
+
+    /**
+     * 409: Station hat Arbeitsschritte oder wird in Regeln genannt → deaktivieren statt löschen.
+     *
+     * @param list<array{id: string, name: string}> $rules
+     */
+    public static function stationInUse(string $stationId, string $stationName, int $stepCount, array $rules, bool $german): self
+    {
+        $parts = [];
+        if ($stepCount > 0) {
+            $parts[] = $german
+                ? \sprintf('An „%s“ hängen %d Arbeitsschritte', $stationName, $stepCount)
+                : \sprintf('%d work steps belong to “%s”', $stepCount, $stationName);
+        }
+        if ($rules !== []) {
+            $names = implode(', ', array_map(static fn (array $r) => ($german ? '„' : '“') . $r['name'] . ($german ? '“' : '”'), $rules));
+            $parts[] = $german
+                ? (\count($rules) === 1 ? 'die Regel ' . $names . ' nennt die Station' : 'die Regeln ' . $names . ' nennen die Station')
+                : (\count($rules) === 1 ? 'the rule ' . $names . ' uses the station' : 'the rules ' . $names . ' use the station');
+        }
+        $sentence = ucfirst(implode($german ? ', und ' : ', and ', $parts)) . '.';
+        $hint = $german
+            ? ' Statt zu löschen bitte deaktivieren – dann bekommen neue Jobs diese Station nicht mehr.'
+            : ' Please deactivate it instead of deleting – new jobs will then no longer get this station.';
+
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::STATION_IN_USE,
+            $german ? 'Station wird noch gebraucht' : 'Station is still in use',
+            $sentence . $hint,
+            ['stationId' => $stationId, 'stepCount' => $stepCount, 'rules' => $rules],
+        );
+    }
 
     /**
      * @param array<string, mixed> $meta
