@@ -534,3 +534,287 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 .lu-finish__text {
     margin-bottom: 16px;
 }
+
+// ---------- Einrichtung (0.2) ----------
+.lu-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.lu-setup {
+    &__tabs {
+        margin-bottom: 16px;
+    }
+
+    &__table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid $lu-border;
+        border-radius: 8px;
+        background: $lu-surface;
+
+        th,
+        td {
+            padding: 12px;
+            border-bottom: 1px solid $lu-border;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        th {
+            color: $lu-text2;
+            font-size: 13px;
+        }
+
+        tr.is--inactive td {
+            opacity: .65;
+        }
+
+        .lu-chip + .lu-chip {
+            margin-left: 4px;
+        }
+    }
+
+    &__order-col {
+        width: 1%;
+        white-space: nowrap;
+    }
+
+    &__actions-col {
+        width: 1%;
+    }
+
+    &__move {
+        padding: 4px;
+        border: 1px solid $lu-border;
+        border-radius: 6px;
+        background: $lu-surface;
+        cursor: pointer;
+
+        &:disabled {
+            opacity: .4;
+            cursor: default;
+        }
+
+        & + & {
+            margin-left: 4px;
+        }
+    }
+
+    &__strong {
+        font-weight: 600;
+    }
+}
+
+.lu-form {
+    display: grid;
+    gap: 4px 16px;
+
+    &--grid {
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        align-items: end;
+    }
+
+    &__error {
+        margin: 0 0 8px;
+        color: var(--lu-err);
+        font-size: 13px;
+    }
+}
+
+.lu-rule-editor {
+    &__grid {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+        gap: 24px;
+        align-items: start;
+
+        @media (max-width: 1000px) {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    &__main {
+        display: grid;
+        gap: 24px;
+    }
+
+    &__side {
+        position: sticky;
+        top: 140px;
+
+        @media (max-width: 1000px) {
+            position: static;
+        }
+    }
+
+    &__intro {
+        margin: 0 0 12px;
+    }
+}
+
+.lu-cond {
+    &--group {
+        display: grid;
+        gap: 8px;
+        padding: 12px;
+        border: 1px solid $lu-border;
+        border-left: 3px solid var(--lu-brand);
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--lu-brand) 4%, transparent);
+
+        .lu-cond--group {
+            background: $lu-surface;
+        }
+    }
+
+    &--leaf {
+        padding: 8px 12px;
+        border: 1px solid $lu-border;
+        border-radius: 8px;
+        background: $lu-surface;
+    }
+
+    &__head,
+    &__add,
+    &__row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 8px 12px;
+
+        > .mt-field,
+        > .sw-field {
+            flex: 1 1 180px;
+            margin-bottom: 0;
+        }
+    }
+
+    &__type {
+        align-self: center;
+        min-width: 90px;
+    }
+
+    &__join {
+        max-width: 320px;
+    }
+
+    &__always {
+        margin: 0;
+    }
+
+    &__remove {
+        align-self: center;
+        padding: 6px;
+        border: 0;
+        background: none;
+        color: $lu-text2;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--lu-err);
+        }
+    }
+}
+
+.lu-action {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border: 1px solid $lu-border;
+    border-radius: 8px;
+
+    &__pos {
+        display: grid;
+        flex: none;
+        width: 24px;
+        height: 24px;
+        margin-top: 28px;
+        place-items: center;
+        border-radius: 99px;
+        background: $lu-sunken;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    &__fields {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+
+        > * {
+            flex: 1 1 180px;
+        }
+    }
+}
+
+.lu-simulator {
+    display: grid;
+    gap: 16px;
+
+    &__job {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+
+        > .mt-field {
+            flex: 1;
+        }
+    }
+
+    &__route {
+        display: grid;
+        gap: 8px;
+        margin: 0 0 12px;
+        padding: 0;
+        list-style: none;
+
+        li {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+        }
+
+        .lu-chip {
+            margin-left: 6px;
+        }
+
+        .lu-job-file__note {
+            margin-top: 4px;
+        }
+    }
+
+    &__trace {
+        summary {
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        ul {
+            margin: 8px 0 0;
+            padding-left: 0;
+            list-style: none;
+        }
+
+        > ul > li {
+            padding: 8px 0;
+            border-top: 1px solid $lu-border;
+
+            &.is--off {
+                opacity: .7;
+            }
+
+            ul {
+                margin-top: 4px;
+                padding-left: 16px;
+                font-size: 13px;
+            }
+        }
+    }
+}
