@@ -7,6 +7,7 @@
  * Aktionen ändern dann nur den Stand im Browser. Sobald die Controller da sind, greift automatisch die echte API.
  */
 const BASE = '/_action/ld-opus';
+const TICKET_TIMEOUT_MS = 180000;
 
 let mode = null; // 'api' | 'demo'
 let demo = null;
@@ -149,7 +150,12 @@ export default {
     },
 
     ticket(jobId) {
-        return call((d) => d.ticket(jobId, currentActor()), (h, o) => h.post(`${BASE}/job/${jobId}/ticket`, {}, o));
+        // Das PDF entsteht synchron; der erste Laufzettel nach einem Cache-Leeren braucht im Test 46 s. Mit den 30 s des
+        // Admin-Clients bräche die Oberfläche ab, der Server legte den Laufzettel trotzdem an (beim Wiederholen doppelt).
+        return call(
+            (d) => d.ticket(jobId, currentActor()),
+            (h, o) => h.post(`${BASE}/job/${jobId}/ticket`, {}, { ...o, timeout: TICKET_TIMEOUT_MS }),
+        );
     },
 
     /**
