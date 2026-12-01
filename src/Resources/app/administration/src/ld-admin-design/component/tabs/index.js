@@ -1,11 +1,12 @@
-/* GENERIERT aus ld-admin-design 1.1.1 (2333c77) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.2.0 (b714abf) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Reiter mit Icon, Zähler und Warnhinweis.
  * - horizontal (Design B): bricht auf schmalen Bildschirmen um statt überzulaufen
  * - vertikal (Design C): Seitennavigation mit Gruppen, wie in den Shopware-Einstellungen
  * Design A nutzt stattdessen `sw-tabs`.
  *
- * items: [{ name, label, icon, count?, warn?, warnText?, group? }]
+ * items: [{ name, label, icon, count?, urgent?, urgentLabel?, warn?, warnText?, group? }]
+ * `urgent`: zweite Zahl hinter dem Zähler („12 · 3 dringend“), nur wenn > 0; immer mit Wort, nie nur Farbe.
  */
 export default {
     template: `
@@ -41,6 +42,12 @@ export default {
                 class="lu-tabs__count"
             >
                 {{ item.count }}
+            </span>
+            <span
+                v-if="item.urgent"
+                class="lu-tabs__urgent"
+            >
+                · {{ item.urgent }} {{ item.urgentLabel || $tc('lu-design.tabs.urgent') }}
             </span>
             <mt-icon
                 v-if="item.warn"

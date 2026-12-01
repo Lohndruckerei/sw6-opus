@@ -31,6 +31,23 @@
             "next": "Nächstes",
             "off": "Ausschalten",
             "shortcut": "Alt+Umschalt+M"
+        },
+        "tabs": {
+            "urgent": "dringend"
+        },
+        "infoCard": {
+            "show": "Erklärung anzeigen"
+        },
+        "workspace": {
+            "areasLabel": "Arbeitsbereiche",
+            "switchLabel": "Weitere Arbeitsplätze",
+            "openWindow": "In eigenem Fenster öffnen",
+            "openWindowHelp": "Öffnet diesen Arbeitsplatz ohne Shopware-Menü in einem eigenen Fenster, z. B. für einen zweiten Bildschirm.",
+            "toAdministration": "Zurück zur Administration",
+            "logout": "Abmelden",
+            "back": "Zurück zur Liste",
+            "noAreaTitle": "Kein Arbeitsbereich freigeschaltet",
+            "noAreaText": "Dein Benutzer hat noch kein Recht für einen Bereich dieses Arbeitsplatzes. Bitte einen Administrator, dir die passende Rolle zu geben."
         }
     }
 }
