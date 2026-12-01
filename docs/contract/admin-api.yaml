@@ -1,12 +1,22 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.1.1
+  version: 0.2.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
-    Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*). Stand 2026-11-30,
-    **0.1 für Fahrplan-Schritt 2, mit der Produktion abgestimmt** (Dienste: docs/contract/README.md) (KONZEPT 3: Stationen, Stationsansicht „wartet / in Arbeit / fertig“,
-    Start/Fertig, Job-Akte, Suche per Auftragsnummer).
+    Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
+    **0.1 (Fahrplan-Schritt 2, abgestimmt 30.11.2026):** Stationen, Stationsansicht „wartet / in Arbeit / fertig“,
+    Start/Fertig, Job-Akte, Suche per Auftragsnummer (KONZEPT 3).
+    **0.2 (Fahrplan-Schritt 3, abgestimmt 01.12.2026):** Stationen pflegen (anlegen, ändern, sortieren,
+    löschen), Routing-Regeln pflegen, Bedingungstypen mit Auswahlhilfe, Simulator „Diese Konfiguration durchläuft …“
+    auch mit einer noch nicht gespeicherten Regel (KONZEPT 2). Nur erweitert; 0.1 bleibt unverändert gültig.
+    Dienste: docs/contract/README.md.
+
+    **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
+    `expectedStatus`, zu langer Text), wird mit Shopwares Standardfehler 400 `FRAMEWORK__INVALID_REQUEST_PARAMETER`
+    abgelehnt (`meta.parameters.parameter` nennt das Feld). Das ist ein Programmierfehler der aufrufenden Seite, kein
+    fachlicher Fehler; fachliche Prüfungen beim Speichern (z. B. Regel ohne Aktion, Kürzel doppelt) kommen als
+    422 `OPUS__VALIDATION_FAILED` mit `meta.errors`.
 
     Aufteilung: Die Produktion liefert die Dienste (z. B. Schritt starten/abschließen mit Protokoll und Ereignis,
     nächsten Schritt freigeben, Akte und Liste lesen); der Arbeitsplatz stellt diese Routen bereit, prüft die Rechte
@@ -31,8 +41,9 @@ info:
     Rechte (Shopware-Rollen, Privilegien `ld_opus.*`):
     `ld_opus.viewer` Stationen, Listen, Akten lesen ·
     `ld_opus.worker` Schritte starten und fertig melden (setzt viewer voraus) ·
-    `ld_opus.planner` Schritte hinzufügen, überspringen, umordnen (ab 0.2) ·
-    `ld_opus.admin` Stationen und Routing-Regeln pflegen (ab 0.2).
+    `ld_opus.planner` Schritte hinzufügen, überspringen, umordnen (ab 0.3) ·
+    `ld_opus.admin` Stationen und Routing-Regeln pflegen (0.2). Regeln lesen, Bedingungstypen und Simulator gehen mit
+    `ld_opus.viewer`, damit auch die Produktionsleitung ohne Pflegerecht nachsehen kann, warum ein Job eine Station hat.
     Was der Benutzer nicht darf, fehlt in `allowedActions`; die Oberfläche blendet es aus.
 servers:
   - url: /api
@@ -173,15 +184,286 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  # ---------------------------------------------------------------- 0.2: Stationen pflegen
+  /_action/ld-opus/station:
+    post:
+      summary: Station anlegen (0.2)
+      description: |
+        Den technischen Schlüssel (`code`) erzeugt die Produktion aus `shortName` (nicht im Vertrag). Ohne `position`
+        kommt die Station ans Ende. Prüfung: Name und Kürzel Pflicht, Kürzel eindeutig, Farbe c1–c4, Icon `regular-*`,
+        `dataCheck` höchstens an einer Station → sonst 422.
+      operationId: opusStationCreate
+      x-acl: ld_opus.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-station.schema.json#/$defs/stationWrite' }
+            examples:
+              rollenschneider: { externalValue: 'fixtures/admin/station-create-request.json' }
+      responses:
+        '201':
+          description: neue Station (mit Zählern, alle 0)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-station.schema.json#/$defs/station' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /_action/ld-opus/station/{stationId}:
+    patch:
+      summary: Station ändern (0.2), nur geänderte Felder
+      description: |
+        Änderungen an Name, Kürzel, Farbe und Icon wirken sofort überall (Schritte verweisen auf die Station).
+        `active: false` blendet die Station in Auswahl und Regeln aus; laufende Schritte an ihr bleiben sichtbar und bearbeitbar.
+        `inDefaultRoute` und `position` wirken nur auf neue Jobs (laufende behalten ihre Route).
+      operationId: opusStationUpdate
+      x-acl: ld_opus.admin
+      parameters:
+        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-station.schema.json#/$defs/stationPatch' }
+      responses:
+        '200':
+          description: geänderte Station
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-station.schema.json#/$defs/station' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      summary: Station löschen (0.2) – nur ohne Arbeitsschritte und ohne Regeln
+      description: |
+        Hat die Station Arbeitsschritte oder nennt eine Routing-Regel sie in einer Aktion (`inUse`) → 409
+        `OPUS__STATION_IN_USE` mit `meta.stepCount` und `meta.rules` ({id, name}). Dann Station deaktivieren bzw. die
+        Regeln zuerst ändern. Die Pflegeoberfläche zeigt das schon vor dem Klick (Löschen nur ohne `inUse`).
+      operationId: opusStationDelete
+      x-acl: ld_opus.admin
+      parameters:
+        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '204': { description: gelöscht }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Station hat Arbeitsschritte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                inBenutzung: { externalValue: 'fixtures/admin/station-in-use.json' }
+
+  /_action/ld-opus/station/{stationId}/log:
+    get:
+      summary: Änderungsprotokoll einer Station (0.2), neueste zuerst
+      operationId: opusStationLog
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Einträge
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/changeLogResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /_action/ld-opus/stations/order:
+    post:
+      summary: Reihenfolge der Stationen setzen (0.2)
+      description: Alle Stationen (auch inaktive) in der neuen Reihenfolge; fehlende oder unbekannte IDs → 422. Antwort wie `GET stations?inactive=1`.
+      operationId: opusStationOrder
+      x-acl: ld_opus.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-station.schema.json#/$defs/stationOrder' }
+      responses:
+        '200':
+          description: alle Stationen in neuer Reihenfolge
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-station.schema.json#/$defs/stationsResponse' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  # ---------------------------------------------------------------- 0.2: Routing-Regeln
+  /_action/ld-opus/routing-rules:
+    get:
+      summary: Alle Routing-Regeln (0.2), aktive und inaktive, nach Priorität absteigend, dann Name
+      operationId: opusRoutingRules
+      x-acl: ld_opus.viewer
+      responses:
+        '200':
+          description: Regeln
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/rulesResponse' }
+              examples:
+                standard: { externalValue: 'fixtures/admin/routing/rules.json' }
+
+  /_action/ld-opus/routing-rule:
+    post:
+      summary: Routing-Regel anlegen (0.2)
+      description: Prüfung mit dem RoutingRuleValidator der Produktion; Fehler → 422 mit `meta.errors` (Pfad + Satz). Wirkt ab dem nächsten neuen Job.
+      operationId: opusRoutingRuleCreate
+      x-acl: ld_opus.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-routing.schema.json#/$defs/ruleWrite' }
+            examples:
+              grossformat: { externalValue: 'fixtures/admin/routing/rule-create-request.json' }
+      responses:
+        '201':
+          description: neue Regel
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/rule' }
+        '422':
+          description: Regel ungültig
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                ungueltig: { externalValue: 'fixtures/admin/routing/rule-invalid.json' }
+
+  /_action/ld-opus/routing-rule/{ruleId}:
+    get:
+      summary: Eine Routing-Regel (0.2)
+      operationId: opusRoutingRuleGet
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Regel
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/rule' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      summary: Routing-Regel ändern (0.2), nur geänderte Felder
+      description: |
+        Mit `expectedUpdatedAt` (Stand beim Öffnen): Hat jemand die Regel inzwischen geändert → 409 `OPUS__RULE_CHANGED`
+        mit der aktuellen Regel in `meta.rule`. Laufende Jobs behalten ihre Route.
+      operationId: opusRoutingRuleUpdate
+      x-acl: ld_opus.admin
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-routing.schema.json#/$defs/rulePatch' }
+      responses:
+        '200':
+          description: geänderte Regel
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/rule' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Regel inzwischen geändert (`OPUS__RULE_CHANGED`, `meta.rule`)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      summary: Routing-Regel löschen (0.2)
+      description: Laufende Jobs behalten ihre Route; im Protokoll der Jobs bleibt der Regelname (Schnappschuss) erhalten.
+      operationId: opusRoutingRuleDelete
+      x-acl: ld_opus.admin
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '204': { description: gelöscht }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /_action/ld-opus/routing-rule/{ruleId}/log:
+    get:
+      summary: Änderungsprotokoll einer Routing-Regel (0.2), neueste zuerst – auch nach dem Löschen lesbar
+      operationId: opusRoutingRuleLog
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Einträge (leer, wenn es die ID nie gab)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/changeLogResponse' }
+              examples:
+                laminat: { externalValue: 'fixtures/admin/routing/rule-log.json' }
+
+  /_action/ld-opus/routing/conditions:
+    get:
+      summary: Bedingungstypen und Auswahlhilfe für den Regel-Editor (0.2)
+      description: |
+        Je Typ: Anzeige, Art der Eingabe, Operatoren (eigene Typen per Tag `opus.routing_condition` erscheinen hier
+        automatisch). `vocabulary` schlägt bekannte Schlüssel vor (Mensura, wenn installiert, sonst aus vorhandenen
+        Jobs); freie Eingabe bleibt möglich. Texte in der Sprache des Benutzers.
+      operationId: opusRoutingConditions
+      x-acl: ld_opus.viewer
+      responses:
+        '200':
+          description: Typen und Auswahlhilfe
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/routingConditionsResponse' }
+              examples:
+                standard: { externalValue: 'fixtures/admin/routing/conditions.json' }
+
+  /_action/ld-opus/routing/simulate:
+    post:
+      summary: Simulator – welche Stationen eine Konfiguration durchläuft (0.2, KONZEPT 2)
+      description: |
+        Mit `configuration` (+ `quantity`, `express`) oder `jobId` (Konfiguration des Jobs; dazu `job` und `actualRoute`
+        zum Vergleich). `draftRule` testet eine Regel vor dem Speichern: Sie ersetzt die gespeicherte Regel gleicher `id`
+        bzw. kommt neu dazu und ist in `steps`, `rules` und `trace` mit `draft: true` markiert. Ändert nichts.
+        `draftRule` ungültig → 422 wie beim Speichern.
+      operationId: opusRoutingSimulate
+      x-acl: ld_opus.viewer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-routing.schema.json#/$defs/simulateRequest' }
+            examples:
+              folie: { externalValue: 'fixtures/admin/routing/simulate-request-folie.json' }
+              entwurf: { externalValue: 'fixtures/admin/routing/simulate-request-draft.json' }
+      responses:
+        '200':
+          description: Route mit Ablauf je Regel
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/simulateResponse' }
+              examples:
+                folie: { externalValue: 'fixtures/admin/routing/simulate-folie.json' }
+                entwurf: { externalValue: 'fixtures/admin/routing/simulate-draft.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
 components:
   schemas:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }
   responses:
     NotFound:
-      description: Station, Job oder Schritt unbekannt (`OPUS__STATION_NOT_FOUND`, `OPUS__JOB_NOT_FOUND`, `OPUS__STEP_NOT_FOUND`)
+      description: Station, Job, Schritt oder Regel unbekannt (`OPUS__STATION_NOT_FOUND`, `OPUS__JOB_NOT_FOUND`, `OPUS__STEP_NOT_FOUND`, `OPUS__RULE_NOT_FOUND`)
       content:
         application/json:
           schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+    Invalid:
+      description: |
+        0.2: fachlich ungültig (`OPUS__VALIDATION_FAILED`). `meta.errors` nennt je Fehler das Feld als Pfad und einen Satz,
+        die Oberfläche zeigt ihn direkt am Feld.
+      content:
+        application/json:
+          schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+          examples:
+            regel: { externalValue: 'fixtures/admin/routing/rule-invalid.json' }
     Conflict:
       description: |
         `OPUS__STEP_STATUS_CHANGED`: Der Status ist nicht mehr der erwartete (z. B. schon von einem Kollegen gestartet).

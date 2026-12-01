@@ -25,7 +25,53 @@
         "icon": { "type": ["string", "null"], "pattern": "^regular-[a-z0-9-]+$", "description": "Meteor-Icon, z. B. regular-printer" },
         "active": { "type": "boolean" },
         "capacity": { "type": ["integer", "null"], "minimum": 1, "description": "optional: wie viele Jobs gleichzeitig in Arbeit sein sollen (nur Anzeige, keine Sperre)" },
+        "inDefaultRoute": { "type": "boolean", "description": "0.2: true = gehört zur Standard-Route; false = kommt nur über eine Routing-Regel in die Route (z. B. Laminieren, Plotter)" },
+        "inUse": { "type": "boolean", "description": "0.2: true = es gibt Arbeitsschritte an dieser Station oder eine Routing-Regel nennt sie; dann nur deaktivieren, nicht löschen" },
+        "dataCheck": { "type": "boolean", "description": "0.2: true = Station der Datenprüfung; diesen Schritt erledigt Proba bei der Übergabe automatisch. Höchstens eine Station." },
         "counts": { "$ref": "#/$defs/stationCounts" }
+      }
+    },
+    "stationWrite": {
+      "type": "object",
+      "required": ["name", "shortName"],
+      "additionalProperties": false,
+      "description": "0.2: Station anlegen (POST). Der technische Schlüssel (code) erzeugt die Produktion aus shortName (eindeutig gemacht); er steht nicht im Vertrag. position fehlt → ans Ende.",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "shortName": { "type": "string", "minLength": 1, "maxLength": 8, "description": "eindeutig unter den Stationen" },
+        "position": { "type": "integer", "minimum": 0 },
+        "color": { "enum": ["c1", "c2", "c3", "c4", null] },
+        "icon": { "type": ["string", "null"], "pattern": "^regular-[a-z0-9-]+$" },
+        "active": { "type": "boolean", "default": true },
+        "inDefaultRoute": { "type": "boolean", "default": true },
+        "capacity": { "type": ["integer", "null"], "minimum": 1 },
+        "dataCheck": { "type": "boolean", "default": false, "description": "Station der Datenprüfung; hat schon eine andere Station dataCheck → 422" }
+      }
+    },
+    "stationPatch": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "0.2: Station ändern (PATCH), nur geänderte Felder",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "shortName": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "position": { "type": "integer", "minimum": 0 },
+        "color": { "enum": ["c1", "c2", "c3", "c4", null] },
+        "icon": { "type": ["string", "null"], "pattern": "^regular-[a-z0-9-]+$" },
+        "active": { "type": "boolean" },
+        "inDefaultRoute": { "type": "boolean" },
+        "capacity": { "type": ["integer", "null"], "minimum": 1 },
+        "dataCheck": { "type": "boolean" }
+      }
+    },
+    "stationOrder": {
+      "type": "object",
+      "required": ["stationIds"],
+      "additionalProperties": false,
+      "description": "0.2: neue Reihenfolge aller Stationen (Ziehen in der Liste); die Produktion setzt position 10, 20, 30 …",
+      "properties": {
+        "stationIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
       }
     },
     "stationCounts": {

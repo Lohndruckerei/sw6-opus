@@ -1,0 +1,31 @@
+{
+  "name": "Großformat ab 1500 mm → Hinweis an Druck",
+  "description": "Lange Teile auf der 160-cm-Rolle quer drucken.",
+  "priority": 5,
+  "active": true,
+  "conditions": {
+    "type": "all",
+    "conditions": [
+      {
+        "type": "calculation",
+        "operator": "in",
+        "values": [
+          "folie"
+        ]
+      },
+      {
+        "type": "format",
+        "dimension": "longSide",
+        "operator": "gte",
+        "value": 1500
+      }
+    ]
+  },
+  "actions": [
+    {
+      "type": "setNote",
+      "stationId": "01960000000070008000000000005103",
+      "note": "Großformat: auf 160-cm-Rolle quer drucken"
+    }
+  ]
+}

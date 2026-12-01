@@ -1,0 +1,22 @@
+{
+  "errors": [
+    {
+      "status": "422",
+      "code": "OPUS__VALIDATION_FAILED",
+      "title": "Regel ist noch nicht vollständig",
+      "detail": "Bitte die markierten Felder prüfen: 2 Angaben fehlen oder passen nicht.",
+      "meta": {
+        "errors": [
+          {
+            "path": "conditions/conditions/0/values",
+            "message": "Mindestens einen Wert wählen, z. B. „glaenzend“."
+          },
+          {
+            "path": "actions/0/stationId",
+            "message": "Station wählen, zu der der Job gehen soll."
+          }
+        ]
+      }
+    }
+  ]
+}

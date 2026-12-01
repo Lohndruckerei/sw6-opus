@@ -1,0 +1,60 @@
+{
+  "configuration": {
+    "calculation": {
+      "key": "folie"
+    },
+    "material": {
+      "key": "folie-monomer-weiss"
+    },
+    "format": {
+      "widthMm": 1600,
+      "heightMm": 700
+    },
+    "motifs": 1,
+    "options": [
+      {
+        "group": "laminat",
+        "value": "matt"
+      },
+      {
+        "group": "schnitt",
+        "value": "rechteckig"
+      },
+      {
+        "group": "express",
+        "value": "ja"
+      }
+    ]
+  },
+  "quantity": 10,
+  "express": true,
+  "draftRule": {
+    "id": null,
+    "name": "Großformat ab 1500 mm → Hinweis an Druck",
+    "priority": 5,
+    "active": true,
+    "conditions": {
+      "type": "all",
+      "conditions": [
+        {
+          "type": "format",
+          "dimension": "longSide",
+          "operator": "gte",
+          "value": 1500
+        }
+      ]
+    },
+    "actions": [
+      {
+        "type": "setNote",
+        "stationId": "01960000000070008000000000005103",
+        "note": "Großformat: auf 160-cm-Rolle quer drucken"
+      },
+      {
+        "type": "addStation",
+        "stationId": "01960000000070008000000000005104",
+        "note": "Großformat: zu zweit laminieren"
+      }
+    ]
+  }
+}

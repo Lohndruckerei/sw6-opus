@@ -1,0 +1,54 @@
+{
+  "entries": [
+    {
+      "action": "updated",
+      "actor": {
+        "type": "user",
+        "name": "Mia Prüfer",
+        "userId": "0196000000007000800000000000f001"
+      },
+      "oldValue": {
+        "priority": 0
+      },
+      "newValue": {
+        "priority": 10
+      },
+      "createdAt": "2026-11-30T21:40:00+01:00"
+    },
+    {
+      "action": "created",
+      "actor": {
+        "type": "user",
+        "name": "Mia Prüfer",
+        "userId": "0196000000007000800000000000f001"
+      },
+      "oldValue": null,
+      "newValue": {
+        "name": "Laminat ≠ ohne → Laminieren",
+        "priority": 0,
+        "active": true,
+        "conditions": {
+          "type": "all",
+          "conditions": [
+            {
+              "type": "option",
+              "group": "laminat",
+              "operator": "notIn",
+              "values": [
+                "ohne"
+              ]
+            }
+          ]
+        },
+        "actions": [
+          {
+            "type": "addStation",
+            "stationId": "01960000000070008000000000005104",
+            "note": null
+          }
+        ]
+      },
+      "createdAt": "2026-11-28T07:30:00+01:00"
+    }
+  ]
+}

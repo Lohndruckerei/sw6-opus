@@ -1,0 +1,11 @@
+{
+  "name": "Rollenschneider",
+  "shortName": "RS",
+  "position": 55,
+  "color": "c4",
+  "icon": "regular-crop",
+  "active": true,
+  "inDefaultRoute": false,
+  "capacity": null,
+  "dataCheck": false
+}
