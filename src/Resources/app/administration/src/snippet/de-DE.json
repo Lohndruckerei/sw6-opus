@@ -79,7 +79,8 @@
                 "manual": "von Hand hinzugefügt"
             },
             "notFoundTitle": "Job nicht gefunden",
-            "notFoundText": "Den Job gibt es nicht oder nicht mehr. Suche oben nach der Bestell- oder Jobnummer, z. B. 10061-1."
+            "notFoundText": "Den Job gibt es nicht oder nicht mehr. Suche oben nach der Bestell- oder Jobnummer, z. B. 10061-1.",
+            "skipReason": "Übersprungen: {reason}"
         },
         "jobStatus": {
             "waiting": "Wartet",
@@ -104,7 +105,12 @@
         },
         "actions": {
             "start": "Start",
-            "finish": "Fertig"
+            "finish": "Fertig",
+            "block": "Problem melden",
+            "unblock": "Freigeben",
+            "skip": "Überspringen",
+            "moveUp": "{station} nach vorn",
+            "moveDown": "{station} nach hinten"
         },
         "finish": {
             "title": "{number} an {station} fertig",
@@ -127,7 +133,12 @@
         "notify": {
             "started": "{number} an {station} gestartet.",
             "finishedNext": "{number} ist weiter an {station}.",
-            "finishedLast": "{number} ist fertig."
+            "finishedLast": "{number} ist fertig.",
+            "blocked": "{number} an {station} angehalten.",
+            "unblocked": "{number} an {station} freigegeben.",
+            "skipped": "{station} für {number} übersprungen.",
+            "stepAdded": "Schritt zu {number} hinzugefügt.",
+            "ticket": "Laufzettel {number} erzeugt."
         },
         "errors": {
             "load": "Die Daten konnten nicht geladen werden. Bitte neu laden; hilft das nicht, die Produktionsleitung informieren.",
@@ -137,7 +148,8 @@
         "log": {
             "job": {
                 "created": "Job angelegt",
-                "finished": "Job fertig"
+                "finished": "Job fertig",
+                "ticket": "Laufzettel erzeugt"
             },
             "step": {
                 "started": "Gestartet",
@@ -402,6 +414,68 @@
                     "unknown": "unbekannte Aktion"
                 }
             }
+        },
+        "problem": {
+            "title": "Problem bei {number} an {station}",
+            "text": "Der Schritt wird angehalten, bis jemand ihn freigibt. Kollegen sehen den Grund auf der Karte; je nach Einrichtung des Flow Builders wird z. B. der Kundenservice benachrichtigt.",
+            "reason": "Grund",
+            "reasonHelp": "Was das Weiterarbeiten verhindert, z. B. „Material fehlt“.",
+            "note": "Hinweis (optional)",
+            "noteRequired": "Hinweis",
+            "noteHelp": "Kurz, was los ist und was gebraucht wird, z. B. „Rolle 1370 mm leer, Nachschub Donnerstag“.",
+            "notePlaceholder": "z. B. Kontur fehlt in der Druckdatei",
+            "button": "Problem melden und anhalten",
+            "exchangeHint": "Freigeben kann nur die Datenprüfung in Proba, sobald der Datentausch entschieden ist.",
+            "reasons": {
+                "data_error": "Datenfehler",
+                "material_missing": "Material fehlt",
+                "misprint": "Fehldruck / Nachdruck nötig",
+                "machine_defect": "Maschine defekt",
+                "other": "Sonstiges"
+            }
+        },
+        "unblock": {
+            "title": "{number} an {station} freigeben",
+            "text": "Der Schritt geht dorthin zurück, wo er vor dem Anhalten war.",
+            "textReason": "Angehalten wegen: {reason}. Der Schritt geht dorthin zurück, wo er vor dem Anhalten war.",
+            "note": "Hinweis (optional)",
+            "noteHelp": "Was das Problem gelöst hat, z. B. „Material ist da“; steht im Protokoll.",
+            "notePlaceholder": "z. B. neue Rolle eingelegt",
+            "button": "Problem gelöst, freigeben"
+        },
+        "skip": {
+            "title": "{station} für {number} überspringen",
+            "text": "Der Schritt wird nicht ausgeführt; der Job geht ohne ihn weiter. Das lässt sich nicht rückgängig machen – bei Bedarf den Schritt neu hinzufügen.",
+            "reason": "Grund",
+            "reasonHelp": "Warum der Schritt entfällt, z. B. „Kunde holt ungeschnitten ab“; steht im Protokoll.",
+            "reasonPlaceholder": "z. B. Kunde holt ungeschnitten ab",
+            "button": "Schritt überspringen"
+        },
+        "addStep": {
+            "open": "Schritt hinzufügen",
+            "title": "Schritt zu {number} hinzufügen",
+            "station": "Station",
+            "stationHelp": "Welche Station zusätzlich nötig ist, z. B. Schneiden (Hand) zum Nacharbeiten.",
+            "position": "Position",
+            "positionHelp": "Wo in der Route; vor erledigte, laufende oder angehaltene Schritte geht nicht.",
+            "note": "Hinweis (optional)",
+            "noteHelp": "Für die Station, z. B. „Kanten von Hand nacharbeiten“.",
+            "button": "Schritt hinzufügen",
+            "before": "{pos} – vor {station}",
+            "atEnd": "{pos} – am Ende"
+        },
+        "ticket": {
+            "title": "Laufzettel",
+            "last": "Zuletzt erzeugt: {number}, {time}",
+            "none": "Noch kein Laufzettel erzeugt.",
+            "noQr": "Ohne QR-Code erzeugt (QR-Bibliothek fehlt im Shop). Suche per Jobnummer funktioniert trotzdem.",
+            "open": "Laufzettel öffnen",
+            "openSheet": "Auftragsblatt öffnen",
+            "create": "Laufzettel erzeugen",
+            "reprint": "Neu drucken",
+            "noPermission": "Keine Berechtigung: Laufzettel erzeugt, wer Schritte starten und fertig melden darf.",
+            "demo": "Testdaten: Ein PDF gibt es erst mit der Produktion.",
+            "openFailed": "Der Laufzettel konnte nicht geöffnet werden. Bitte neu laden und noch einmal versuchen."
         }
     },
     "sw-privileges": {

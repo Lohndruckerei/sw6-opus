@@ -25,15 +25,19 @@ use Symfony\Component\Routing\Attribute\Route;
  * (Lesedienste in Vertragsform, Fehler als OpusException mit den Codes OPUS__*). Shopware gibt OpusException
  * unverändert als {"errors": [...]} aus.
  *
- * Rechte: ld_opus.viewer lesen, ld_opus.worker Schritte starten/fertig melden. Die Produktion berechnet
- * allowedActions ohne Rechte; ohne ld_opus.worker entfernt der Controller „start“ und „finish“ daraus.
+ * Rechte: ld_opus.viewer lesen, ld_opus.worker Schritte starten/fertig melden (ab 0.3 auch Problem melden/freigeben,
+ * Laufzettel), ld_opus.planner Schritte überspringen/verschieben/hinzufügen (0.3). Die Produktion berechnet
+ * allowedActions ohne Rechte; der Controller entfernt, was der Benutzer nicht darf – am Schritt und am Job.
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class OpusAdminController extends AbstractController
 {
     private const PREFIX = '/api/_action/ld-opus';
     private const WORKER = 'ld_opus.worker';
-    private const WORKER_ACTIONS = ['start', 'finish'];
+    private const PLANNER = 'ld_opus.planner';
+    /** Aktionen je Recht (Vertrag 0.3): am Schritt und, für addStep/ticket, am Job */
+    private const WORKER_ACTIONS = ['start', 'finish', 'block', 'unblock', 'ticket'];
+    private const PLANNER_ACTIONS = ['skip', 'move', 'addStep'];
     private const MAX_NOTE = 1000;
     private const MAX_TERM = 100;
 
@@ -194,24 +198,43 @@ class OpusAdminController extends AbstractController
         return $this->actorResolver->resolve($context)->german;
     }
 
-    private function canWork(Context $context): bool
+    private function allowed(string $privilege, Context $context): bool
     {
         $source = $context->getSource();
 
-        return $source instanceof AdminApiSource && $source->isAllowed(self::WORKER);
+        return $source instanceof AdminApiSource && $source->isAllowed($privilege);
     }
 
     /**
-     * @param array<string, mixed> $item queueItem oder step
+     * Aktionen, die der Benutzer nach seinen Rechten nicht ausführen darf (Vertrag 0.1/0.3).
+     *
+     * @return list<string>
+     */
+    private function forbiddenActions(Context $context): array
+    {
+        $forbidden = [];
+        if (!$this->allowed(self::WORKER, $context)) {
+            $forbidden = array_merge($forbidden, self::WORKER_ACTIONS);
+        }
+        if (!$this->allowed(self::PLANNER, $context)) {
+            $forbidden = array_merge($forbidden, self::PLANNER_ACTIONS);
+        }
+
+        return $forbidden;
+    }
+
+    /**
+     * @param array<string, mixed> $item queueItem, step oder job (allowedActions am Job seit 0.3)
      *
      * @return array<string, mixed>
      */
     private function filterActions(array $item, Context $context): array
     {
-        if (!isset($item['allowedActions']) || !\is_array($item['allowedActions']) || $this->canWork($context)) {
+        $forbidden = $this->forbiddenActions($context);
+        if ($forbidden === [] || !isset($item['allowedActions']) || !\is_array($item['allowedActions'])) {
             return $item;
         }
-        $item['allowedActions'] = array_values(array_diff($item['allowedActions'], self::WORKER_ACTIONS));
+        $item['allowedActions'] = array_values(array_diff($item['allowedActions'], $forbidden));
 
         return $item;
     }
@@ -227,6 +250,6 @@ class OpusAdminController extends AbstractController
             $job['steps'] = array_map(fn (array $step): array => $this->filterActions($step, $context), $job['steps']);
         }
 
-        return $job;
+        return $this->filterActions($job, $context);
     }
 }

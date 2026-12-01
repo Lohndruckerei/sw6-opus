@@ -88,6 +88,8 @@ export default {
                 :busy="busyStep === item.stepId"
                 @start="start"
                 @finish="askFinish"
+                @block="blocking = $event"
+                @unblock="unblocking = $event"
                 @open="$emit('open-job', $event.job.id)"
             />
             <p v-if="!column.items.length" class="lu-station-view__none lu-muted">{{ column.empty }}</p>
@@ -102,6 +104,29 @@ export default {
         :busy="busyStep === finishing.stepId"
         @close="finishing = null"
         @confirm="finish"
+    />
+
+    <lu-problem-modal
+        v-if="blocking"
+        :job-number="blocking.job.jobNumber"
+        :station-name="station.name"
+        :busy="busyStep === blocking.stepId"
+        :error="modalError"
+        @close="blocking = null; modalError = null"
+        @confirm="block"
+    />
+
+    <lu-note-modal
+        v-if="unblocking"
+        :title="$tc('ld-opus.unblock.title', 0, { number: unblocking.job.jobNumber, station: station.name })"
+        :text="unblocking.blockReason ? $tc('ld-opus.unblock.textReason', 0, { reason: unblocking.blockReason }) : $tc('ld-opus.unblock.text')"
+        :label="$tc('ld-opus.unblock.note')"
+        :help="$tc('ld-opus.unblock.noteHelp')"
+        :placeholder="$tc('ld-opus.unblock.notePlaceholder')"
+        :button="$tc('ld-opus.unblock.button')"
+        :busy="busyStep === unblocking.stepId"
+        @close="unblocking = null"
+        @confirm="unblock"
     />
 </section>`,
 
@@ -122,6 +147,9 @@ export default {
             material: null,
             busyStep: null,
             finishing: null,
+            blocking: null,
+            unblocking: null,
+            modalError: null,
             timer: null,
             termTimer: null,
         };
@@ -168,7 +196,7 @@ export default {
     created() {
         this.load();
         this.timer = window.setInterval(() => {
-            if (document.visibilityState === 'visible' && !this.finishing && !this.busyStep) {
+            if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.busyStep) {
                 this.load();
             }
         }, REFRESH_MS);
@@ -234,6 +262,49 @@ export default {
             } finally {
                 this.busyStep = null;
                 this.finishing = null;
+                this.load();
+            }
+        },
+
+        async block({ reasonCode, note }) {
+            const item = this.blocking;
+            this.busyStep = item.stepId;
+            this.modalError = null;
+            try {
+                await opusApi.block(item.stepId, item.status, reasonCode, note);
+                this.createNotificationWarning({
+                    message: this.$tc('ld-opus.notify.blocked', 0, { number: item.job.jobNumber, station: this.station.name }),
+                });
+                this.blocking = null;
+            } catch (error) {
+                const { status, meta, detail } = apiError(error);
+                if (status === 422) {
+                    this.modalError = (meta?.errors || []).map((e) => e.message).join(' ') || detail;
+                    return;
+                }
+                this.blocking = null;
+                this.showError(error, 'ld-opus.errors.action');
+            } finally {
+                this.busyStep = null;
+                if (!this.blocking) {
+                    this.load();
+                }
+            }
+        },
+
+        async unblock(note) {
+            const item = this.unblocking;
+            this.busyStep = item.stepId;
+            try {
+                await opusApi.unblock(item.stepId, note);
+                this.createNotificationSuccess({
+                    message: this.$tc('ld-opus.notify.unblocked', 0, { number: item.job.jobNumber, station: this.station.name }),
+                });
+            } catch (error) {
+                this.showError(error, 'ld-opus.errors.action');
+            } finally {
+                this.busyStep = null;
+                this.unblocking = null;
                 this.load();
             }
         },

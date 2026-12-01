@@ -5,6 +5,10 @@ import { installWorkspaceGuard } from './workspace-guard';
 Shopware.Component.register('lu-info-card', () => import('./component/lu-info-card'));
 Shopware.Component.register('lu-job-card', () => import('./component/lu-job-card'));
 Shopware.Component.register('lu-finish-modal', () => import('./component/lu-finish-modal'));
+// Admin-API 0.3: Problem melden, Schritte von Hand
+Shopware.Component.register('lu-problem-modal', () => import('./component/lu-problem-modal'));
+Shopware.Component.register('lu-note-modal', () => import('./component/lu-note-modal'));
+Shopware.Component.register('lu-add-step-modal', () => import('./component/lu-add-step-modal'));
 Shopware.Component.register('lu-station-view', () => import('./component/lu-station-view'));
 Shopware.Component.register('lu-job-file', () => import('./component/lu-job-file'));
 Shopware.Component.register('lu-job-search', () => import('./component/lu-job-search'));

@@ -79,7 +79,8 @@
                 "manual": "added manually"
             },
             "notFoundTitle": "Job not found",
-            "notFoundText": "This job does not exist (any more). Search at the top for the order or job number, e.g. 10061-1."
+            "notFoundText": "This job does not exist (any more). Search at the top for the order or job number, e.g. 10061-1.",
+            "skipReason": "Skipped: {reason}"
         },
         "jobStatus": {
             "waiting": "Waiting",
@@ -104,7 +105,12 @@
         },
         "actions": {
             "start": "Start",
-            "finish": "Done"
+            "finish": "Done",
+            "block": "Report problem",
+            "unblock": "Release",
+            "skip": "Skip",
+            "moveUp": "Move {station} forward",
+            "moveDown": "Move {station} back"
         },
         "finish": {
             "title": "{number} done at {station}",
@@ -127,7 +133,12 @@
         "notify": {
             "started": "{number} started at {station}.",
             "finishedNext": "{number} passed on to {station}.",
-            "finishedLast": "{number} is done."
+            "finishedLast": "{number} is done.",
+            "blocked": "{number} at {station} put on hold.",
+            "unblocked": "{number} at {station} released.",
+            "skipped": "{station} skipped for {number}.",
+            "stepAdded": "Step added to {number}.",
+            "ticket": "Job ticket {number} created."
         },
         "errors": {
             "load": "The data could not be loaded. Please reload; if that does not help, inform production management.",
@@ -137,7 +148,8 @@
         "log": {
             "job": {
                 "created": "Job created",
-                "finished": "Job done"
+                "finished": "Job done",
+                "ticket": "Job ticket created"
             },
             "step": {
                 "started": "Started",
@@ -402,6 +414,68 @@
                     "unknown": "unknown action"
                 }
             }
+        },
+        "problem": {
+            "title": "Problem with {number} at {station}",
+            "text": "The step is put on hold until someone releases it. Colleagues see the reason on the card; depending on the Flow Builder setup, e.g. customer service is notified.",
+            "reason": "Reason",
+            "reasonHelp": "What prevents further work, e.g. “material missing”.",
+            "note": "Note (optional)",
+            "noteRequired": "Note",
+            "noteHelp": "Briefly what is wrong and what is needed, e.g. “1370 mm roll empty, restock Thursday”.",
+            "notePlaceholder": "e.g. contour missing in the print file",
+            "button": "Report problem and hold",
+            "exchangeHint": "Only artwork check in Proba can release it once the artwork exchange is decided.",
+            "reasons": {
+                "data_error": "Artwork error",
+                "material_missing": "Material missing",
+                "misprint": "Misprint / reprint needed",
+                "machine_defect": "Machine defect",
+                "other": "Other"
+            }
+        },
+        "unblock": {
+            "title": "Release {number} at {station}",
+            "text": "The step returns to where it was before the hold.",
+            "textReason": "On hold because: {reason}. The step returns to where it was before the hold.",
+            "note": "Note (optional)",
+            "noteHelp": "What solved the problem, e.g. “material has arrived”; goes into the log.",
+            "notePlaceholder": "e.g. new roll loaded",
+            "button": "Problem solved, release"
+        },
+        "skip": {
+            "title": "Skip {station} for {number}",
+            "text": "The step is not carried out; the job continues without it. This cannot be undone – add the step again if needed.",
+            "reason": "Reason",
+            "reasonHelp": "Why the step is dropped, e.g. “customer collects uncut”; goes into the log.",
+            "reasonPlaceholder": "e.g. customer collects uncut",
+            "button": "Skip step"
+        },
+        "addStep": {
+            "open": "Add step",
+            "title": "Add step to {number}",
+            "station": "Station",
+            "stationHelp": "Which station is additionally needed, e.g. cutting (hand) for rework.",
+            "position": "Position",
+            "positionHelp": "Where in the route; not before finished, running or held steps.",
+            "note": "Note (optional)",
+            "noteHelp": "For the station, e.g. “rework edges by hand”.",
+            "button": "Add step",
+            "before": "{pos} – before {station}",
+            "atEnd": "{pos} – at the end"
+        },
+        "ticket": {
+            "title": "Job ticket",
+            "last": "Last created: {number}, {time}",
+            "none": "No job ticket created yet.",
+            "noQr": "Created without QR code (QR library missing in the shop). Searching by job number still works.",
+            "open": "Open job ticket",
+            "openSheet": "Open order sheet",
+            "create": "Create job ticket",
+            "reprint": "Reprint",
+            "noPermission": "No permission: job tickets are created by users who may start and finish steps.",
+            "demo": "Test data: a PDF is only available with production.",
+            "openFailed": "The job ticket could not be opened. Please reload and try again."
         }
     },
     "sw-privileges": {

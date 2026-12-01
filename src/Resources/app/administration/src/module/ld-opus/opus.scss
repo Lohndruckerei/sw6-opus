@@ -362,6 +362,11 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         .mt-button {
             flex: 1 1 140px;
         }
+
+        // „Problem melden“ bewusst kleiner und in eigener Zeile, damit es nicht mit „Fertig“ verwechselt wird
+        .lu-job-card__problem {
+            flex: 1 1 100%;
+        }
     }
 }
 

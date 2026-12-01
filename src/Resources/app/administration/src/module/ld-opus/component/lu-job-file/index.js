@@ -1,5 +1,5 @@
 import opusApi, { apiError } from '../../service/opus-api';
-import { JOB_DESIGN, STEP_DESIGN, URGENCY_DESIGN } from '../../constants';
+import { JOB_DESIGN, STEP_DESIGN, URGENCY_DESIGN, permittedActions } from '../../constants';
 import { formatDate, formatTime } from '../../format';
 
 const { Mixin } = Shopware;
@@ -65,7 +65,14 @@ export default {
                             </div>
                             <p v-if="step.status === 'blocked'" class="lu-job-file__blocked">
                                 <mt-icon name="regular-ban" size="12px" />
-                                <span>{{ step.blockReason || $tc('ld-opus.station.blockedNoReason') }}</span>
+                                <span>
+                                    {{ step.blockReason || $tc('ld-opus.station.blockedNoReason') }}
+                                    <template v-if="step.blockedBy"> · {{ step.blockedBy.name }}, {{ formatTime(step.blockedAt) }}</template>
+                                    <template v-if="step.blockReasonCode === 'exchange'"><br>{{ $tc('ld-opus.problem.exchangeHint') }}</template>
+                                </span>
+                            </p>
+                            <p v-if="step.status === 'skipped' && step.skipReason" class="lu-job-file__note">
+                                {{ $tc('ld-opus.job.skipReason', 0, { reason: step.skipReason }) }}
                             </p>
                             <p v-if="step.note" class="lu-job-file__note">{{ step.note }}</p>
                             <div v-if="actions(step).length" class="lu-job-file__actions">
@@ -81,13 +88,62 @@ export default {
                                 >
                                     <mt-icon name="regular-checkmark-s" size="16px" /> {{ $tc('ld-opus.actions.finish') }}
                                 </mt-button>
+                                <mt-button v-if="actions(step).includes('unblock')" variant="primary" size="large" :disabled="busy" @click="unblocking = step">
+                                    <mt-icon name="regular-play" size="16px" /> {{ $tc('ld-opus.actions.unblock') }}
+                                </mt-button>
+                                <mt-button v-if="actions(step).includes('block')" variant="secondary" size="small" :disabled="busy" @click="blocking = step">
+                                    <mt-icon name="regular-exclamation-triangle" size="14px" /> {{ $tc('ld-opus.actions.block') }}
+                                </mt-button>
+                                <mt-button v-if="actions(step).includes('skip')" variant="secondary" size="small" :disabled="busy" @click="skipping = step">
+                                    {{ $tc('ld-opus.actions.skip') }}
+                                </mt-button>
+                                <template v-if="actions(step).includes('move')">
+                                    <button type="button" class="lu-setup__move" :disabled="busy || !canMove(step, -1)"
+                                        :aria-label="$tc('ld-opus.actions.moveUp', 0, { station: step.station.name })" @click="move(step, -1)">
+                                        <mt-icon name="regular-chevron-up-s" size="14px" />
+                                    </button>
+                                    <button type="button" class="lu-setup__move" :disabled="busy || !canMove(step, 1)"
+                                        :aria-label="$tc('ld-opus.actions.moveDown', 0, { station: step.station.name })" @click="move(step, 1)">
+                                        <mt-icon name="regular-chevron-down-s" size="14px" />
+                                    </button>
+                                </template>
                             </div>
                         </div>
                     </li>
                 </ol>
+                <mt-button v-if="jobActions.includes('addStep')" variant="secondary" size="small" :disabled="busy" @click="openAddStep">
+                    <mt-icon name="regular-plus-circle" size="14px" /> {{ $tc('ld-opus.addStep.open') }}
+                </mt-button>
             </mt-card>
 
             <div class="lu-job-file__side">
+                <mt-card :title="$tc('ld-opus.ticket.title')" position-identifier="lu-job-file-ticket">
+                    <p v-if="job.ticket" class="lu-muted">
+                        {{ $tc('ld-opus.ticket.last', 0, { number: job.ticket.documentNumber || '–', time: formatTime(job.ticket.createdAt) }) }}
+                        <template v-if="job.ticket.createdBy"> · {{ job.ticket.createdBy.name }}</template>
+                    </p>
+                    <p v-else class="lu-muted">{{ $tc('ld-opus.ticket.none') }}</p>
+                    <mt-banner v-if="job.ticket && !job.ticket.qr" variant="attention">{{ $tc('ld-opus.ticket.noQr') }}</mt-banner>
+                    <div class="lu-job-file__actions">
+                        <mt-button v-if="job.ticket" variant="secondary" size="small" @click="openDocument(job.ticket)">
+                            <mt-icon name="regular-external-link" size="14px" /> {{ $tc('ld-opus.ticket.open') }}
+                        </mt-button>
+                        <mt-button v-if="job.ticket && job.ticket.jobSheet" variant="secondary" size="small" @click="openDocument(job.ticket.jobSheet)">
+                            <mt-icon name="regular-external-link" size="14px" /> {{ $tc('ld-opus.ticket.openSheet') }}
+                        </mt-button>
+                        <mt-button
+                            v-tooltip="{ message: $tc('ld-opus.ticket.noPermission'), disabled: jobActions.includes('ticket') }"
+                            variant="primary"
+                            size="small"
+                            :disabled="busy || !jobActions.includes('ticket')"
+                            @click="createTicket"
+                        >
+                            <mt-icon name="regular-printer" size="14px" />
+                            {{ $tc(job.ticket ? 'ld-opus.ticket.reprint' : 'ld-opus.ticket.create') }}
+                        </mt-button>
+                    </div>
+                </mt-card>
+
                 <mt-card :title="$tc('ld-opus.job.configurationTitle')" position-identifier="lu-job-file-config">
                     <dl class="lu-job-file__facts">
                         <template v-if="job.lineItem.calculation">
@@ -141,6 +197,54 @@ export default {
         @close="finishing = null"
         @confirm="finish"
     />
+
+    <lu-problem-modal
+        v-if="blocking"
+        :job-number="job.jobNumber"
+        :station-name="blocking.station.name"
+        :busy="busy"
+        :error="modalError"
+        @close="blocking = null; modalError = null"
+        @confirm="block"
+    />
+
+    <lu-note-modal
+        v-if="unblocking"
+        :title="$tc('ld-opus.unblock.title', 0, { number: job.jobNumber, station: unblocking.station.name })"
+        :text="unblocking.blockReason ? $tc('ld-opus.unblock.textReason', 0, { reason: unblocking.blockReason }) : $tc('ld-opus.unblock.text')"
+        :label="$tc('ld-opus.unblock.note')"
+        :help="$tc('ld-opus.unblock.noteHelp')"
+        :placeholder="$tc('ld-opus.unblock.notePlaceholder')"
+        :button="$tc('ld-opus.unblock.button')"
+        :busy="busy"
+        @close="unblocking = null"
+        @confirm="unblock"
+    />
+
+    <lu-note-modal
+        v-if="skipping"
+        :title="$tc('ld-opus.skip.title', 0, { number: job.jobNumber, station: skipping.station.name })"
+        :text="$tc('ld-opus.skip.text')"
+        :label="$tc('ld-opus.skip.reason')"
+        :help="$tc('ld-opus.skip.reasonHelp')"
+        :placeholder="$tc('ld-opus.skip.reasonPlaceholder')"
+        :button="$tc('ld-opus.skip.button')"
+        variant="critical"
+        required
+        :busy="busy"
+        @close="skipping = null"
+        @confirm="skip"
+    />
+
+    <lu-add-step-modal
+        v-if="adding"
+        :job="job"
+        :stations="stations"
+        :busy="busy"
+        :errors="addErrors"
+        @close="adding = false; addErrors = {}"
+        @confirm="addStep"
+    />
 </section>`,
 
     mixins: [Mixin.getByName('notification')],
@@ -150,10 +254,15 @@ export default {
     props: {
         jobId: { type: String, required: true },
         canWork: { type: Boolean, default: false },
+        canPlan: { type: Boolean, default: false },
     },
 
     data() {
-        return { job: null, isLoading: false, busy: false, finishing: null };
+        return {
+            job: null, isLoading: false, busy: false, finishing: null,
+            blocking: null, unblocking: null, skipping: null, adding: false,
+            modalError: null, addErrors: {}, stations: [],
+        };
     },
 
     computed: {
@@ -165,6 +274,12 @@ export default {
         },
         customerName() {
             return this.job.customer.company ? `${this.job.customer.company} (${this.job.customer.name})` : this.job.customer.name;
+        },
+        rights() {
+            return { canWork: this.canWork, canPlan: this.canPlan };
+        },
+        jobActions() {
+            return permittedActions(this.job?.allowedActions, this.rights);
         },
     },
 
@@ -203,7 +318,122 @@ export default {
         },
 
         actions(step) {
-            return this.canWork ? (step.allowedActions || []) : [];
+            return permittedActions(step.allowedActions, this.rights);
+        },
+
+        /** Verschieben nur zwischen wartenden Schritten hinter allen festen (Vertrag 0.3, Punkt 5). */
+        canMove(step, delta) {
+            const target = this.job.steps.find((s) => s.position === step.position + delta);
+            return !!target && target.status === 'waiting';
+        },
+
+        async run(action, done) {
+            this.busy = true;
+            try {
+                this.setJob(await action());
+                if (done) {
+                    done();
+                }
+                return true;
+            } catch (error) {
+                const { status } = apiError(error);
+                if (status === 422) {
+                    return error;
+                }
+                this.handleError(error);
+                return false;
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        async block({ reasonCode, note }) {
+            const step = this.blocking;
+            const result = await this.run(() => opusApi.block(step.id, step.status, reasonCode, note));
+            if (result === true) {
+                this.blocking = null;
+                this.createNotificationWarning({ message: this.$tc('ld-opus.notify.blocked', 0, { number: this.job.jobNumber, station: step.station.name }) });
+            } else if (result) {
+                const { meta, detail } = apiError(result);
+                this.modalError = (meta?.errors || []).map((e) => e.message).join(' ') || detail;
+            } else {
+                this.blocking = null;
+            }
+        },
+
+        async unblock(note) {
+            const step = this.unblocking;
+            this.unblocking = null;
+            if (await this.run(() => opusApi.unblock(step.id, note)) === true) {
+                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.unblocked', 0, { number: this.job.jobNumber, station: step.station.name }) });
+            }
+        },
+
+        async skip(reason) {
+            const step = this.skipping;
+            this.skipping = null;
+            const result = await this.run(() => opusApi.skip(step.id, reason));
+            if (result === true) {
+                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.skipped', 0, { number: this.job.jobNumber, station: step.station.name }) });
+            } else if (result) {
+                this.createNotificationError({ message: apiError(result).detail || this.$tc('ld-opus.errors.action') });
+            }
+        },
+
+        async move(step, delta) {
+            const result = await this.run(() => opusApi.move(step.id, step.position + delta, this.job.revision ?? 0));
+            if (result && result !== true) {
+                this.createNotificationError({ message: (apiError(result).meta?.errors || []).map((e) => e.message).join(' ') || this.$tc('ld-opus.errors.action') });
+            }
+        },
+
+        async openAddStep() {
+            if (!this.stations.length) {
+                try {
+                    this.stations = (await opusApi.stations()).stations;
+                } catch (error) {
+                    this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.errors.load') });
+                    return;
+                }
+            }
+            this.addErrors = {};
+            this.adding = true;
+        },
+
+        async addStep({ stationId, position, note }) {
+            const result = await this.run(() => opusApi.addStep(this.job.id, stationId, position, note, this.job.revision ?? 0));
+            if (result === true) {
+                this.adding = false;
+                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.stepAdded', 0, { number: this.job.jobNumber }) });
+            } else if (result) {
+                this.addErrors = Object.fromEntries((apiError(result).meta?.errors || []).map((e) => [e.path, e.message]));
+            } else {
+                this.adding = false;
+            }
+        },
+
+        async createTicket() {
+            this.busy = true;
+            try {
+                const ticket = await opusApi.ticket(this.job.id);
+                this.job = { ...this.job, ticket };
+                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.ticket', 0, { number: ticket.documentNumber || this.job.jobNumber }) });
+                await this.openDocument(ticket);
+            } catch (error) {
+                this.handleError(error);
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        async openDocument(document) {
+            try {
+                if (!(await opusApi.openDocument(document.documentId, document.deepLinkCode))) {
+                    this.createNotificationInfo({ message: this.$tc('ld-opus.ticket.demo') });
+                }
+            } catch (error) {
+                this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.ticket.openFailed') });
+            }
         },
 
         stepDesign(step) {

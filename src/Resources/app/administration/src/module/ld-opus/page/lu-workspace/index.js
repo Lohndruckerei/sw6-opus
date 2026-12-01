@@ -56,7 +56,7 @@ export default {
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
                 {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
             </mt-button>
-            <lu-job-file :job-id="jobId" :can-work="canWork" />
+            <lu-job-file :job-id="jobId" :can-work="canWork" :can-plan="canPlan" />
         </template>
 
         <template v-else-if="activeStation">
@@ -171,6 +171,9 @@ export default {
         },
         canWork() {
             return this.acl.can('ld_opus.worker');
+        },
+        canPlan() {
+            return this.acl.can('ld_opus.planner');
         },
         opusOnly() {
             return isOpusOnly();

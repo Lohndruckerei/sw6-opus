@@ -38,8 +38,24 @@ async function demoData() {
     return demo;
 }
 
+/**
+ * Zum Prüfen neuer Oberflächenteile vor den Routen der Produktion: localStorage „ld-opus.demo“ = „1“ erzwingt die
+ * Testdaten (nur in diesem Browser, wird in der Oberfläche angezeigt). Entfernen mit localStorage.removeItem.
+ */
+function forcedDemo() {
+    try {
+        return window.localStorage.getItem('ld-opus.demo') === '1';
+    } catch {
+        return false;
+    }
+}
+
 async function detectMode() {
     if (mode) {
+        return mode;
+    }
+    if (forcedDemo()) {
+        mode = 'demo';
         return mode;
     }
     try {
@@ -93,6 +109,62 @@ export default {
             (d) => d.finish(stepId, expectedStatus, note, currentActor()),
             (h, o) => h.post(`${BASE}/step/${stepId}/finish`, { expectedStatus, note }, o),
         );
+    },
+
+    // ---------------- 0.3 ----------------
+
+    block(stepId, expectedStatus, reasonCode, note = null) {
+        return call(
+            (d) => d.block(stepId, expectedStatus, reasonCode, note, currentActor()),
+            (h, o) => h.post(`${BASE}/step/${stepId}/block`, { expectedStatus, reasonCode, note }, o),
+        );
+    },
+
+    unblock(stepId, note = null) {
+        return call(
+            (d) => d.unblock(stepId, 'blocked', note, currentActor()),
+            (h, o) => h.post(`${BASE}/step/${stepId}/unblock`, { expectedStatus: 'blocked', note }, o),
+        );
+    },
+
+    skip(stepId, reason) {
+        return call(
+            (d) => d.skip(stepId, 'waiting', reason, currentActor()),
+            (h, o) => h.post(`${BASE}/step/${stepId}/skip`, { expectedStatus: 'waiting', reason }, o),
+        );
+    },
+
+    addStep(jobId, stationId, position, note, expectedRevision) {
+        return call(
+            (d) => d.addStep(jobId, stationId, position, note, expectedRevision, currentActor()),
+            (h, o) => h.post(`${BASE}/job/${jobId}/steps`, { stationId, position, note, expectedRevision }, o),
+        );
+    },
+
+    move(stepId, position, expectedRevision) {
+        return call(
+            (d) => d.move(stepId, position, expectedRevision, currentActor()),
+            (h, o) => h.post(`${BASE}/step/${stepId}/move`, { position, expectedRevision }, o),
+        );
+    },
+
+    ticket(jobId) {
+        return call((d) => d.ticket(jobId, currentActor()), (h, o) => h.post(`${BASE}/job/${jobId}/ticket`, {}, o));
+    },
+
+    /**
+     * PDF über Shopwares Dokument-Route (Recht document:read) holen und in neuem Tab öffnen.
+     * In den Testdaten gibt es kein PDF – dann false.
+     */
+    async openDocument(documentId, deepLinkCode) {
+        if ((await detectMode()) === 'demo') {
+            return false;
+        }
+        const { data } = await http().get(`/_action/document/${documentId}/${deepLinkCode}`, { headers: headers(), responseType: 'blob' });
+        const url = window.URL.createObjectURL(data);
+        window.open(url, '_blank', 'noopener');
+        window.setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+        return true;
     },
 };
 
