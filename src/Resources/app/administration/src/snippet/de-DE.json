@@ -3,8 +3,7 @@
         "general": {
             "name": "Opus",
             "mainMenuItem": "Opus",
-            "description": "Interne Produktion: Stationen, Jobs, Laufzettel",
-            "showExplanation": "Erklärung anzeigen"
+            "description": "Interne Produktion: Stationen, Jobs, Laufzettel"
         },
         "workspace": {
             "title": "Opus · Produktion",

@@ -3,8 +3,7 @@
         "general": {
             "name": "Opus",
             "mainMenuItem": "Opus",
-            "description": "In-house production: stations, jobs, job tickets",
-            "showExplanation": "Show explanation"
+            "description": "In-house production: stations, jobs, job tickets"
         },
         "workspace": {
             "title": "Opus · Production",
