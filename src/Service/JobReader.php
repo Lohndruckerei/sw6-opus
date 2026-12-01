@@ -240,7 +240,9 @@ class JobReader
             'finishedAt' => OpusTime::dateTime($step->getFinishedAt()),
             'finishedBy' => self::actor($step->getFinishedByType(), $step->getFinishedByName(), $step->getFinishedById()),
             'note' => $step->getNote(),
-            'blockReason' => $step->getBlockReason(), // 0.2: Grund des Anhaltens (Datentausch, später Problem melden)
+            'blockReason' => $step->getBlockReason(), // 0.2: Grund des Anhaltens (Datentausch, Problem melden)
+            'blockReasonCode' => $step->getBlockReasonCode(),
+            'blockedAt' => OpusTime::dateTime($step->getBlockedAt()),
             'previousStation' => $previous?->getStation() ? $this->stationBrief($previous->getStation()) : null,
             'nextStation' => $next?->getStation() ? $this->stationBrief($next->getStation()) : null,
             'allowedActions' => StepFlow::allowedActions($step, $ready, $jobStatus),
@@ -352,6 +354,9 @@ class JobReader
             'currentStepId' => $current?->getId(),
             'createdAt' => OpusTime::dateTime($job->getCreatedAt()),
             'finishedAt' => OpusTime::dateTime($job->getFinishedAt()),
+            'revision' => $job->getRevision(),
+            'allowedActions' => StepFlow::jobActions($job->getStatus()),
+            'ticket' => self::ticket($job->getTicket()),
             'steps' => $steps,
             'log' => $logs,
         ];
@@ -396,6 +401,10 @@ class JobReader
             'finishedBy' => self::actor($step->getFinishedByType(), $step->getFinishedByName(), $step->getFinishedById()),
             'note' => $step->getNote(),
             'blockReason' => $step->getBlockReason(),
+            'blockReasonCode' => $step->getBlockReasonCode(),
+            'blockedAt' => OpusTime::dateTime($step->getBlockedAt()),
+            'blockedBy' => self::actor($step->getBlockedByType(), $step->getBlockedByName(), $step->getBlockedById()),
+            'skipReason' => $step->getSkipReason(),
             'allowedActions' => StepFlow::allowedActions($step, $ready, $jobStatus),
         ];
     }
@@ -417,6 +426,36 @@ class JobReader
             'reason' => $log->getReason(),
             'createdAt' => OpusTime::dateTime($created),
             '_sort' => $created ? $created->format('Y-m-d H:i:s.u') : '',
+        ];
+    }
+
+    /**
+     * Zuletzt erzeugter Laufzettel in Vertragsform (0.3, job.ticket); ältere Einträge ohne Ersteller bleiben lesbar.
+     *
+     * @param array<string, mixed>|null $ticket
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function ticket(?array $ticket): ?array
+    {
+        if ($ticket === null || !\is_string($ticket['documentId'] ?? null)) {
+            return null;
+        }
+        $sheet = \is_array($ticket['jobSheet'] ?? null) ? $ticket['jobSheet'] : null;
+
+        return [
+            'documentId' => $ticket['documentId'],
+            'documentNumber' => isset($ticket['documentNumber']) ? (string) $ticket['documentNumber'] : null,
+            'deepLinkCode' => (string) ($ticket['deepLinkCode'] ?? ''),
+            'createdAt' => (string) ($ticket['createdAt'] ?? $ticket['printedAt'] ?? ''),
+            'createdBy' => \is_array($ticket['createdBy'] ?? null) ? $ticket['createdBy'] : null,
+            'qr' => (bool) ($ticket['qr'] ?? false),
+            'jobSheet' => $sheet !== null ? [
+                'documentId' => (string) $sheet['documentId'],
+                'documentNumber' => isset($sheet['documentNumber']) ? (string) $sheet['documentNumber'] : null,
+                'deepLinkCode' => (string) ($sheet['deepLinkCode'] ?? ''),
+                'fileName' => (string) ($sheet['fileName'] ?? ''),
+            ] : null,
         ];
     }
 

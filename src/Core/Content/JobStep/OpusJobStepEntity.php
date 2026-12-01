@@ -31,6 +31,13 @@ class OpusJobStepEntity extends Entity
     protected ?string $finishedByName = null;
     protected ?string $note = null;
     protected ?string $blockReason = null;
+    protected ?string $blockReasonCode = null;
+    protected ?\DateTimeInterface $blockedAt = null;
+    protected ?string $blockedByType = null;
+    protected ?string $blockedById = null;
+    protected ?string $blockedByName = null;
+    protected ?string $blockPreviousStatus = null;
+    protected ?string $skipReason = null;
     protected ?OpusJobEntity $job = null;
     protected ?OpusStationEntity $station = null;
 
@@ -70,6 +77,20 @@ class OpusJobStepEntity extends Entity
     public function setNote(?string $note): void { $this->note = $note; }
     public function getBlockReason(): ?string { return $this->blockReason; }
     public function setBlockReason(?string $blockReason): void { $this->blockReason = $blockReason; }
+    public function getBlockReasonCode(): ?string { return $this->blockReasonCode; }
+    public function setBlockReasonCode(?string $blockReasonCode): void { $this->blockReasonCode = $blockReasonCode; }
+    public function getBlockedAt(): ?\DateTimeInterface { return $this->blockedAt; }
+    public function setBlockedAt(?\DateTimeInterface $blockedAt): void { $this->blockedAt = $blockedAt; }
+    public function getBlockedByType(): ?string { return $this->blockedByType; }
+    public function setBlockedByType(?string $blockedByType): void { $this->blockedByType = $blockedByType; }
+    public function getBlockedById(): ?string { return $this->blockedById; }
+    public function setBlockedById(?string $blockedById): void { $this->blockedById = $blockedById; }
+    public function getBlockedByName(): ?string { return $this->blockedByName; }
+    public function setBlockedByName(?string $blockedByName): void { $this->blockedByName = $blockedByName; }
+    public function getBlockPreviousStatus(): ?string { return $this->blockPreviousStatus; }
+    public function setBlockPreviousStatus(?string $blockPreviousStatus): void { $this->blockPreviousStatus = $blockPreviousStatus; }
+    public function getSkipReason(): ?string { return $this->skipReason; }
+    public function setSkipReason(?string $skipReason): void { $this->skipReason = $skipReason; }
     public function getJob(): ?OpusJobEntity { return $this->job; }
     public function setJob(?OpusJobEntity $job): void { $this->job = $job; }
     public function getStation(): ?OpusStationEntity { return $this->station; }

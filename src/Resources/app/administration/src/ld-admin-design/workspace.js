@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.2.0 (b714abf) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.2.2 (8667431) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Vollbild-Arbeitsplätze (DESIGN.md 7.12), gemeinsam für alle Lohndruckerei-Plugins.
  *
@@ -7,12 +7,15 @@
  *   Der erste geladene Stand richtet Register und Workspace-Guard ein, alle weiteren melden sich nur an.
  * - Workspace-Guard: Wer nur Rechte für Arbeitsplätze hat (Rechte-Präfixe aller angemeldeten Arbeitsplätze
  *   und deren erlaubte fremde Rechte), wird von jeder anderen Admin-Seite auf seinen ersten erlaubten
- *   Arbeitsplatz geleitet. Das ist Bedienführung; die Daten schützt der Server.
+ *   Arbeitsplatz geleitet (auch von Shopwares Seite „Keine Berechtigung“). Offen bleiben die eigenen Routen,
+ *   Anmeldung und Sperrbildschirm. Das ist Bedienführung; die Daten schützt der Server.
  * - `openWorkspaceWindow()` öffnet den Arbeitsplatz in einem eigenen Fenster (fester Name, kein zweites Fenster).
  */
 
-/** Diese Routen leitet der Guard nie um (Anmeldung, Sperrbildschirm, Rechtefehler). */
-const OPEN_ROUTES = /^(sw\.login\.|sw\.inactivity\.login|sw\.privilege\.error)/;
+/** Diese Routen leitet der Guard nie um (Anmeldung, Sperrbildschirm). */
+const OPEN_ROUTES = /^(sw\.login\.|sw\.inactivity\.login)/;
+/** Nach Anmeldung und Seitenwechsel erneut prüfen: Rechte und Plugin-Bundles kommen nach der Anmeldung verzögert. */
+const RECHECK_MS = [0, 300, 1000, 2500];
 const WINDOW_PREFIX = 'ld-workspace-';
 const WINDOW_FEATURES = 'popup=yes,width=1440,height=900';
 
@@ -94,6 +97,12 @@ function createRegistry() {
         }
     }
 
+    let timers = [];
+    function recheck() {
+        timers.forEach((timer) => window.clearTimeout(timer));
+        timers = RECHECK_MS.map((ms) => window.setTimeout(check, ms));
+    }
+
     // Der Router ist beim Laden der Plugins noch nicht da: alle 50 ms erneut versuchen (höchstens 20 s).
     function install(attempt = 0) {
         router = routerInstance();
@@ -105,9 +114,11 @@ function createRegistry() {
             return;
         }
         router.beforeEach((to) => registry.target(to));
-        check();
-        // Nach der Anmeldung kommen die Rechte erst mit dem Benutzer: dann die aktuelle Seite erneut prüfen.
-        Shopware.Store.get('session').$subscribe(() => check());
+        // Nach der Anmeldung leitet Shopware aufs Dashboard, bevor Benutzer und Rechte geladen sind; deshalb nach
+        // jedem Seitenwechsel und jeder Änderung der Sitzung (Benutzer, Rechte) noch einige Male nachprüfen.
+        router.afterEach(() => recheck());
+        Shopware.Store.get('session').$subscribe(() => recheck());
+        recheck();
     }
 
     install();

@@ -23,7 +23,8 @@ use Symfony\Contracts\EventDispatcher\Event;
  *
  * - Andere Plugins (Ordo) hören auf den Namen und lesen die Getter (IDs und Nummern, keine Preise).
  * - Im Flow Builder auswählbar (FlowEventCollectorSubscriber): Daten `order` (Bestellung) und `opus`
- *   (jobId, jobNumber, lineItemId, lineItemLabel, jobStatus, stepId, stationId, stationName, blockReason, note);
+ *   (jobId, jobNumber, lineItemId, lineItemLabel, jobStatus, stepId, stationId, stationName, blockReason,
+ *   blockReasonCode, note);
  *   „E-Mail versenden“ geht standardmäßig an den Kunden der Bestellung, eigene Empfänger (z. B. Kundenservice) im Flow.
  *
  * Erzeugen über create(); je Name gibt es eine eigene Klasse (Shopware liest den Namen aus der Klasse).
@@ -123,6 +124,7 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
             'stationId' => $this->stationId,
             'stationName' => $this->details['stationName'] ?? null,
             'blockReason' => $this->details['blockReason'] ?? null,
+            'blockReasonCode' => $this->details['blockReasonCode'] ?? null,
             'note' => $this->details['note'] ?? null,
         ]];
     }

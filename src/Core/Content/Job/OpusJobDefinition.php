@@ -68,6 +68,7 @@ class OpusJobDefinition extends EntityDefinition
             (new ReferenceVersionField(OrderLineItemDefinition::class))->addFlags(new Required()),
             (new StringField('job_number', 'jobNumber', 64))->addFlags(new Required()), // {Bestellnummer}-{Position}, eindeutig, steht auf dem Laufzettel
             (new StringField('status', 'status', 32))->addFlags(new Required()), // JobStatus
+            new IntField('revision', 'revision', 0), // Stand der Route (0.3), steigt bei jeder Schrittänderung
             new StringField('label', 'label', 255), // Positionstext, nur zur Anzeige
             new IntField('quantity', 'quantity', 0),
             new DateTimeField('due_at', 'dueAt'), // Termin

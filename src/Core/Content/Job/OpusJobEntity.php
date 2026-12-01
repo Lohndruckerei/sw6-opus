@@ -22,6 +22,7 @@ class OpusJobEntity extends Entity
     protected string $orderLineItemVersionId;
     protected string $jobNumber;
     protected string $status;
+    protected int $revision = 0;
     protected ?string $label = null;
     protected ?int $quantity = null;
     protected ?\DateTimeInterface $dueAt = null;
@@ -48,6 +49,8 @@ class OpusJobEntity extends Entity
     public function setOrderLineItemVersionId(string $orderLineItemVersionId): void { $this->orderLineItemVersionId = $orderLineItemVersionId; }
     public function getJobNumber(): string { return $this->jobNumber; }
     public function setJobNumber(string $jobNumber): void { $this->jobNumber = $jobNumber; }
+    public function getRevision(): int { return $this->revision; }
+    public function setRevision(int $revision): void { $this->revision = $revision; }
     public function getStatus(): string { return $this->status; }
     public function setStatus(string $status): void { $this->status = $status; }
     public function getLabel(): ?string { return $this->label; }

@@ -39,7 +39,7 @@ class JobTicketService
     }
 
     /**
-     * @return array{documentId: string, documentNumber: ?string, deepLinkCode: string, qr: bool, jobSheet: ?array{documentId: string, documentNumber: ?string, deepLinkCode: string, fileName: string}}
+     * @return array{documentId: string, documentNumber: ?string, deepLinkCode: string, createdAt: ?string, createdBy: array<string, mixed>, qr: bool, jobSheet: ?array{documentId: string, documentNumber: ?string, deepLinkCode: string, fileName: string}} admin-job.schema.json#/$defs/ticket
      */
     public function generate(string $jobId, Context $context): array
     {
@@ -68,13 +68,17 @@ class JobTicketService
         $entity = $this->documentRepository->search(new \Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria([$document->getId()]), $system)->getEntities()->first();
         $number = $entity?->getConfig()['documentNumber'] ?? null;
 
+        $jobSheet = $this->sheetFinder->forJob($jobId);
+        // Form wie admin-job.schema.json#/$defs/ticket (0.3)
         $ticket = [
             'documentId' => $document->getId(),
             'documentNumber' => \is_scalar($number) ? (string) $number : null,
             'deepLinkCode' => $document->getDeepLinkCode(),
-            'printedAt' => OpusTime::dateTime(OpusTime::now()),
+            'createdAt' => OpusTime::dateTime(OpusTime::now()),
+            'createdBy' => $actor->toArray(),
+            'qr' => QrCode::available(),
+            'jobSheet' => $jobSheet,
         ];
-        $jobSheet = $this->sheetFinder->forJob($jobId);
 
         $system->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($jobId, $ticket, $jobSheet, $actor): void {
             $this->ldOpusJobRepository->update([['id' => $jobId, 'ticket' => $ticket]], $c);
@@ -88,7 +92,7 @@ class JobTicketService
             ]], $c);
         });
 
-        return $ticket + ['qr' => QrCode::available(), 'jobSheet' => $jobSheet];
+        return $ticket;
     }
 
     /**
