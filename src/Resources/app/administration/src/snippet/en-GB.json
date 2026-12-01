@@ -84,7 +84,7 @@
         "jobStatus": {
             "waiting": "Waiting",
             "in_progress": "In production",
-            "blocked": "Blocked",
+            "blocked": "On hold",
             "done": "Done",
             "cancelled": "Cancelled"
         },
@@ -93,7 +93,7 @@
             "ready": "Next up",
             "in_progress": "In progress",
             "done": "Done",
-            "blocked": "Blocked",
+            "blocked": "On hold",
             "skipped": "Skipped"
         },
         "urgency": {
