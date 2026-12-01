@@ -26,7 +26,7 @@
           "description": "status waiting und ready; Sortierung: overdue, today, dann Priorität absteigend, dann Termin, dann waitingSince"
         },
         "inProgress": { "type": "array", "items": { "$ref": "#/$defs/queueItem" }, "description": "nach startedAt, älteste zuerst" },
-        "blocked": { "type": "array", "items": { "$ref": "#/$defs/queueItem" }, "description": "0.1 immer leer (Problem melden kommt später)" },
+        "blocked": { "type": "array", "items": { "$ref": "#/$defs/queueItem" }, "description": "angehaltene Schritte (status blocked) mit blockReason, z. B. während eines Datentauschs mit Proba; allowedActions leer. Später auch aus „Problem melden“." },
         "done": { "type": "array", "items": { "$ref": "#/$defs/queueItem" }, "description": "seit doneSince, neueste zuerst" },
         "upcoming": { "type": "integer", "minimum": 0, "description": "Anzahl Schritte, die noch nicht dran sind (nur Zahl in 0.1)" }
       }
@@ -46,6 +46,7 @@
         "finishedAt": { "$ref": "admin-job.schema.json#/$defs/nullableDateTime" },
         "finishedBy": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/actor" }, { "type": "null" }] },
         "note": { "type": ["string", "null"] },
+        "blockReason": { "type": ["string", "null"], "description": "0.2: wie step.blockReason – Grund des Anhaltens bei status blocked, sonst null (Feld darf fehlen)" },
         "previousStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "woher der Job kommt (letzter Schritt done)" },
         "nextStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wohin er nach „Fertig“ geht; null = letzter Schritt" },
         "allowedActions": { "type": "array", "items": { "$ref": "admin-job.schema.json#/$defs/allowedAction" }, "uniqueItems": true }

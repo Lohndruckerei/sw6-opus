@@ -159,7 +159,7 @@
         "finishedAt": { "$ref": "#/$defs/nullableDateTime" },
         "finishedBy": { "oneOf": [{ "$ref": "#/$defs/actor" }, { "type": "null" }] },
         "note": { "type": ["string", "null"], "description": "Hinweis für die Station (aus Regel oder von Hand)" },
-        "blockReason": { "type": ["string", "null"], "description": "0.1 immer null; ab „Problem melden“ gefüllt" },
+        "blockReason": { "type": ["string", "null"], "description": "Grund, warum der Schritt angehalten ist (status blocked), in der Sprache des Benutzers. Seit dem Datentausch mit Proba z. B. „Klärung Datentausch“ oder „Neue Daten in Prüfung“; später auch aus „Problem melden“. Sonst null." },
         "allowedActions": { "type": "array", "items": { "$ref": "#/$defs/allowedAction" }, "uniqueItems": true }
       }
     },
@@ -170,7 +170,7 @@
       "properties": {
         "action": {
           "type": "string",
-          "description": "z. B. job.created, step.started, step.finished, job.finished; später step.blocked, step.skipped, step.added, step.moved",
+          "description": "z. B. job.created, step.started, step.finished, job.finished; Datentausch mit Proba: step.blocked, step.unblocked, step.block_reason, exchange.requested, exchange.declined, exchange.accepted, exchange.completed (Akteur integration „Proba“); später step.skipped, step.added, step.moved. Unbekannte Aktionen zeigt die Oberfläche mit ihrem Namen an.",
           "examples": ["job.created", "step.started", "step.finished", "job.finished"]
         },
         "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },

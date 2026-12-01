@@ -120,6 +120,11 @@ Controller prüft `ld_opus.admin` für alles Schreibende, `ld_opus.viewer` fürs
    erledigt Proba bei der Übergabe; der interne `code` (`data_check`) bleibt außerhalb des Vertrags.
 10. **Änderungsprotokoll** für Stationen und Regeln in einer eigenen Tabelle, lesbar über `station/{id}/log` und
     `routing-rule/{id}/log`.
+11. **Angehaltene Schritte schon vor „Problem melden“:** Der Datentausch mit Proba hält Schritte an (`blocked`,
+    `blockReason` z. B. „Klärung Datentausch“, Job `blocked`, `allowedActions` leer). Spalte `blocked` der Liste und
+    `blockReason` sind damit gefüllt; der Listeneintrag hat dafür neu das optionale Feld `blockReason`. Neue
+    Protokoll-Aktionen: `step.blocked`, `step.unblocked`, `step.block_reason`, `exchange.requested|declined|accepted|completed`
+    (Akteur `integration` „Proba“).
 
 Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht wie üblich zuerst nach `main`.
 
