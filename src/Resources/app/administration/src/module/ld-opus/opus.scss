@@ -645,6 +645,14 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     &__side {
         position: sticky;
         top: 140px;
+        min-width: 0;
+
+        // Meteor-Karten nehmen sonst die Breite ihres Inhalts an und laufen über den Rand
+        .mt-card__wrapper,
+        .mt-card {
+            min-width: 0;
+            max-width: 100%;
+        }
 
         @media (max-width: 1000px) {
             position: static;
@@ -760,11 +768,13 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
     &__job {
         display: flex;
+        flex-wrap: wrap;
         align-items: flex-end;
         gap: 8px;
 
         > .mt-field {
             flex: 1;
+            min-width: 160px;
         }
     }
 
@@ -781,8 +791,14 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
             align-items: flex-start;
         }
 
+        > li > div {
+            min-width: 0;
+        }
+
         .lu-chip {
+            max-width: 100%;
             margin-left: 6px;
+            white-space: normal;
         }
 
         .lu-job-file__note {
