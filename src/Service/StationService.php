@@ -111,7 +111,8 @@ class StationService
     }
 
     /**
-     * Neue Reihenfolge (Ziehen in der Liste): position 10, 20, 30 …; nicht genannte Stationen folgen in alter Reihenfolge.
+     * Neue Reihenfolge (Ziehen in der Liste): position 10, 20, 30 …. Alle Stationen (auch inaktive) müssen genannt sein,
+     * fehlende oder unbekannte IDs → 422 (admin-api.yaml, POST stations/order).
      *
      * @param list<mixed> $stationIds
      *
@@ -133,10 +134,22 @@ class StationService
         if ($stationIds === [] || \count($ids) !== \count($stationIds) && $errors === []) {
             $errors[] = ['path' => 'stationIds', 'message' => $actor->german ? 'Jede Station nur einmal, mindestens eine.' : 'Each station only once, at least one.'];
         }
+        // Vertrag: alle Stationen (auch inaktive) in der neuen Reihenfolge; fehlende → 422
+        $missing = array_values(array_diff(array_keys($all), array_keys($ids)));
+        if ($errors === [] && $missing !== []) {
+            $names = $this->connection->fetchFirstColumn(
+                'SELECT name FROM ld_opus_station WHERE id IN (:ids) ORDER BY position, name',
+                ['ids' => array_map(Uuid::fromHexToBytes(...), $missing)],
+                ['ids' => \Doctrine\DBAL\ArrayParameterType::BINARY],
+            );
+            $errors[] = ['path' => 'stationIds', 'message' => $actor->german
+                ? 'Bitte alle Stationen in der neuen Reihenfolge schicken; es fehlen: ' . implode(', ', $names) . '.'
+                : 'Please send all stations in the new order; missing: ' . implode(', ', $names) . '.'];
+        }
         if ($errors !== []) {
             throw OpusException::validationFailed($errors, $actor->german);
         }
-        $ordered = array_merge(array_keys($ids), array_values(array_diff(array_keys($all), array_keys($ids))));
+        $ordered = array_keys($ids);
 
         $this->connection->transactional(function () use ($ordered, $all, $actor, $context): void {
             $updates = [];
