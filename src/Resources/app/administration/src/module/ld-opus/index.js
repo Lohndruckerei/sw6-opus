@@ -9,6 +9,16 @@ Shopware.Component.register('lu-station-view', () => import('./component/lu-stat
 Shopware.Component.register('lu-job-file', () => import('./component/lu-job-file'));
 Shopware.Component.register('lu-job-search', () => import('./component/lu-job-search'));
 Shopware.Component.register('lu-workspace', () => import('./page/lu-workspace'));
+// Einrichtung (Admin-API 0.2)
+Shopware.Component.register('lu-setup', () => import('./component/lu-setup'));
+Shopware.Component.register('lu-station-admin', () => import('./component/lu-station-admin'));
+Shopware.Component.register('lu-station-modal', () => import('./component/lu-station-modal'));
+Shopware.Component.register('lu-rule-list', () => import('./component/lu-rule-list'));
+Shopware.Component.register('lu-rule-editor', () => import('./component/lu-rule-editor'));
+Shopware.Component.register('lu-condition-node', () => import('./component/lu-condition-node'));
+Shopware.Component.register('lu-action-row', () => import('./component/lu-action-row'));
+Shopware.Component.register('lu-simulator', () => import('./component/lu-simulator'));
+Shopware.Component.register('lu-change-log', () => import('./component/lu-change-log'));
 
 const COLOR = '#0B6E79';
 
@@ -18,7 +28,8 @@ const COLOR = '#0B6E79';
  *   /opus                         Stationsauswahl
  *   /opus/:stationId              Stationsansicht (wartet / in Arbeit / fertig)
  *   /opus/:stationId/job/:jobId   Job-Akte
- * Pflege von Stationen und Routing-Regeln folgt mit Admin-API 0.2 (docs/contract/).
+ *   /opus/einrichtung/:tab?       Einrichtung: Stationen, Regeln, Simulator (Admin-API 0.2)
+ *   /opus/einrichtung/regel/:ruleId  Regel bearbeiten („neu“ = anlegen)
  */
 Shopware.Module.register('ld-opus', {
     type: 'core',
@@ -29,6 +40,21 @@ Shopware.Module.register('ld-opus', {
     icon: 'regular-printer',
 
     routes: {
+        // feste Pfade vor /opus/:stationId (vue-router bevorzugt statische Abschnitte ohnehin)
+        setup: {
+            component: 'lu-workspace',
+            path: '/opus/einrichtung/:tab(stationen|regeln|simulator)?',
+            coreRoute: true,
+            props: { default: (route) => ({ setupTab: route.params.tab || 'stationen' }) },
+            meta: { privilege: 'ld_opus.viewer' },
+        },
+        setupRule: {
+            component: 'lu-workspace',
+            path: '/opus/einrichtung/regel/:ruleId',
+            coreRoute: true,
+            props: { default: (route) => ({ setupTab: 'regeln', ruleId: route.params.ruleId }) },
+            meta: { privilege: 'ld_opus.viewer' },
+        },
         workspace: {
             component: 'lu-workspace',
             path: '/opus/:stationId?',

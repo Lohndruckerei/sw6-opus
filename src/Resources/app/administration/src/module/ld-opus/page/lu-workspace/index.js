@@ -27,6 +27,15 @@ export default {
         />
         <span class="lu-workspace__spacer"></span>
         <lu-job-search @open-job="openJob($event.id, $event.currentStation?.id)" />
+        <mt-button
+            :variant="setupTab ? 'primary' : 'secondary'"
+            size="small"
+            :aria-pressed="setupTab ? 'true' : 'false'"
+            @click="toSetup"
+        >
+            <mt-icon name="regular-cog" size="14px" />
+            {{ $tc('ld-opus.setup.button') }}
+        </mt-button>
         <lu-design-switch />
         <span class="lu-workspace__user">{{ userName }}</span>
         <mt-button v-if="!opusOnly" variant="secondary" size="small" @click="toAdministration">
@@ -36,11 +45,13 @@ export default {
     </header>
 
     <main class="lu-workspace__main">
-        <mt-banner v-if="isDemo" class="lu-workspace__demo" variant="attention" :title="$tc('ld-opus.workspace.demoTitle')">
+        <mt-banner v-if="isDemo && !setupTab" class="lu-workspace__demo" variant="attention" :title="$tc('ld-opus.workspace.demoTitle')">
             {{ $tc('ld-opus.workspace.demoText') }}
         </mt-banner>
 
-        <template v-if="jobId">
+        <lu-setup v-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="loadStations" />
+
+        <template v-else-if="jobId">
             <mt-button class="lu-workspace__back" variant="secondary" @click="closeJob">
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
                 {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
@@ -129,6 +140,8 @@ export default {
     props: {
         stationId: { type: String, default: null },
         jobId: { type: String, default: null },
+        setupTab: { type: String, default: null },
+        ruleId: { type: String, default: null },
     },
 
     metaInfo() {
@@ -172,6 +185,9 @@ export default {
         jobId() {
             this.scrollTop();
         },
+        setupTab() {
+            this.scrollTop();
+        },
         stationId(id) {
             this.scrollTop();
             this.remember(id);
@@ -200,7 +216,7 @@ export default {
                 this.isDemo = await opusApi.isDemo();
                 const { stations } = await opusApi.stations();
                 this.stations = stations;
-                if (!this.stationId && !this.jobId) {
+                if (!this.stationId && !this.jobId && !this.setupTab) {
                     this.openLastStation();
                 }
             } catch (error) {
@@ -268,6 +284,10 @@ export default {
 
         toAdministration() {
             this.$router.push({ name: 'sw.dashboard.index' });
+        },
+
+        toSetup() {
+            this.$router.push({ name: 'ld.opus.setup', params: { tab: 'stationen' } });
         },
 
         logout() {
