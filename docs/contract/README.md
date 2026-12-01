@@ -14,7 +14,7 @@ fertig“, Start/Fertig, Job-Akte, Suche per Auftragsnummer.
 den Regel-Editor, Simulator – auch mit einer noch nicht gespeicherten Regel und für einen vorhandenen Job zum
 Vergleich. Nur erweitert, 0.1 bleibt gültig. 0.2 ist umgesetzt.
 
-**0.3 (Entwurf 01.12.2026, in Abstimmung mit der Produktion)** für Fahrplan-Schritt 4 und 5: Problem melden
+**0.3 (Entwurf 01.12.2026, mit der Produktion abgestimmt am 01.12.2026)** für Fahrplan-Schritt 4 und 5: Problem melden
 (Schritt anhalten mit Grund-Code und freigeben), Schritte von Hand überspringen, hinzufügen, verschieben, Laufzettel
 erzeugen. Neu am Schritt `blockReasonCode`, `blockedAt`, `blockedBy`, `skipReason`; am Job `revision`,
 `allowedActions` und `ticket`. Kennzahlen kommen danach. Nur erweitert.
@@ -143,7 +143,7 @@ Controller prüft `ld_opus.admin` für alles Schreibende, `ld_opus.viewer` fürs
 
 Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht wie üblich zuerst nach `main`.
 
-## 0.3 (Entwurf, mit der Produktion abzustimmen)
+## 0.3 (mit der Produktion abgestimmt)
 
 ### Routen und Rechte
 | Route | Recht | Zweck |
@@ -155,7 +155,7 @@ Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht wie üblich zu
 | `POST step/{id}/move` | `ld_opus.planner` | wartenden Schritt verschieben, `expectedRevision` |
 | `POST job/{id}/ticket` | `ld_opus.worker` | Laufzettel erzeugen; Herunterladen über Shopwares Dokument-Route (`document:read` in der Rolle worker) |
 
-### Dienste (Vorschlag)
+### Dienste
 | Dienst | Route | Ergebnis |
 |---|---|---|
 | `StepService::block(string $stepId, string $expectedStatus, string $reasonCode, ?string $note, Context)` | `step/{id}/block` | `job`; 409 wie start/finish, 422 bei `other` ohne Hinweis |
@@ -169,20 +169,28 @@ Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht wie üblich zu
 Felder am Schritt. `allowedActions` berechnet die Produktion weiter ohne Rechte; der Controller filtert
 (`worker`: start, finish, block, unblock, ticket; `planner`: skip, move, addStep).
 
-### Offene Punkte zur Abstimmung (0.3)
-1. **Problem auch am wartenden Schritt**, wenn er dran ist (z. B. Material fehlt schon vor dem Start) – Vorschlag ja;
-   am noch nicht dranen Schritt nein (409 `OPUS__STEP_NOT_READY`).
-2. **Freigeben durch `worker`** (wer das Problem meldet, sieht meist auch, wann es gelöst ist) – oder nur `planner`?
+### Abgestimmte Punkte (0.3)
+1. **Problem auch am wartenden Schritt**, wenn er dran ist (z. B. Material fehlt schon vor dem Start); am noch nicht
+   dranen Schritt nicht (409 `OPUS__STEP_NOT_READY`). block an einem schon angehaltenen Schritt → 409
+   `OPUS__STEP_STATUS_CHANGED`.
+2. **Freigeben durch `worker`**; unblock stellt den Status vor dem Anhalten wieder her (`waiting` oder `in_progress`).
 3. **Grund-Codes** `data_error`, `material_missing`, `misprint`, `machine_defect`, `other` (Hinweis Pflicht);
-   `exchange` setzt nur der Datentausch. `blockReason` bleibt der lesbare Text in der Sprache des Benutzers.
-4. **`revision` am Job** als Stand gegen gleichzeitiges Ändern bei add/move; skip/block/unblock bleiben bei
-   `expectedStatus` wie start/finish.
-5. **Erledigte, laufende und angehaltene Schritte bleiben fest**: kein skip/move; add und move nur hinter den letzten
-   erledigten oder laufenden Schritt.
+   `exchange` setzt nur der Datentausch. `blockReason` ist der lesbare Text in der Sprache dessen, der meldet:
+   „<Grund>“ bzw. „<Grund>: <Hinweis>“, z. B. „Material fehlt: Rolle leer“. Ein Datentausch an einem wegen eines
+   Problems angehaltenen Schritt ändert nichts; eine Ablehnung gibt ihn dann auch nicht frei.
+4. **`revision` am Job** steigt bei jeder Schrittänderung (auch durch Proba oder die Automatik); geprüft wird er nur
+   bei add und move. skip/block/unblock arbeiten mit `expectedStatus` wie start/finish.
+5. **Fest sind alle Schritte, die nicht mehr warten** (`done`, `skipped`, `in_progress`, `blocked`): kein skip/move;
+   add und move nur hinter den letzten davon, sonst 422. skip am Schritt, der dran ist → der nächste ist dran;
+   Überspringen des letzten offenen Schritts → Job `done` und `opus.job.finished`.
 6. **Laufzettel**: jeder Aufruf erzeugt einen neuen (Nachdruck), die Akte zeigt den letzten; Herunterladen über
-   Shopwares `GET /api/_action/document/{documentId}/{deepLinkCode}`, keine eigene Datei-Route.
-7. **Ereignis `opus.step.blocked`** trägt zusätzlich `blockReasonCode`, damit der Flow Builder z. B. nur bei
-   `material_missing` den Einkauf benachrichtigt.
+   Shopwares `GET /api/_action/document/{documentId}/{deepLinkCode}`, keine eigene Datei-Route. `document:read`
+   gehört zur Rolle `ld_opus.worker` (Arbeitsplatz).
+7. **Ereignis `opus.step.blocked`** trägt zusätzlich `blockReasonCode` (in `getValues()['opus']`), damit der Flow
+   Builder z. B. nur bei `material_missing` den Einkauf benachrichtigt.
+
+Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `main`. Die Produktion braucht dafür
+eine Migration (Felder am Schritt und `revision` am Job).
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

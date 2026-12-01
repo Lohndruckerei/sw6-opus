@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.3.0-entwurf
+  version: 0.3.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -10,7 +10,7 @@ info:
     **0.2 (Fahrplan-Schritt 3, abgestimmt 01.12.2026):** Stationen pflegen (anlegen, ändern, sortieren,
     löschen), Routing-Regeln pflegen, Bedingungstypen mit Auswahlhilfe, Simulator „Diese Konfiguration durchläuft …“
     auch mit einer noch nicht gespeicherten Regel (KONZEPT 2). Nur erweitert; 0.1 bleibt unverändert gültig.
-    **0.3 (Fahrplan 4 und 5, Entwurf 01.12.2026, in Abstimmung):** Problem melden (Schritt anhalten/freigeben mit
+    **0.3 (Fahrplan 4 und 5, mit der Produktion abgestimmt 01.12.2026):** Problem melden (Schritt anhalten/freigeben mit
     Grund-Code), Schritte von Hand überspringen, hinzufügen, verschieben (`expectedRevision` gegen gleichzeitiges Ändern),
     Laufzettel erzeugen. `allowedActions` am Schritt um block, unblock, skip, move erweitert, neu `allowedActions` am Job.
     Dienste: docs/contract/README.md.
@@ -276,7 +276,8 @@ paths:
     post:
       summary: Schritt von Hand hinzufügen (0.3)
       description: |
-        Neuer Schritt `waiting` mit `origin.type: manual` an `position`; spätere Schritte rücken nach. Protokoll
+        Neuer Schritt `waiting` mit `origin.type: manual` an `position`, nur hinter dem letzten Schritt, der nicht mehr
+        wartet (done, skipped, in_progress, blocked), sonst 422; spätere Schritte rücken nach. Protokoll
         `step.added`. `expectedRevision` veraltet → 409 `OPUS__JOB_CHANGED` mit `meta.job`.
       operationId: opusJobAddStep
       x-acl: ld_opus.planner
@@ -310,7 +311,7 @@ paths:
   /_action/ld-opus/step/{stepId}/move:
     post:
       summary: Schritt verschieben (0.3)
-      description: Nur wartende Schritte, nicht vor erledigte oder laufende (422). Protokoll `step.moved`. `expectedRevision` wie bei add.
+      description: Nur wartende Schritte, und nur hinter den letzten Schritt, der nicht mehr wartet (done, skipped, in_progress, blocked), sonst 422. Protokoll `step.moved`. `expectedRevision` wie bei add.
       operationId: opusStepMove
       x-acl: ld_opus.planner
       parameters:

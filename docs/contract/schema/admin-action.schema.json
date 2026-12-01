@@ -58,7 +58,7 @@
       "type": "object",
       "required": ["stationId", "position", "expectedRevision"],
       "additionalProperties": false,
-      "description": "0.3: Schritt von Hand hinzufügen (origin manual). position = neue Position (1 …); muss nach dem letzten erledigten oder laufenden Schritt liegen, sonst 422. Station inaktiv/unbekannt → 422.",
+      "description": "0.3: Schritt von Hand hinzufügen (origin manual). position = neue Position (1 …); muss hinter dem letzten Schritt liegen, der nicht mehr wartet (done, skipped, in_progress, blocked), sonst 422. Station inaktiv/unbekannt → 422.",
       "properties": {
         "stationId": { "$ref": "admin-job.schema.json#/$defs/id" },
         "position": { "type": "integer", "minimum": 1 },
@@ -70,7 +70,7 @@
       "type": "object",
       "required": ["position", "expectedRevision"],
       "additionalProperties": false,
-      "description": "0.3: wartenden Schritt an eine andere Position schieben; nicht vor erledigte oder laufende Schritte (422).",
+      "description": "0.3: wartenden Schritt an eine andere Position schieben; nur hinter den letzten Schritt, der nicht mehr wartet (done, skipped, in_progress, blocked), sonst 422.",
       "properties": {
         "position": { "type": "integer", "minimum": 1 },
         "expectedRevision": { "type": "integer", "minimum": 0 }
