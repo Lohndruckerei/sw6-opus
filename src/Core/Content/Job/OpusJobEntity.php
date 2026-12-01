@@ -30,6 +30,7 @@ class OpusJobEntity extends Entity
     protected ?array $route = null;
     protected ?array $configuration = null;
     protected ?array $ticket = null;
+    protected ?array $exchange = null;
     protected ?\DateTimeInterface $finishedAt = null;
     protected ?OrderEntity $order = null;
     protected ?OrderLineItemEntity $orderLineItem = null;
@@ -65,6 +66,8 @@ class OpusJobEntity extends Entity
     public function setConfiguration(?array $configuration): void { $this->configuration = $configuration; }
     public function getTicket(): ?array { return $this->ticket; }
     public function setTicket(?array $ticket): void { $this->ticket = $ticket; }
+    public function getExchange(): ?array { return $this->exchange; }
+    public function setExchange(?array $exchange): void { $this->exchange = $exchange; }
     public function getFinishedAt(): ?\DateTimeInterface { return $this->finishedAt; }
     public function setFinishedAt(?\DateTimeInterface $finishedAt): void { $this->finishedAt = $finishedAt; }
     public function getOrder(): ?OrderEntity { return $this->order; }

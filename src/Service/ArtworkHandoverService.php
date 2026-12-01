@@ -40,6 +40,7 @@ class ArtworkHandoverService
         private readonly EntityRepository $ldOpusJobFileRepository,
         private readonly EntityRepository $ldOpusLogRepository,
         private readonly Connection $connection,
+        private readonly ArtworkExchangeService $exchangeService,
     ) {
     }
 
@@ -74,6 +75,9 @@ class ArtworkHandoverService
         if (\is_string($dataCheckStepId)) {
             $this->stepService->finishByIntegration($dataCheckStepId, $actor, 'Geprüft und freigegeben in Proba' . $versionLabel, $context);
         }
+
+        // Datentausch: war genau diese Version angenommen, geht die Produktion jetzt weiter
+        $this->exchangeService->versionReleased($jobId, self::uuidOrNull($artwork['versionId'] ?? null), $context);
 
         return $jobId;
     }

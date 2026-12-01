@@ -21,6 +21,10 @@ class OpusStepEvent extends Event implements ShopwareEvent
     public const JOB_STARTED = 'opus.job.started';
     public const STEP_STARTED = 'opus.step.started';
     public const STEP_FINISHED = 'opus.step.finished';
+    /** Schritt angehalten (Datentausch, später „Problem melden“) */
+    public const STEP_BLOCKED = 'opus.step.blocked';
+    /** Schritt wieder freigegeben */
+    public const STEP_UNBLOCKED = 'opus.step.unblocked';
     public const JOB_FINISHED = 'opus.job.finished';
 
     public function __construct(

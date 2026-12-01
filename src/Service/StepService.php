@@ -119,6 +119,77 @@ class StepService
     }
 
     /**
+     * Schritt anhalten im Auftrag einer Integration (z. B. Datentausch mit Proba, Q3). Nur aus waiting oder in_progress.
+     *
+     * @return string|null voriger Status (zum Wiederherstellen), null wenn nichts angehalten wurde
+     */
+    public function blockByIntegration(string $stepId, Actor $actor, string $reason, Context $context): ?string
+    {
+        $previous = null;
+        [, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($actor, $reason, $context, &$previous): array {
+            if (!\in_array($step->getStatus(), [StepStatus::WAITING, StepStatus::IN_PROGRESS], true)) {
+                return [];
+            }
+            $previous = $step->getStatus();
+            $now = OpusTime::now();
+            $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => StepStatus::BLOCKED, 'blockReason' => mb_substr($reason, 0, 1000)]], $context);
+            $this->log($job, $step, 'step.blocked', ['status' => $previous], ['status' => StepStatus::BLOCKED], $reason, $actor, $now, $context);
+            $step->setStatus(StepStatus::BLOCKED);
+            $this->updateJobStatus($job, $sorted, $actor, $now, $context);
+
+            return [$this->event(OpusStepEvent::STEP_BLOCKED, $job, $step, $context)];
+        });
+        $this->dispatch($events);
+
+        return $previous;
+    }
+
+    /**
+     * Angehaltenen Schritt wieder freigeben (Integration). Stellt den vorigen Status her (in_progress oder waiting).
+     */
+    public function unblockByIntegration(string $stepId, string $restoreStatus, Actor $actor, ?string $reason, Context $context): bool
+    {
+        $done = false;
+        [, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($restoreStatus, $actor, $reason, $context, &$done): array {
+            if ($step->getStatus() !== StepStatus::BLOCKED) {
+                return [];
+            }
+            $status = $restoreStatus === StepStatus::IN_PROGRESS ? StepStatus::IN_PROGRESS : StepStatus::WAITING;
+            $now = OpusTime::now();
+            $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => $status, 'blockReason' => null]], $context);
+            $this->log($job, $step, 'step.unblocked', ['status' => StepStatus::BLOCKED, 'blockReason' => $step->getBlockReason()], ['status' => $status], $reason, $actor, $now, $context);
+            $step->setStatus($status);
+            $this->updateJobStatus($job, $sorted, $actor, $now, $context);
+            $done = true;
+
+            return [$this->event(OpusStepEvent::STEP_UNBLOCKED, $job, $step, $context)];
+        });
+        $this->dispatch($events);
+
+        return $done;
+    }
+
+    /**
+     * Sperrgrund eines angehaltenen Schritts ändern (z. B. „Neue Daten in Prüfung“), protokolliert.
+     */
+    public function changeBlockReason(string $stepId, Actor $actor, string $reason, Context $context): bool
+    {
+        $done = false;
+        $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step) use ($actor, $reason, $context, &$done): array {
+            if ($step->getStatus() !== StepStatus::BLOCKED || $step->getBlockReason() === $reason) {
+                return [];
+            }
+            $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'blockReason' => mb_substr($reason, 0, 1000)]], $context);
+            $this->log($job, $step, 'step.block_reason', ['blockReason' => $step->getBlockReason()], ['blockReason' => $reason], null, $actor, OpusTime::now(), $context);
+            $done = true;
+
+            return [];
+        });
+
+        return $done;
+    }
+
+    /**
      * @param string|null $expectedStatus null = Integration (keine Status- und „dran“-Prüfung)
      * @param string|null $handoverNote   Hinweis an den nächsten Schritt („Von <Station>: …“)
      * @param string|null $reason         Grund im Protokoll

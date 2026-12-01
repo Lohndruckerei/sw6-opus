@@ -79,6 +79,10 @@
             <argument key="$ldOpusJobFileRepository" type="service" id="ld_opus_job_file.repository"/>
             <argument key="$ldOpusLogRepository" type="service" id="ld_opus_log.repository"/>
         </service>
+        <service id="Lohndruckerei\Opus\Service\ArtworkExchangeService" public="true">
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+            <argument key="$ldOpusLogRepository" type="service" id="ld_opus_log.repository"/>
+        </service>
         <service id="Lohndruckerei\Opus\Subscriber\ProbaHandoverSubscriber">
             <tag name="kernel.event_subscriber"/>
         </service>
