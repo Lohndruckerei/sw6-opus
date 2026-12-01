@@ -10,7 +10,7 @@ export default {
     template: `
 <article
     class="lu-job-card"
-    :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done' }"
+    :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done', 'is--blocked': item.status === 'blocked' }"
 >
     <header class="lu-job-card__head">
         <a href="#" class="lu-job-card__number" @click.prevent="$emit('open', item)">{{ job.jobNumber }}</a>
@@ -37,6 +37,11 @@ export default {
         <template v-if="job.lineItem.material"> · {{ job.lineItem.material.label }}</template>
     </p>
 
+    <p v-if="item.status === 'blocked'" class="lu-job-card__blocked">
+        <mt-icon name="regular-ban" size="12px" />
+        <span>{{ item.blockReason || $tc('ld-opus.station.blockedNoReason') }}</span>
+    </p>
+
     <p v-if="item.note" class="lu-job-card__note">
         <mt-icon name="regular-info-circle" size="12px" />
         <span>{{ item.note }}</span>
@@ -49,6 +54,9 @@ export default {
         </template>
         <template v-else-if="item.status === 'in_progress'">
             {{ $tc('ld-opus.station.startedBy', 0, { name: item.startedBy?.name || '–', time: formatTime(item.startedAt) }) }}
+        </template>
+        <template v-else-if="item.status === 'blocked'">
+            {{ $tc('ld-opus.station.blockedHint') }}
         </template>
         <template v-else-if="item.status === 'done'">
             {{ $tc('ld-opus.station.finishedBy', 0, { name: item.finishedBy?.name || '–', time: formatTime(item.finishedAt) }) }}

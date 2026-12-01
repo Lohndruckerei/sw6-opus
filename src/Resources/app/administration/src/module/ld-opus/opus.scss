@@ -107,6 +107,10 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         }
     }
 
+    &__tile-blocked b {
+        color: var(--lu-err);
+    }
+
     @media (max-width: 1000px) {
         // schmal bricht die Kopfleiste in mehrere Zeilen um – dann nicht festhalten, sonst bleibt kaum Platz
         &__bar {
@@ -200,6 +204,15 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 16px;
         align-items: start;
+
+        // mit „Angehalten“
+        &--4 {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+    }
+
+    &__column--blocked {
+        background: var(--lu-err-bg);
     }
 
     &__column {
@@ -265,6 +278,10 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         opacity: .8;
     }
 
+    &.is--blocked {
+        border-left-color: var(--lu-err);
+    }
+
     p {
         margin: 0;
     }
@@ -294,6 +311,23 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
     &__label {
         font-weight: 500;
+    }
+
+    // Grund des Anhaltens (nie nur Farbe: Icon und Text)
+    &__blocked {
+        display: flex;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: var(--lu-err-bg);
+        color: var(--lu-err);
+        font-size: 13px;
+        font-weight: 600;
+
+        .mt-icon {
+            flex: none;
+            margin-top: 3px;
+        }
     }
 
     &__meta,
@@ -423,6 +457,23 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         padding: 6px 8px;
         border-radius: 6px;
         background: $lu-sunken;
+    }
+
+    &__blocked {
+        display: flex;
+        gap: 6px;
+        margin: 0;
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: var(--lu-err-bg);
+        color: var(--lu-err);
+        font-size: 13px;
+        font-weight: 600;
+
+        .mt-icon {
+            flex: none;
+            margin-top: 3px;
+        }
     }
 
     &__actions {

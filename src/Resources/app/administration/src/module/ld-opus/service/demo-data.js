@@ -119,7 +119,8 @@ export function createDemo() {
                 });
             }
             if (index === 4 && item.status === 'done') {
-                step.waitingSince = item.finishedAt;
+                // 10049-1: nach Laminieren angehalten, weil der Kunde neue Daten schicken will (Datentausch mit Proba)
+                Object.assign(step, { waitingSince: item.finishedAt, status: 'blocked', blockReason: 'Klärung Datentausch' });
             }
             return step;
         });
@@ -137,6 +138,12 @@ export function createDemo() {
             if (step.finishedAt) {
                 job.log.push({ action: 'step.finished', stepId: step.id, stationName: name, actor: step.finishedBy, oldValue: { status: 'in_progress' }, newValue: { status: 'done' }, reason: null, createdAt: step.finishedAt });
             }
+        });
+        steps.filter((step) => step.status === 'blocked').forEach((step) => {
+            const proba = { type: 'integration', name: 'Proba', userId: null };
+            const at = minus(step.waitingSince, -0.5);
+            job.log.push({ action: 'exchange.requested', stepId: null, stationName: null, actor: proba, oldValue: null, newValue: null, reason: 'Kunde möchte neue Druckdaten schicken', createdAt: at });
+            job.log.push({ action: 'step.blocked', stepId: step.id, stationName: step.station.name, actor: proba, oldValue: { status: 'waiting' }, newValue: { status: 'blocked' }, reason: step.blockReason, createdAt: at });
         });
         job.log.push({ action: 'job.created', stepId: null, stationName: null, actor: { type: 'integration', name: 'Ordo', userId: null }, oldValue: null, newValue: { status: 'waiting', route: route7 }, reason: null, createdAt: job.createdAt });
         job.log.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -171,6 +178,7 @@ export function createDemo() {
             previousDone = previousDone && ['done', 'skipped'].includes(step.status);
         });
         const current = job.steps.find((step) => step.status === 'in_progress')
+            || job.steps.find((step) => step.status === 'blocked')
             || job.steps.find((step) => step.status === 'waiting' && step.ready)
             || null;
         job.currentStepId = current?.id || null;
@@ -241,6 +249,7 @@ export function createDemo() {
             finishedAt: step.finishedAt,
             finishedBy: clone(step.finishedBy),
             note: step.note,
+            blockReason: step.blockReason || null,
             previousStation: previous ? clone(previous.station) : null,
             nextStation: next ? clone(next.station) : null,
             allowedActions: [...step.allowedActions],

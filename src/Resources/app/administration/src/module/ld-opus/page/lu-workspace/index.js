@@ -57,6 +57,11 @@ export default {
                     state="err"
                     :label="$tc('ld-opus.station.overdueCount', activeStation.counts.overdue, { n: activeStation.counts.overdue })"
                 />
+                <lu-status
+                    v-if="activeStation.counts.blocked"
+                    state="err"
+                    :label="$tc('ld-opus.station.blockedCount', activeStation.counts.blocked, { n: activeStation.counts.blocked })"
+                />
             </h1>
             <lu-station-view
                 :station="activeStation"
@@ -97,6 +102,7 @@ export default {
                     <div class="lu-workspace__tile-counts">
                         <span><b>{{ station.counts.waiting }}</b> {{ $tc('ld-opus.station.columns.waiting') }}</span>
                         <span><b>{{ station.counts.inProgress }}</b> {{ $tc('ld-opus.station.columns.inProgress') }}</span>
+                        <span v-if="station.counts.blocked" class="lu-workspace__tile-blocked"><b>{{ station.counts.blocked }}</b> {{ $tc('ld-opus.station.columns.blocked') }}</span>
                         <span><b>{{ station.counts.doneToday }}</b> {{ $tc('ld-opus.station.columns.done') }}</span>
                     </div>
                     <div class="lu-tile__meta">
@@ -142,9 +148,12 @@ export default {
                 name: station.id,
                 label: station.name,
                 icon: station.icon || 'regular-cog',
-                count: station.counts.waiting + station.counts.inProgress,
-                warn: station.counts.overdue > 0,
-                warnText: this.$tc('ld-opus.station.overdueCount', station.counts.overdue, { n: station.counts.overdue }),
+                count: station.counts.waiting + station.counts.inProgress + station.counts.blocked,
+                warn: station.counts.overdue > 0 || station.counts.blocked > 0,
+                warnText: [
+                    station.counts.overdue ? this.$tc('ld-opus.station.overdueCount', station.counts.overdue, { n: station.counts.overdue }) : null,
+                    station.counts.blocked ? this.$tc('ld-opus.station.blockedCount', station.counts.blocked, { n: station.counts.blocked }) : null,
+                ].filter(Boolean).join(' · '),
             }));
         },
         canWork() {

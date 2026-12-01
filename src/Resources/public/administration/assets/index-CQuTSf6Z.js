@@ -1,4 +1,4 @@
-import{o as s,a as i}from"./opus-api-CruxuepZ.js";import"./ld-opus-BRhSWUZ7.js";const{Mixin:a}=Shopware,l={template:`
+import{o as s,a as i}from"./opus-api-C-Ny79NT.js";import"./ld-opus-BzIDmq43.js";const{Mixin:a}=Shopware,l={template:`
 <form class="lu-job-search" role="search" @submit.prevent="search">
     <mt-text-field
         v-model="term"

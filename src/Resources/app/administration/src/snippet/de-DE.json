@@ -37,13 +37,18 @@
             "columns": {
                 "waiting": "Wartet",
                 "inProgress": "In Arbeit",
+                "blocked": "Angehalten",
                 "done": "Heute fertig"
             },
             "columnsEmpty": {
                 "waiting": "Kein Job wartet.",
                 "inProgress": "Gerade arbeitet niemand an einem Job.",
+                "blocked": "Nichts ist angehalten.",
                 "done": "Heute ist noch nichts fertig."
             },
+            "blockedCount": "keiner angehalten | 1 angehalten | {n} angehalten",
+            "blockedNoReason": "Angehalten – den Grund zeigt die Akte.",
+            "blockedHint": "nicht weiterbearbeiten, bis der Schritt fortgesetzt wird",
             "waitingSince": "wartet seit {since}",
             "from": "von {station}",
             "next": "danach {station}",
@@ -79,7 +84,7 @@
         "jobStatus": {
             "waiting": "Wartet",
             "in_progress": "In Produktion",
-            "blocked": "Blockiert",
+            "blocked": "Angehalten",
             "done": "Fertig",
             "cancelled": "Storniert"
         },
@@ -88,7 +93,7 @@
             "ready": "Ist dran",
             "in_progress": "In Arbeit",
             "done": "Fertig",
-            "blocked": "Blockiert",
+            "blocked": "Angehalten",
             "skipped": "Übersprungen"
         },
         "urgency": {
@@ -137,10 +142,18 @@
             "step": {
                 "started": "Gestartet",
                 "finished": "Fertig gemeldet",
-                "blocked": "Problem gemeldet",
+                "blocked": "Angehalten",
+                "unblocked": "Fortgesetzt",
+                "block_reason": "Grund des Anhaltens geändert",
                 "skipped": "Übersprungen",
                 "added": "Schritt hinzugefügt",
                 "moved": "Reihenfolge geändert"
+            },
+            "exchange": {
+                "requested": "Datentausch angefragt",
+                "declined": "Datentausch abgelehnt",
+                "accepted": "Datentausch angenommen",
+                "completed": "Neue Daten übernommen"
             }
         },
         "time": {

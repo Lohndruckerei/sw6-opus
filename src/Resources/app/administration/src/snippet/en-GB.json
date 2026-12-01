@@ -37,13 +37,18 @@
             "columns": {
                 "waiting": "Waiting",
                 "inProgress": "In progress",
+                "blocked": "On hold",
                 "done": "Done today"
             },
             "columnsEmpty": {
                 "waiting": "No job is waiting.",
                 "inProgress": "Nobody is working on a job right now.",
+                "blocked": "Nothing is on hold.",
                 "done": "Nothing finished today yet."
             },
+            "blockedCount": "none on hold | 1 on hold | {n} on hold",
+            "blockedNoReason": "On hold – the job file shows the reason.",
+            "blockedHint": "do not continue until the step is resumed",
             "waitingSince": "waiting for {since}",
             "from": "from {station}",
             "next": "then {station}",
@@ -79,7 +84,7 @@
         "jobStatus": {
             "waiting": "Waiting",
             "in_progress": "In production",
-            "blocked": "Blocked",
+            "blocked": "On hold",
             "done": "Done",
             "cancelled": "Cancelled"
         },
@@ -88,7 +93,7 @@
             "ready": "Next up",
             "in_progress": "In progress",
             "done": "Done",
-            "blocked": "Blocked",
+            "blocked": "On hold",
             "skipped": "Skipped"
         },
         "urgency": {
@@ -137,10 +142,18 @@
             "step": {
                 "started": "Started",
                 "finished": "Reported done",
-                "blocked": "Problem reported",
+                "blocked": "Put on hold",
+                "unblocked": "Resumed",
+                "block_reason": "Reason for hold changed",
                 "skipped": "Skipped",
                 "added": "Step added",
                 "moved": "Order changed"
+            },
+            "exchange": {
+                "requested": "Artwork exchange requested",
+                "declined": "Artwork exchange declined",
+                "accepted": "Artwork exchange accepted",
+                "completed": "New artwork taken over"
             }
         },
         "time": {

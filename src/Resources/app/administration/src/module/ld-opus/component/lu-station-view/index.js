@@ -67,7 +67,7 @@ export default {
         @button-click="load"
     />
 
-    <div v-else class="lu-station-view__columns">
+    <div v-else class="lu-station-view__columns" :class="'lu-station-view__columns--' + columns.length">
         <section
             v-for="column in columns"
             :key="column.key"
@@ -129,7 +129,7 @@ export default {
 
     computed: {
         openItems() {
-            return this.queue ? [...this.queue.waiting, ...this.queue.inProgress] : [];
+            return this.queue ? [...this.queue.waiting, ...this.queue.inProgress, ...(this.queue.blocked || [])] : [];
         },
         materials() {
             const map = new Map();
@@ -150,10 +150,10 @@ export default {
                 title: this.$tc(`ld-opus.station.columns.${column.key}`),
                 empty: this.$tc(`ld-opus.station.columnsEmpty.${column.key}`),
                 items: keep(this.queue?.[column.key] || []),
-            }));
+            })).filter((column) => !column.hideEmpty || column.items.length);
         },
         hasAnything() {
-            return !!this.queue && ['waiting', 'inProgress', 'blocked', 'done'].some((key) => this.queue[key].length) || !!this.term;
+            return !!this.queue && ['waiting', 'inProgress', 'blocked', 'done'].some((key) => (this.queue[key] || []).length) || !!this.term;
         },
     },
 

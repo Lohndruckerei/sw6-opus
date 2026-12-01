@@ -1,7 +1,7 @@
-import{U as a}from"./constants-Db9ZpIHA.js";import{f as i,a as s,s as o}from"./format-BYUQwuya.js";const l={template:`
+import{U as a}from"./constants-BP1eQhBt.js";import{f as s,a as i,s as o}from"./format-BYUQwuya.js";const r={template:`
 <article
     class="lu-job-card"
-    :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done' }"
+    :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done', 'is--blocked': item.status === 'blocked' }"
 >
     <header class="lu-job-card__head">
         <a href="#" class="lu-job-card__number" @click.prevent="$emit('open', item)">{{ job.jobNumber }}</a>
@@ -28,6 +28,11 @@ import{U as a}from"./constants-Db9ZpIHA.js";import{f as i,a as s,s as o}from"./f
         <template v-if="job.lineItem.material"> · {{ job.lineItem.material.label }}</template>
     </p>
 
+    <p v-if="item.status === 'blocked'" class="lu-job-card__blocked">
+        <mt-icon name="regular-ban" size="12px" />
+        <span>{{ item.blockReason || $tc('ld-opus.station.blockedNoReason') }}</span>
+    </p>
+
     <p v-if="item.note" class="lu-job-card__note">
         <mt-icon name="regular-info-circle" size="12px" />
         <span>{{ item.note }}</span>
@@ -40,6 +45,9 @@ import{U as a}from"./constants-Db9ZpIHA.js";import{f as i,a as s,s as o}from"./f
         </template>
         <template v-else-if="item.status === 'in_progress'">
             {{ $tc('ld-opus.station.startedBy', 0, { name: item.startedBy?.name || '–', time: formatTime(item.startedAt) }) }}
+        </template>
+        <template v-else-if="item.status === 'blocked'">
+            {{ $tc('ld-opus.station.blockedHint') }}
         </template>
         <template v-else-if="item.status === 'done'">
             {{ $tc('ld-opus.station.finishedBy', 0, { name: item.finishedBy?.name || '–', time: formatTime(item.finishedAt) }) }}
@@ -72,4 +80,4 @@ import{U as a}from"./constants-Db9ZpIHA.js";import{f as i,a as s,s as o}from"./f
             {{ $tc('ld-opus.actions.finish') }}
         </mt-button>
     </footer>
-</article>`,emits:["start","finish","open"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{job(){return this.item.job},urgencyState(){return a[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return this.canWork?this.item.allowedActions||[]:[]}},methods:{formatDate:s,formatTime:i,since(t){return o(t,(...e)=>this.$tc(...e))}}};export{l as default};
+</article>`,emits:["start","finish","open"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{job(){return this.item.job},urgencyState(){return a[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return this.canWork?this.item.allowedActions||[]:[]}},methods:{formatDate:i,formatTime:s,since(t){return o(t,(...e)=>this.$tc(...e))}}};export{r as default};
