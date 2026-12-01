@@ -42,7 +42,7 @@
                   "OPUS__STEP_STATUS_CHANGED", "OPUS__STEP_NOT_READY", "OPUS__STEP_NOT_FOUND", "OPUS__JOB_NOT_FOUND", "OPUS__STATION_NOT_FOUND", "OPUS__JOB_CANCELLED",
                   "OPUS__VALIDATION_FAILED", "OPUS__RULE_NOT_FOUND", "OPUS__RULE_CHANGED", "OPUS__STATION_IN_USE"
                 ],
-                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten löschen)"
+                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules)"
               },
               "title": { "type": "string" },
               "detail": { "type": "string", "description": "Satz in der Sprache des Benutzers: was los ist und was zu tun ist" },
@@ -67,7 +67,15 @@
                   "rule": { "$ref": "admin-routing.schema.json#/$defs/rule" },
                   "stationId": { "$ref": "admin-job.schema.json#/$defs/id" },
                   "ruleId": { "$ref": "admin-job.schema.json#/$defs/id" },
-                  "stepCount": { "type": "integer", "minimum": 0, "description": "0.2, STATION_IN_USE: Anzahl Arbeitsschritte an der Station" }
+                  "stepCount": { "type": "integer", "minimum": 0, "description": "0.2, STATION_IN_USE: Anzahl Arbeitsschritte an der Station" },
+                  "rules": {
+                    "type": "array",
+                    "description": "0.2, STATION_IN_USE: Routing-Regeln, die die Station in einer Aktion nennen",
+                    "items": {
+                      "type": "object", "required": ["id", "name"], "additionalProperties": false,
+                      "properties": { "id": { "$ref": "admin-job.schema.json#/$defs/id" }, "name": { "type": "string" } }
+                    }
+                  }
                 }
               }
             }

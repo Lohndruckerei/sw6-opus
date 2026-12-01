@@ -194,6 +194,28 @@
       }
     },
 
+    "changeLogEntry": {
+      "type": "object",
+      "required": ["action", "actor", "oldValue", "newValue", "createdAt"],
+      "additionalProperties": false,
+      "description": "Änderung an einer Station oder Regel (eigene Tabelle der Produktion, nicht am Job)",
+      "properties": {
+        "action": { "enum": ["created", "updated", "deleted", "reordered"] },
+        "actor": { "$ref": "admin-job.schema.json#/$defs/actor" },
+        "oldValue": { "type": ["object", "null"], "description": "nur geänderte Felder, vorher" },
+        "newValue": { "type": ["object", "null"], "description": "nur geänderte Felder, nachher" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "changeLogResponse": {
+      "type": "object",
+      "required": ["entries"],
+      "additionalProperties": false,
+      "properties": {
+        "entries": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/changeLogEntry" }, "description": "neueste zuerst, höchstens 100" }
+      }
+    },
+
     "conditionType": {
       "type": "object",
       "required": ["type", "label", "kind", "operators"],
@@ -360,8 +382,8 @@
                     "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] },
                     "withStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] },
                     "reason": {
-                      "enum": [null, "already_in_route", "note_added", "not_in_route", "station_unknown", "replacement_unknown", "note_empty", "value_missing", "unknown_action"],
-                      "description": "maschinenlesbarer Grund, warum (nicht) angewendet"
+                      "enum": [null, "unknown_station", "not_in_route", "already_in_route", "note_added", "replacement_unknown", "empty_note", "missing_value", "unknown_action"],
+                      "description": "maschinenlesbarer Grund: null = einfach angewendet; note_added = Station war schon in der Route, nur Hinweis ergänzt (applied true); die übrigen = nicht angewendet (applied false)"
                     },
                     "info": { "type": ["string", "null"], "description": "derselbe Grund als Satz in der Sprache des Benutzers" }
                   }

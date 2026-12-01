@@ -16,5 +16,6 @@
     "admin/routing/simulate-request-folie.json": "admin-routing.schema.json#/$defs/simulateRequest",
     "admin/routing/simulate-folie.json": "admin-routing.schema.json#/$defs/simulateResponse",
     "admin/routing/simulate-request-draft.json": "admin-routing.schema.json#/$defs/simulateRequest",
-    "admin/routing/simulate-draft.json": "admin-routing.schema.json#/$defs/simulateResponse"
+    "admin/routing/simulate-draft.json": "admin-routing.schema.json#/$defs/simulateResponse",
+    "admin/routing/rule-log.json": "admin-routing.schema.json#/$defs/changeLogResponse"
 }

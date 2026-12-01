@@ -9,7 +9,7 @@ Stand: 2026-12-01 · Admin-API **0.1.1** gilt und ist umgesetzt (0.1 abgestimmt 
 `OPUS__STATION_NOT_FOUND`) für Fahrplan-Schritt 2: Stationen mit Zählern, Stationsansicht „wartet / in Arbeit /
 fertig“, Start/Fertig, Job-Akte, Suche per Auftragsnummer.
 
-**0.2 (Entwurf 01.12.2026, in Abstimmung mit der Produktion)** für Fahrplan-Schritt 3: Stationen pflegen
+**0.2 (Entwurf 01.12.2026, mit der Produktion abgestimmt am 01.12.2026)** für Fahrplan-Schritt 3: Stationen pflegen
 (anlegen, ändern, sortieren, löschen ohne Schritte), Routing-Regeln pflegen, Bedingungstypen mit Auswahlhilfe für
 den Regel-Editor, Simulator – auch mit einer noch nicht gespeicherten Regel und für einen vorhandenen Job zum
 Vergleich. Nur erweitert, 0.1 bleibt gültig. Schritte von Hand ändern und Problem melden kommen mit 0.3,
@@ -51,10 +51,11 @@ Jobs `…a001`–`…a004`, Schritte `…b101`–`…b107` bzw. `…b204`/`…b3
 | `job-after-finish-laminieren.json` | Akte nach „Fertig“ an Laminieren: Plotter ist dran, Hinweis übernommen, Protokoll ergänzt |
 | `conflict-step-already-started.json` | 409: Kollegin hat Laminieren inzwischen gestartet, aktuelle Akte in `meta.job` |
 | `station-create-request.json` | 0.2: neue Station „Rollenschneider“ (RS), nur über Regeln in der Route |
-| `station-in-use.json` | 0.2: 409 Laminieren löschen – 124 Arbeitsschritte, bitte deaktivieren |
+| `station-in-use.json` | 0.2: 409 Laminieren löschen – 124 Arbeitsschritte und eine Regel nennt die Station, bitte deaktivieren |
 | `routing/rules.json` | 0.2: drei Regeln – Freiform → Plotter statt Hand, Laminat ≠ ohne → Laminieren (beide Priorität 10), Express → Priorität 20 |
 | `routing/rule-create-request.json` | 0.2: neue Regel „Großformat ab 1500 mm → Hinweis an Druck“ (Kalkulation UND Format) |
 | `routing/rule-invalid.json` | 0.2: 422 – Option ohne Wert, Aktion ohne Station; je Feld Pfad und Satz |
+| `routing/rule-log.json` | 0.2: Protokoll der Regel „Laminat ≠ ohne“: angelegt, später Priorität 0 → 10 |
 | `routing/conditions.json` | 0.2: sechs Bedingungstypen mit Hilfe, Auswahlhilfe aus vorhandenen Jobs |
 | `routing/simulate-request-folie.json` / `routing/simulate-folie.json` | 0.2: Beispiel aus KONZEPT 2 → DP, RIP, DR, LA (Regel), SP (Regel, Hinweis), VP, VS; Express-Regel greift nicht |
 | `routing/simulate-request-draft.json` / `routing/simulate-draft.json` | 0.2: Folie 1600 × 700 mm matt, rechteckig, Express, mit Entwurf „Großformat“: Hinweis an Druck, Laminieren schon drin (nur Hinweis), Priorität 20 |
@@ -83,14 +84,15 @@ Controller gibt sie unverändert als JSON aus.
 - Stationen haben intern zusätzlich ein `code` (technischer Schlüssel für Regeln); es steht bewusst nicht im Vertrag.
   `shortName` ist nur Anzeige.
 
-### 0.2 (Vorschlag, mit der Produktion abzustimmen)
+### 0.2 (mit der Produktion abgestimmt)
 Vorhanden sind schon `RoutingEngine::simulate()`, `RoutingEngine::conditionTypes()` und
 `RoutingRuleValidator::validate()`. Der Arbeitsplatz braucht dazu:
 
-| Dienst (Vorschlag) | Route | Ergebnis |
+| Dienst | Route | Ergebnis |
 |---|---|---|
 | `StationService::create(array $data, Context)` / `::update(id, array $data, Context)` | `POST station`, `PATCH station/{id}` | `station`; Prüfung → `OpusException` 422 mit `meta.errors` |
-| `StationService::delete(id, Context)` | `DELETE station/{id}` | – ; mit Schritten 409 `OPUS__STATION_IN_USE` |
+| `StationService::delete(id, Context)` | `DELETE station/{id}` | – ; mit Schritten oder in einer Regel genannt 409 `OPUS__STATION_IN_USE` (`meta.stepCount`, `meta.rules`) |
+| Änderungsprotokoll (eigene Tabelle für Stationen und Regeln) | `GET station/{id}/log`, `GET routing-rule/{id}/log` | `changeLogResponse` |
 | `StationService::order(list $ids, Context)` | `POST stations/order` | `stationsResponse` (mit inaktiven) |
 | `RoutingRuleService::list/get/create/update/delete(…, Context)` | `routing-rules`, `routing-rule[/{id}]` | `rule` mit `summary`; update mit `expectedUpdatedAt` → 409 `OPUS__RULE_CHANGED` |
 | `RoutingEngine::conditionTypes()` erweitert um Anzeige, Art, Operatoren, Einheit; dazu `vocabulary` | `GET routing/conditions` | `routingConditionsResponse` |
@@ -99,18 +101,27 @@ Vorhanden sind schon `RoutingEngine::simulate()`, `RoutingEngine::conditionTypes
 Jede Änderung an Stationen und Regeln wird protokolliert (wer, wann, alt/neu), wie die Statuswechsel. Der
 Controller prüft `ld_opus.admin` für alles Schreibende, `ld_opus.viewer` fürs Lesen und den Simulator.
 
-## Offene Punkte zur Abstimmung (0.2)
-1. **Dienstnamen und -grenzen** wie in der Tabelle oben, oder lieber anders geschnitten?
-2. **Entwurf im Simulator** (`draftRule`): ersetzt die Regel gleicher `id` bzw. kommt neu dazu, markiert mit `draft`.
-3. **`reason`-Codes im Ablauf** statt der heutigen deutschen Texte, dazu `info` in der Sprache des Benutzers.
-4. **`summary`** (lesbare Kurzform der Bedingungen und Aktionen) liefert die Produktion, damit Liste und Android-App
-   dieselben Texte zeigen.
-5. **`vocabulary`**: aus Mensura (lose, nur wenn installiert) oder aus den Konfigurationen vorhandener Jobs.
+## Abgestimmte Punkte (0.2)
+1. **Dienstnamen und -grenzen** wie in der Tabelle oben.
+2. **Entwurf im Simulator** (`draftRule`): ersetzt die Regel gleicher `id`; ohne `id` kommt er neu dazu; markiert
+   mit `draft`.
+3. **`reason`-Codes im Ablauf** (`unknown_station`, `not_in_route`, `already_in_route`, `note_added` – angewendet,
+   nur Hinweis –, `replacement_unknown`, `empty_note`, `missing_value`, `unknown_action`), dazu `info` in der Sprache
+   des Benutzers.
+4. **`summary`** liefert die Produktion in der Sprache des Benutzers; Anzeige der Schlüssel aus `vocabulary`, sonst
+   der Schlüssel selbst.
+5. **`vocabulary`** vorerst nur aus den Konfigurationen vorhandener Jobs (`source: jobs`), läuft ohne Mensura;
+   Mensura als zweite Quelle ist eine spätere Erweiterung.
 6. **`expectedUpdatedAt`** gegen gleichzeitiges Bearbeiten einer Regel (409 `OPUS__RULE_CHANGED`).
-7. **Löschen von Stationen** nur ohne Arbeitsschritte (`inUse`), sonst deaktivieren.
-8. **Benutzer ↔ Station** („Mitarbeiter sehen nur ihre Stationen“, Punkt 8 von 0.1) ist **nicht** in diesem Entwurf.
-   Vorschlag: eigener kleiner Schritt 0.2.1 oder 0.3, sobald klar ist, ob die Zuordnung über Shopware-Rollen oder
-   je Station laufen soll.
+7. **Löschen von Stationen** nur ohne Arbeitsschritte und ohne Regel, die sie nennt (`inUse`), sonst 409 mit
+   `meta.stepCount` und `meta.rules`; dann deaktivieren.
+8. **Benutzer ↔ Station** („Mitarbeiter sehen nur ihre Stationen“) ist nicht in 0.2, eigener Schritt später.
+9. **Datenprüfung** (Wunsch der Produktion): `dataCheck` an der Station, höchstens eine (sonst 422). Diesen Schritt
+   erledigt Proba bei der Übergabe; der interne `code` (`data_check`) bleibt außerhalb des Vertrags.
+10. **Änderungsprotokoll** für Stationen und Regeln in einer eigenen Tabelle, lesbar über `station/{id}/log` und
+    `routing-rule/{id}/log`.
+
+Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht wie üblich zuerst nach `main`.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.2.0-entwurf
+  version: 0.2.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
     **0.1 (Fahrplan-Schritt 2, abgestimmt 30.11.2026):** Stationen, Stationsansicht „wartet / in Arbeit / fertig“,
     Start/Fertig, Job-Akte, Suche per Auftragsnummer (KONZEPT 3).
-    **0.2 (Fahrplan-Schritt 3, Entwurf 01.12.2026, in Abstimmung):** Stationen pflegen (anlegen, ändern, sortieren,
+    **0.2 (Fahrplan-Schritt 3, abgestimmt 01.12.2026):** Stationen pflegen (anlegen, ändern, sortieren,
     löschen), Routing-Regeln pflegen, Bedingungstypen mit Auswahlhilfe, Simulator „Diese Konfiguration durchläuft …“
     auch mit einer noch nicht gespeicherten Regel (KONZEPT 2). Nur erweitert; 0.1 bleibt unverändert gültig.
     Dienste: docs/contract/README.md.
@@ -189,8 +189,9 @@ paths:
     post:
       summary: Station anlegen (0.2)
       description: |
-        Der technische Schlüssel (`code`) wird von der Produktion vergeben (nicht im Vertrag). Ohne `position` kommt die
-        Station ans Ende. Prüfung: Name und Kürzel Pflicht, Kürzel eindeutig, Farbe c1–c4, Icon `regular-*` → sonst 422.
+        Den technischen Schlüssel (`code`) erzeugt die Produktion aus `shortName` (nicht im Vertrag). Ohne `position`
+        kommt die Station ans Ende. Prüfung: Name und Kürzel Pflicht, Kürzel eindeutig, Farbe c1–c4, Icon `regular-*`,
+        `dataCheck` höchstens an einer Station → sonst 422.
       operationId: opusStationCreate
       x-acl: ld_opus.admin
       requestBody:
@@ -233,11 +234,11 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Invalid' }
     delete:
-      summary: Station löschen (0.2) – nur ohne Arbeitsschritte
+      summary: Station löschen (0.2) – nur ohne Arbeitsschritte und ohne Regeln
       description: |
-        Mit Arbeitsschritten (`inUse`) → 409 `OPUS__STATION_IN_USE` mit `meta.stepCount`; dann deaktivieren.
-        Regeln, die die Station nennen, bleiben gespeichert; ihre Aktionen werden beim Routing übersprungen (Simulator zeigt
-        das als `station_unknown`). Die Pflegeoberfläche warnt vorher und nennt diese Regeln.
+        Hat die Station Arbeitsschritte oder nennt eine Routing-Regel sie in einer Aktion (`inUse`) → 409
+        `OPUS__STATION_IN_USE` mit `meta.stepCount` und `meta.rules` ({id, name}). Dann Station deaktivieren bzw. die
+        Regeln zuerst ändern. Die Pflegeoberfläche zeigt das schon vor dem Klick (Löschen nur ohne `inUse`).
       operationId: opusStationDelete
       x-acl: ld_opus.admin
       parameters:
@@ -252,6 +253,21 @@ paths:
               schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
               examples:
                 inBenutzung: { externalValue: 'fixtures/admin/station-in-use.json' }
+
+  /_action/ld-opus/station/{stationId}/log:
+    get:
+      summary: Änderungsprotokoll einer Station (0.2), neueste zuerst
+      operationId: opusStationLog
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Einträge
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/changeLogResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /_action/ld-opus/stations/order:
     post:
@@ -365,6 +381,22 @@ paths:
       responses:
         '204': { description: gelöscht }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /_action/ld-opus/routing-rule/{ruleId}/log:
+    get:
+      summary: Änderungsprotokoll einer Routing-Regel (0.2), neueste zuerst – auch nach dem Löschen lesbar
+      operationId: opusRoutingRuleLog
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Einträge (leer, wenn es die ID nie gab)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/changeLogResponse' }
+              examples:
+                laminat: { externalValue: 'fixtures/admin/routing/rule-log.json' }
 
   /_action/ld-opus/routing/conditions:
     get:

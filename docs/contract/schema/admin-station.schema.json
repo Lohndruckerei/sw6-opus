@@ -26,7 +26,8 @@
         "active": { "type": "boolean" },
         "capacity": { "type": ["integer", "null"], "minimum": 1, "description": "optional: wie viele Jobs gleichzeitig in Arbeit sein sollen (nur Anzeige, keine Sperre)" },
         "inDefaultRoute": { "type": "boolean", "description": "0.2: true = gehört zur Standard-Route; false = kommt nur über eine Routing-Regel in die Route (z. B. Laminieren, Plotter)" },
-        "inUse": { "type": "boolean", "description": "0.2: true = es gibt Arbeitsschritte an dieser Station; dann nur deaktivieren, nicht löschen" },
+        "inUse": { "type": "boolean", "description": "0.2: true = es gibt Arbeitsschritte an dieser Station oder eine Routing-Regel nennt sie; dann nur deaktivieren, nicht löschen" },
+        "dataCheck": { "type": "boolean", "description": "0.2: true = Station der Datenprüfung; diesen Schritt erledigt Proba bei der Übergabe automatisch. Höchstens eine Station." },
         "counts": { "$ref": "#/$defs/stationCounts" }
       }
     },
@@ -34,7 +35,7 @@
       "type": "object",
       "required": ["name", "shortName"],
       "additionalProperties": false,
-      "description": "0.2: Station anlegen (POST). Der technische Schlüssel (code) wird von der Produktion vergeben und steht nicht im Vertrag. position fehlt → ans Ende.",
+      "description": "0.2: Station anlegen (POST). Der technische Schlüssel (code) erzeugt die Produktion aus shortName (eindeutig gemacht); er steht nicht im Vertrag. position fehlt → ans Ende.",
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 255 },
         "shortName": { "type": "string", "minLength": 1, "maxLength": 8, "description": "eindeutig unter den Stationen" },
@@ -43,7 +44,8 @@
         "icon": { "type": ["string", "null"], "pattern": "^regular-[a-z0-9-]+$" },
         "active": { "type": "boolean", "default": true },
         "inDefaultRoute": { "type": "boolean", "default": true },
-        "capacity": { "type": ["integer", "null"], "minimum": 1 }
+        "capacity": { "type": ["integer", "null"], "minimum": 1 },
+        "dataCheck": { "type": "boolean", "default": false, "description": "Station der Datenprüfung; hat schon eine andere Station dataCheck → 422" }
       }
     },
     "stationPatch": {
@@ -59,7 +61,8 @@
         "icon": { "type": ["string", "null"], "pattern": "^regular-[a-z0-9-]+$" },
         "active": { "type": "boolean" },
         "inDefaultRoute": { "type": "boolean" },
-        "capacity": { "type": ["integer", "null"], "minimum": 1 }
+        "capacity": { "type": ["integer", "null"], "minimum": 1 },
+        "dataCheck": { "type": "boolean" }
       }
     },
     "stationOrder": {
