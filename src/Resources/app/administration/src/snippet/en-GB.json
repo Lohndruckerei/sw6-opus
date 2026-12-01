@@ -418,5 +418,17 @@
                 "admin": "Maintain stations and routing rules"
             }
         }
+    },
+    "sw-flow": {
+        "triggers": {
+            "opus": "Opus (production)",
+            "job": "Job",
+            "step": "Step",
+            "created": "created",
+            "started": "started",
+            "finished": "finished",
+            "blocked": "on hold",
+            "unblocked": "resumed"
+        }
     }
 }

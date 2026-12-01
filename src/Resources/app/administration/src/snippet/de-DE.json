@@ -418,5 +418,17 @@
                 "admin": "Stationen und Routing-Regeln pflegen"
             }
         }
+    },
+    "sw-flow": {
+        "triggers": {
+            "opus": "Opus (Produktion)",
+            "job": "Job",
+            "step": "Schritt",
+            "created": "angelegt",
+            "started": "gestartet",
+            "finished": "fertig",
+            "blocked": "angehalten",
+            "unblocked": "fortgesetzt"
+        }
     }
 }
