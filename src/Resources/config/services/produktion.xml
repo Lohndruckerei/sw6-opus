@@ -37,10 +37,22 @@
             <argument key="$conditions" type="tagged_iterator" tag="opus.routing_condition"/>
         </service>
         <service id="Lohndruckerei\Opus\Routing\RoutingRuleValidator" public="true"/>
+        <!-- Admin-API 0.2: Regeln pflegen, Bedingungstypen mit Auswahlhilfe, Simulator -->
+        <service id="Lohndruckerei\Opus\Routing\RoutingConditionCatalog" public="true"/>
+        <service id="Lohndruckerei\Opus\Routing\RoutingRuleService" public="true">
+            <argument key="$ldOpusRoutingRuleRepository" type="service" id="ld_opus_routing_rule.repository"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Routing\RoutingSimulator" public="true"/>
 
         <!-- Dienste für den Arbeitsplatz (docs/contract/README.md, „Dienste der Produktion“) -->
         <service id="Lohndruckerei\Opus\Service\ActorResolver"/>
         <service id="Lohndruckerei\Opus\Service\StationReader" public="true"/>
+
+        <!-- Admin-API 0.2: Stationen pflegen, Änderungsprotokoll (Stationen und Regeln) -->
+        <service id="Lohndruckerei\Opus\Service\ChangeLog" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\StationService" public="true">
+            <argument key="$ldOpusStationRepository" type="service" id="ld_opus_station.repository"/>
+        </service>
         <service id="Lohndruckerei\Opus\Service\JobReader" public="true">
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
         </service>

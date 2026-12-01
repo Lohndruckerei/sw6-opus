@@ -9,6 +9,7 @@ use Lohndruckerei\Opus\Routing\RoutingInput;
 /**
  * Bedingungstyp einer Routing-Regel. Neue Typen: Klasse anlegen und mit dem Tag `opus.routing_condition`
  * registrieren (KONZEPT 2, „Erweiterbar“). Gruppen (all/any) wertet die Engine selbst aus.
+ * Anzeige und Hilfe für die Pflege liefert RoutingConditionCatalog; eigene Typen erscheinen dort als kind „custom“.
  */
 interface RoutingConditionInterface
 {
@@ -25,7 +26,7 @@ interface RoutingConditionInterface
      *
      * @param array<string, mixed> $condition
      *
-     * @return list<string> Fehlertexte (leer = gültig)
+     * @return list<array{field: string, message: string}> Fehler (leer = gültig); field relativ zur Bedingung, '' = ganze Bedingung
      */
-    public function validate(array $condition): array;
+    public function validate(array $condition, bool $german = true): array;
 }

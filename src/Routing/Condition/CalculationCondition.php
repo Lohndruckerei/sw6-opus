@@ -18,8 +18,8 @@ final class CalculationCondition implements RoutingConditionInterface
         return ConditionHelper::inList($input->calculation, $condition);
     }
 
-    public function validate(array $condition): array
+    public function validate(array $condition, bool $german = true): array
     {
-        return ConditionHelper::validateList($condition);
+        return ConditionHelper::validateList($condition, $german);
     }
 }

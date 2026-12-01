@@ -240,6 +240,7 @@ class JobReader
             'finishedAt' => OpusTime::dateTime($step->getFinishedAt()),
             'finishedBy' => self::actor($step->getFinishedByType(), $step->getFinishedByName(), $step->getFinishedById()),
             'note' => $step->getNote(),
+            'blockReason' => $step->getBlockReason(), // 0.2: Grund des Anhaltens (Datentausch, später Problem melden)
             'previousStation' => $previous?->getStation() ? $this->stationBrief($previous->getStation()) : null,
             'nextStation' => $next?->getStation() ? $this->stationBrief($next->getStation()) : null,
             'allowedActions' => StepFlow::allowedActions($step, $ready, $jobStatus),
