@@ -35,6 +35,17 @@ export const COLUMNS = [
     { key: 'done', icon: 'regular-checkmark-s', count: 'doneToday' },
 ];
 
+/** Aktionen je Recht (Vertrag 0.3); der Server filtert ebenso, die Oberfläche blendet zusätzlich aus. */
+export const WORKER_ACTIONS = ['start', 'finish', 'block', 'unblock', 'ticket'];
+export const PLANNER_ACTIONS = ['skip', 'move', 'addStep'];
+
+export function permittedActions(list, { canWork = false, canPlan = false } = {}) {
+    return (list || []).filter((a) => (WORKER_ACTIONS.includes(a) && canWork) || (PLANNER_ACTIONS.includes(a) && canPlan));
+}
+
+/** Gründe für „Problem melden“ (Vertrag 0.3, stepBlock.reasonCode). */
+export const BLOCK_REASONS = ['data_error', 'material_missing', 'misprint', 'machine_defect', 'other'];
+
 /** Neu laden der Stationsliste (ms), solange das Fenster sichtbar ist. */
 export const REFRESH_MS = 30000;
 

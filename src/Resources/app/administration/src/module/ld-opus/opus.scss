@@ -6,21 +6,6 @@ $lu-border: var(--color-border-primary-default, #d1d9e0);
 $lu-surface: var(--color-elevation-surface-raised, #ffffff);
 $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
-.lu-info-card {
-    margin-bottom: 16px;
-
-    &__reopen {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        margin-bottom: 8px;
-        border: 0;
-        background: none;
-        color: $lu-text2;
-        cursor: pointer;
-    }
-}
-
 // ---------- Vollbild (eigene Route ohne Shopware-Menü) ----------
 .lu-workspace {
     // Das Admin-Wurzelelement (#app, body) hat overflow: hidden – das Vollbild scrollt selbst
@@ -361,6 +346,11 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
         .mt-button {
             flex: 1 1 140px;
+        }
+
+        // „Problem melden“ bewusst kleiner und in eigener Zeile, damit es nicht mit „Fertig“ verwechselt wird
+        .lu-job-card__problem {
+            flex: 1 1 100%;
         }
     }
 }

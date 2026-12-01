@@ -120,7 +120,10 @@ export function createDemo() {
             }
             if (index === 4 && item.status === 'done') {
                 // 10049-1: nach Laminieren angehalten, weil der Kunde neue Daten schicken will (Datentausch mit Proba)
-                Object.assign(step, { waitingSince: item.finishedAt, status: 'blocked', blockReason: 'Klärung Datentausch' });
+                Object.assign(step, {
+                    waitingSince: item.finishedAt, status: 'blocked', blockReason: 'Klärung Datentausch', blockReasonCode: 'exchange',
+                    blockedAt: minus(item.finishedAt, -0.5), blockedBy: { type: 'integration', name: 'Proba', userId: null },
+                });
             }
             return step;
         });
@@ -168,15 +171,28 @@ export function createDemo() {
 
     function recompute(job) {
         let previousDone = true;
-        job.steps.forEach((step) => {
+        job.steps.sort((a, b) => a.position - b.position);
+        job.steps.forEach((step, index) => {
+            step.position = index + 1;
             step.ready = previousDone;
-            if (step.status === 'waiting' && step.ready) {
-                step.allowedActions = ['start', 'finish'];
+            step.blockReasonCode = step.blockReasonCode ?? null;
+            step.blockedAt = step.blockedAt ?? null;
+            step.blockedBy = step.blockedBy ?? null;
+            step.skipReason = step.skipReason ?? null;
+            // Rechte werden im Controller gefiltert; hier alles, was der Status erlaubt (0.1 + 0.3)
+            if (step.status === 'waiting') {
+                step.allowedActions = [...(step.ready ? ['start', 'finish', 'block'] : []), 'skip', 'move'];
+            } else if (step.status === 'in_progress') {
+                step.allowedActions = ['finish', 'block'];
+            } else if (step.status === 'blocked') {
+                step.allowedActions = step.blockReasonCode === 'exchange' ? [] : ['unblock'];
             } else {
-                step.allowedActions = step.status === 'in_progress' ? ['finish'] : [];
+                step.allowedActions = [];
             }
             previousDone = previousDone && ['done', 'skipped'].includes(step.status);
         });
+        job.revision = job.revision ?? 0;
+        job.ticket = job.ticket ?? null;
         const current = job.steps.find((step) => step.status === 'in_progress')
             || job.steps.find((step) => step.status === 'blocked')
             || job.steps.find((step) => step.status === 'waiting' && step.ready)
@@ -192,6 +208,7 @@ export function createDemo() {
         } else {
             job.status = job.steps.some((step) => step.startedAt) ? 'in_progress' : 'waiting';
         }
+        job.allowedActions = ['done', 'cancelled'].includes(job.status) ? ['ticket'] : ['addStep', 'ticket'];
     }
     jobs.forEach(recompute);
 
@@ -250,6 +267,8 @@ export function createDemo() {
             finishedBy: clone(step.finishedBy),
             note: step.note,
             blockReason: step.blockReason || null,
+            blockReasonCode: step.blockReasonCode || null,
+            blockedAt: step.blockedAt || null,
             previousStation: previous ? clone(previous.station) : null,
             nextStation: next ? clone(next.station) : null,
             allowedActions: [...step.allowedActions],
@@ -373,6 +392,7 @@ export function createDemo() {
             step.startedAt = nowIso();
             step.startedBy = clone(actor);
             logEntry(job, 'step.started', step, actor, { status: 'waiting' }, { status: 'in_progress' });
+            job.revision += 1;
             recompute(job);
             return clone(job);
         },
@@ -400,6 +420,7 @@ export function createDemo() {
                 }
             }
             logEntry(job, 'step.finished', step, actor, { status: 'in_progress' }, { status: 'done', next: next?.station.name || null }, text || null);
+            job.revision += 1;
             recompute(job);
             if (job.status === 'done') {
                 job.finishedAt = now;
@@ -408,6 +429,152 @@ export function createDemo() {
             return clone(job);
         },
 
+        // ---------------- 0.3: Problem melden, Schritte von Hand, Laufzettel ----------------
+
+        block(stepId, expectedStatus, reasonCode, note, actor) {
+            const { job, step } = findStep(stepId);
+            guard(job, step, expectedStatus, ['waiting', 'in_progress']);
+            const text = String(note || '').trim();
+            if (reasonCode === 'other' && !text) {
+                throw opusError(422, 'OPUS__VALIDATION_FAILED', 'Bitte beschreiben Sie das Problem.', { errors: [{ path: 'note', message: 'Bei „Sonstiges“ bitte kurz beschreiben, was los ist.' }] });
+            }
+            const label = BLOCK_LABELS[reasonCode] || reasonCode;
+            step.statusBeforeBlock = step.status;
+            Object.assign(step, {
+                status: 'blocked', blockReasonCode: reasonCode, blockReason: text ? `${label}: ${text}` : label,
+                blockedAt: nowIso(), blockedBy: clone(actor),
+            });
+            logEntry(job, 'step.blocked', step, actor, { status: step.statusBeforeBlock }, { status: 'blocked', blockReasonCode: reasonCode }, text || null);
+            job.revision += 1;
+            recompute(job);
+            return clone(job);
+        },
+
+        unblock(stepId, expectedStatus, note, actor) {
+            const { job, step } = findStep(stepId);
+            if (step.status === 'blocked' && step.blockReasonCode === 'exchange') {
+                throw opusError(409, 'OPUS__STEP_BLOCKED_BY_EXCHANGE',
+                    `„${step.station.name}“ für ${job.jobNumber} ist wegen eines Datentauschs angehalten. Freigeben kann nur die Datenprüfung in Proba.`,
+                    { stepId, currentStatus: 'blocked', job: clone(job) });
+            }
+            guard(job, step, expectedStatus, ['blocked']);
+            const back = step.statusBeforeBlock || 'waiting';
+            logEntry(job, 'step.unblocked', step, actor, { status: 'blocked', blockReason: step.blockReason }, { status: back }, String(note || '').trim() || null);
+            Object.assign(step, { status: back, blockReasonCode: null, blockReason: null, blockedAt: null, blockedBy: null });
+            delete step.statusBeforeBlock;
+            job.revision += 1;
+            recompute(job);
+            return clone(job);
+        },
+
+        skip(stepId, expectedStatus, reason, actor) {
+            const { job, step } = findStep(stepId);
+            if (step.status !== expectedStatus || expectedStatus !== 'waiting') {
+                guard(job, step, expectedStatus, ['waiting']);
+            }
+            const wasReady = step.ready;
+            Object.assign(step, { status: 'skipped', skipReason: String(reason || '').trim() });
+            logEntry(job, 'step.skipped', step, actor, { status: 'waiting' }, { status: 'skipped' }, step.skipReason);
+            if (wasReady) {
+                const next = job.steps.slice(job.steps.indexOf(step) + 1).find((s) => s.status === 'waiting');
+                if (next) {
+                    next.waitingSince = nowIso();
+                }
+            }
+            job.revision += 1;
+            recompute(job);
+            if (job.status === 'done') {
+                job.finishedAt = nowIso();
+                logEntry(job, 'job.finished', null, actor, { status: 'in_progress' }, { status: 'done' });
+            }
+            return clone(job);
+        },
+
+        addStep(jobId, stationId, position, note, expectedRevision, actor) {
+            const job = jobs.find((j) => j.id === jobId);
+            if (!job) {
+                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Job ist unbekannt.');
+            }
+            checkRevision(job, expectedRevision);
+            const station = stations.find((s) => s.id === stationId && s.active);
+            const min = firstFreePosition(job);
+            const errors = [];
+            if (!station) errors.push({ path: 'stationId', message: 'Aktive Station wählen.' });
+            if (!(position >= min && position <= job.steps.length + 1)) errors.push({ path: 'position', message: `Position ${min} bis ${job.steps.length + 1} – vor erledigte, laufende oder angehaltene Schritte geht nicht.` });
+            if (errors.length) {
+                throw opusError(422, 'OPUS__VALIDATION_FAILED', 'Bitte die markierten Felder prüfen.', { errors });
+            }
+            job.steps.filter((s) => s.position >= position).forEach((s) => { s.position += 1; });
+            const step = {
+                id: `${ID_PREFIX}${Math.random().toString(16).slice(2, 10).padEnd(8, '0')}`, position, station: brief(station),
+                status: 'waiting', ready: false, origin: { type: 'manual', ruleId: null, ruleName: null }, waitingSince: null,
+                startedAt: null, startedBy: null, finishedAt: null, finishedBy: null, note: String(note || '').trim() || null,
+                blockReason: null, allowedActions: [],
+            };
+            job.steps.push(step);
+            job.revision += 1;
+            recompute(job);
+            if (step.ready && !step.waitingSince) {
+                step.waitingSince = nowIso();
+            }
+            logEntry(job, 'step.added', step, actor, null, { position: step.position, origin: 'manual' }, step.note);
+            return clone(job);
+        },
+
+        move(stepId, position, expectedRevision, actor) {
+            const { job, step } = findStep(stepId);
+            checkRevision(job, expectedRevision);
+            const min = firstFreePosition(job);
+            if (step.status !== 'waiting' || !(position >= min && position <= job.steps.length)) {
+                throw opusError(422, 'OPUS__VALIDATION_FAILED', 'Diese Position geht nicht.', { errors: [{ path: 'position', message: `Position ${min} bis ${job.steps.length} – vor erledigte, laufende oder angehaltene Schritte geht nicht.` }] });
+            }
+            const old = step.position;
+            job.steps.splice(job.steps.indexOf(step), 1);
+            job.steps.sort((a, b) => a.position - b.position).forEach((s, i) => { s.position = i + 1; });
+            job.steps.splice(position - 1, 0, step);
+            job.steps.forEach((s, i) => { s.position = i + 1; });
+            job.revision += 1;
+            recompute(job);
+            job.steps.filter((s) => s.status === 'waiting' && s.ready && !s.waitingSince).forEach((s) => { s.waitingSince = nowIso(); });
+            logEntry(job, 'step.moved', step, actor, { position: old }, { position: step.position });
+            return clone(job);
+        },
+
+        ticket(jobId, actor) {
+            const job = jobs.find((j) => j.id === jobId);
+            if (!job) {
+                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Job ist unbekannt.');
+            }
+            ticketCounter += 1;
+            job.ticket = {
+                documentId: `${ID_PREFIX}0000d${String(ticketCounter).padStart(3, '0')}`, documentNumber: `LZ-T${ticketCounter}`,
+                deepLinkCode: 'testdaten', createdAt: nowIso(), createdBy: clone(actor), qr: true, jobSheet: null,
+            };
+            logEntry(job, 'job.ticket', null, actor, null, { documentNumber: job.ticket.documentNumber });
+            return clone(job.ticket);
+        },
+
         stationOf,
     };
+}
+
+/** Text des Grundes wie bei der Produktion: „<Grund>“ bzw. „<Grund>: <Hinweis>“ (Testdaten nur Deutsch). */
+const BLOCK_LABELS = {
+    data_error: 'Datenfehler', material_missing: 'Material fehlt', misprint: 'Fehldruck', machine_defect: 'Maschine defekt', other: 'Sonstiges',
+};
+let ticketCounter = 0;
+
+function firstFreePosition(job) {
+    const fixed = job.steps.filter((s) => s.status !== 'waiting').map((s) => s.position);
+    return (fixed.length ? Math.max(...fixed) : 0) + 1;
+}
+
+function checkRevision(job, expected) {
+    if (expected !== job.revision) {
+        throw {
+            status: 409, code: 'OPUS__JOB_CHANGED',
+            detail: `An ${job.jobNumber} hat inzwischen jemand anderes Schritte geändert. Die Akte ist jetzt aktuell – bitte noch einmal ausführen.`,
+            meta: { expectedRevision: expected, currentRevision: job.revision, job: JSON.parse(JSON.stringify(job)) },
+        };
+    }
 }

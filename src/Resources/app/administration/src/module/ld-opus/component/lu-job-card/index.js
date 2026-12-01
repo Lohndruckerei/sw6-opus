@@ -1,4 +1,4 @@
-import { URGENCY_DESIGN } from '../../constants';
+import { URGENCY_DESIGN, permittedActions } from '../../constants';
 import { formatDate, formatTime, since } from '../../format';
 
 /**
@@ -88,10 +88,31 @@ export default {
             <mt-icon name="regular-checkmark-s" size="16px" />
             {{ $tc('ld-opus.actions.finish') }}
         </mt-button>
+        <mt-button
+            v-if="actions.includes('unblock')"
+            variant="primary"
+            size="large"
+            :disabled="busy"
+            @click="$emit('unblock', item)"
+        >
+            <mt-icon name="regular-play" size="16px" />
+            {{ $tc('ld-opus.actions.unblock') }}
+        </mt-button>
+        <mt-button
+            v-if="actions.includes('block')"
+            class="lu-job-card__problem"
+            variant="secondary"
+            size="small"
+            :disabled="busy"
+            @click="$emit('block', item)"
+        >
+            <mt-icon name="regular-exclamation-triangle" size="14px" />
+            {{ $tc('ld-opus.actions.block') }}
+        </mt-button>
     </footer>
 </article>`,
 
-    emits: ['start', 'finish', 'open'],
+    emits: ['start', 'finish', 'open', 'block', 'unblock'],
 
     props: {
         item: { type: Object, required: true },
@@ -110,7 +131,9 @@ export default {
             return this.job.customer.company || this.job.customer.name;
         },
         actions() {
-            return this.canWork ? (this.item.allowedActions || []) : [];
+            // Stationsansicht: nur Aktionen für Mitarbeiter (start, finish, block, unblock); skip/move nur in der Akte
+            return permittedActions(this.item.allowedActions, { canWork: this.canWork })
+                .filter((a) => ['start', 'finish', 'block', 'unblock'].includes(a));
         },
     },
 

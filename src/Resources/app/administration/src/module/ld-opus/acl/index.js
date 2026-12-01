@@ -4,9 +4,9 @@
  * ld_opus.* selbst; Entity-Rechte kommen dazu, sobald das Datenmodell der Produktion in main ist.
  *
  * viewer  Stationen, Listen, Akten lesen
- * worker  Schritte starten und fertig melden
- * planner Schritte hinzufügen, überspringen, umordnen (ab 0.2)
- * admin   Stationen und Routing-Regeln pflegen (ab 0.2)
+ * worker  Schritte starten und fertig melden, Problem melden/freigeben, Laufzettel (0.3)
+ * planner Schritte hinzufügen, überspringen, umordnen (0.3)
+ * admin   Stationen und Routing-Regeln pflegen (0.2)
  */
 const DESIGN_CHOICE = ['user_config:read', 'user_config:create', 'user_config:update'];
 
@@ -24,7 +24,8 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
     parent: null,
     key: 'ld_opus',
     roles: {
-        worker: { privileges: [], dependencies: ['ld_opus.viewer'] },
+        // document:read: Laufzettel und Auftragsblatt über Shopwares Dokument-Route herunterladen (Vertrag 0.3)
+        worker: { privileges: ['document:read'], dependencies: ['ld_opus.viewer'] },
         planner: { privileges: [], dependencies: ['ld_opus.viewer', 'ld_opus.worker'] },
         admin: { privileges: [], dependencies: ['ld_opus.viewer'] },
     },

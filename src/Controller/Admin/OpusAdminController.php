@@ -9,7 +9,6 @@ use Lohndruckerei\Opus\Service\JobReader;
 use Lohndruckerei\Opus\Service\OpusException;
 use Lohndruckerei\Opus\Service\StationReader;
 use Lohndruckerei\Opus\Service\StepService;
-use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -25,15 +24,15 @@ use Symfony\Component\Routing\Attribute\Route;
  * (Lesedienste in Vertragsform, Fehler als OpusException mit den Codes OPUS__*). Shopware gibt OpusException
  * unverändert als {"errors": [...]} aus.
  *
- * Rechte: ld_opus.viewer lesen, ld_opus.worker Schritte starten/fertig melden. Die Produktion berechnet
- * allowedActions ohne Rechte; ohne ld_opus.worker entfernt der Controller „start“ und „finish“ daraus.
+ * Rechte: ld_opus.viewer lesen, ld_opus.worker Schritte starten/fertig melden (ab 0.3 auch Problem melden/freigeben,
+ * Laufzettel), ld_opus.planner Schritte überspringen/verschieben/hinzufügen (0.3). Die Produktion berechnet
+ * allowedActions ohne Rechte; der Controller entfernt, was der Benutzer nicht darf – am Schritt und am Job.
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class OpusAdminController extends AbstractController
 {
     private const PREFIX = '/api/_action/ld-opus';
-    private const WORKER = 'ld_opus.worker';
-    private const WORKER_ACTIONS = ['start', 'finish'];
+    private const WORKER = AllowedActionsFilter::WORKER;
     private const MAX_NOTE = 1000;
     private const MAX_TERM = 100;
 
@@ -194,26 +193,14 @@ class OpusAdminController extends AbstractController
         return $this->actorResolver->resolve($context)->german;
     }
 
-    private function canWork(Context $context): bool
-    {
-        $source = $context->getSource();
-
-        return $source instanceof AdminApiSource && $source->isAllowed(self::WORKER);
-    }
-
     /**
-     * @param array<string, mixed> $item queueItem oder step
+     * @param array<string, mixed> $item queueItem
      *
      * @return array<string, mixed>
      */
     private function filterActions(array $item, Context $context): array
     {
-        if (!isset($item['allowedActions']) || !\is_array($item['allowedActions']) || $this->canWork($context)) {
-            return $item;
-        }
-        $item['allowedActions'] = array_values(array_diff($item['allowedActions'], self::WORKER_ACTIONS));
-
-        return $item;
+        return AllowedActionsFilter::item($item, $context);
     }
 
     /**
@@ -223,10 +210,6 @@ class OpusAdminController extends AbstractController
      */
     private function filterJob(array $job, Context $context): array
     {
-        if (isset($job['steps']) && \is_array($job['steps'])) {
-            $job['steps'] = array_map(fn (array $step): array => $this->filterActions($step, $context), $job['steps']);
-        }
-
-        return $job;
+        return AllowedActionsFilter::job($job, $context);
     }
 }

@@ -47,6 +47,7 @@ const r="ld-workspace-",n="popup=yes,width=1440,height=900";function o(){var t,a
         <mt-button
             v-if="!inWindow"
             v-tooltip="$tc('lu-design.workspace.openWindowHelp')"
+            class="lu-workspace-frame__window"
             variant="secondary"
             size="small"
             @click="openWindow"

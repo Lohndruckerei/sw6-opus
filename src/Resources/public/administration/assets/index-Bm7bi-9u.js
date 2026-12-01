@@ -1,4 +1,4 @@
-import{U as a}from"./constants-BP1eQhBt.js";import{f as s,a as i,s as o}from"./format-BYUQwuya.js";const r={template:`
+import{p as a,U as i}from"./constants-DoxC6oSJ.js";import{f as s,a as o,s as n}from"./format-BYUQwuya.js";const r={template:`
 <article
     class="lu-job-card"
     :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done', 'is--blocked': item.status === 'blocked' }"
@@ -79,5 +79,26 @@ import{U as a}from"./constants-BP1eQhBt.js";import{f as s,a as i,s as o}from"./f
             <mt-icon name="regular-checkmark-s" size="16px" />
             {{ $tc('ld-opus.actions.finish') }}
         </mt-button>
+        <mt-button
+            v-if="actions.includes('unblock')"
+            variant="primary"
+            size="large"
+            :disabled="busy"
+            @click="$emit('unblock', item)"
+        >
+            <mt-icon name="regular-play" size="16px" />
+            {{ $tc('ld-opus.actions.unblock') }}
+        </mt-button>
+        <mt-button
+            v-if="actions.includes('block')"
+            class="lu-job-card__problem"
+            variant="secondary"
+            size="small"
+            :disabled="busy"
+            @click="$emit('block', item)"
+        >
+            <mt-icon name="regular-exclamation-triangle" size="14px" />
+            {{ $tc('ld-opus.actions.block') }}
+        </mt-button>
     </footer>
-</article>`,emits:["start","finish","open"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{job(){return this.item.job},urgencyState(){return a[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return this.canWork?this.item.allowedActions||[]:[]}},methods:{formatDate:i,formatTime:s,since(t){return o(t,(...e)=>this.$tc(...e))}}};export{r as default};
+</article>`,emits:["start","finish","open","block","unblock"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{job(){return this.item.job},urgencyState(){return i[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return a(this.item.allowedActions,{canWork:this.canWork}).filter(t=>["start","finish","block","unblock"].includes(t))}},methods:{formatDate:o,formatTime:s,since(t){return n(t,(...e)=>this.$tc(...e))}}};export{r as default};

@@ -1,4 +1,4 @@
-import{S as s,a}from"./ld-opus-DvmkxrVu.js";const n={template:`
+import{S as s,a}from"./ld-opus-DX7iIVIS.js";const n={template:`
 <span
     class="lu-status"
     :class="'lu-status--' + state"
