@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 1.2.2 (8667431) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 1.2.3 (5fea9d2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: A · Hafen, B · Druckbogen, C · Kompass.
 // Alle Regeln hängen an .lu-design / .lu-design--{a|b|c}; Shopware-Klassen werden nur
 // innerhalb dieses Wurzelelements angepasst. Werte und Regeln: DESIGN.md.
@@ -926,15 +926,55 @@ html[data-ld-marker] {
     }
 
     // Unter 1000 px bricht die Kopfleiste um: nicht mehr sticky (sonst bedeckt sie den halben Bildschirm),
-    // kompakter, Inhalt mit weniger Rand
+    // kompakter, Inhalt mit weniger Rand. Oben Titel und Knöpfe, darunter die Reiter in einer Zeile,
+    // waagerecht scrollbar (bewusste Ausnahme von 7.4 „umbrechen“, nur im Rahmen, entschieden am 01.12.2026).
     @media (max-width: 999px) {
         &__bar {
             position: static;
-            padding: 8px 12px;
+            padding: 8px 12px 0;
+        }
+
+        &__tabs {
+            order: 10;
+            flex: 0 0 100%;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            scrollbar-width: thin;
         }
 
         &__main {
             padding: 16px 12px;
+        }
+    }
+
+    // Unter 600 px (Handy): noch kompakter; Nebensächliches (eigenes Fenster, Design-Schalter, Benutzername) entfällt.
+    @media (max-width: 599px) {
+        &__bar {
+            gap: 4px 8px;
+            padding: 6px 8px 0;
+        }
+
+        &__brand {
+            font-size: 16px;
+        }
+
+        &__tabs .lu-tabs__item {
+            padding: 8px 10px;
+        }
+
+        &__window,
+        &__user,
+        .lu-design-switch {
+            display: none;
+        }
+
+        &__main {
+            padding: 12px 8px;
+        }
+
+        &__heading {
+            font-size: 18px;
         }
     }
 }
