@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 1.1.1 (2333c77) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 1.2.0 (b714abf) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: A · Hafen, B · Druckbogen, C · Kompass.
 // Alle Regeln hängen an .lu-design / .lu-design--{a|b|c}; Shopware-Klassen werden nur
 // innerhalb dieses Wurzelelements angepasst. Werte und Regeln: DESIGN.md.
@@ -392,6 +392,15 @@ html[data-ld-marker] {
     &__item.is--warn &__count {
         background: var(--lu-warn-bg);
         color: var(--lu-warn);
+    }
+
+    // zweite Zahl („· 3 dringend“): immer mit Wort, in Warnfarbe
+    &__urgent {
+        color: var(--lu-warn);
+        font-size: 12px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
     }
 
     &__warn {
@@ -803,4 +812,134 @@ html[data-ld-marker] {
 .lu-design--b .sw-empty-state__icon,
 .lu-design--b .sw-empty-state .mt-icon {
     color: var(--lu-brand-ink);
+}
+
+// ---------- Erklärkarte (DESIGN.md 7.9) ----------
+.lu-info-card {
+    margin-bottom: 16px;
+
+    &__reopen {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: $p-text2;
+        font-size: 13px;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+            color: $p-primary;
+        }
+    }
+}
+
+// ---------- Vollbild-Arbeitsplatz (DESIGN.md 7.12) ----------
+.lu-workspace-frame {
+    // Shopware setzt body/#app auf overflow: hidden – die coreRoute braucht einen eigenen Scroll-Bereich.
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--color-background-secondary-default, #f9fafb);
+    color: $p-text;
+
+    &__bar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        padding: 8px 24px;
+        border-top: 4px solid var(--lu-brand);
+        border-bottom: 1px solid $p-border;
+        background: $p-surface;
+    }
+
+    &__brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--lu-brand-ink);
+        text-decoration: none;
+    }
+
+    // Meteor-Karten nehmen sonst die Breite ihres Inhalts an und laufen in schmalen Spalten über den Rand
+    .mt-card__wrapper,
+    .mt-card {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    // Reiter in der Kopfleiste ohne eigenen Rand
+    &__tabs {
+        margin: 0;
+        border-bottom: 0;
+    }
+
+    &__spacer {
+        flex: 1;
+    }
+
+    &__switch {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 8px;
+
+        .mt-icon {
+            margin-right: 4px;
+        }
+    }
+
+    &__user {
+        color: $p-text2;
+        font-size: 13px;
+    }
+
+    &__main {
+        max-width: 1600px;
+        margin: 0 auto;
+        padding: 24px;
+    }
+
+    &__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    &__heading {
+        flex: 1;
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    &__back {
+        margin-bottom: 16px;
+    }
+
+    // Unter 1000 px bricht die Kopfleiste um: nicht mehr sticky (sonst bedeckt sie den halben Bildschirm),
+    // kompakter, Inhalt mit weniger Rand
+    @media (max-width: 999px) {
+        &__bar {
+            position: static;
+            padding: 8px 12px;
+        }
+
+        &__main {
+            padding: 16px 12px;
+        }
+    }
+}
+
+// Design A (Shopware-nah): ohne Markenbalken
+.lu-design--a.lu-workspace-frame .lu-workspace-frame__bar {
+    border-top: 0;
 }

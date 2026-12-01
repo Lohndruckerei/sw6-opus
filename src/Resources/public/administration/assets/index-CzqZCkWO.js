@@ -1,4 +1,4 @@
-import{o,a as n}from"./opus-api-CvDhzC_t.js";import{L as a}from"./constants-BP1eQhBt.js";import{i as l}from"./ld-opus-BrsI17fI.js";const{Mixin:i}=Shopware,p={template:`
+import{o,a as n}from"./opus-api-Cd7TKy-6.js";import{L as a}from"./constants-BP1eQhBt.js";import{i as l}from"./ld-opus-DvmkxrVu.js";const{Mixin:i}=Shopware,p={template:`
 <div class="lu-workspace" :class="luDesignClass">
     <header class="lu-workspace__bar">
         <a href="#" class="lu-workspace__brand" @click.prevent="toPicker">
