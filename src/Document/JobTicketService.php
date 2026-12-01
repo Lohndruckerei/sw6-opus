@@ -18,7 +18,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * Laufzettel drucken (Fahrplan 4, Q30): erzeugt das Shopware-Dokument „Laufzettel“ zum Job (erscheint bei den Dokumenten
- * der Bestellung), merkt es am Job (ticket) und protokolliert ticket.printed. Probas Auftragsblatt kommt als Verweis mit
+ * der Bestellung), merkt es am Job (ticket) und protokolliert job.ticket (Vertrag 0.3). Probas Auftragsblatt kommt als Verweis mit
  * (jobSheet), der Arbeitsplatz bietet beide PDFs zusammen zum Druck an. Jeder Aufruf erzeugt einen neuen Laufzettel
  * (aktueller Stand der Route).
  */
@@ -84,7 +84,7 @@ class JobTicketService
             $this->ldOpusJobRepository->update([['id' => $jobId, 'ticket' => $ticket]], $c);
             $this->ldOpusLogRepository->create([[
                 'jobId' => $jobId,
-                'action' => 'ticket.printed',
+                'action' => 'job.ticket',
                 'newValue' => ['documentNumber' => $ticket['documentNumber'], 'jobSheet' => $jobSheet['documentNumber'] ?? null],
                 'actorType' => $actor->type,
                 'userId' => $actor->userId,
