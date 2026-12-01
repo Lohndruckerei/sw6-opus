@@ -22,9 +22,8 @@ use Symfony\Component\Routing\Attribute\Route;
  * hinzufügen, verschieben), Laufzettel.
  *
  * Der Controller prüft Rechte und die Form des Bodys; Regeln (ready, feste Schritte, revision, Datentausch), Protokoll,
- * Ereignisse und die Fehler OPUS__* liefern StepService und JobTicketService der Produktion. Die Antworten (Akte)
- * filtert OpusAdminController nicht nach Rechten – die Aktionen hier setzen worker bzw. planner voraus, die Akte danach
- * holt die Oberfläche über GET job/{id}, wenn sie sie nach Rechten gefiltert braucht.
+ * Ereignisse und die Fehler OPUS__* liefern StepService und JobTicketService der Produktion. Die zurückgegebene Akte
+ * filtert er wie GET job/{id} nach den Rechten des Benutzers (AllowedActionsFilter).
  *
  * Rechte: ld_opus.worker block, unblock, ticket · ld_opus.planner skip, add, move.
  */
@@ -49,7 +48,7 @@ class OpusStepController extends AbstractController
         $expected = $this->choice($body, 'expectedStatus', ['waiting', 'in_progress']);
         $reason = $this->choice($body, 'reasonCode', self::REASONS);
 
-        return new JsonResponse($this->stepService->block($this->stepId($stepId, $context), $expected, $reason, $this->text($body, 'note'), $context));
+        return $this->job($this->stepService->block($this->stepId($stepId, $context), $expected, $reason, $this->text($body, 'note'), $context), $context);
     }
 
     #[Route(path: self::PREFIX . '/step/{stepId}/unblock', name: 'api.action.ld-opus.step.unblock', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]
@@ -58,7 +57,7 @@ class OpusStepController extends AbstractController
         $body = $request->request->all();
         $expected = $this->choice($body, 'expectedStatus', ['blocked']);
 
-        return new JsonResponse($this->stepService->unblock($this->stepId($stepId, $context), $expected, $this->text($body, 'note'), $context));
+        return $this->job($this->stepService->unblock($this->stepId($stepId, $context), $expected, $this->text($body, 'note'), $context), $context);
     }
 
     #[Route(path: self::PREFIX . '/step/{stepId}/skip', name: 'api.action.ld-opus.step.skip', defaults: ['_acl' => ['ld_opus.planner']], methods: ['POST'])]
@@ -71,7 +70,7 @@ class OpusStepController extends AbstractController
             throw RoutingException::invalidRequestParameter('reason');
         }
 
-        return new JsonResponse($this->stepService->skip($this->stepId($stepId, $context), $expected, $reason, $context));
+        return $this->job($this->stepService->skip($this->stepId($stepId, $context), $expected, $reason, $context), $context);
     }
 
     #[Route(path: self::PREFIX . '/job/{jobId}/steps', name: 'api.action.ld-opus.job.add-step', defaults: ['_acl' => ['ld_opus.planner']], methods: ['POST'])]
@@ -86,7 +85,7 @@ class OpusStepController extends AbstractController
             throw RoutingException::invalidRequestParameter('stationId');
         }
 
-        return new JsonResponse($this->stepService->add(
+        return $this->job($this->stepService->add(
             strtolower($jobId),
             strtolower($stationId),
             $this->int($body, 'position', 1),
@@ -101,7 +100,7 @@ class OpusStepController extends AbstractController
     {
         $body = $request->request->all();
 
-        return new JsonResponse($this->stepService->move(
+        return $this->job($this->stepService->move(
             $this->stepId($stepId, $context),
             $this->int($body, 'position', 1),
             $this->int($body, 'expectedRevision', 0),
@@ -171,6 +170,14 @@ class OpusStepController extends AbstractController
         }
 
         return strtolower($stepId);
+    }
+
+    /**
+     * @param array<string, mixed> $job
+     */
+    private function job(array $job, Context $context): JsonResponse
+    {
+        return new JsonResponse(AllowedActionsFilter::job($job, $context));
     }
 
     private function german(Context $context): bool
