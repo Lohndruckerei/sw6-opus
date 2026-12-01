@@ -63,6 +63,10 @@ export default {
                                 <template v-if="step.finishedAt"> · {{ $tc('ld-opus.station.finishedBy', 0, { name: step.finishedBy?.name || '–', time: formatTime(step.finishedAt) }) }}</template>
                                 <template v-if="!step.startedAt && step.waitingSince">{{ $tc('ld-opus.job.readySince', 0, { time: formatTime(step.waitingSince) }) }}</template>
                             </div>
+                            <p v-if="step.status === 'blocked'" class="lu-job-file__blocked">
+                                <mt-icon name="regular-ban" size="12px" />
+                                <span>{{ step.blockReason || $tc('ld-opus.station.blockedNoReason') }}</span>
+                            </p>
                             <p v-if="step.note" class="lu-job-file__note">{{ step.note }}</p>
                             <div v-if="actions(step).length" class="lu-job-file__actions">
                                 <mt-button v-if="actions(step).includes('start')" variant="primary" size="large" :disabled="busy" @click="start(step)">

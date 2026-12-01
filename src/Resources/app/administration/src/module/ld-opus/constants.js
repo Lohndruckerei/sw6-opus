@@ -24,10 +24,14 @@ export const URGENCY_DESIGN = {
     today: 'warn',
 };
 
-/** Spalten der Stationsansicht in dieser Reihenfolge (queueResponse). */
+/**
+ * Spalten der Stationsansicht in dieser Reihenfolge (queueResponse). „Angehalten“ (z. B. Datentausch mit Proba,
+ * später „Problem melden“) erscheint nur, wenn dort etwas steht.
+ */
 export const COLUMNS = [
     { key: 'waiting', icon: 'regular-clock', count: 'waiting' },
     { key: 'inProgress', icon: 'regular-play', count: 'inProgress' },
+    { key: 'blocked', icon: 'regular-ban', count: 'blocked', hideEmpty: true },
     { key: 'done', icon: 'regular-checkmark-s', count: 'doneToday' },
 ];
 
