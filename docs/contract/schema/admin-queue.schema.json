@@ -47,6 +47,8 @@
         "finishedBy": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/actor" }, { "type": "null" }] },
         "note": { "type": ["string", "null"] },
         "blockReason": { "type": ["string", "null"], "description": "0.2: wie step.blockReason – Grund des Anhaltens bei status blocked, sonst null (Feld darf fehlen)" },
+        "blockReasonCode": { "$ref": "admin-job.schema.json#/$defs/blockReasonCode" },
+        "blockedAt": { "$ref": "admin-job.schema.json#/$defs/nullableDateTime" },
         "previousStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "woher der Job kommt (letzter Schritt done)" },
         "nextStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wohin er nach „Fertig“ geht; null = letzter Schritt" },
         "allowedActions": { "type": "array", "items": { "$ref": "admin-job.schema.json#/$defs/allowedAction" }, "uniqueItems": true }

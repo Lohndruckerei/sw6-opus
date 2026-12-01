@@ -1,0 +1,18 @@
+{
+  "documentId": "0196000000007000800000000000d0c1",
+  "documentNumber": "LZ-1004",
+  "deepLinkCode": "Kq3x9ZtVb2mWp7RnL4sHf8Yd",
+  "createdAt": "2026-11-28T08:01:00+01:00",
+  "createdBy": {
+    "type": "integration",
+    "name": "Ordo",
+    "userId": null
+  },
+  "qr": true,
+  "jobSheet": {
+    "documentId": "0196000000007000800000000000d0c2",
+    "documentNumber": "AB-10061-1",
+    "deepLinkCode": "Wm8rT2pLx5Qa9VeN3kYc6Hu1",
+    "fileName": "10061_1_Auftragsblatt.pdf"
+  }
+}

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.2.0
+  version: 0.3.0-entwurf
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -10,6 +10,9 @@ info:
     **0.2 (Fahrplan-Schritt 3, abgestimmt 01.12.2026):** Stationen pflegen (anlegen, ändern, sortieren,
     löschen), Routing-Regeln pflegen, Bedingungstypen mit Auswahlhilfe, Simulator „Diese Konfiguration durchläuft …“
     auch mit einer noch nicht gespeicherten Regel (KONZEPT 2). Nur erweitert; 0.1 bleibt unverändert gültig.
+    **0.3 (Fahrplan 4 und 5, Entwurf 01.12.2026, in Abstimmung):** Problem melden (Schritt anhalten/freigeben mit
+    Grund-Code), Schritte von Hand überspringen, hinzufügen, verschieben (`expectedRevision` gegen gleichzeitiges Ändern),
+    Laufzettel erzeugen. `allowedActions` am Schritt um block, unblock, skip, move erweitert, neu `allowedActions` am Job.
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -41,7 +44,8 @@ info:
     Rechte (Shopware-Rollen, Privilegien `ld_opus.*`):
     `ld_opus.viewer` Stationen, Listen, Akten lesen ·
     `ld_opus.worker` Schritte starten und fertig melden (setzt viewer voraus) ·
-    `ld_opus.planner` Schritte hinzufügen, überspringen, umordnen (ab 0.3) ·
+    `ld_opus.worker` seit 0.3 auch Problem melden/freigeben und Laufzettel erzeugen ·
+    `ld_opus.planner` Schritte hinzufügen, überspringen, umordnen (0.3, setzt worker voraus) ·
     `ld_opus.admin` Stationen und Routing-Regeln pflegen (0.2). Regeln lesen, Bedingungstypen und Simulator gehen mit
     `ld_opus.viewer`, damit auch die Produktionsleitung ohne Pflegerecht nachsehen kann, warum ein Job eine Station hat.
     Was der Benutzer nicht darf, fehlt in `allowedActions`; die Oberfläche blendet es aus.
@@ -181,6 +185,174 @@ paths:
               schema: { $ref: 'schema/admin-job.schema.json' }
               examples:
                 weiterAnPlotter: { externalValue: 'fixtures/admin/job-after-finish-laminieren.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- 0.3: Problem melden
+  /_action/ld-opus/step/{stepId}/block:
+    post:
+      summary: Problem melden – Schritt anhalten (0.3, KONZEPT 3)
+      description: |
+        Am laufenden Schritt oder am wartenden, der dran ist. Setzt `blocked`, `blockReasonCode`, `blockReason` (Text des
+        Grundes in der Sprache des Benutzers, dazu der Hinweis), `blockedAt`, `blockedBy`; Protokoll `step.blocked`,
+        Ereignis `opus.step.blocked` (Flow Builder: z. B. Mail an den Kundenservice). Der Job wird `blocked`.
+      operationId: opusStepBlock
+      x-acl: ld_opus.worker
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/stepBlock' }
+            examples:
+              materialFehlt: { externalValue: 'fixtures/admin/v03/step-block-request.json' }
+      responses:
+        '200':
+          description: neue Akte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json' }
+              examples:
+                angehalten: { externalValue: 'fixtures/admin/v03/job-blocked-material.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /_action/ld-opus/step/{stepId}/unblock:
+    post:
+      summary: Problem gelöst – Schritt freigeben (0.3)
+      description: |
+        Zurück in den Status vor dem Anhalten (`waiting` bzw. `in_progress`); Protokoll `step.unblocked`, Ereignis
+        `opus.step.unblocked`. Hat der Datentausch mit Proba den Schritt angehalten (`blockReasonCode: exchange`), gibt
+        nur Proba frei → 409 `OPUS__STEP_BLOCKED_BY_EXCHANGE`.
+      operationId: opusStepUnblock
+      x-acl: ld_opus.worker
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/stepUnblock' }
+            examples:
+              materialDa: { externalValue: 'fixtures/admin/v03/step-unblock-request.json' }
+      responses:
+        '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-job.schema.json' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status veraltet oder Halt durch Datentausch
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                datentausch: { externalValue: 'fixtures/admin/v03/conflict-blocked-by-exchange.json' }
+
+  # ---------------------------------------------------------------- 0.3: Schritte von Hand
+  /_action/ld-opus/step/{stepId}/skip:
+    post:
+      summary: Schritt überspringen (0.3)
+      description: |
+        Nur wartende Schritte. Setzt `skipped` und `skipReason`; ist der Schritt dran, wird der nächste `ready`.
+        Protokoll `step.skipped`. War es der letzte offene Schritt, wird der Job `done` (`opus.job.finished`).
+      operationId: opusStepSkip
+      x-acl: ld_opus.planner
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/stepSkip' }
+            examples:
+              ungeschnitten: { externalValue: 'fixtures/admin/v03/step-skip-request.json' }
+      responses:
+        '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-job.schema.json' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /_action/ld-opus/job/{jobId}/steps:
+    post:
+      summary: Schritt von Hand hinzufügen (0.3)
+      description: |
+        Neuer Schritt `waiting` mit `origin.type: manual` an `position`; spätere Schritte rücken nach. Protokoll
+        `step.added`. `expectedRevision` veraltet → 409 `OPUS__JOB_CHANGED` mit `meta.job`.
+      operationId: opusJobAddStep
+      x-acl: ld_opus.planner
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/jobAddStep' }
+            examples:
+              entgittern: { externalValue: 'fixtures/admin/v03/job-add-step-request.json' }
+      responses:
+        '200':
+          description: neue Akte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json' }
+              examples:
+                vonHand: { externalValue: 'fixtures/admin/v03/job-manual-steps.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Job inzwischen geändert (`OPUS__JOB_CHANGED`) oder storniert
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                geaendert: { externalValue: 'fixtures/admin/v03/conflict-job-changed.json' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /_action/ld-opus/step/{stepId}/move:
+    post:
+      summary: Schritt verschieben (0.3)
+      description: Nur wartende Schritte, nicht vor erledigte oder laufende (422). Protokoll `step.moved`. `expectedRevision` wie bei add.
+      operationId: opusStepMove
+      x-acl: ld_opus.planner
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/stepMove' }
+            examples:
+              vorziehen: { externalValue: 'fixtures/admin/v03/step-move-request.json' }
+      responses:
+        '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-job.schema.json' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Job inzwischen geändert (`OPUS__JOB_CHANGED`)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  # ---------------------------------------------------------------- 0.3: Laufzettel
+  /_action/ld-opus/job/{jobId}/ticket:
+    post:
+      summary: Laufzettel erzeugen (0.3, KONZEPT 1 und Fahrplan 4)
+      description: |
+        Erzeugt ein Shopware-Dokument (PDF mit QR-Code, Vorschau und allen Angaben), dazu Probas Auftragsblatt als
+        zweites PDF, wenn vorhanden. Jeder Aufruf erzeugt einen neuen Laufzettel (Nachdruck); die Akte zeigt den
+        letzten in `ticket`. Protokoll `job.ticket`. Herunterladen über Shopwares Route
+        `GET /api/_action/document/{documentId}/{deepLinkCode}` (Recht `document:read`, gehört zur Rolle `ld_opus.worker`).
+      operationId: opusJobTicket
+      x-acl: ld_opus.worker
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '201':
+          description: Laufzettel
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json#/$defs/ticket' }
+              examples:
+                laufzettel: { externalValue: 'fixtures/admin/v03/ticket.json' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
@@ -469,6 +641,8 @@ components:
         `OPUS__STEP_STATUS_CHANGED`: Der Status ist nicht mehr der erwartete (z. B. schon von einem Kollegen gestartet).
         `OPUS__STEP_NOT_READY`: Ein früherer Schritt ist noch nicht fertig.
         `OPUS__JOB_CANCELLED`: Bestellung/Position storniert.
+        0.3: `OPUS__STEP_BLOCKED_BY_EXCHANGE` (Halt durch Datentausch, nur Proba gibt frei), `OPUS__JOB_CHANGED`
+        (`expectedRevision` veraltet, dazu `meta.expectedRevision`/`meta.currentRevision`).
         `meta.job` enthält immer die aktuelle Akte.
       content:
         application/json:

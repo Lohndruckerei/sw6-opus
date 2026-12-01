@@ -12,8 +12,12 @@ fertig“, Start/Fertig, Job-Akte, Suche per Auftragsnummer.
 **0.2 (Entwurf 01.12.2026, mit der Produktion abgestimmt am 01.12.2026)** für Fahrplan-Schritt 3: Stationen pflegen
 (anlegen, ändern, sortieren, löschen ohne Schritte), Routing-Regeln pflegen, Bedingungstypen mit Auswahlhilfe für
 den Regel-Editor, Simulator – auch mit einer noch nicht gespeicherten Regel und für einen vorhandenen Job zum
-Vergleich. Nur erweitert, 0.1 bleibt gültig. Schritte von Hand ändern und Problem melden kommen mit 0.3,
-Laufzettel und Kennzahlen danach.
+Vergleich. Nur erweitert, 0.1 bleibt gültig. 0.2 ist umgesetzt.
+
+**0.3 (Entwurf 01.12.2026, in Abstimmung mit der Produktion)** für Fahrplan-Schritt 4 und 5: Problem melden
+(Schritt anhalten mit Grund-Code und freigeben), Schritte von Hand überspringen, hinzufügen, verschieben, Laufzettel
+erzeugen. Neu am Schritt `blockReasonCode`, `blockedAt`, `blockedBy`, `skipReason`; am Job `revision`,
+`allowedActions` und `ticket`. Kennzahlen kommen danach. Nur erweitert.
 
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
@@ -37,6 +41,13 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
 
 ## Beispielfälle
+
+0.3 (`fixtures/admin/v03/`): Laminieren angehalten, weil Material fehlt (`job-blocked-material.json`, Body
+`step-block-request.json`), Freigeben (`step-unblock-request.json`), 409 bei Halt durch Datentausch
+(`conflict-blocked-by-exchange.json`), Überspringen (`step-skip-request.json`), Schritt „Schneiden (Hand)“ von Hand
+hinzugefügt (`job-add-step-request.json` → `job-manual-steps.json`), Verschieben (`step-move-request.json`), 409 bei
+veraltetem Stand (`conflict-job-changed.json`), Laufzettel mit Auftragsblatt (`ticket.json`).
+
 Alle in `fixtures/admin/`, IDs durchgängig (Präfix `019600000000700080000000`, Stationen `…5101`–`…5108`,
 Jobs `…a001`–`…a004`, Schritte `…b101`–`…b107` bzw. `…b204`/`…b304`/`…b404`), Stand 30.11.2026 11:20 Uhr.
 
@@ -131,6 +142,47 @@ Controller prüft `ld_opus.admin` für alles Schreibende, `ld_opus.viewer` fürs
     (Akteur `integration` „Proba“).
 
 Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht wie üblich zuerst nach `main`.
+
+## 0.3 (Entwurf, mit der Produktion abzustimmen)
+
+### Routen und Rechte
+| Route | Recht | Zweck |
+|---|---|---|
+| `POST step/{id}/block` | `ld_opus.worker` | Problem melden: laufender oder wartender Schritt, der dran ist → `blocked` mit Grund-Code |
+| `POST step/{id}/unblock` | `ld_opus.worker` | Problem gelöst → Status vor dem Anhalten; nicht bei Datentausch (409 `OPUS__STEP_BLOCKED_BY_EXCHANGE`) |
+| `POST step/{id}/skip` | `ld_opus.planner` | wartenden Schritt überspringen, Grund Pflicht |
+| `POST job/{id}/steps` | `ld_opus.planner` | Schritt von Hand hinzufügen (`origin: manual`), `expectedRevision` |
+| `POST step/{id}/move` | `ld_opus.planner` | wartenden Schritt verschieben, `expectedRevision` |
+| `POST job/{id}/ticket` | `ld_opus.worker` | Laufzettel erzeugen; Herunterladen über Shopwares Dokument-Route (`document:read` in der Rolle worker) |
+
+### Dienste (Vorschlag)
+| Dienst | Route | Ergebnis |
+|---|---|---|
+| `StepService::block(string $stepId, string $expectedStatus, string $reasonCode, ?string $note, Context)` | `step/{id}/block` | `job`; 409 wie start/finish, 422 bei `other` ohne Hinweis |
+| `StepService::unblock(string $stepId, string $expectedStatus, ?string $note, Context)` | `step/{id}/unblock` | `job`; 409 `OPUS__STEP_BLOCKED_BY_EXCHANGE` |
+| `StepService::skip(string $stepId, string $expectedStatus, string $reason, Context)` | `step/{id}/skip` | `job` |
+| `StepService::add(string $jobId, string $stationId, int $position, ?string $note, int $expectedRevision, Context)` | `job/{id}/steps` | `job`; 409 `OPUS__JOB_CHANGED`, 422 Position/Station |
+| `StepService::move(string $stepId, int $position, int $expectedRevision, Context)` | `step/{id}/move` | `job`; wie add |
+| `JobTicketService::generate(string $jobId, Context)` | `job/{id}/ticket` | `ticket` (wie heute, dazu `createdAt`, `createdBy`) |
+
+`JobReader::job` liefert zusätzlich `revision`, `ticket` (letzter Laufzettel), `allowedActions` am Job und die neuen
+Felder am Schritt. `allowedActions` berechnet die Produktion weiter ohne Rechte; der Controller filtert
+(`worker`: start, finish, block, unblock, ticket; `planner`: skip, move, addStep).
+
+### Offene Punkte zur Abstimmung (0.3)
+1. **Problem auch am wartenden Schritt**, wenn er dran ist (z. B. Material fehlt schon vor dem Start) – Vorschlag ja;
+   am noch nicht dranen Schritt nein (409 `OPUS__STEP_NOT_READY`).
+2. **Freigeben durch `worker`** (wer das Problem meldet, sieht meist auch, wann es gelöst ist) – oder nur `planner`?
+3. **Grund-Codes** `data_error`, `material_missing`, `misprint`, `machine_defect`, `other` (Hinweis Pflicht);
+   `exchange` setzt nur der Datentausch. `blockReason` bleibt der lesbare Text in der Sprache des Benutzers.
+4. **`revision` am Job** als Stand gegen gleichzeitiges Ändern bei add/move; skip/block/unblock bleiben bei
+   `expectedStatus` wie start/finish.
+5. **Erledigte, laufende und angehaltene Schritte bleiben fest**: kein skip/move; add und move nur hinter den letzten
+   erledigten oder laufenden Schritt.
+6. **Laufzettel**: jeder Aufruf erzeugt einen neuen (Nachdruck), die Akte zeigt den letzten; Herunterladen über
+   Shopwares `GET /api/_action/document/{documentId}/{deepLinkCode}`, keine eigene Datei-Route.
+7. **Ereignis `opus.step.blocked`** trägt zusätzlich `blockReasonCode`, damit der Flow Builder z. B. nur bei
+   `material_missing` den Einkauf benachrichtigt.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

@@ -23,6 +23,59 @@
         "note": { "type": ["string", "null"], "maxLength": 1000, "description": "optionaler Hinweis für die nächste Station, kommt ins Protokoll und an den nächsten Schritt" }
       }
     },
+    "stepBlock": {
+      "type": "object",
+      "required": ["expectedStatus", "reasonCode"],
+      "additionalProperties": false,
+      "description": "0.3 „Problem melden“: am laufenden Schritt oder am wartenden, der dran ist (ready). Fehlt ready → 409 OPUS__STEP_NOT_READY.",
+      "properties": {
+        "expectedStatus": { "enum": ["waiting", "in_progress"] },
+        "reasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other"], "description": "Datenfehler, Material fehlt, Fehldruck/Nachdruck, Maschine defekt, Sonstiges" },
+        "note": { "type": ["string", "null"], "maxLength": 1000, "description": "bei other Pflicht (sonst 422), sonst optional, z. B. „Rolle 1370 mm leer, Nachschub Donnerstag“" }
+      }
+    },
+    "stepUnblock": {
+      "type": "object",
+      "required": ["expectedStatus"],
+      "additionalProperties": false,
+      "description": "0.3: Problem gelöst – Schritt zurück in den Status vor dem Anhalten (waiting oder in_progress). Bei Datentausch (blockReasonCode exchange) → 409 OPUS__STEP_BLOCKED_BY_EXCHANGE.",
+      "properties": {
+        "expectedStatus": { "const": "blocked" },
+        "note": { "type": ["string", "null"], "maxLength": 1000, "description": "optional, z. B. „Material ist da“; ins Protokoll" }
+      }
+    },
+    "stepSkip": {
+      "type": "object",
+      "required": ["expectedStatus", "reason"],
+      "additionalProperties": false,
+      "description": "0.3: Schritt überspringen (nur waiting – dran oder noch nicht dran; laufende, angehaltene und erledigte bleiben fest).",
+      "properties": {
+        "expectedStatus": { "const": "waiting" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "Pflicht, z. B. „Kunde holt ungeschnitten ab“" }
+      }
+    },
+    "jobAddStep": {
+      "type": "object",
+      "required": ["stationId", "position", "expectedRevision"],
+      "additionalProperties": false,
+      "description": "0.3: Schritt von Hand hinzufügen (origin manual). position = neue Position (1 …); muss nach dem letzten erledigten oder laufenden Schritt liegen, sonst 422. Station inaktiv/unbekannt → 422.",
+      "properties": {
+        "stationId": { "$ref": "admin-job.schema.json#/$defs/id" },
+        "position": { "type": "integer", "minimum": 1 },
+        "note": { "type": ["string", "null"], "maxLength": 1000 },
+        "expectedRevision": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "stepMove": {
+      "type": "object",
+      "required": ["position", "expectedRevision"],
+      "additionalProperties": false,
+      "description": "0.3: wartenden Schritt an eine andere Position schieben; nicht vor erledigte oder laufende Schritte (422).",
+      "properties": {
+        "position": { "type": "integer", "minimum": 1 },
+        "expectedRevision": { "type": "integer", "minimum": 0 }
+      }
+    },
     "errors": {
       "type": "object",
       "required": ["errors"],
@@ -40,9 +93,10 @@
               "code": {
                 "enum": [
                   "OPUS__STEP_STATUS_CHANGED", "OPUS__STEP_NOT_READY", "OPUS__STEP_NOT_FOUND", "OPUS__JOB_NOT_FOUND", "OPUS__STATION_NOT_FOUND", "OPUS__JOB_CANCELLED",
-                  "OPUS__VALIDATION_FAILED", "OPUS__RULE_NOT_FOUND", "OPUS__RULE_CHANGED", "OPUS__STATION_IN_USE"
+                  "OPUS__VALIDATION_FAILED", "OPUS__RULE_NOT_FOUND", "OPUS__RULE_CHANGED", "OPUS__STATION_IN_USE",
+                  "OPUS__STEP_BLOCKED_BY_EXCHANGE", "OPUS__JOB_CHANGED"
                 ],
-                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules)"
+                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision)"
               },
               "title": { "type": "string" },
               "detail": { "type": "string", "description": "Satz in der Sprache des Benutzers: was los ist und was zu tun ist" },
@@ -68,6 +122,8 @@
                   "stationId": { "$ref": "admin-job.schema.json#/$defs/id" },
                   "ruleId": { "$ref": "admin-job.schema.json#/$defs/id" },
                   "stepCount": { "type": "integer", "minimum": 0, "description": "0.2, STATION_IN_USE: Anzahl Arbeitsschritte an der Station" },
+                  "expectedRevision": { "type": "integer", "description": "0.3, JOB_CHANGED: gesendeter Stand" },
+                  "currentRevision": { "type": "integer", "description": "0.3, JOB_CHANGED: aktueller Stand" },
                   "rules": {
                     "type": "array",
                     "description": "0.2, STATION_IN_USE: Routing-Regeln, die die Station in einer Aktion nennen",

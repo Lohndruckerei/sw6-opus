@@ -17,5 +17,15 @@
     "admin/routing/simulate-folie.json": "admin-routing.schema.json#/$defs/simulateResponse",
     "admin/routing/simulate-request-draft.json": "admin-routing.schema.json#/$defs/simulateRequest",
     "admin/routing/simulate-draft.json": "admin-routing.schema.json#/$defs/simulateResponse",
-    "admin/routing/rule-log.json": "admin-routing.schema.json#/$defs/changeLogResponse"
+    "admin/routing/rule-log.json": "admin-routing.schema.json#/$defs/changeLogResponse",
+    "admin/v03/step-block-request.json": "admin-action.schema.json#/$defs/stepBlock",
+    "admin/v03/job-blocked-material.json": "admin-job.schema.json",
+    "admin/v03/step-unblock-request.json": "admin-action.schema.json#/$defs/stepUnblock",
+    "admin/v03/conflict-blocked-by-exchange.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v03/step-skip-request.json": "admin-action.schema.json#/$defs/stepSkip",
+    "admin/v03/job-add-step-request.json": "admin-action.schema.json#/$defs/jobAddStep",
+    "admin/v03/step-move-request.json": "admin-action.schema.json#/$defs/stepMove",
+    "admin/v03/job-manual-steps.json": "admin-job.schema.json",
+    "admin/v03/conflict-job-changed.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v03/ticket.json": "admin-job.schema.json#/$defs/ticket"
 }

@@ -21,8 +21,47 @@
       "description": "Ampel aus dueDate (none = kein Termin). In der Oberfläche immer mit Text, nie nur Farbe."
     },
     "allowedAction": {
-      "enum": ["start", "finish"],
-      "description": "0.1. Kommt später hinzu: block, unblock, skip, move, add (nur erweitern). Berücksichtigt Status, ready und die Rechte des Benutzers – die Oberfläche blendet alles andere aus."
+      "enum": ["start", "finish", "block", "unblock", "skip", "move"],
+      "description": "Aktionen am Schritt. 0.1: start, finish (ld_opus.worker). 0.3: block, unblock (ld_opus.worker; unblock nicht bei Datentausch), skip, move (ld_opus.planner). Berücksichtigt Status, ready und die Rechte des Benutzers – die Oberfläche blendet alles andere aus."
+    },
+    "jobAction": {
+      "enum": ["addStep", "ticket"],
+      "description": "0.3: Aktionen am Job – addStep (ld_opus.planner, solange der Job nicht fertig/storniert ist), ticket = Laufzettel erzeugen (ld_opus.worker)."
+    },
+    "blockReasonCode": {
+      "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange", null],
+      "description": "0.3: maschinenlesbarer Grund des Anhaltens. exchange = Datentausch mit Proba (nur durch Proba, nicht von Hand freizugeben); die übrigen aus „Problem melden“. null = nicht angehalten oder Grund unbekannt (vor 0.3)."
+    },
+    "ticket": {
+      "type": "object",
+      "required": ["documentId", "documentNumber", "deepLinkCode", "createdAt", "qr", "jobSheet"],
+      "additionalProperties": false,
+      "description": "0.3: Laufzettel (Shopware-Dokument). Herunterladen über Shopwares Route GET /api/_action/document/{documentId}/{deepLinkCode} (Recht document:read).",
+      "properties": {
+        "documentId": { "$ref": "#/$defs/id" },
+        "documentNumber": { "type": ["string", "null"] },
+        "deepLinkCode": { "type": "string" },
+        "createdAt": { "$ref": "#/$defs/dateTime" },
+        "createdBy": { "oneOf": [{ "$ref": "#/$defs/actor" }, { "type": "null" }] },
+        "qr": { "type": "boolean", "description": "false = QR-Bibliothek fehlt, Laufzettel ohne QR-Code" },
+        "jobSheet": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["documentId", "documentNumber", "deepLinkCode", "fileName"],
+              "additionalProperties": false,
+              "description": "Probas Auftragsblatt als zweites PDF (wenn vorhanden)",
+              "properties": {
+                "documentId": { "$ref": "#/$defs/id" },
+                "documentNumber": { "type": ["string", "null"] },
+                "deepLinkCode": { "type": "string" },
+                "fileName": { "type": "string" }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
     },
     "actor": {
       "type": "object",
@@ -159,7 +198,11 @@
         "finishedAt": { "$ref": "#/$defs/nullableDateTime" },
         "finishedBy": { "oneOf": [{ "$ref": "#/$defs/actor" }, { "type": "null" }] },
         "note": { "type": ["string", "null"], "description": "Hinweis für die Station (aus Regel oder von Hand)" },
-        "blockReason": { "type": ["string", "null"], "description": "Grund, warum der Schritt angehalten ist (status blocked), in der Sprache des Benutzers. Seit dem Datentausch mit Proba z. B. „Klärung Datentausch“ oder „Neue Daten in Prüfung“; später auch aus „Problem melden“. Sonst null." },
+        "blockReason": { "type": ["string", "null"], "description": "Grund, warum der Schritt angehalten ist (status blocked), in der Sprache des Benutzers. Seit dem Datentausch mit Proba z. B. „Klärung Datentausch“ oder „Neue Daten in Prüfung“; seit 0.3 aus „Problem melden“ (Text des Grundes, dazu der Hinweis). Sonst null." },
+        "blockReasonCode": { "$ref": "#/$defs/blockReasonCode" },
+        "blockedAt": { "$ref": "#/$defs/nullableDateTime", "description": "0.3: seit wann angehalten" },
+        "blockedBy": { "oneOf": [{ "$ref": "#/$defs/actor" }, { "type": "null" }], "description": "0.3: wer angehalten hat (Benutzer oder integration „Proba“)" },
+        "skipReason": { "type": ["string", "null"], "description": "0.3: Grund, warum der Schritt übersprungen wurde (status skipped)" },
         "allowedActions": { "type": "array", "items": { "$ref": "#/$defs/allowedAction" }, "uniqueItems": true }
       }
     },
@@ -201,6 +244,9 @@
         "currentStepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
         "createdAt": { "$ref": "#/$defs/dateTime" },
         "finishedAt": { "$ref": "#/$defs/nullableDateTime" },
+        "revision": { "type": "integer", "minimum": 0, "description": "0.3: Stand der Route; steigt bei jeder Änderung an Schritten (Start, Fertig, Anhalten, Hinzufügen, Verschieben, Überspringen). add/move schicken ihn als expectedRevision mit." },
+        "allowedActions": { "type": "array", "items": { "$ref": "#/$defs/jobAction" }, "uniqueItems": true, "description": "0.3: Aktionen am Job, nach Rechten gefiltert" },
+        "ticket": { "oneOf": [{ "$ref": "#/$defs/ticket" }, { "type": "null" }], "description": "0.3: zuletzt erzeugter Laufzettel" },
         "steps": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "nach position sortiert" },
         "log": { "type": "array", "items": { "$ref": "#/$defs/logEntry" }, "description": "neueste zuerst" }
       }
