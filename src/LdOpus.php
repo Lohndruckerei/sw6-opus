@@ -28,6 +28,8 @@ class LdOpus extends Plugin
         'ld_opus_station',
         // Migration1796000300OpusRouting (ohne Fremdschlüssel)
         'ld_opus_routing_rule',
+        // Migration1796000600OpusChangeLog (ohne Fremdschlüssel)
+        'ld_opus_change_log',
     ];
 
     /**
