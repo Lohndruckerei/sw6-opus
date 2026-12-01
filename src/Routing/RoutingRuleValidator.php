@@ -8,7 +8,8 @@ use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
- * Prüft Bedingungen und Aktionen einer Routing-Regel vor dem Speichern (für die Pflege im Arbeitsplatz).
+ * Prüft Routing-Regeln vor dem Speichern bzw. im Simulator (Admin-API 0.2: 422 OPUS__VALIDATION_FAILED, meta.errors
+ * mit JSON-Pfad und Satz in der Sprache des Benutzers).
  *
  * conditions: null | {type: all|any, conditions: [Knoten …]}; Knoten = Gruppe oder Bedingung eines registrierten Typs
  *             (calculation, material, option, format, quantity, express, eigene per Tag opus.routing_condition)
@@ -16,7 +17,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class RoutingRuleValidator
 {
-    public const ACTIONS = ['addStation', 'removeStation', 'replaceStation', 'setNote', 'setPriority'];
+    public const ACTIONS = RoutingEngine::ACTIONS;
+    public const RULE_FIELDS = ['name', 'description', 'priority', 'active', 'conditions', 'actions'];
     private const MAX_DEPTH = 5;
 
     public function __construct(
@@ -26,17 +28,90 @@ class RoutingRuleValidator
     }
 
     /**
+     * Ganze Regel (anlegen) bzw. nur die angegebenen Felder (ändern, $partial).
+     *
+     * @param array<string, mixed> $data
+     * @param list<string>         $allowedExtra weitere erlaubte Felder (z. B. expectedUpdatedAt, id)
+     *
+     * @return list<array{path: string, message: string}>
+     */
+    public function validateRule(array $data, bool $partial, bool $german = true, string $prefix = '', array $allowedExtra = []): array
+    {
+        $errors = [];
+        $add = static function (string $path, string $de, string $en) use (&$errors, $german, $prefix): void {
+            $errors[] = ['path' => $prefix . $path, 'message' => $german ? $de : $en];
+        };
+        foreach (array_keys($data) as $field) {
+            if (!\in_array($field, [...self::RULE_FIELDS, ...$allowedExtra], true)) {
+                $add((string) $field, 'Unbekanntes Feld.', 'Unknown field.');
+            }
+        }
+        if (!$partial || \array_key_exists('name', $data)) {
+            if (!\is_string($data['name'] ?? null) || trim($data['name']) === '' || mb_strlen(trim($data['name'])) > 255) {
+                $add('name', 'Namen angeben (bis 255 Zeichen), z. B. „Laminat ≠ ohne → Laminieren“.', 'Enter a name (up to 255 characters).');
+            }
+        }
+        if (\array_key_exists('description', $data) && $data['description'] !== null && (!\is_string($data['description']) || mb_strlen($data['description']) > 1000)) {
+            $add('description', 'Beschreibung: Text bis 1000 Zeichen.', 'Description: text up to 1000 characters.');
+        }
+        if (\array_key_exists('priority', $data) && !\is_int($data['priority'])) {
+            $add('priority', 'Priorität: ganze Zahl (höher = früher angewendet).', 'Priority: whole number (higher = applied earlier).');
+        }
+        if (\array_key_exists('active', $data) && !\is_bool($data['active'])) {
+            $add('active', 'Aktiv: ja oder nein.', 'Active: yes or no.');
+        }
+        if (\array_key_exists('conditions', $data)) {
+            foreach ($this->validateConditions($data['conditions'], $german) as $e) {
+                $errors[] = ['path' => $prefix . $e['path'], 'message' => $e['message']];
+            }
+        }
+        if (!$partial || \array_key_exists('actions', $data)) {
+            foreach ($this->validateActions($data['actions'] ?? null, $german) as $e) {
+                $errors[] = ['path' => $prefix . $e['path'], 'message' => $e['message']];
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Nur Bedingungen und Aktionen (wie bisher).
+     *
      * @return list<array{path: string, message: string}> leer = gültig
      */
-    public function validate(mixed $conditions, mixed $actions): array
+    public function validate(mixed $conditions, mixed $actions, bool $german = true): array
+    {
+        return [...$this->validateConditions($conditions, $german), ...$this->validateActions($actions, $german)];
+    }
+
+    /**
+     * @return list<array{path: string, message: string}>
+     */
+    public function validateConditions(mixed $conditions, bool $german = true): array
     {
         $errors = [];
         if ($conditions !== null && $conditions !== []) {
-            $this->node($conditions, 'conditions', 0, $errors);
+            if (!\is_array($conditions) || !\in_array($conditions['type'] ?? null, ['all', 'any'], true)) {
+                $errors[] = ['path' => 'conditions', 'message' => $german ? 'Bedingungen als Gruppe „alle“ oder „eine davon“ angeben.' : 'Give conditions as a group “all” or “any”.'];
+            } else {
+                $this->node($conditions, 'conditions', 0, $errors, $german);
+            }
         }
 
+        return $errors;
+    }
+
+    /**
+     * @return list<array{path: string, message: string}>
+     */
+    public function validateActions(mixed $actions, bool $german = true): array
+    {
+        $errors = [];
+        $add = static function (string $path, string $de, string $en) use (&$errors, $german): void {
+            $errors[] = ['path' => $path, 'message' => $german ? $de : $en];
+        };
         if (!\is_array($actions) || $actions === [] || !array_is_list($actions)) {
-            $errors[] = ['path' => 'actions', 'message' => 'Mindestens eine Aktion angeben'];
+            $add('actions', 'Mindestens eine Aktion angeben, z. B. Station hinzufügen.', 'Add at least one action, e.g. add a station.');
 
             return $errors;
         }
@@ -44,24 +119,37 @@ class RoutingRuleValidator
         foreach ($actions as $i => $action) {
             $path = 'actions/' . $i;
             if (!\is_array($action) || !\in_array($action['type'] ?? null, self::ACTIONS, true)) {
-                $errors[] = ['path' => $path . '/type', 'message' => 'Unbekannte Aktion (erlaubt: ' . implode(', ', self::ACTIONS) . ')'];
+                $add($path . '/type', 'Aktion wählen: Station hinzufügen, entfernen, ersetzen, Hinweis oder Priorität.', 'Choose an action: add, remove or replace a station, note or priority.');
                 continue;
             }
             $type = $action['type'];
+            $allowed = match ($type) {
+                'addStation' => ['type', 'stationId', 'note'],
+                'removeStation' => ['type', 'stationId'],
+                'replaceStation' => ['type', 'stationId', 'withStationId', 'note'],
+                'setNote' => ['type', 'stationId', 'note'],
+                default => ['type', 'value'],
+            };
+            foreach (array_keys($action) as $field) {
+                if (!\in_array($field, $allowed, true)) {
+                    $add($path . '/' . $field, 'Dieses Feld gehört nicht zu dieser Aktion.', 'This field does not belong to this action.');
+                }
+            }
             if ($type !== 'setPriority') {
-                $this->station($action['stationId'] ?? null, $path . '/stationId', $known, $errors);
+                $this->station($action['stationId'] ?? null, $path . '/stationId', $known, $errors, $german, $type === 'replaceStation'
+                    ? ['Station wählen, die ersetzt werden soll.', 'Choose the station to be replaced.']
+                    : ['Station wählen, zu der der Job gehen soll.', 'Choose the station the job should go to.']);
             }
             if ($type === 'replaceStation') {
-                $this->station($action['withStationId'] ?? null, $path . '/withStationId', $known, $errors);
+                $this->station($action['withStationId'] ?? null, $path . '/withStationId', $known, $errors, $german, ['Ersatzstation wählen.', 'Choose the replacement station.']);
             }
             if ($type === 'setNote' && (!\is_string($action['note'] ?? null) || trim($action['note']) === '')) {
-                $errors[] = ['path' => $path . '/note', 'message' => 'Hinweis fehlt'];
-            }
-            if (isset($action['note']) && (!\is_string($action['note']) || mb_strlen($action['note']) > 500)) {
-                $errors[] = ['path' => $path . '/note', 'message' => 'Hinweis: Text bis 500 Zeichen'];
+                $add($path . '/note', 'Hinweis eingeben, z. B. „Kontur CutContour“.', 'Enter a note, e.g. “contour CutContour”.');
+            } elseif (\array_key_exists('note', $action) && $action['note'] !== null && (!\is_string($action['note']) || mb_strlen($action['note']) > 500)) {
+                $add($path . '/note', 'Hinweis: Text bis 500 Zeichen.', 'Note: text up to 500 characters.');
             }
             if ($type === 'setPriority' && !\is_int($action['value'] ?? null)) {
-                $errors[] = ['path' => $path . '/value', 'message' => 'Priorität muss eine ganze Zahl sein'];
+                $add($path . '/value', 'Priorität als ganze Zahl angeben, z. B. 20.', 'Enter the priority as a whole number, e.g. 20.');
             }
         }
 
@@ -71,53 +159,56 @@ class RoutingRuleValidator
     /**
      * @param list<array{path: string, message: string}> $errors
      */
-    private function node(mixed $node, string $path, int $depth, array &$errors): void
+    private function node(mixed $node, string $path, int $depth, array &$errors, bool $german): void
     {
         if (!\is_array($node)) {
-            $errors[] = ['path' => $path, 'message' => 'Bedingung muss ein Objekt sein'];
+            $errors[] = ['path' => $path, 'message' => $german ? 'Bedingung fehlt.' : 'Condition missing.'];
 
             return;
         }
         $type = $node['type'] ?? null;
         if ($type === 'all' || $type === 'any') {
             if ($depth >= self::MAX_DEPTH) {
-                $errors[] = ['path' => $path, 'message' => 'Zu tief verschachtelt (höchstens ' . self::MAX_DEPTH . ' Ebenen)'];
+                $errors[] = ['path' => $path, 'message' => $german ? 'Zu tief verschachtelt (höchstens ' . self::MAX_DEPTH . ' Ebenen).' : 'Nested too deeply (at most ' . self::MAX_DEPTH . ' levels).'];
 
                 return;
             }
             $children = $node['conditions'] ?? null;
             if (!\is_array($children) || !array_is_list($children)) {
-                $errors[] = ['path' => $path . '/conditions', 'message' => 'Liste von Bedingungen erwartet'];
+                $errors[] = ['path' => $path . '/conditions', 'message' => $german ? 'Liste von Bedingungen erwartet.' : 'List of conditions expected.'];
 
                 return;
             }
             foreach ($children as $i => $child) {
-                $this->node($child, $path . '/conditions/' . $i, $depth + 1, $errors);
+                $this->node($child, $path . '/conditions/' . $i, $depth + 1, $errors, $german);
             }
 
             return;
         }
         $condition = \is_string($type) ? $this->engine->condition($type) : null;
         if ($condition === null) {
-            $errors[] = ['path' => $path . '/type', 'message' => 'Unbekannter Bedingungstyp (erlaubt: all, any, ' . implode(', ', $this->engine->conditionTypes()) . ')'];
+            $errors[] = ['path' => $path . '/type', 'message' => $german
+                ? 'Bedingung wählen (erlaubt: alle, eine davon, ' . implode(', ', $this->engine->conditionTypes()) . ').'
+                : 'Choose a condition (allowed: all, any, ' . implode(', ', $this->engine->conditionTypes()) . ').'];
 
             return;
         }
-        foreach ($condition->validate($node) as $message) {
-            $errors[] = ['path' => $path, 'message' => $message];
+        foreach ($condition->validate($node, $german) as $error) {
+            $errors[] = ['path' => $path . ($error['field'] !== '' ? '/' . $error['field'] : ''), 'message' => $error['message']];
         }
     }
 
     /**
      * @param array<string, true>                        $known
      * @param list<array{path: string, message: string}> $errors
+     * @param array{0: string, 1: string}                $missing Text wenn leer (de, en)
      */
-    private function station(mixed $id, string $path, array $known, array &$errors): void
+    private function station(mixed $id, string $path, array $known, array &$errors, bool $german, array $missing): void
     {
         if (!\is_string($id) || !Uuid::isValid($id)) {
-            $errors[] = ['path' => $path, 'message' => 'Station fehlt'];
+            $errors[] = ['path' => $path, 'message' => $german ? $missing[0] : $missing[1]];
         } elseif (!isset($known[strtolower($id)])) {
-            $errors[] = ['path' => $path, 'message' => 'Station unbekannt'];
+            $errors[] = ['path' => $path, 'message' => $german ? 'Diese Station gibt es nicht (mehr).' : 'This station does not exist (any more).'];
         }
     }
 

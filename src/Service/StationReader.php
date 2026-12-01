@@ -8,6 +8,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
+use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -22,7 +23,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class StationReader
 {
-    private const COLORS = ['c1', 'c2', 'c3', 'c4'];
+    public const COLORS = ['c1', 'c2', 'c3', 'c4'];
+    private const COLUMNS = 'LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, capacity';
 
     public function __construct(private readonly Connection $connection)
     {
@@ -34,13 +36,61 @@ class StationReader
     public function withCounts(Context $context, bool $includeInactive = false): array
     {
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, short_name, position, color, icon, active, capacity
-             FROM ld_opus_station' . ($includeInactive ? '' : ' WHERE active = 1') . '
-             ORDER BY position, name',
+            'SELECT ' . self::COLUMNS . ' FROM ld_opus_station' . ($includeInactive ? '' : ' WHERE active = 1') . ' ORDER BY position, name',
         );
-        $counts = $this->counts(array_column($rows, 'id'));
+        $ids = array_column($rows, 'id');
+        $counts = $this->counts($ids);
+        $usage = $this->usageMany($ids);
 
-        return ['stations' => array_map(fn (array $row) => $this->formatStation($row, $counts[$row['id']] ?? null), $rows)];
+        return ['stations' => array_map(fn (array $row) => $this->formatStation($row, $counts[$row['id']] ?? null, $usage[$row['id']]), $rows)];
+    }
+
+    /**
+     * Wofür eine Station gebraucht wird (Löschen nur ohne Schritte und ohne Regel, Admin-API 0.2 Punkt 7).
+     *
+     * @return array{stepCount: int, rules: list<array{id: string, name: string}>}
+     */
+    public function usage(string $stationId): array
+    {
+        return $this->usageMany([strtolower($stationId)])[strtolower($stationId)];
+    }
+
+    /**
+     * @param list<string> $stationIds
+     *
+     * @return array<string, array{stepCount: int, rules: list<array{id: string, name: string}>}>
+     */
+    private function usageMany(array $stationIds): array
+    {
+        $result = array_fill_keys($stationIds, ['stepCount' => 0, 'rules' => []]);
+        if ($stationIds === []) {
+            return $result;
+        }
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(station_id)) AS station_id, COUNT(*) AS n FROM ld_opus_job_step WHERE station_id IN (:ids) GROUP BY station_id',
+            ['ids' => array_map(Uuid::fromHexToBytes(...), $stationIds)],
+            ['ids' => ArrayParameterType::BINARY],
+        ) as $row) {
+            $result[$row['station_id']]['stepCount'] = (int) $row['n'];
+        }
+        foreach ($this->connection->fetchAllAssociative('SELECT LOWER(HEX(id)) AS id, name, actions FROM ld_opus_routing_rule ORDER BY name') as $rule) {
+            $actions = \is_string($rule['actions']) ? (json_decode($rule['actions'], true) ?: []) : [];
+            $named = [];
+            foreach ($actions as $action) {
+                foreach (['stationId', 'withStationId'] as $key) {
+                    if (\is_array($action) && \is_string($action[$key] ?? null)) {
+                        $named[strtolower($action[$key])] = true;
+                    }
+                }
+            }
+            foreach (array_keys($named) as $stationId) {
+                if (isset($result[$stationId])) {
+                    $result[$stationId]['rules'][] = ['id' => $rule['id'], 'name' => (string) $rule['name']];
+                }
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -54,11 +104,11 @@ class StationReader
             return null;
         }
         $row = $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, short_name, position, color, icon, active, capacity FROM ld_opus_station WHERE id = :id',
+            'SELECT ' . self::COLUMNS . ' FROM ld_opus_station WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($stationId)],
         );
 
-        return $row === false ? null : $this->formatStation($row, $this->counts([$row['id']])[$row['id']] ?? null);
+        return $row === false ? null : $this->formatStation($row, $this->counts([$row['id']])[$row['id']] ?? null, $this->usage($row['id']));
     }
 
     /**
@@ -80,7 +130,7 @@ class StationReader
      *
      * @return array<string, mixed>
      */
-    private function formatStation(array $row, ?array $counts): array
+    private function formatStation(array $row, ?array $counts, array $usage): array
     {
         $capacity = $row['capacity'] !== null ? (int) $row['capacity'] : null;
 
@@ -93,6 +143,9 @@ class StationReader
             'icon' => self::icon($row['icon']),
             'active' => (bool) $row['active'],
             'capacity' => $capacity !== null && $capacity >= 1 ? $capacity : null,
+            'inDefaultRoute' => (bool) $row['in_default_route'],
+            'inUse' => $usage['stepCount'] > 0 || $usage['rules'] !== [],
+            'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
             'counts' => [
                 'waiting' => (int) ($counts['waiting'] ?? 0),
                 'inProgress' => (int) ($counts['in_progress'] ?? 0),
