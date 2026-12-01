@@ -18,8 +18,8 @@ final class QuantityCondition implements RoutingConditionInterface
         return ConditionHelper::compare((float) $input->quantity, $condition);
     }
 
-    public function validate(array $condition): array
+    public function validate(array $condition, bool $german = true): array
     {
-        return ConditionHelper::validateNumber($condition);
+        return ConditionHelper::validateNumber($condition, $german);
     }
 }

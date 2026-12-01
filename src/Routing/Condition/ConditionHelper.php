@@ -54,19 +54,21 @@ final class ConditionHelper
     }
 
     /**
+     * Fehler mit Feld (relativer Pfad innerhalb der Bedingung) und Satz.
+     *
      * @param array<string, mixed> $condition
      *
-     * @return list<string>
+     * @return list<array{field: string, message: string}>
      */
-    public static function validateList(array $condition): array
+    public static function validateList(array $condition, bool $german = true): array
     {
         $errors = [];
         if (!\in_array($condition['operator'] ?? null, self::LIST_OPERATORS, true)) {
-            $errors[] = 'operator muss in oder notIn sein';
+            $errors[] = ['field' => 'operator', 'message' => $german ? 'Vergleich wählen: ist oder ist nicht.' : 'Choose a comparison: is or is not.'];
         }
         $values = $condition['values'] ?? null;
         if (!\is_array($values) || $values === [] || array_filter($values, static fn ($v) => !\is_string($v) || $v === '') !== []) {
-            $errors[] = 'values muss eine nicht leere Liste technischer Schlüssel sein';
+            $errors[] = ['field' => 'values', 'message' => $german ? 'Mindestens einen Wert wählen, z. B. „glaenzend“.' : 'Choose at least one value, e.g. “glaenzend”.'];
         }
 
         return $errors;
@@ -75,16 +77,16 @@ final class ConditionHelper
     /**
      * @param array<string, mixed> $condition
      *
-     * @return list<string>
+     * @return list<array{field: string, message: string}>
      */
-    public static function validateNumber(array $condition): array
+    public static function validateNumber(array $condition, bool $german = true): array
     {
         $errors = [];
         if (!\in_array($condition['operator'] ?? null, self::NUMBER_OPERATORS, true)) {
-            $errors[] = 'operator muss gt, gte, lt, lte oder eq sein';
+            $errors[] = ['field' => 'operator', 'message' => $german ? 'Vergleich wählen: über, ab, unter, bis oder genau.' : 'Choose a comparison: above, from, below, up to or exactly.'];
         }
         if (!is_numeric($condition['value'] ?? null)) {
-            $errors[] = 'value muss eine Zahl sein';
+            $errors[] = ['field' => 'value', 'message' => $german ? 'Eine Zahl angeben.' : 'Enter a number.'];
         }
 
         return $errors;

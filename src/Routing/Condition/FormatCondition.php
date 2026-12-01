@@ -21,13 +21,13 @@ final class FormatCondition implements RoutingConditionInterface
         return ConditionHelper::compare($input->dimension((string) ($condition['dimension'] ?? '')), $condition);
     }
 
-    public function validate(array $condition): array
+    public function validate(array $condition, bool $german = true): array
     {
-        $errors = ConditionHelper::validateNumber($condition);
+        $errors = [];
         if (!\in_array($condition['dimension'] ?? null, self::DIMENSIONS, true)) {
-            $errors[] = 'dimension muss width, height, longSide, shortSide oder area sein';
+            $errors[] = ['field' => 'dimension', 'message' => $german ? 'Maß wählen: Breite, Höhe, lange Seite, kurze Seite oder Fläche.' : 'Choose a measure: width, height, long side, short side or area.'];
         }
 
-        return $errors;
+        return [...$errors, ...ConditionHelper::validateNumber($condition, $german)];
     }
 }

@@ -18,8 +18,8 @@ final class ExpressCondition implements RoutingConditionInterface
         return $input->express === (bool) ($condition['value'] ?? true);
     }
 
-    public function validate(array $condition): array
+    public function validate(array $condition, bool $german = true): array
     {
-        return \is_bool($condition['value'] ?? null) ? [] : ['value muss true oder false sein'];
+        return \is_bool($condition['value'] ?? null) ? [] : [['field' => 'value', 'message' => $german ? 'Ja oder nein wählen.' : 'Choose yes or no.']];
     }
 }

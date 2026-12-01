@@ -37,6 +37,12 @@
             <argument key="$conditions" type="tagged_iterator" tag="opus.routing_condition"/>
         </service>
         <service id="Lohndruckerei\Opus\Routing\RoutingRuleValidator" public="true"/>
+        <!-- Admin-API 0.2: Regeln pflegen, Bedingungstypen mit Auswahlhilfe, Simulator -->
+        <service id="Lohndruckerei\Opus\Routing\RoutingConditionCatalog" public="true"/>
+        <service id="Lohndruckerei\Opus\Routing\RoutingRuleService" public="true">
+            <argument key="$ldOpusRoutingRuleRepository" type="service" id="ld_opus_routing_rule.repository"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Routing\RoutingSimulator" public="true"/>
 
         <!-- Dienste für den Arbeitsplatz (docs/contract/README.md, „Dienste der Produktion“) -->
         <service id="Lohndruckerei\Opus\Service\ActorResolver"/>

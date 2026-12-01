@@ -20,13 +20,13 @@ final class OptionCondition implements RoutingConditionInterface
         return ConditionHelper::inList($input->options[$group] ?? null, $condition);
     }
 
-    public function validate(array $condition): array
+    public function validate(array $condition, bool $german = true): array
     {
-        $errors = ConditionHelper::validateList($condition);
+        $errors = [];
         if (!\is_string($condition['group'] ?? null) || $condition['group'] === '') {
-            $errors[] = 'group (technischer Name der Optionsgruppe) fehlt';
+            $errors[] = ['field' => 'group', 'message' => $german ? 'Optionsgruppe wählen, z. B. „laminat“.' : 'Choose an option group, e.g. “laminat”.'];
         }
 
-        return $errors;
+        return [...$errors, ...ConditionHelper::validateList($condition, $german)];
     }
 }

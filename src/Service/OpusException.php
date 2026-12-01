@@ -44,6 +44,35 @@ class OpusException extends HttpException
         );
     }
 
+    public static function ruleNotFound(string $ruleId, bool $german): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::RULE_NOT_FOUND,
+            $german ? 'Regel nicht gefunden' : 'Rule not found',
+            $german ? 'Diese Regel gibt es nicht (mehr). Bitte die Liste neu laden.' : 'This rule does not exist (any more). Please reload the list.',
+            ['ruleId' => $ruleId],
+        );
+    }
+
+    /**
+     * 409: Regel wurde inzwischen von jemand anderem geändert; aktuelle Regel in meta.rule.
+     *
+     * @param array<string, mixed> $rule aktuelle Regel in Vertragsform
+     */
+    public static function ruleChanged(array $rule, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::RULE_CHANGED,
+            $german ? 'Regel wurde inzwischen geändert' : 'Rule was changed in the meantime',
+            $german
+                ? \sprintf('„%s“ wurde zwischendurch geändert. Bitte den neuen Stand ansehen und die eigene Änderung noch einmal machen.', $rule['name'])
+                : \sprintf('“%s” was changed in the meantime. Please look at the new version and make your change again.', $rule['name']),
+            ['ruleId' => $rule['id'], 'rule' => $rule],
+        );
+    }
+
     /**
      * 409: Station hat Arbeitsschritte oder wird in Regeln genannt → deaktivieren statt löschen.
      *
