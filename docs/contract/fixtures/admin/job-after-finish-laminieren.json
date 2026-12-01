@@ -66,6 +66,12 @@
   "currentStepId": "0196000000007000800000000000b105",
   "createdAt": "2026-11-28T08:00:00+01:00",
   "finishedAt": null,
+  "revision": 0,
+  "allowedActions": [
+    "addStep",
+    "ticket"
+  ],
+  "ticket": null,
   "steps": [
     {
       "id": "0196000000007000800000000000b101",
@@ -229,7 +235,10 @@
       "blockReason": null,
       "allowedActions": [
         "start",
-        "finish"
+        "finish",
+        "block",
+        "skip",
+        "move"
       ]
     },
     {
@@ -256,7 +265,10 @@
       "finishedBy": null,
       "note": null,
       "blockReason": null,
-      "allowedActions": []
+      "allowedActions": [
+        "skip",
+        "move"
+      ]
     },
     {
       "id": "0196000000007000800000000000b107",
@@ -282,7 +294,10 @@
       "finishedBy": null,
       "note": null,
       "blockReason": null,
-      "allowedActions": []
+      "allowedActions": [
+        "skip",
+        "move"
+      ]
     }
   ],
   "log": [

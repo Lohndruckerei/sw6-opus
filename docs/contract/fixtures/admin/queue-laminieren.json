@@ -111,7 +111,10 @@
       },
       "allowedActions": [
         "start",
-        "finish"
+        "finish",
+        "block",
+        "skip",
+        "move"
       ]
     },
     {
@@ -206,7 +209,10 @@
       },
       "allowedActions": [
         "start",
-        "finish"
+        "finish",
+        "block",
+        "skip",
+        "move"
       ]
     }
   ],
@@ -306,7 +312,8 @@
         "icon": "regular-crop"
       },
       "allowedActions": [
-        "finish"
+        "finish",
+        "block"
       ]
     }
   ],
