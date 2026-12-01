@@ -1,0 +1,212 @@
+{
+  "steps": [
+    {
+      "station": {
+        "id": "01960000000070008000000000005101",
+        "name": "Datenprüfung",
+        "shortName": "DP",
+        "color": "c1",
+        "icon": "regular-search"
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005102",
+        "name": "Druckdaten (Rip)",
+        "shortName": "RIP",
+        "color": "c1",
+        "icon": "regular-file-export"
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005103",
+        "name": "Druck",
+        "shortName": "DR",
+        "color": "c2",
+        "icon": "regular-printer"
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": "Großformat: auf 160-cm-Rolle quer drucken"
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005104",
+        "name": "Laminieren",
+        "shortName": "LA",
+        "color": "c3",
+        "icon": "regular-layer-group"
+      },
+      "origin": {
+        "type": "rule",
+        "ruleId": "0196000000007000800000000000e001",
+        "ruleName": "Laminat ≠ ohne → Laminieren"
+      },
+      "note": "Großformat: zu zweit laminieren"
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005106",
+        "name": "Schneiden (Hand)",
+        "shortName": "SH",
+        "color": "c4",
+        "icon": "regular-crop"
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005107",
+        "name": "Verpacken",
+        "shortName": "VP",
+        "color": null,
+        "icon": "regular-archive"
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005108",
+        "name": "Versand",
+        "shortName": "VS",
+        "color": null,
+        "icon": "regular-truck"
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    }
+  ],
+  "priority": 20,
+  "express": true,
+  "rules": [
+    {
+      "id": "0196000000007000800000000000e001",
+      "name": "Laminat ≠ ohne → Laminieren"
+    },
+    {
+      "id": null,
+      "name": "Großformat ab 1500 mm → Hinweis an Druck",
+      "draft": true
+    },
+    {
+      "id": "0196000000007000800000000000e003",
+      "name": "Express → Priorität 20"
+    }
+  ],
+  "trace": [
+    {
+      "ruleId": "0196000000007000800000000000e002",
+      "name": "Freiformschnitt → Schneiden (Plotter) statt Hand",
+      "priority": 10,
+      "matched": false,
+      "actions": []
+    },
+    {
+      "ruleId": "0196000000007000800000000000e001",
+      "name": "Laminat ≠ ohne → Laminieren",
+      "priority": 10,
+      "matched": true,
+      "actions": [
+        {
+          "type": "addStation",
+          "applied": true,
+          "station": {
+            "id": "01960000000070008000000000005104",
+            "name": "Laminieren",
+            "shortName": "LA",
+            "color": "c3",
+            "icon": "regular-layer-group"
+          },
+          "withStation": null,
+          "reason": null,
+          "info": null
+        }
+      ]
+    },
+    {
+      "ruleId": null,
+      "name": "Großformat ab 1500 mm → Hinweis an Druck",
+      "priority": 5,
+      "draft": true,
+      "matched": true,
+      "actions": [
+        {
+          "type": "setNote",
+          "applied": true,
+          "station": {
+            "id": "01960000000070008000000000005103",
+            "name": "Druck",
+            "shortName": "DR",
+            "color": "c2",
+            "icon": "regular-printer"
+          },
+          "withStation": null,
+          "reason": null,
+          "info": null
+        },
+        {
+          "type": "addStation",
+          "applied": true,
+          "station": {
+            "id": "01960000000070008000000000005104",
+            "name": "Laminieren",
+            "shortName": "LA",
+            "color": "c3",
+            "icon": "regular-layer-group"
+          },
+          "withStation": null,
+          "reason": "note_added",
+          "info": "Laminieren ist schon in der Route – nur der Hinweis wurde ergänzt."
+        }
+      ]
+    },
+    {
+      "ruleId": "0196000000007000800000000000e003",
+      "name": "Express → Priorität 20",
+      "priority": 0,
+      "matched": true,
+      "actions": [
+        {
+          "type": "setPriority",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "reason": null,
+          "info": null
+        }
+      ]
+    }
+  ],
+  "job": null,
+  "actualRoute": null
+}

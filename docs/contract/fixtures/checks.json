@@ -6,5 +6,15 @@
     "admin/search-10061.json": "admin-job.schema.json#/$defs/searchResponse",
     "admin/step-start-request.json": "admin-action.schema.json#/$defs/stepStart",
     "admin/step-finish-request.json": "admin-action.schema.json#/$defs/stepFinish",
-    "admin/conflict-step-already-started.json": "admin-action.schema.json#/$defs/errors"
+    "admin/conflict-step-already-started.json": "admin-action.schema.json#/$defs/errors",
+    "admin/station-create-request.json": "admin-station.schema.json#/$defs/stationWrite",
+    "admin/station-in-use.json": "admin-action.schema.json#/$defs/errors",
+    "admin/routing/rules.json": "admin-routing.schema.json#/$defs/rulesResponse",
+    "admin/routing/rule-create-request.json": "admin-routing.schema.json#/$defs/ruleWrite",
+    "admin/routing/rule-invalid.json": "admin-action.schema.json#/$defs/errors",
+    "admin/routing/conditions.json": "admin-routing.schema.json#/$defs/routingConditionsResponse",
+    "admin/routing/simulate-request-folie.json": "admin-routing.schema.json#/$defs/simulateRequest",
+    "admin/routing/simulate-folie.json": "admin-routing.schema.json#/$defs/simulateResponse",
+    "admin/routing/simulate-request-draft.json": "admin-routing.schema.json#/$defs/simulateRequest",
+    "admin/routing/simulate-draft.json": "admin-routing.schema.json#/$defs/simulateResponse"
 }

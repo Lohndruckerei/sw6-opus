@@ -1,0 +1,96 @@
+{
+  "rules": [
+    {
+      "id": "0196000000007000800000000000e002",
+      "name": "Freiformschnitt → Schneiden (Plotter) statt Hand",
+      "description": "Freiformen schneidet der Plotter entlang der Kontur CutContour; rechteckige Teile weiter von Hand.",
+      "priority": 10,
+      "active": true,
+      "conditions": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "option",
+            "group": "schnitt",
+            "operator": "in",
+            "values": [
+              "freiform"
+            ]
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "replaceStation",
+          "stationId": "01960000000070008000000000005106",
+          "withStationId": "01960000000070008000000000005105",
+          "note": "Freiform: Kontur CutContour"
+        }
+      ],
+      "summary": {
+        "conditions": "Schnitt ist „Freiformschnitt“",
+        "actions": "Schneiden (Hand) → Schneiden (Plotter), mit Hinweis"
+      },
+      "updatedAt": "2026-11-30T21:42:00+01:00"
+    },
+    {
+      "id": "0196000000007000800000000000e001",
+      "name": "Laminat ≠ ohne → Laminieren",
+      "description": "Jede Folie mit Laminat (glänzend oder matt) geht nach dem Druck zum Laminieren.",
+      "priority": 10,
+      "active": true,
+      "conditions": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "option",
+            "group": "laminat",
+            "operator": "notIn",
+            "values": [
+              "ohne"
+            ]
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "addStation",
+          "stationId": "01960000000070008000000000005104",
+          "note": null
+        }
+      ],
+      "summary": {
+        "conditions": "Laminat ist nicht „ohne“",
+        "actions": "+ Laminieren"
+      },
+      "updatedAt": "2026-11-30T21:40:00+01:00"
+    },
+    {
+      "id": "0196000000007000800000000000e003",
+      "name": "Express → Priorität 20",
+      "description": null,
+      "priority": 0,
+      "active": true,
+      "conditions": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "express",
+            "value": true
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "setPriority",
+          "value": 20
+        }
+      ],
+      "summary": {
+        "conditions": "Express ja",
+        "actions": "Priorität 20"
+      },
+      "updatedAt": "2026-11-30T21:45:00+01:00"
+    }
+  ]
+}

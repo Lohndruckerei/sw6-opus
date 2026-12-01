@@ -1,0 +1,382 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-routing.schema.json",
+  "title": "Arbeitsplatz: Routing-Regeln, Bedingungstypen und Simulator (0.2)",
+  "description": "KONZEPT 2. Regeln arbeiten nur auf technischen Schlüsseln der Konfiguration; sie wirken beim Anlegen eines Jobs, laufende Jobs behalten ihre Route.",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "key": { "type": "string", "minLength": 1, "maxLength": 100, "description": "technischer Schlüssel aus Mensura, z. B. „folie“, „glaenzend“" },
+
+    "conditionGroup": {
+      "type": "object",
+      "required": ["type", "conditions"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["all", "any"], "description": "all = UND, any = ODER" },
+        "conditions": { "type": "array", "items": { "$ref": "#/$defs/conditionNode" } }
+      }
+    },
+    "conditionNode": {
+      "description": "Gruppe oder einzelne Bedingung; höchstens 5 Ebenen. Fehlt der Wert in der Konfiguration, ist eine Bedingung immer falsch – auch bei notIn. Eigene Typen (Tag opus.routing_condition) haben eigene Felder: Für sie gilt nur „type“ als Pflicht, die Form liefert routingConditionsResponse.",
+      "oneOf": [
+        { "$ref": "#/$defs/conditionGroup" },
+        { "$ref": "#/$defs/listCondition" },
+        { "$ref": "#/$defs/optionCondition" },
+        { "$ref": "#/$defs/formatCondition" },
+        { "$ref": "#/$defs/quantityCondition" },
+        { "$ref": "#/$defs/expressCondition" },
+        { "$ref": "#/$defs/customCondition" }
+      ]
+    },
+    "listCondition": {
+      "type": "object",
+      "required": ["type", "operator", "values"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["calculation", "material"] },
+        "operator": { "enum": ["in", "notIn"] },
+        "values": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/key" } }
+      }
+    },
+    "optionCondition": {
+      "type": "object",
+      "required": ["type", "group", "operator", "values"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "option" },
+        "group": { "$ref": "#/$defs/key" },
+        "operator": { "enum": ["in", "notIn"] },
+        "values": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/key" } }
+      }
+    },
+    "formatCondition": {
+      "type": "object",
+      "required": ["type", "dimension", "operator", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "format" },
+        "dimension": { "enum": ["width", "height", "longSide", "shortSide", "area"], "description": "mm; area in m² je Stück" },
+        "operator": { "enum": ["gt", "gte", "lt", "lte", "eq"] },
+        "value": { "type": "number" }
+      }
+    },
+    "quantityCondition": {
+      "type": "object",
+      "required": ["type", "operator", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "quantity" },
+        "operator": { "enum": ["gt", "gte", "lt", "lte", "eq"] },
+        "value": { "type": "number" }
+      }
+    },
+    "expressCondition": {
+      "type": "object",
+      "required": ["type", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "express" },
+        "value": { "type": "boolean" }
+      }
+    },
+    "customCondition": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "not": { "enum": ["all", "any", "calculation", "material", "option", "format", "quantity", "express"] }, "type": "string" }
+      }
+    },
+
+    "action": {
+      "oneOf": [
+        {
+          "type": "object", "required": ["type", "stationId"], "additionalProperties": false,
+          "properties": {
+            "type": { "const": "addStation" },
+            "stationId": { "$ref": "#/$defs/id" },
+            "note": { "type": ["string", "null"], "maxLength": 500 }
+          }
+        },
+        {
+          "type": "object", "required": ["type", "stationId"], "additionalProperties": false,
+          "properties": {
+            "type": { "const": "removeStation" },
+            "stationId": { "$ref": "#/$defs/id" }
+          }
+        },
+        {
+          "type": "object", "required": ["type", "stationId", "withStationId"], "additionalProperties": false,
+          "properties": {
+            "type": { "const": "replaceStation" },
+            "stationId": { "$ref": "#/$defs/id" },
+            "withStationId": { "$ref": "#/$defs/id" },
+            "note": { "type": ["string", "null"], "maxLength": 500 }
+          }
+        },
+        {
+          "type": "object", "required": ["type", "stationId", "note"], "additionalProperties": false,
+          "properties": {
+            "type": { "const": "setNote" },
+            "stationId": { "$ref": "#/$defs/id" },
+            "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+          }
+        },
+        {
+          "type": "object", "required": ["type", "value"], "additionalProperties": false,
+          "properties": {
+            "type": { "const": "setPriority" },
+            "value": { "type": "integer" }
+          }
+        }
+      ]
+    },
+
+    "rule": {
+      "type": "object",
+      "required": ["id", "name", "description", "priority", "active", "conditions", "actions", "summary", "updatedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "description": { "type": ["string", "null"], "maxLength": 1000 },
+        "priority": { "type": "integer", "description": "höher = früher angewendet; bei Gleichstand nach Name" },
+        "active": { "type": "boolean" },
+        "conditions": { "oneOf": [{ "$ref": "#/$defs/conditionGroup" }, { "type": "null" }], "description": "null = gilt immer" },
+        "actions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/action" } },
+        "summary": {
+          "type": "object",
+          "required": ["conditions", "actions"],
+          "additionalProperties": false,
+          "description": "Lesbare Kurzform für die Liste in der Sprache des Benutzers (Stationsnamen statt IDs)",
+          "properties": {
+            "conditions": { "type": "string", "examples": ["Laminat ist nicht „ohne“"] },
+            "actions": { "type": "string", "examples": ["+ Laminieren"] }
+          }
+        },
+        "updatedAt": { "type": ["string", "null"], "format": "date-time", "description": "für den Hinweis „zuletzt geändert“ und die Konfliktprüfung beim Speichern" }
+      }
+    },
+    "ruleWrite": {
+      "type": "object",
+      "required": ["name", "actions"],
+      "additionalProperties": false,
+      "description": "Anlegen (POST). Die Produktion prüft mit RoutingRuleValidator; Fehler → 422 OPUS__VALIDATION_FAILED mit meta.errors.",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "description": { "type": ["string", "null"], "maxLength": 1000 },
+        "priority": { "type": "integer", "default": 0 },
+        "active": { "type": "boolean", "default": true },
+        "conditions": { "oneOf": [{ "$ref": "#/$defs/conditionGroup" }, { "type": "null" }] },
+        "actions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/action" } }
+      }
+    },
+    "rulePatch": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "Ändern (PATCH): nur geänderte Felder. expectedUpdatedAt = Stand, den der Benutzer bearbeitet hat; weicht er ab → 409 OPUS__RULE_CHANGED mit meta.rule.",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "description": { "type": ["string", "null"], "maxLength": 1000 },
+        "priority": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "conditions": { "oneOf": [{ "$ref": "#/$defs/conditionGroup" }, { "type": "null" }] },
+        "actions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/action" } },
+        "expectedUpdatedAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "rulesResponse": {
+      "type": "object",
+      "required": ["rules"],
+      "additionalProperties": false,
+      "properties": {
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" }, "description": "aktive und inaktive, nach Priorität absteigend, dann Name" }
+      }
+    },
+
+    "conditionType": {
+      "type": "object",
+      "required": ["type", "label", "kind", "operators"],
+      "additionalProperties": false,
+      "description": "Wie die Oberfläche eine Bedingung zum Bearbeiten anbietet",
+      "properties": {
+        "type": { "type": "string", "examples": ["calculation", "material", "option", "format", "quantity", "express"] },
+        "label": { "type": "string", "description": "Anzeige, z. B. „Option“" },
+        "help": { "type": ["string", "null"], "description": "ein Satz mit Beispiel" },
+        "kind": { "enum": ["keys", "optionKeys", "number", "boolean", "custom"], "description": "keys: values aus vocabulary[type]; optionKeys: group + values aus vocabulary.options; number: value (bei format mit dimension); boolean: value; custom: eigene Felder nach fields" },
+        "operators": { "type": "array", "items": { "enum": ["in", "notIn", "gt", "gte", "lt", "lte", "eq"] } },
+        "dimensions": { "type": "array", "items": { "enum": ["width", "height", "longSide", "shortSide", "area"] } },
+        "unit": { "type": ["string", "null"], "examples": ["mm", "m²", "Stück"] },
+        "fields": { "type": "array", "description": "nur kind custom", "items": { "type": "object", "required": ["name", "label", "input"], "properties": { "name": { "type": "string" }, "label": { "type": "string" }, "input": { "enum": ["text", "number", "boolean", "keys"] } } } }
+      }
+    },
+    "vocabularyEntry": {
+      "type": "object",
+      "required": ["key", "label"],
+      "additionalProperties": false,
+      "properties": { "key": { "$ref": "#/$defs/key" }, "label": { "type": "string" } }
+    },
+    "routingConditionsResponse": {
+      "type": "object",
+      "required": ["types", "vocabulary"],
+      "additionalProperties": false,
+      "properties": {
+        "types": { "type": "array", "items": { "$ref": "#/$defs/conditionType" } },
+        "vocabulary": {
+          "type": "object",
+          "required": ["calculation", "material", "options"],
+          "additionalProperties": false,
+          "description": "Bekannte Schlüssel als Auswahlhilfe (aus Mensura, wenn installiert, sonst aus den Konfigurationen vorhandener Jobs). Die Oberfläche erlaubt trotzdem freie Eingabe.",
+          "properties": {
+            "calculation": { "type": "array", "items": { "$ref": "#/$defs/vocabularyEntry" } },
+            "material": { "type": "array", "items": { "$ref": "#/$defs/vocabularyEntry" } },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["group", "label", "values"],
+                "additionalProperties": false,
+                "properties": {
+                  "group": { "$ref": "#/$defs/key" },
+                  "label": { "type": "string" },
+                  "values": { "type": "array", "items": { "$ref": "#/$defs/vocabularyEntry" } }
+                }
+              }
+            }
+          }
+        },
+        "source": { "enum": ["mensura", "jobs", "none"], "description": "woher vocabulary stammt" }
+      }
+    },
+
+    "configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Konfiguration in Vertragsform (wie job.lineItem, ohne label/id); Labels optional",
+      "properties": {
+        "calculation": { "oneOf": [{ "$ref": "#/$defs/keyMaybeLabel" }, { "type": "null" }] },
+        "material": { "oneOf": [{ "$ref": "#/$defs/keyMaybeLabel" }, { "type": "null" }] },
+        "format": {
+          "oneOf": [
+            { "type": "object", "required": ["widthMm", "heightMm"], "additionalProperties": false, "properties": { "widthMm": { "type": "number", "exclusiveMinimum": 0 }, "heightMm": { "type": "number", "exclusiveMinimum": 0 } } },
+            { "type": "null" }
+          ]
+        },
+        "motifs": { "type": ["integer", "null"], "minimum": 1 },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["group", "value"], "additionalProperties": false,
+            "properties": { "group": { "$ref": "#/$defs/key" }, "value": { "$ref": "#/$defs/key" }, "groupLabel": { "type": "string" }, "valueLabel": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "keyMaybeLabel": {
+      "type": "object", "required": ["key"], "additionalProperties": false,
+      "properties": { "key": { "$ref": "#/$defs/key" }, "label": { "type": "string" } }
+    },
+    "simulateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Entweder configuration (+ quantity, express) oder jobId (Konfiguration, Menge und Express des Jobs). draftRule testet eine noch nicht gespeicherte Regel mit: ersetzt die Regel mit derselben id bzw. kommt neu hinzu.",
+      "properties": {
+        "configuration": { "$ref": "#/$defs/configuration" },
+        "quantity": { "type": "integer", "minimum": 1, "default": 1 },
+        "express": { "type": ["boolean", "null"], "description": "null/fehlt = aus der Option express abgeleitet" },
+        "jobId": { "$ref": "#/$defs/id" },
+        "draftRule": {
+          "type": "object",
+          "required": ["name", "actions"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "gesetzt = bearbeitete Regel; null = neue Regel" },
+            "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+            "priority": { "type": "integer", "default": 0 },
+            "active": { "type": "boolean", "default": true },
+            "conditions": { "oneOf": [{ "$ref": "#/$defs/conditionGroup" }, { "type": "null" }] },
+            "actions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/action" } }
+          }
+        }
+      }
+    },
+    "simulateResponse": {
+      "type": "object",
+      "required": ["steps", "priority", "express", "rules", "trace"],
+      "additionalProperties": false,
+      "properties": {
+        "steps": {
+          "type": "array",
+          "description": "„Diese Konfiguration durchläuft …“ – Stationen in Reihenfolge",
+          "items": {
+            "type": "object",
+            "required": ["station", "origin", "note"],
+            "additionalProperties": false,
+            "properties": {
+              "station": { "$ref": "admin-job.schema.json#/$defs/stationBrief" },
+              "origin": {
+                "type": "object", "required": ["type", "ruleId", "ruleName"], "additionalProperties": false,
+                "properties": {
+                  "type": { "enum": ["route", "rule"] },
+                  "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+                  "ruleName": { "type": ["string", "null"] },
+                  "draft": { "type": "boolean", "description": "true = aus draftRule" }
+                }
+              },
+              "note": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "priority": { "type": "integer" },
+        "express": { "type": "boolean", "description": "verwendeter Express-Wert" },
+        "rules": {
+          "type": "array",
+          "description": "Regeln, die etwas verändert haben",
+          "items": { "type": "object", "required": ["id", "name"], "additionalProperties": false, "properties": { "id": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] }, "name": { "type": "string" }, "draft": { "type": "boolean" } } }
+        },
+        "trace": {
+          "type": "array",
+          "description": "jede aktive Regel in Anwendungsreihenfolge (Priorität absteigend, dann Name)",
+          "items": {
+            "type": "object",
+            "required": ["ruleId", "name", "priority", "matched", "actions"],
+            "additionalProperties": false,
+            "properties": {
+              "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+              "name": { "type": "string" },
+              "priority": { "type": "integer" },
+              "draft": { "type": "boolean" },
+              "matched": { "type": "boolean" },
+              "actions": {
+                "type": "array",
+                "description": "leer, wenn die Bedingungen nicht zutreffen",
+                "items": {
+                  "type": "object",
+                  "required": ["type", "applied", "reason", "info"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": { "enum": ["addStation", "removeStation", "replaceStation", "setNote", "setPriority", "unknown"] },
+                    "applied": { "type": "boolean" },
+                    "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] },
+                    "withStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] },
+                    "reason": {
+                      "enum": [null, "already_in_route", "note_added", "not_in_route", "station_unknown", "replacement_unknown", "note_empty", "value_missing", "unknown_action"],
+                      "description": "maschinenlesbarer Grund, warum (nicht) angewendet"
+                    },
+                    "info": { "type": ["string", "null"], "description": "derselbe Grund als Satz in der Sprache des Benutzers" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "job": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/jobBrief" }, { "type": "null" }], "description": "nur bei jobId: der Job, dessen Konfiguration simuliert wurde" },
+        "actualRoute": {
+          "type": ["array", "null"],
+          "description": "nur bei jobId: Stationen der gespeicherten Route des Jobs zum Vergleich (Regeländerungen wirken nicht auf laufende Jobs)",
+          "items": { "$ref": "admin-job.schema.json#/$defs/stationBrief" }
+        }
+      }
+    }
+  }
+}

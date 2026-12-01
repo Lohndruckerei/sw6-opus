@@ -16,7 +16,9 @@
         "doneToday": 6,
         "upcoming": 9,
         "overdue": 0
-      }
+      },
+      "inDefaultRoute": true,
+      "inUse": true
     },
     {
       "id": "01960000000070008000000000005102",
@@ -34,7 +36,9 @@
         "doneToday": 5,
         "upcoming": 11,
         "overdue": 0
-      }
+      },
+      "inDefaultRoute": true,
+      "inUse": true
     },
     {
       "id": "01960000000070008000000000005103",
@@ -52,7 +56,9 @@
         "doneToday": 7,
         "upcoming": 8,
         "overdue": 1
-      }
+      },
+      "inDefaultRoute": true,
+      "inUse": true
     },
     {
       "id": "01960000000070008000000000005104",
@@ -70,7 +76,9 @@
         "doneToday": 1,
         "upcoming": 7,
         "overdue": 1
-      }
+      },
+      "inDefaultRoute": false,
+      "inUse": true
     },
     {
       "id": "01960000000070008000000000005105",
@@ -88,7 +96,9 @@
         "doneToday": 4,
         "upcoming": 9,
         "overdue": 0
-      }
+      },
+      "inDefaultRoute": false,
+      "inUse": true
     },
     {
       "id": "01960000000070008000000000005106",
@@ -106,7 +116,9 @@
         "doneToday": 2,
         "upcoming": 3,
         "overdue": 0
-      }
+      },
+      "inDefaultRoute": true,
+      "inUse": true
     },
     {
       "id": "01960000000070008000000000005107",
@@ -124,7 +136,9 @@
         "doneToday": 8,
         "upcoming": 12,
         "overdue": 0
-      }
+      },
+      "inDefaultRoute": true,
+      "inUse": true
     },
     {
       "id": "01960000000070008000000000005108",
@@ -142,7 +156,9 @@
         "doneToday": 9,
         "upcoming": 13,
         "overdue": 0
-      }
+      },
+      "inDefaultRoute": true,
+      "inUse": true
     }
   ]
 }

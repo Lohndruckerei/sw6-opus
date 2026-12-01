@@ -1,0 +1,14 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "OPUS__STATION_IN_USE",
+      "title": "Station wird noch gebraucht",
+      "detail": "An „Laminieren“ hängen 124 Arbeitsschritte. Statt zu löschen bitte deaktivieren – dann bekommen neue Jobs diese Station nicht mehr.",
+      "meta": {
+        "stationId": "01960000000070008000000000005104",
+        "stepCount": 124
+      }
+    }
+  ]
+}

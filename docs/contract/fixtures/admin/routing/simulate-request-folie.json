@@ -1,0 +1,33 @@
+{
+  "configuration": {
+    "calculation": {
+      "key": "folie",
+      "label": "Folie"
+    },
+    "material": {
+      "key": "folie-monomer-weiss",
+      "label": "Folie monomer weiß glänzend"
+    },
+    "format": {
+      "widthMm": 500,
+      "heightMm": 300
+    },
+    "motifs": 1,
+    "options": [
+      {
+        "group": "laminat",
+        "value": "glaenzend"
+      },
+      {
+        "group": "schnitt",
+        "value": "freiform"
+      },
+      {
+        "group": "express",
+        "value": "nein"
+      }
+    ]
+  },
+  "quantity": 50,
+  "express": null
+}

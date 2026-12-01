@@ -5,11 +5,19 @@ Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. So
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
-Stand: 2026-11-30 · Admin-API **0.1.1** (0.1 mit der Produktion abgestimmt am 30.11.2026; 0.1.1: Fehlercode
-`OPUS__STATION_NOT_FOUND` für unbekannte Stationen) für Fahrplan-Schritt 2:
-Stationen mit Zählern, Stationsansicht „wartet / in Arbeit / fertig“, Start/Fertig, Job-Akte, Suche per
-Auftragsnummer. Schritte von Hand ändern, Stationen und Routing-Regeln pflegen, Simulator, Problem melden,
-Laufzettel und Kennzahlen kommen mit 0.2 ff.
+Stand: 2026-12-01 · Admin-API **0.1.1** gilt und ist umgesetzt (0.1 abgestimmt am 30.11.2026; 0.1.1: Fehlercode
+`OPUS__STATION_NOT_FOUND`) für Fahrplan-Schritt 2: Stationen mit Zählern, Stationsansicht „wartet / in Arbeit /
+fertig“, Start/Fertig, Job-Akte, Suche per Auftragsnummer.
+
+**0.2 (Entwurf 01.12.2026, in Abstimmung mit der Produktion)** für Fahrplan-Schritt 3: Stationen pflegen
+(anlegen, ändern, sortieren, löschen ohne Schritte), Routing-Regeln pflegen, Bedingungstypen mit Auswahlhilfe für
+den Regel-Editor, Simulator – auch mit einer noch nicht gespeicherten Regel und für einen vorhandenen Job zum
+Vergleich. Nur erweitert, 0.1 bleibt gültig. Schritte von Hand ändern und Problem melden kommen mit 0.3,
+Laufzettel und Kennzahlen danach.
+
+Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
+`FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
+`OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
 
 ## Admin-API (Produktion ↔ Arbeitsplatz)
 Die Produktion liefert Dienste (Statuswechsel der Schritte mit Protokoll, Routing und Simulator, Laufzettel,
@@ -19,8 +27,9 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 
 | Datei | Inhalt |
 |---|---|
-| `admin-api.yaml` | Routen: Stationen, Liste einer Station, Job-Akte, Suche, Schritt starten, Schritt fertig melden; Rechte |
-| `schema/admin-station.schema.json` | Station mit Zählern (wartet, in Arbeit, blockiert, heute fertig, kommt noch, überfällig) |
+| `admin-api.yaml` | Routen: Stationen, Liste einer Station, Job-Akte, Suche, Schritt starten, Schritt fertig melden; 0.2: Station anlegen/ändern/löschen/sortieren, Routing-Regeln, Bedingungstypen, Simulator; Rechte |
+| `schema/admin-station.schema.json` | Station mit Zählern (wartet, in Arbeit, blockiert, heute fertig, kommt noch, überfällig); 0.2: `inDefaultRoute`, `inUse`, Bodies zum Anlegen, Ändern, Sortieren |
+| `schema/admin-routing.schema.json` | 0.2: Regel (Bedingungen, Aktionen, lesbare Kurzform), Bodies, Bedingungstypen mit Auswahlhilfe, Simulator (Anfrage mit Entwurf, Route, Ablauf je Regel) |
 | `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag |
 | `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis |
 | `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*` |
@@ -41,6 +50,17 @@ Jobs `…a001`–`…a004`, Schritte `…b101`–`…b107` bzw. `…b204`/`…b3
 | `step-finish-request.json` | Body „Fertig“ mit Hinweis an die nächste Station |
 | `job-after-finish-laminieren.json` | Akte nach „Fertig“ an Laminieren: Plotter ist dran, Hinweis übernommen, Protokoll ergänzt |
 | `conflict-step-already-started.json` | 409: Kollegin hat Laminieren inzwischen gestartet, aktuelle Akte in `meta.job` |
+| `station-create-request.json` | 0.2: neue Station „Rollenschneider“ (RS), nur über Regeln in der Route |
+| `station-in-use.json` | 0.2: 409 Laminieren löschen – 124 Arbeitsschritte, bitte deaktivieren |
+| `routing/rules.json` | 0.2: drei Regeln – Freiform → Plotter statt Hand, Laminat ≠ ohne → Laminieren (beide Priorität 10), Express → Priorität 20 |
+| `routing/rule-create-request.json` | 0.2: neue Regel „Großformat ab 1500 mm → Hinweis an Druck“ (Kalkulation UND Format) |
+| `routing/rule-invalid.json` | 0.2: 422 – Option ohne Wert, Aktion ohne Station; je Feld Pfad und Satz |
+| `routing/conditions.json` | 0.2: sechs Bedingungstypen mit Hilfe, Auswahlhilfe aus vorhandenen Jobs |
+| `routing/simulate-request-folie.json` / `routing/simulate-folie.json` | 0.2: Beispiel aus KONZEPT 2 → DP, RIP, DR, LA (Regel), SP (Regel, Hinweis), VP, VS; Express-Regel greift nicht |
+| `routing/simulate-request-draft.json` / `routing/simulate-draft.json` | 0.2: Folie 1600 × 700 mm matt, rechteckig, Express, mit Entwurf „Großformat“: Hinweis an Druck, Laminieren schon drin (nur Hinweis), Priorität 20 |
+
+In 0.2 gehören Laminieren und Schneiden (Plotter) nicht zur Standard-Route (`inDefaultRoute: false`); sie kommen nur
+über die Regeln in die Route. So entstehen die Routen der Beispiel-Jobs.
 
 ## Dienste der Produktion (Aufruf aus den Controllern)
 Namespace `Lohndruckerei\Opus\Service`, alle mit `Context`. Lesedienste liefern Arrays genau in Schema-Form, der
@@ -63,6 +83,35 @@ Controller gibt sie unverändert als JSON aus.
 - Stationen haben intern zusätzlich ein `code` (technischer Schlüssel für Regeln); es steht bewusst nicht im Vertrag.
   `shortName` ist nur Anzeige.
 
+### 0.2 (Vorschlag, mit der Produktion abzustimmen)
+Vorhanden sind schon `RoutingEngine::simulate()`, `RoutingEngine::conditionTypes()` und
+`RoutingRuleValidator::validate()`. Der Arbeitsplatz braucht dazu:
+
+| Dienst (Vorschlag) | Route | Ergebnis |
+|---|---|---|
+| `StationService::create(array $data, Context)` / `::update(id, array $data, Context)` | `POST station`, `PATCH station/{id}` | `station`; Prüfung → `OpusException` 422 mit `meta.errors` |
+| `StationService::delete(id, Context)` | `DELETE station/{id}` | – ; mit Schritten 409 `OPUS__STATION_IN_USE` |
+| `StationService::order(list $ids, Context)` | `POST stations/order` | `stationsResponse` (mit inaktiven) |
+| `RoutingRuleService::list/get/create/update/delete(…, Context)` | `routing-rules`, `routing-rule[/{id}]` | `rule` mit `summary`; update mit `expectedUpdatedAt` → 409 `OPUS__RULE_CHANGED` |
+| `RoutingEngine::conditionTypes()` erweitert um Anzeige, Art, Operatoren, Einheit; dazu `vocabulary` | `GET routing/conditions` | `routingConditionsResponse` |
+| `RoutingEngine::simulate()` erweitert um `draftRule`, `jobId`, Stationsdaten in `steps`/`trace`, `reason` + `info` je Aktion in der Sprache des Benutzers | `POST routing/simulate` | `simulateResponse` |
+
+Jede Änderung an Stationen und Regeln wird protokolliert (wer, wann, alt/neu), wie die Statuswechsel. Der
+Controller prüft `ld_opus.admin` für alles Schreibende, `ld_opus.viewer` fürs Lesen und den Simulator.
+
+## Offene Punkte zur Abstimmung (0.2)
+1. **Dienstnamen und -grenzen** wie in der Tabelle oben, oder lieber anders geschnitten?
+2. **Entwurf im Simulator** (`draftRule`): ersetzt die Regel gleicher `id` bzw. kommt neu dazu, markiert mit `draft`.
+3. **`reason`-Codes im Ablauf** statt der heutigen deutschen Texte, dazu `info` in der Sprache des Benutzers.
+4. **`summary`** (lesbare Kurzform der Bedingungen und Aktionen) liefert die Produktion, damit Liste und Android-App
+   dieselben Texte zeigen.
+5. **`vocabulary`**: aus Mensura (lose, nur wenn installiert) oder aus den Konfigurationen vorhandener Jobs.
+6. **`expectedUpdatedAt`** gegen gleichzeitiges Bearbeiten einer Regel (409 `OPUS__RULE_CHANGED`).
+7. **Löschen von Stationen** nur ohne Arbeitsschritte (`inUse`), sonst deaktivieren.
+8. **Benutzer ↔ Station** („Mitarbeiter sehen nur ihre Stationen“, Punkt 8 von 0.1) ist **nicht** in diesem Entwurf.
+   Vorschlag: eigener kleiner Schritt 0.2.1 oder 0.3, sobald klar ist, ob die Zuordnung über Shopware-Rollen oder
+   je Station laufen soll.
+
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
 Stationsname in 0.1 einsprachig.
@@ -79,5 +128,5 @@ Stationsname in 0.1 einsprachig.
    der QR-Code enthält die Job-ID. Nachdrucke bekommen später ein Suffix (`10061-1-2`, Erweiterung).
 7. **Konfiguration der Position** als Schnappschuss am Job (Kalkulation, Material, Format, Motive, Optionen mit
    Schlüssel und Anzeige), damit Liste und Akte ohne Mensura auskommen.
-8. **Welche Stationen ein Mitarbeiter sieht** („nur seine Stationen“): in 0.1 alle aktiven; Zuordnung
-   Benutzer ↔ Station kommt mit 0.2.
+8. **Welche Stationen ein Mitarbeiter sieht** („nur seine Stationen“): in 0.1 alle aktiven; die Zuordnung
+   Benutzer ↔ Station ist noch offen (siehe 0.2, Punkt 8).
