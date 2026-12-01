@@ -7,20 +7,24 @@ Kommt die Android-App (eigenes Projekt), spricht sie nur über die Admin-API.
 
 | Bereich (Sitzung) | Ordner | Inhalt |
 |---|---|---|
-| **Produktion** („Opus Produktion“) | `src/Core/`, `src/Migration/`, `src/Service/`, `src/Routing/`, `src/Event/`, `src/Subscriber/`, `src/Command/`, `src/Document/`, `src/Resources/views/documents/` (Vorlage des Laufzettels), `src/Resources/config/services/produktion.xml`, `tests/Backend/Produktion/` | **Datenmodell** (alle `ld_opus_*`-Entities: Station, Routing-Regel, Job, Arbeitsschritt, Protokoll), Statuswechsel mit Protokoll, **Routing-Engine** (Bedingungen per Tag `opus.routing_condition`, Aktionen, Simulator-Dienst), `JobService::createForLineItem()`, `JobStatusProvider::forOrder()`, Events/Flow `opus.*`, **Laufzettel** (PDF mit QR) |
+| **Kern** („Opus Kern“, bis 2026-12-01 „Opus Produktion“) | `src/Core/`, `src/Migration/`, `src/Service/`, `src/Routing/`, `src/Event/`, `src/Subscriber/`, `src/Command/`, `src/Document/`, `src/Resources/views/documents/` (Vorlage des Laufzettels), `src/Resources/config/services/produktion.xml`, `tests/Backend/Produktion/` | **Datenmodell** (alle `ld_opus_*`-Entities: Station, Routing-Regel, Job, Arbeitsschritt, Protokoll), Statuswechsel mit Protokoll, **Routing-Engine** (Bedingungen per Tag `opus.routing_condition`, Aktionen, Simulator-Dienst), `JobService::createForLineItem()`, `JobStatusProvider::forOrder()`, Events/Flow `opus.*`, **Laufzettel** (PDF mit QR) |
 | **Arbeitsplatz** („Opus Arbeitsplatz“) | `src/Resources/app/administration/` (ohne `ld-admin-design/`), `src/Resources/public/administration/`, `src/Controller/Admin/`, `src/Resources/config/routes.xml` (bindet nur `src/Controller/Admin/` ein), `src/Resources/config/services/arbeitsplatz.xml`, `tests/Backend/Arbeitsplatz/` | **Eigene Arbeitsoberfläche** (Vollbild wie Ordo): Stationsansicht (wartet / in Arbeit / fertig, Start/Fertig, Problem melden), Job-Akte mit Schritten (hinzufügen, überspringen, umordnen), Pflege von Stationen und Routing-Regeln mit Simulator, Kennzahlen, **Admin-API** `/api/_action/ld-opus/…`, ACL `ld_opus.*` |
-| **Vertrag** | `docs/contract/` | Admin-API (Produktion → Arbeitsplatz, später Android-App): Routen, Schemas, Beispielfälle |
+| **Vertrag** | `docs/contract/` | Admin-API (Kern → Arbeitsplatz, später Android-App): Routen, Schemas, Beispielfälle |
 | gemeinsam (Hauptsitzung) | `docs/`, `README.md`, `CLAUDE.md`, `composer.json`, `.github/`, `src/LdOpus.php`, `src/Resources/config/services.xml`, `config.xml` | Doku, Version, Prüfungen, Plugin-Klasse. Version und CLAUDE.md nur in der Hauptsitzung ändern |
+
+Der Bereich Kern hieß bis 2026-12-01 „Produktion“ (umbenannt wie bei Ordo, Entscheidung des Benutzers). Dateinamen
+wie `services/produktion.xml`, `tests/Backend/Produktion/`, der Worktree-Ordner und der Branch `produktion/datenmodell`
+bleiben, damit nichts bricht. In älteren Texten (Vertrag, Commits) steht „Produktion“ für den Kern.
 
 Regeln für die Zusammenarbeit:
 - Jeder Bereich ändert nur seine eigenen Ordner. Braucht ein Bereich etwas aus einem anderen, wird es zuerst im
   **Vertrag** beschrieben (Branch `contract/<thema>`). Erst danach wird es umgesetzt.
-- **Das Datenmodell gehört der Sitzung Produktion.** Sie liefert es als Erstes nach `main` (Entities, Migration,
+- **Das Datenmodell gehört der Sitzung Kern.** Sie liefert es als Erstes nach `main` (Entities, Migration,
   Status der Schritte, `JobStatusProvider`). Bis dahin arbeitet der Arbeitsplatz gegen den Vertrag und die
   Beispielfälle in `docs/contract/fixtures/`.
-- Die Produktion liefert Dienste (Statuswechsel mit Protokoll, Routing, Simulator, Laufzettel, Ereignisse), der
+- Der Kern liefert Dienste (Statuswechsel mit Protokoll, Routing, Simulator, Laufzettel, Ereignisse), der
   Arbeitsplatz stellt die Admin-API-Routen bereit, prüft die Rechte `ld_opus.*` und baut die Oberfläche.
-- Migrationen: Produktion ab `1796000000`, Arbeitsplatz ab `1796050000`. So kommen sich die Zeitstempel nicht in die Quere.
+- Migrationen: Kern ab `1796000000`, Arbeitsplatz ab `1796050000`. So kommen sich die Zeitstempel nicht in die Quere.
 - Services registriert jeder Bereich in seiner eigenen Datei unter `src/Resources/config/services/`; `services.xml`
   bindet alle Dateien dort ein.
 - Opus hat eine **eigene Arbeitsoberfläche wie Ordo** (Vollbild ohne Shopware-Menü). Ordo verlinkt nur dorthin.
@@ -29,7 +33,8 @@ Regeln für die Zusammenarbeit:
 ## Branches
 - `main` ist immer lauffähig und im Shop getestet.
 - `contract/<thema>`: Vertragsänderung, geht zuerst nach `main`.
-- Arbeits-Branches `produktion/<thema>` bzw. `arbeitsplatz/<thema>`, regelmäßig `main` holen.
+- Arbeits-Branches `kern/<thema>` bzw. `arbeitsplatz/<thema>`, regelmäßig `main` holen. Der laufende Branch
+  `produktion/datenmodell` des Kerns behält seinen Namen (keine Umbenennung auf GitHub); neue Kern-Branches heißen `kern/<thema>`.
 - Schnittstellen zu anderen Plugins zuerst in docs/INTEGRATION.md beschreiben (und im anderen Plugin
   abstimmen), dann umsetzen. Nur erweitern, nie brechen.
 - Zusammenführen nur bei grüner Prüfung (.github/workflows/ci.yml); kein Force-Push.
@@ -41,7 +46,7 @@ arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht ver
 | Sitzung | Ordner | Start-Branch |
 |---|---|---|
 | Opus-Entwicklung (Hauptsitzung) | `sw6-opus` | `main` |
-| Opus Produktion | `sw6-opus/.claude/worktrees/produktion` | `produktion/datenmodell` |
+| Opus Kern | `sw6-opus/.claude/worktrees/produktion` (Ordnername bleibt) | `produktion/datenmodell` |
 | Opus Arbeitsplatz | `sw6-opus/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/stationsansicht` |
 
 Testen im Shop: Den Branch kurz im Hauptordner auschecken, aber nur, wenn dort nichts offen ist und keine andere

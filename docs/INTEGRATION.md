@@ -22,5 +22,5 @@ ruft Dienste nur, wenn das andere Plugin aktiv ist; ohne Proba bzw. Ordo bleibt 
 | Ersetzen vor dem Start (Q31) | Bis `opus.job.started` ersetzt Proba die Datei: `proba.artwork.superseded`, danach eine neue Übergabe (`released`). Opus übernimmt die neue Version am bestehenden Job (idempotent, protokolliert); die alten Dateiverweise bleiben im Protokoll |
 | Datentausch (Q3, Proba `uebergabe.md` 5.1) | Ab `opus.job.started` nur noch so: `proba.artwork.exchange_requested` {versionId, versionNumber, currentVersionId, source, note, target, supplierId, supplierName} → laufender bzw. nächster Schritt `blocked`, Grund „Klärung Datentausch“ (protokolliert). `proba.artwork.exchange_decided` {decision, versionId, versionNumber, previousVersionId, target, supplierId}: `declined` → freigeben; `accepted` → Job **bleibt angehalten** (Grund wird „Neue Daten in Prüfung“), denn Proba prüft die neue Version erst und übergibt sie per Klick. Erst das nächste `proba.artwork.released` mit dieser Version übernimmt Opus am Job und gibt frei (protokolliert). Ereignisse zu anderen Zielen (`target` ≠ opus) ignoriert Opus |
 
-Umsetzung: Bereich Produktion (docs/ENTWICKLUNG.md), nach dem Datenmodell. Ändert sich etwas, zuerst hier und in
+Umsetzung: Bereich Kern (docs/ENTWICKLUNG.md), nach dem Datenmodell. Ändert sich etwas, zuerst hier und in
 Probas Vertrag abstimmen, dann umsetzen.

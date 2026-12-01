@@ -1,6 +1,7 @@
-# Vertrag Produktion ↔ Arbeitsplatz (Opus)
+# Vertrag Kern ↔ Arbeitsplatz (Opus)
 
-Die Produktion (Sitzung „Opus Produktion“) und der Arbeitsplatz (Sitzung „Opus Arbeitsplatz“, später auch die
+Der Kern (Sitzung „Opus Kern“, bis 2026-12-01 „Opus Produktion“; in den Abschnitten unten heißt er noch
+„Produktion“) und der Arbeitsplatz (Sitzung „Opus Arbeitsplatz“, später auch die
 Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. Solange beide Seiten diesen Vertrag
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
@@ -23,8 +24,8 @@ Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwa
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
 
-## Admin-API (Produktion ↔ Arbeitsplatz)
-Die Produktion liefert Dienste (Statuswechsel der Schritte mit Protokoll, Routing und Simulator, Laufzettel,
+## Admin-API (Kern ↔ Arbeitsplatz)
+Der Kern liefert Dienste (Statuswechsel der Schritte mit Protokoll, Routing und Simulator, Laufzettel,
 Ereignisse `opus.*`), der Arbeitsplatz stellt die Routen unter `/api/_action/ld-opus/…` bereit, prüft die Rechte
 `ld_opus.*` und baut die Oberfläche. Preise, EK und Marge kommen in keiner Antwort vor (Schemas geschlossen).
 Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Server 409 mit der aktuellen Akte.
