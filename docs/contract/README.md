@@ -85,18 +85,22 @@ Controller gibt sie unverändert als JSON aus.
   `shortName` ist nur Anzeige.
 
 ### 0.2 (mit der Produktion abgestimmt)
-Vorhanden sind schon `RoutingEngine::simulate()`, `RoutingEngine::conditionTypes()` und
-`RoutingRuleValidator::validate()`. Der Arbeitsplatz braucht dazu:
+So hat die Produktion die Dienste gebaut (Stand 01.12.2026). `StationService` und `ChangeLog` liegen in
+`Lohndruckerei\Opus\Service`, die Routing-Dienste in `Lohndruckerei\Opus\Routing`. `RoutingEngine` bleibt schlank
+(Routing beim Anlegen eines Jobs), Katalog und Simulator sind eigene Dienste.
 
 | Dienst | Route | Ergebnis |
 |---|---|---|
-| `StationService::create(array $data, Context)` / `::update(id, array $data, Context)` | `POST station`, `PATCH station/{id}` | `station`; Prüfung → `OpusException` 422 mit `meta.errors` |
-| `StationService::delete(id, Context)` | `DELETE station/{id}` | – ; mit Schritten oder in einer Regel genannt 409 `OPUS__STATION_IN_USE` (`meta.stepCount`, `meta.rules`) |
-| Änderungsprotokoll (eigene Tabelle für Stationen und Regeln) | `GET station/{id}/log`, `GET routing-rule/{id}/log` | `changeLogResponse` |
-| `StationService::order(list $ids, Context)` | `POST stations/order` | `stationsResponse` (mit inaktiven) |
-| `RoutingRuleService::list/get/create/update/delete(…, Context)` | `routing-rules`, `routing-rule[/{id}]` | `rule` mit `summary`; update mit `expectedUpdatedAt` → 409 `OPUS__RULE_CHANGED` |
-| `RoutingEngine::conditionTypes()` erweitert um Anzeige, Art, Operatoren, Einheit; dazu `vocabulary` | `GET routing/conditions` | `routingConditionsResponse` |
-| `RoutingEngine::simulate()` erweitert um `draftRule`, `jobId`, Stationsdaten in `steps`/`trace`, `reason` + `info` je Aktion in der Sprache des Benutzers | `POST routing/simulate` | `simulateResponse` |
+| `StationService::create(array $data, Context)` / `::update(string $id, array $data, Context)` | `POST station`, `PATCH station/{id}` | `station`; 422 `OPUS__VALIDATION_FAILED` mit `meta.errors`, 404 `OPUS__STATION_NOT_FOUND` |
+| `StationService::delete(string $id, Context)` | `DELETE station/{id}` | – ; mit Schritten oder in einer Regel genannt 409 `OPUS__STATION_IN_USE` (`meta.stepCount`, `meta.rules`) |
+| `StationService::order(array $stationIds, Context)` | `POST stations/order` | `stationsResponse` (mit inaktiven); fehlende, unbekannte oder doppelte IDs → 422 (`path: stationIds`) |
+| `ChangeLog::entries(ChangeLog::STATION \| ChangeLog::ROUTING_RULE, string $id)` | `GET station/{id}/log`, `GET routing-rule/{id}/log` | `changeLogResponse` |
+| `RoutingRuleService::list(Context)` | `GET routing-rules` | `rulesResponse` |
+| `RoutingRuleService::get/create/update/delete(…, Context)` | `routing-rule[/{id}]` | `rule` mit `summary`; 422 mit Pfaden, 404 `OPUS__RULE_NOT_FOUND`, 409 `OPUS__RULE_CHANGED` mit `meta.rule` (`expectedUpdatedAt` sekundengenau) |
+| `RoutingConditionCatalog::conditions(Context)` | `GET routing/conditions` | `routingConditionsResponse` (`vocabulary` aus Jobs, `source` jobs bzw. none) |
+| `RoutingSimulator::simulate(array $request, Context)` | `POST routing/simulate` | `simulateResponse`; ungültiger Entwurf → 422 mit Pfaden `draftRule/…` |
+
+`StationReader` liefert `inDefaultRoute`, `inUse` und `dataCheck`; `JobReader::queue` liefert `blockReason` je Eintrag.
 
 Jede Änderung an Stationen und Regeln wird protokolliert (wer, wann, alt/neu), wie die Statuswechsel. Der
 Controller prüft `ld_opus.admin` für alles Schreibende, `ld_opus.viewer` fürs Lesen und den Simulator.
