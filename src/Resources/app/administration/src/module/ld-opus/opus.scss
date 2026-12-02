@@ -824,3 +824,190 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         }
     }
 }
+
+// ---------- Kennzahlen (Admin-API 0.4) ----------
+.lu-metrics {
+    display: grid;
+    gap: 16px;
+
+    .mt-card {
+        margin: 0;
+    }
+
+    &__toolbar {
+        flex-wrap: wrap;
+        margin-bottom: 0;
+    }
+
+    &__period-label {
+        color: $lu-text2;
+        font-size: 13px;
+    }
+
+    // lu-seg steht hier links (im Design rechtsbündig gedacht)
+    &__periods.lu-seg {
+        margin-left: 0;
+
+        button {
+            padding: 6px 12px;
+            font-size: 13px;
+        }
+    }
+
+    &__kpis {
+        margin-bottom: 0;
+
+        // nicht klickbar (Kennzahl, kein Filter)
+        .lu-kpi {
+            cursor: default;
+        }
+    }
+
+    &__express {
+        margin: -8px 0 0;
+    }
+
+    &__chart {
+        position: relative;
+        padding-bottom: 20px;
+    }
+
+    &__svg {
+        display: block;
+        width: 100%;
+        height: 160px;
+
+        rect.is--ok { fill: var(--lu-ok-dot); }
+        rect.is--err { fill: var(--lu-err-dot); }
+        rect.is--off { fill: var(--lu-off-bg); stroke: var(--lu-off-dot); stroke-width: .5; }
+    }
+
+    &__axis {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 16px;
+        color: $lu-text2;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+
+        span {
+            position: absolute;
+            transform: translateX(-50%);
+            white-space: nowrap;
+        }
+    }
+
+    &__legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        margin-top: 8px;
+        font-size: 13px;
+
+        i {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            margin-right: 6px;
+            border-radius: 2px;
+            vertical-align: -1px;
+
+            &.is--ok { background: var(--lu-ok-dot); }
+            &.is--err { background: var(--lu-err-dot); }
+            &.is--off { background: var(--lu-off-bg); box-shadow: inset 0 0 0 1px var(--lu-off-dot); }
+        }
+    }
+
+    &__hint {
+        margin: 0 0 12px;
+    }
+
+    &__table-wrap {
+        overflow-x: auto;
+    }
+
+    &__table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+
+        th,
+        td {
+            padding: 8px 10px;
+            border-bottom: 1px solid $lu-border;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        th {
+            color: $lu-text2;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .is--num {
+            text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        td small {
+            display: block;
+            color: $lu-text2;
+            font-size: 12px;
+        }
+
+        tr.is--inactive td {
+            opacity: .65;
+        }
+    }
+
+    &__name {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+    }
+
+    &__blocked {
+        color: var(--lu-err);
+        font-weight: 600;
+    }
+
+    &__reasons {
+        display: grid;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+
+        li {
+            display: grid;
+            grid-template-columns: minmax(140px, 220px) 1fr auto;
+            gap: 12px;
+            align-items: center;
+        }
+    }
+
+    &__reason-bar {
+        height: 10px;
+        border-radius: 99px;
+        background: $lu-sunken;
+        overflow: hidden;
+
+        i {
+            display: block;
+            height: 100%;
+            background: var(--lu-err-dot);
+        }
+    }
+
+    &__reason-value {
+        color: $lu-text2;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+}

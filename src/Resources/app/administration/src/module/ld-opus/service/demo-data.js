@@ -10,6 +10,7 @@
 import stationsFixture from '../../../../../../../../docs/contract/fixtures/admin/stations.json';
 import queueFixture from '../../../../../../../../docs/contract/fixtures/admin/queue-laminieren.json';
 import jobFixture from '../../../../../../../../docs/contract/fixtures/admin/job-folie-laminat-freiform.json';
+import metricsFixture from '../../../../../../../../docs/contract/fixtures/admin/v04/metrics-woche.json';
 
 const FIXTURE_DAY = '2026-11-30';
 const DAY_MS = 86400000;
@@ -336,6 +337,11 @@ export function createDemo() {
     return {
         stations() {
             return { stations: stations.filter((station) => station.active).map(stationWithCounts) };
+        },
+
+        /** 0.4: immer die Beispielwoche des Vertrags (Zeitraum wird nicht nachgerechnet). */
+        metrics() {
+            return JSON.parse(JSON.stringify(metricsFixture));
         },
 
         queue(stationId, request = {}) {

@@ -414,6 +414,59 @@
                 }
             }
         },
+        "metrics": {
+            "button": "Kennzahlen",
+            "title": "Kennzahlen",
+            "infoTitle": "Was die Kennzahlen zeigen",
+            "infoText": "Gezählt wird, was im Zeitraum fertig wurde. Durchlaufzeit an der Station heißt: von „ist dran“ bis „Fertig“; Warten und Bearbeiten gibt es nur, wo jemand „Start“ gedrückt hat. Pünktlich ist ein Job, der am Termin oder davor fertig wurde. Beispiel: Steht bei Laminieren 2 h als Median, war die Hälfte der Jobs dort in höchstens 2 Stunden durch. Werte je Person gibt es bewusst nicht.",
+            "period": "Zeitraum",
+            "lastDays": "letzter Tag | letzte {n} Tage",
+            "range": "{from} bis {to}",
+            "kpi": {
+                "finished": "Jobs fertig",
+                "onTime": "pünktlich ({onTime} pünktlich, {late} verspätet)",
+                "leadTime": "Durchlaufzeit (Median, 90 %: {p90})",
+                "blocked": "Halte (zusammen {duration})"
+            },
+            "express": "Express: {finished} fertig, {rate} pünktlich, Durchlaufzeit {median}",
+            "withoutDueDate": "1 Job ohne Termin | {n} Jobs ohne Termin",
+            "daysTitle": "Fertige Jobs je Tag",
+            "daysAria": "Balkendiagramm: fertige Jobs je Tag, aufgeteilt in pünktlich, verspätet und ohne Termin",
+            "dayTitle": "{day}: {jobs} Jobs fertig ({onTime} pünktlich, {late} verspätet), {steps} Schritte, Durchlaufzeit im Mittel {lead}",
+            "legend": {
+                "onTime": "pünktlich",
+                "late": "verspätet",
+                "noDue": "ohne Termin",
+                "max": "höchster Balken: {n} Jobs"
+            },
+            "stationsTitle": "Durchlaufzeit je Station",
+            "stationsHint": "Median: Die Hälfte der Schritte war schneller. 90 %: So lange dauerten neun von zehn Schritten höchstens. Ein Strich heißt: keine Werte im Zeitraum.",
+            "col": {
+                "station": "Station",
+                "finished": "fertig",
+                "through": "Durchlauf (Median)",
+                "throughP90": "90 %",
+                "wait": "Warten",
+                "work": "Bearbeiten",
+                "blocked": "Halte"
+            },
+            "skipped": "1 übersprungen | {n} übersprungen",
+            "withoutStart": "1 ohne Start | {n} ohne Start",
+            "reasonsTitle": "Halte nach Grund",
+            "reasonValue": "1 Halt, {duration} | {n} Halte, zusammen {duration}",
+            "noBlocks": "Im Zeitraum wurde nichts angehalten.",
+            "exchange": "Datentausch",
+            "errorTitle": "Kennzahlen nicht geladen",
+            "errorText": "Die Werte konnten nicht geladen werden. Bitte gleich noch einmal versuchen.",
+            "unit": {
+                "lessMinute": "< 1 min",
+                "minutes": "{m} min",
+                "hours": "{h} h",
+                "hoursMinutes": "{h} h {m} min",
+                "days": "{d} T",
+                "daysHours": "{d} T {h} h"
+            }
+        },
         "problem": {
             "title": "Problem bei {number} an {station}",
             "text": "Der Schritt wird angehalten, bis jemand ihn freigibt. Kollegen sehen den Grund auf der Karte; je nach Einrichtung des Flow Builders wird z. B. der Kundenservice benachrichtigt.",
