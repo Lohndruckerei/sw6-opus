@@ -27,5 +27,7 @@
     "admin/v03/step-move-request.json": "admin-action.schema.json#/$defs/stepMove",
     "admin/v03/job-manual-steps.json": "admin-job.schema.json",
     "admin/v03/conflict-job-changed.json": "admin-action.schema.json#/$defs/errors",
-    "admin/v03/ticket.json": "admin-job.schema.json#/$defs/ticket"
+    "admin/v03/ticket.json": "admin-job.schema.json#/$defs/ticket",
+    "admin/v04/metrics-woche.json": "admin-metrics.schema.json#/$defs/metricsResponse",
+    "admin/v04/metrics-invalid-period.json": "admin-action.schema.json#/$defs/errors"
 }
