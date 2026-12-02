@@ -13,5 +13,6 @@ Teil der Familie [Ordo](https://github.com/Lohndruckerei/sw6-ordo) (Auftragswork
 ```bash
 ~/projekte/sw6-entwicklung-lohndruckerei/docker/sw "bin/console plugin:refresh && bin/console plugin:install --activate LdOpus && bin/console cache:clear"
 ```
-Shopware-Befehle, die Cache oder Build anfassen, laufen im gemeinsamen Container nur über `docker/sw` (Sperre, siehe
-`docs/ENTWICKLUNG.md`).
+Auszuführen auf der Testumgebung LD-DEV (`ssh claude_ai@10.167.80.175`), wo der gemeinsame Container läuft.
+Shopware-Befehle, die Cache oder Build anfassen, laufen dort nur über `docker/sw` (Sperre, siehe `docs/ENTWICKLUNG.md`).
+Shop: http://ld-dev.lan · Administration: http://ld-dev.lan/admin
