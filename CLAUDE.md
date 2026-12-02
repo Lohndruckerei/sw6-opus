@@ -14,7 +14,7 @@ Gesamtablauf der Familie Ordo/Proba/Opus: ../sw6-ordo/docs/KONZEPT.md
 - Administration bauen (nur Plugins, siehe ../CLAUDE.md):
   ~/projekte/sw6-entwicklung-lohndruckerei/docker/sw "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
 - Tests im Hauptordner nur nach Anfrage bei der Hauptsitzung (Regeln in docs/ENTWICKLUNG.md)
-- Shop: http://localhost, Administration: http://localhost/admin
+- Shop: http://ld-dev.lan, Administration: http://ld-dev.lan/admin
 
 ## Plugin
 - Technischer Name: LdOpus
