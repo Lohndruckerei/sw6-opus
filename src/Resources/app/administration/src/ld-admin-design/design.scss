@@ -1,7 +1,8 @@
-// GENERIERT aus ld-admin-design 1.2.3 (5fea9d2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
-// Lohndruckerei Admin-Design: A · Hafen, B · Druckbogen, C · Kompass.
-// Alle Regeln hängen an .lu-design / .lu-design--{a|b|c}; Shopware-Klassen werden nur
-// innerhalb dieses Wurzelelements angepasst. Werte und Regeln: DESIGN.md.
+// GENERIERT aus ld-admin-design 1.3.0 (54f4c8a) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
+// Alle Regeln hängen an .lu-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
+// angepasst. Die Klasse .lu-design--b setzt das Mixin weiter, damit Plugin-Stile darauf bleiben
+// können. Werte und Regeln: DESIGN.md.
 
 $p-text: var(--color-text-primary-default, #1c1c1c);
 $p-text2: var(--color-text-secondary-default, #52667a);
@@ -25,40 +26,19 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     --lu-off: #696a6e;
     --lu-off-bg: #eef0f4;
     --lu-off-dot: #{$p-text3};
-}
 
-.lu-design--a {
-    --lu-brand: #57d9a3;
-    --lu-brand-ink: #0e7a52;
-    --lu-accent: #0870ff;
-    --lu-c1: #0870ff;
-    --lu-c2: #633bc6;
-    --lu-c3: #0f9d8f;
-    --lu-c4: #d97706;
-}
-
-.lu-design--b {
+    // Marke Petrol, Akzent Magenta
     --lu-brand: #0b6e79;
     --lu-brand-ink: #0b6e79;
     --lu-accent: #e5007e;
-    // Druckfarben: Cyan, Magenta, Gelb, Schwarz (Key)
+    // Kategorie-Farben = Druckfarben: Cyan, Magenta, Gelb, Schwarz (Key)
     --lu-c1: #009fe3;
     --lu-c2: #e5007e;
     --lu-c3: #e0a800;
     --lu-c4: #2b2b33;
 }
 
-.lu-design--c {
-    --lu-brand: #243758;
-    --lu-brand-ink: #243758;
-    --lu-accent: #ff8a00;
-    --lu-c1: #2f80ed;
-    --lu-c2: #8e44ad;
-    --lu-c3: #16a085;
-    --lu-c4: #e67e22;
-}
-
-// ---------- Schalter „Design A | B | C“ ----------
+// ---------- Schalter „Markieren“ (früher „Design A | B | C“) ----------
 .lu-design-switch {
     display: inline-flex;
     align-items: center;
@@ -258,40 +238,11 @@ html[data-ld-marker] {
     }
 }
 
-.lu-design--a .lu-chip {
-    border-radius: 4px;
-    background: $p-sunken;
-    color: $p-text;
-
-    .lu-chip__icon {
-        color: var(--lu-t);
-    }
-}
-
-.lu-design--b .lu-chip {
+.lu-design .lu-chip {
     border-radius: 3px;
     background: color-mix(in srgb, var(--lu-t) 13%, transparent);
     color: color-mix(in srgb, var(--lu-t) 72%, #1c1c1c);
     box-shadow: inset 3px 0 0 var(--lu-t);
-}
-
-.lu-design--c .lu-chip {
-    padding: 0 4px 0 0;
-    background: none;
-    color: $p-text;
-    font-weight: 500;
-
-    .lu-chip__icon {
-        display: none;
-    }
-
-    &::before {
-        content: "";
-        width: 8px;
-        height: 8px;
-        border-radius: 2px;
-        background: var(--lu-t);
-    }
 }
 
 // ---------- Status ----------
@@ -309,38 +260,6 @@ html[data-ld-marker] {
     &--warn { background: var(--lu-warn-bg); color: var(--lu-warn); }
     &--err { background: var(--lu-err-bg); color: var(--lu-err); }
     &--off { background: var(--lu-off-bg); color: var(--lu-off); }
-}
-
-.lu-design--a .lu-status {
-    padding: 1px 8px;
-    border-radius: 4px;
-
-    .lu-status__icon {
-        display: none;
-    }
-}
-
-.lu-design--c .lu-status {
-    padding: 0;
-    background: none;
-    color: $p-text;
-    font-weight: 500;
-
-    .lu-status__icon {
-        display: none;
-    }
-
-    &::before {
-        content: "";
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-    }
-
-    &--ok::before { background: var(--lu-ok-dot); }
-    &--warn::before { background: var(--lu-warn-dot); }
-    &--err::before { background: var(--lu-err-dot); }
-    &--off::before { background: var(--lu-off-dot); }
 }
 
 // ---------- Reiter (B horizontal, C vertikal) ----------
@@ -532,7 +451,7 @@ html[data-ld-marker] {
     }
 }
 
-.lu-design--b .lu-header {
+.lu-design .lu-header {
     border-top: 4px solid var(--lu-brand);
 }
 
@@ -808,9 +727,9 @@ html[data-ld-marker] {
     font-size: 12.5px;
 }
 
-// Design B: Icon leerer Zustände in Markenfarbe (nur im eigenen Wurzelelement)
-.lu-design--b .sw-empty-state__icon,
-.lu-design--b .sw-empty-state .mt-icon {
+// Icon leerer Zustände in Markenfarbe (nur im eigenen Wurzelelement)
+.lu-design .sw-empty-state__icon,
+.lu-design .sw-empty-state .mt-icon {
     color: var(--lu-brand-ink);
 }
 
@@ -977,9 +896,4 @@ html[data-ld-marker] {
             font-size: 18px;
         }
     }
-}
-
-// Design A (Shopware-nah): ohne Markenbalken
-.lu-design--a.lu-workspace-frame .lu-workspace-frame__bar {
-    border-top: 0;
 }
