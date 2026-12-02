@@ -49,6 +49,11 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 hinzugefügt (`job-add-step-request.json` → `job-manual-steps.json`), Verschieben (`step-move-request.json`), 409 bei
 veraltetem Stand (`conflict-job-changed.json`), Laufzettel mit Auftragsblatt (`ticket.json`).
 
+Die Beispielfälle aus 0.1 (`job-*.json`, `queue-laminieren.json`, `conflict-step-already-started.json`) zeigen seit
+0.3 die Aktionen, die der Kern heute ohne Rechte berechnet (`StepFlow::allowedActions`/`jobActions`), also auch
+`block`, `skip`, `move` und am Job `revision`, `allowedActions`, `ticket` – so, wie ein Benutzer mit allen Rechten
+sie bekommt.
+
 Alle in `fixtures/admin/`, IDs durchgängig (Präfix `019600000000700080000000`, Stationen `…5101`–`…5108`,
 Jobs `…a001`–`…a004`, Schritte `…b101`–`…b107` bzw. `…b204`/`…b304`/`…b404`), Stand 30.11.2026 11:20 Uhr.
 

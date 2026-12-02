@@ -77,6 +77,12 @@
           "currentStepId": "0196000000007000800000000000b104",
           "createdAt": "2026-11-28T08:00:00+01:00",
           "finishedAt": null,
+          "revision": 0,
+          "allowedActions": [
+            "addStep",
+            "ticket"
+          ],
+          "ticket": null,
           "steps": [
             {
               "id": "0196000000007000800000000000b101",
@@ -209,7 +215,8 @@
               "note": "Laminat glänzend",
               "blockReason": null,
               "allowedActions": [
-                "finish"
+                "finish",
+                "block"
               ]
             },
             {
@@ -236,7 +243,10 @@
               "finishedBy": null,
               "note": "Freiform: Kontur CutContour",
               "blockReason": null,
-              "allowedActions": []
+              "allowedActions": [
+                "skip",
+                "move"
+              ]
             },
             {
               "id": "0196000000007000800000000000b106",
@@ -262,7 +272,10 @@
               "finishedBy": null,
               "note": null,
               "blockReason": null,
-              "allowedActions": []
+              "allowedActions": [
+                "skip",
+                "move"
+              ]
             },
             {
               "id": "0196000000007000800000000000b107",
@@ -288,7 +301,10 @@
               "finishedBy": null,
               "note": null,
               "blockReason": null,
-              "allowedActions": []
+              "allowedActions": [
+                "skip",
+                "move"
+              ]
             }
           ],
           "log": [
