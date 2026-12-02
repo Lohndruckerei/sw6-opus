@@ -26,6 +26,8 @@ class MetricsService
 
     private const UTC = 'Y-m-d H:i:s.v';
 
+    private const EMPTY_STATION = ['finished' => 0, 'withoutStart' => 0, 'skipped' => 0, 'through' => [], 'wait' => [], 'work' => [], 'blocks' => [], 'reasons' => []];
+
     public function __construct(
         private readonly Connection $connection,
         private readonly ActorResolver $actorResolver,
@@ -51,7 +53,7 @@ class MetricsService
 
         $dayKeys = [];
         for ($d = $fromDay; $d <= $toDay; $d = $d->modify('+1 day')) {
-            $dayKeys[$d->format('Y-m-d')] = ['jobs' => 0, 'steps' => 0, 'lead' => []];
+            $dayKeys[$d->format('Y-m-d')] = ['jobs' => 0, 'onTime' => 0, 'late' => 0, 'steps' => 0, 'lead' => []];
         }
         $dayOf = static fn (string $utcValue): string => (new \DateTimeImmutable($utcValue, $utc))->setTimezone($zone)->format('Y-m-d');
         $seconds = static fn (string $a, string $b): int => max(0, (int) round(((float) (new \DateTimeImmutable($b, $utc))->format('U.v')) - ((float) (new \DateTimeImmutable($a, $utc))->format('U.v'))));
@@ -59,7 +61,7 @@ class MetricsService
         // Schritte, die im Zeitraum fertig wurden
         $perStation = [];
         $stationOf = function (string $stationId) use (&$perStation): array {
-            return $perStation[$stationId] ??= ['finished' => 0, 'withoutStart' => 0, 'skipped' => 0, 'wait' => [], 'work' => [], 'blocks' => [], 'reasons' => []];
+            return $perStation[$stationId] ??= self::EMPTY_STATION;
         };
         $rows = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(station_id)) AS station_id, ready_at, started_at, finished_at FROM ld_opus_job_step
@@ -74,6 +76,10 @@ class MetricsService
                 ++$dayKeys[$day]['steps'];
             }
             $started = $row['started_at'];
+            // Durchlaufzeit an der Station: dran bis Fertig, auch bei „Fertig“ ohne „Start“ (Vertrag 0.4, Punkt 8)
+            if ($row['ready_at'] !== null && $row['ready_at'] <= $row['finished_at']) {
+                $perStation[$sid]['through'][] = $seconds((string) $row['ready_at'], (string) $row['finished_at']);
+            }
             // „Fertig“ ohne „Start“ setzt Start = Fertig: Bearbeitungszeit unbekannt
             if ($started === null || $started === $row['finished_at']) {
                 ++$perStation[$sid]['withoutStart'];
@@ -124,7 +130,7 @@ class MetricsService
         }
 
         // Jobs, die im Zeitraum fertig wurden
-        $jobs = ['finished' => 0, 'onTime' => 0, 'late' => 0, 'withoutDueDate' => 0, 'lead' => [], 'express' => ['finished' => 0, 'onTime' => 0, 'late' => 0, 'lead' => []]];
+        $jobs = ['finished' => 0, 'onTime' => 0, 'late' => 0, 'withoutDueDate' => 0, 'lead' => [], 'express' => ['finished' => 0, 'onTime' => 0, 'late' => 0, 'withoutDueDate' => 0, 'lead' => []]];
         $rows = $this->connection->fetchAllAssociative(
             'SELECT created_at, finished_at, due_at, express FROM ld_opus_job WHERE status = :done AND finished_at >= :start AND finished_at < :end',
             $range + ['done' => JobStatus::DONE],
@@ -144,13 +150,14 @@ class MetricsService
             if ($express) {
                 ++$jobs['express']['finished'];
                 $jobs['express']['lead'][] = $lead;
-                if ($onTime !== null) {
-                    ++$jobs['express'][$onTime ? 'onTime' : 'late'];
-                }
+                ++$jobs['express'][$onTime === null ? 'withoutDueDate' : ($onTime ? 'onTime' : 'late')];
             }
             if (isset($dayKeys[$finishedDay])) {
                 ++$dayKeys[$finishedDay]['jobs'];
                 $dayKeys[$finishedDay]['lead'][] = $lead;
+                if ($onTime !== null) {
+                    ++$dayKeys[$finishedDay][$onTime ? 'onTime' : 'late'];
+                }
             }
         }
 
@@ -160,7 +167,7 @@ class MetricsService
             if (!(bool) $row['active'] && !isset($perStation[$sid])) {
                 continue;
             }
-            $m = $perStation[$sid] ?? ['finished' => 0, 'withoutStart' => 0, 'skipped' => 0, 'wait' => [], 'work' => [], 'blocks' => [], 'reasons' => []];
+            $m = $perStation[$sid] ?? self::EMPTY_STATION;
             $stations[] = [
                 'station' => [
                     'id' => $sid,
@@ -174,6 +181,7 @@ class MetricsService
                 'finished' => $m['finished'],
                 'finishedWithoutStart' => $m['withoutStart'],
                 'skipped' => $m['skipped'],
+                'throughTime' => self::stats($m['through']),
                 'waitTime' => self::stats($m['wait']),
                 'workTime' => self::stats($m['work']),
                 'blocked' => [
@@ -184,7 +192,7 @@ class MetricsService
             ];
         }
 
-        $known = $jobs['onTime'] + $jobs['late'];
+        $rate = static fn (int $onTime, int $late): ?float => $onTime + $late === 0 ? null : round($onTime / ($onTime + $late), 4);
 
         return [
             'period' => ['from' => $fromDay->format('Y-m-d'), 'to' => $toDay->format('Y-m-d'), 'days' => $days, 'timezone' => OpusTime::TIMEZONE],
@@ -194,12 +202,14 @@ class MetricsService
                 'onTime' => $jobs['onTime'],
                 'late' => $jobs['late'],
                 'withoutDueDate' => $jobs['withoutDueDate'],
-                'onTimeRate' => $known === 0 ? null : round($jobs['onTime'] / $known, 4),
+                'onTimeRate' => $rate($jobs['onTime'], $jobs['late']),
                 'leadTime' => self::stats($jobs['lead']),
                 'express' => [
                     'finished' => $jobs['express']['finished'],
                     'onTime' => $jobs['express']['onTime'],
                     'late' => $jobs['express']['late'],
+                    'withoutDueDate' => $jobs['express']['withoutDueDate'],
+                    'onTimeRate' => $rate($jobs['express']['onTime'], $jobs['express']['late']),
                     'leadTime' => self::stats($jobs['express']['lead']),
                 ],
             ],
@@ -209,6 +219,8 @@ class MetricsService
                 static fn (string $date, array $d): array => [
                     'date' => $date,
                     'jobsFinished' => $d['jobs'],
+                    'onTime' => $d['onTime'],
+                    'late' => $d['late'],
                     'stepsFinished' => $d['steps'],
                     'leadTimeAvg' => $d['lead'] === [] ? null : (int) round(array_sum($d['lead']) / \count($d['lead'])),
                 ],
