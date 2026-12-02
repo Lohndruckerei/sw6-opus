@@ -13,8 +13,8 @@ Kommt die Android-App (eigenes Projekt), spricht sie nur über die Admin-API.
 | gemeinsam (Hauptsitzung) | `docs/`, `README.md`, `CLAUDE.md`, `composer.json`, `.github/`, `src/LdOpus.php`, `src/Resources/config/services.xml`, `config.xml` | Doku, Version, Prüfungen, Plugin-Klasse. Version und CLAUDE.md nur in der Hauptsitzung ändern |
 
 Der Bereich Kern hieß bis 2026-12-01 „Produktion“ (umbenannt wie bei Ordo, Entscheidung des Benutzers). Dateinamen
-wie `services/produktion.xml`, `tests/Backend/Produktion/`, der Worktree-Ordner und der Branch `produktion/datenmodell`
-bleiben, damit nichts bricht. In älteren Texten (Vertrag, Commits) steht „Produktion“ für den Kern.
+wie `services/produktion.xml` und `tests/Backend/Produktion/` sowie der alte Branch `produktion/datenmodell` bleiben,
+damit nichts bricht; der Worktree auf LD-DEV heißt `kern`. In älteren Texten (Vertrag, Commits) steht „Produktion“ für den Kern.
 
 Regeln für die Zusammenarbeit:
 - Jeder Bereich ändert nur seine eigenen Ordner. Braucht ein Bereich etwas aus einem anderen, wird es zuerst im
@@ -39,32 +39,33 @@ Regeln für die Zusammenarbeit:
   abstimmen), dann umsetzen. Nur erweitern, nie brechen.
 - Zusammenführen nur bei grüner Prüfung (.github/workflows/ci.yml); kein Force-Push.
 
-## Sitzungen und Worktrees
-Entwickelt wird in WSL: Die Hauptsitzung im Ordner `sw6-opus` (Branch `main`), die zwei Bereiche jeweils in einem
-eigenen Worktree unter `.claude/worktrees/` (nicht versioniert). Der Container lädt das Plugin seit 2026-12-02 aber
-aus dem Ordner auf LD-DEV (siehe „Testumgebung LD-DEV“):
+## Sitzungen und Worktrees (auf LD-DEV)
+Seit 2026-12-02 wird **ganz auf der VM LD-DEV** entwickelt und getestet (Entscheidung des Benutzers), nicht mehr in
+WSL. Die Claude-Sitzungen laufen über die SSH-Verbindung „LD-DEV“ (Benutzer `claude_ai`). Der Container lädt das
+Plugin aus dem Hauptordner; die Bereiche arbeiten in eigenen Worktrees darunter (nicht versioniert):
 
-| Sitzung | Ordner | Start-Branch |
+| Sitzung | Ordner auf LD-DEV (`~/projekte/sw6-entwicklung-lohndruckerei/…`) | Branch |
 |---|---|---|
 | Opus-Entwicklung (Hauptsitzung) | `sw6-opus` | `main` |
-| Opus Kern | `sw6-opus/.claude/worktrees/produktion` (Ordnername bleibt) | `produktion/datenmodell` |
-| Opus Arbeitsplatz | `sw6-opus/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/stationsansicht` |
+| Opus Kern | `sw6-opus/.claude/worktrees/kern` | `kern/<thema>` (zuletzt `kern/kennzahlen`) |
+| Opus Arbeitsplatz | `sw6-opus/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/<thema>` (zuletzt `arbeitsplatz/kennzahlen`) |
 
-### Testumgebung LD-DEV (seit 2026-12-02)
-Der Container `shopware` läuft nicht mehr in WSL, sondern auf der VM **LD-DEV** (10.167.80.175, siehe ../CLAUDE.md).
-- Entwickelt wird weiter in WSL (Hauptsitzung und Worktrees); getestet wird nur auf LD-DEV. Was dort laufen soll,
-  muss vorher gepusht sein (Branch oder Commit auf GitHub).
-- Zugang aus der Windows-PowerShell: `ssh claude_ai@10.167.80.175 '<Befehl>'`. Der Host-Schlüssel ist unter Windows
-  bekannt, in WSL nicht; also ssh von Windows aus. Mehrere Schritte in einem ssh-Aufruf bündeln.
-- **Hauptordner** für Shop-Tests ist `~/projekte/sw6-entwicklung-lohndruckerei/sw6-opus` auf LD-DEV (Benutzer
-  `claude_ai`, Branch `main`, Deploy-Key `~/.ssh/opus_deploy` wie in WSL). Die Einträge unter `.claude/worktrees/` dort
-  sind kopierte Reste aus WSL; dort nicht arbeiten.
-- Shop von Windows aus: http://ld-dev.lan, Administration http://ld-dev.lan/admin. Auf der VM selbst ist `ld-dev.lan`
-  nicht auflösbar; Skripte dort bzw. im Container nutzen `http://localhost`.
-- Builds entstehen auf LD-DEV; Build-Dateien (z. B. nach einem Design-Sync) werden deshalb im Hauptordner auf LD-DEV
-  committet und von dort gepusht. Danach in WSL `git pull --ff-only`.
-- Merges nach `main` macht die Hauptsitzung im WSL-Ordner (Prüfung dort), pusht und holt sie dann auf LD-DEV mit
-  `git pull --ff-only` plus `docker/sw` (migrate/assets:install/cache:clear, je nach Änderung) in einem Aufruf.
+Der alte WSL-Klon (`\\wsl.localhost\ubuntu\home\gugelm\…\sw6-opus` mit Worktrees `produktion` und `arbeitsplatz`)
+ist Altbestand: nicht mehr darin arbeiten. Die kaputten WSL-Kopien unter `.claude/worktrees/` auf LD-DEV liegen jetzt in
+`~/projekte/_alt/opus-worktrees-wsl-kopie-2026-12-02`.
+
+### Testumgebung LD-DEV
+Der Container `shopware` läuft auf der VM **LD-DEV** (10.167.80.175, siehe ../CLAUDE.md).
+- **Hauptordner** für Shop-Tests ist `~/projekte/sw6-entwicklung-lohndruckerei/sw6-opus` (Branch `main`, Deploy-Key
+  `~/.ssh/opus_deploy`). Ein Branch aus einem Worktree wird dort mit `git checkout --detach <commit>` getestet; vorher
+  committen (pushen ist nicht nötig, der Worktree teilt die Commits mit dem Hauptordner).
+- Von Windows aus (ohne Sitzung auf der VM): `ssh claude_ai@10.167.80.175 '<Befehl>'`, mehrere Schritte bündeln.
+- Shop von Windows aus: http://ld-dev.lan, Administration http://ld-dev.lan/admin (Sichtprüfungen in Claude in
+  Chrome). Auf der VM selbst ist `ld-dev.lan` nicht auflösbar; Skripte dort bzw. im Container nutzen `http://localhost`.
+- Merges nach `main`, Build-Commits (z. B. nach einem Design-Sync) und Pushes macht die Hauptsitzung direkt im
+  Hauptordner auf LD-DEV, danach `docker/sw` (migrate/assets:install/cache:clear, je nach Änderung) in einem Aufruf.
+- **Höchstens eine Bereichssitzung arbeitet gleichzeitig** (Ressourcen der VM, ../CLAUDE.md); die Hauptsitzung stößt
+  Kern und Arbeitsplatz nacheinander an.
 
 Testen im Shop: Den Hauptordner auf LD-DEV vergibt die Hauptsitzung, immer nur an eine Sitzung für genau ihren
 aktuellen Schritt (Meldung „frei“). Dort `git fetch` und den Branch mit `git checkout --detach <commit>` auschecken,
@@ -102,9 +103,10 @@ Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Verschaffe dir einen Überblick und schlage mir den ersten kleinen Schritt vor, bevor du loslegst.
 
 ## Prüfen
-- Im Worktree bzw. Hauptordner in WSL: `bash .github/scripts/check-all.sh` (braucht `php` und `node` in WSL; sonst im Container)
-- Im Container auf LD-DEV (Stand des Hauptordners dort, nur lesend, ohne Sperre):
-  `ssh claude_ai@10.167.80.175 'docker exec -w /var/www/html/custom/plugins/LdOpus shopware bash .github/scripts/check-all.sh'`
+- Im Container (Stand des Hauptordners, nur lesend, ohne Sperre):
+  `docker exec -w /var/www/html/custom/plugins/LdOpus shopware bash .github/scripts/check-all.sh`
+- Im Worktree direkt: `bash .github/scripts/check-all.sh`, sofern `php` und `node` auf der VM vorhanden sind; sonst
+  den Worktree-Stand im Hauptordner auschecken (Testfenster) oder auf die CI warten.
 - Prüft PHP-Syntax, Vollständigkeit der Snippets (de-DE/en-GB) und den **Vertrag** (`check-contract.py`:
   Schemas gültig, jeder Beispielfall gegen sein Schema laut `docs/contract/fixtures/checks.json`, keine
   Preisfelder, alle Verweise in `admin-api.yaml` vorhanden). Tests kommen nach `tests/`.
