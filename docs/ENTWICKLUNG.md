@@ -39,28 +39,32 @@ Regeln für die Zusammenarbeit:
   abstimmen), dann umsetzen. Nur erweitern, nie brechen.
 - Zusammenführen nur bei grüner Prüfung (.github/workflows/ci.yml); kein Force-Push.
 
-## Sitzungen und Worktrees (auf LD-DEV)
-Seit 2026-12-02 wird **ganz auf der VM LD-DEV** entwickelt und getestet (Entscheidung des Benutzers), nicht mehr in
-WSL. Die Claude-Sitzungen laufen über die SSH-Verbindung „LD-DEV“ (Benutzer `claude_ai`). Der Container lädt das
-Plugin aus dem Hauptordner; die Bereiche arbeiten in eigenen Worktrees darunter (nicht versioniert):
+## Sitzungen und Worktrees
+Seit 2026-12-02 wird **nur auf der VM LD-DEV** entwickelt und getestet (Entscheidung des Benutzers). Opus folgt dem
+einheitlichen Schema aus `../CLAUDE.md` („Ordner, Worktrees und Sitzungen“). Die Sitzungen laufen über die
+SSH-Verbindung „LD-DEV“ (Benutzer `claude_ai`) und stehen in der Seitenleiste in der Gruppe „Opus“:
 
-| Sitzung | Ordner auf LD-DEV (`~/projekte/sw6-entwicklung-lohndruckerei/…`) | Branch |
-|---|---|---|
-| Opus-Entwicklung (Hauptsitzung) | `sw6-opus` | `main` |
-| Opus Kern | `sw6-opus/.claude/worktrees/kern` | `kern/<thema>` (zuletzt `kern/kennzahlen`) |
-| Opus Arbeitsplatz | `sw6-opus/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/<thema>` (zuletzt `arbeitsplatz/kennzahlen`) |
+| Ebene | Ordner (`~/projekte/sw6-entwicklung-lohndruckerei/sw6-opus/…`) | Branch | Sitzung |
+|---|---|---|---|
+| Hauptordner | `./` (vom Container geladen) | `main` | **Opus-Entwicklung** (Hauptsitzung): Doku, Version, Vertrag, Merges, Shop-Tests; vergibt den Hauptordner |
+| Kern | `.claude/worktrees/kern` | `kern/<thema>` (zuletzt `kern/kennzahlen`) | **Opus Kern**, unter der Hauptsitzung eingehängt |
+| Arbeitsplatz | `.claude/worktrees/arbeitsplatz` | `arbeitsplatz/<thema>` (zuletzt `arbeitsplatz/kennzahlen`) | **Opus Arbeitsplatz**, unter der Hauptsitzung eingehängt |
 
-Der alte WSL-Klon (`\\wsl.localhost\ubuntu\home\gugelm\…\sw6-opus` mit Worktrees `produktion` und `arbeitsplatz`)
-ist Altbestand: nicht mehr darin arbeiten. Die kaputten WSL-Kopien unter `.claude/worktrees/` auf LD-DEV liegen jetzt in
-`~/projekte/_alt/opus-worktrees-wsl-kopie-2026-12-02`.
+- Opus hat kein Shop-Frontend, deshalb keinen Bereich `frontend`. Weitere Bereiche nur nach Rücksprache.
+- Die Worktrees bleiben dauerhaft bestehen. Die Sitzung eines Bereichs startet die Hauptsitzung erst, wenn dort
+  gearbeitet wird, und zwar mit dem Worktree als Arbeitsordner (nicht im Hauptordner).
+- Bestehende Branches werden nicht umbenannt, neue heißen `<bereich>/<thema>`; Vertragsänderungen auf `contract/<thema>`.
+- Getestet wird nur im Hauptordner (siehe unten, „Hauptordner belegt/frei“).
+
+Altbestand: Der WSL-Klon auf dem Windows-Rechner wird nicht mehr verwendet. Die WSL-Kopien der alten Worktrees liegen in
+`~/projekte/_archiv/opus-worktrees-wsl-kopie-2026-12-02` (dort nicht arbeiten).
 
 ### Testumgebung LD-DEV
 Der Container `shopware` läuft auf der VM **LD-DEV** (10.167.80.175, siehe ../CLAUDE.md).
 - **Hauptordner** für Shop-Tests ist `~/projekte/sw6-entwicklung-lohndruckerei/sw6-opus` (Branch `main`, Deploy-Key
   `~/.ssh/opus_deploy`). Ein Branch aus einem Worktree wird dort mit `git checkout --detach <commit>` getestet; vorher
   committen (pushen ist nicht nötig, der Worktree teilt die Commits mit dem Hauptordner).
-- Von Windows aus (ohne Sitzung auf der VM): `ssh claude_ai@10.167.80.175 '<Befehl>'`, mehrere Schritte bündeln.
-- Shop von Windows aus: http://ld-dev.lan, Administration http://ld-dev.lan/admin (Sichtprüfungen in Claude in
+- Shop im Browser (Windows-Rechner mit `hosts`-Eintrag): http://ld-dev.lan, Administration http://ld-dev.lan/admin (Sichtprüfungen in Claude in
   Chrome). Auf der VM selbst ist `ld-dev.lan` nicht auflösbar; Skripte dort bzw. im Container nutzen `http://localhost`.
 - Merges nach `main`, Build-Commits (z. B. nach einem Design-Sync) und Pushes macht die Hauptsitzung direkt im
   Hauptordner auf LD-DEV, danach `docker/sw` (migrate/assets:install/cache:clear, je nach Änderung) in einem Aufruf.
@@ -95,7 +99,7 @@ Regeln für den Hauptordner und die Shop-DB (es testet immer nur eine Sitzung):
 `build-storefront.sh`), nur über `~/projekte/sw6-entwicklung-lohndruckerei/docker/sw` ausführen, nie direkt mit
 `docker exec`. Das Skript nimmt eine gemeinsame Sperre; ein zweiter Aufruf wartet. Zusammengehörige Schritte in
 einen Aufruf. Lesende Befehle (`debug:*`, `plugin:list`, `check-all.sh`) und Shop-Testläufe brauchen sie nicht.
-Im Folgenden steht `SW` für `~/projekte/sw6-entwicklung-lohndruckerei/docker/sw` **auf LD-DEV** (per ssh).
+Im Folgenden steht `SW` für `~/projekte/sw6-entwicklung-lohndruckerei/docker/sw` **auf LD-DEV**.
 
 Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Du bist die Sitzung „Opus <Bereich>“. Lies CLAUDE.md, docs/ENTWICKLUNG.md (dein Bereich und die Regeln),
@@ -105,17 +109,23 @@ Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 ## Prüfen
 - Im Container (Stand des Hauptordners, nur lesend, ohne Sperre):
   `docker exec -w /var/www/html/custom/plugins/LdOpus shopware bash .github/scripts/check-all.sh`
-- Im Worktree direkt: `bash .github/scripts/check-all.sh`, sofern `php` und `node` auf der VM vorhanden sind; sonst
-  den Worktree-Stand im Hauptordner auschecken (Testfenster) oder auf die CI warten.
+- Im Worktree: Auf der VM gibt es weder `php` noch `node`. PHP-Syntax geht ohne Testfenster per stdin im Container
+  (`docker exec -i shopware php -l < <datei>`); den vollen `check-all.sh` auf dem Worktree-Stand im Hauptordner
+  (Testfenster) oder in der CI.
+- Shop-Test eines Commits im Hauptordner (Testfenster nötig): `.github/scripts/ldtest.sh` mit `REF=<commit>` und
+  `TESTS="<namen>"` (PHP-Testskripte aus `/tmp/kern-tests/`). Das Skript prüft, ob der Hauptordner frei ist, checkt aus,
+  löscht den Cache und stellt am Ende auf `main` zurück. Dabei setzt es Build-Dateien unter `src/Resources/public`
+  zurück und meldet neue Fehler im Log.
 - Prüft PHP-Syntax, Vollständigkeit der Snippets (de-DE/en-GB) und den **Vertrag** (`check-contract.py`:
   Schemas gültig, jeder Beispielfall gegen sein Schema laut `docs/contract/fixtures/checks.json`, keine
   Preisfelder, alle Verweise in `admin-api.yaml` vorhanden). Tests kommen nach `tests/`.
-- Im Container fehlen jsonschema/PyYAML; dort meldet `check-all.sh` „Vertrag NICHT geprüft“. Dann in WSL im
-  Plugin- bzw. Worktree-Ordner `python3 .github/scripts/check-contract.py` aufrufen. Die CI prüft den Vertrag immer.
+- Im Container fehlen jsonschema/PyYAML; dort meldet `check-all.sh` „Vertrag NICHT geprüft“. Dann auf LD-DEV im
+  Plugin- bzw. Worktree-Ordner `python3 .github/scripts/check-contract.py` aufrufen (Python, jsonschema und PyYAML sind
+  auf der VM vorhanden). Die CI prüft den Vertrag immer.
 - Neuer Beispielfall: auf dem `contract/<thema>`-Branch zugleich in `checks.json` eintragen, sonst schlägt die Prüfung fehl.
 
 ## Installieren und bauen
-Auf LD-DEV (`ssh claude_ai@10.167.80.175`), Hauptordner dort auf dem gewünschten Stand:
+Auf LD-DEV, Hauptordner auf dem gewünschten Stand:
 ```bash
 SW="$HOME/projekte/sw6-entwicklung-lohndruckerei/docker/sw"
 $SW "bin/console plugin:refresh && bin/console plugin:install --activate LdOpus && bin/console cache:clear"
