@@ -40,8 +40,9 @@ Regeln für die Zusammenarbeit:
 - Zusammenführen nur bei grüner Prüfung (.github/workflows/ci.yml); kein Force-Push.
 
 ## Sitzungen und Worktrees
-Der Container lädt das Plugin aus dem Hauptordner `sw6-opus` (Hauptsitzung, Branch `main`). Die zwei Bereiche
-arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht versioniert):
+Entwickelt wird in WSL: Die Hauptsitzung im Ordner `sw6-opus` (Branch `main`), die zwei Bereiche jeweils in einem
+eigenen Worktree unter `.claude/worktrees/` (nicht versioniert). Der Container lädt das Plugin seit 2026-12-02 aber
+aus dem Ordner auf LD-DEV (siehe „Testumgebung LD-DEV“):
 
 | Sitzung | Ordner | Start-Branch |
 |---|---|---|
@@ -49,16 +50,34 @@ arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht ver
 | Opus Kern | `sw6-opus/.claude/worktrees/produktion` (Ordnername bleibt) | `produktion/datenmodell` |
 | Opus Arbeitsplatz | `sw6-opus/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/stationsansicht` |
 
-Testen im Shop: Den Branch kurz im Hauptordner auschecken, aber nur, wenn dort nichts offen ist und keine andere
-Sitzung gerade testet. Danach zurück auf `main`. Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
+### Testumgebung LD-DEV (seit 2026-12-02)
+Der Container `shopware` läuft nicht mehr in WSL, sondern auf der VM **LD-DEV** (10.167.80.175, siehe ../CLAUDE.md).
+- Entwickelt wird weiter in WSL (Hauptsitzung und Worktrees); getestet wird nur auf LD-DEV. Was dort laufen soll,
+  muss vorher gepusht sein (Branch oder Commit auf GitHub).
+- Zugang aus der Windows-PowerShell: `ssh claude_ai@10.167.80.175 '<Befehl>'`. Der Host-Schlüssel ist unter Windows
+  bekannt, in WSL nicht; also ssh von Windows aus. Mehrere Schritte in einem ssh-Aufruf bündeln.
+- **Hauptordner** für Shop-Tests ist `~/projekte/sw6-entwicklung-lohndruckerei/sw6-opus` auf LD-DEV (Benutzer
+  `claude_ai`, Branch `main`, Deploy-Key `~/.ssh/opus_deploy` wie in WSL). Die Einträge unter `.claude/worktrees/` dort
+  sind kopierte Reste aus WSL; dort nicht arbeiten.
+- Shop von Windows aus: http://ld-dev.lan, Administration http://ld-dev.lan/admin. Auf der VM selbst ist `ld-dev.lan`
+  nicht auflösbar; Skripte dort bzw. im Container nutzen `http://localhost`.
+- Builds entstehen auf LD-DEV; Build-Dateien (z. B. nach einem Design-Sync) werden deshalb im Hauptordner auf LD-DEV
+  committet und von dort gepusht. Danach in WSL `git pull --ff-only`.
+- Merges nach `main` macht die Hauptsitzung im WSL-Ordner (Prüfung dort), pusht und holt sie dann auf LD-DEV mit
+  `git pull --ff-only` plus `docker/sw` (migrate/assets:install/cache:clear, je nach Änderung) in einem Aufruf.
+
+Testen im Shop: Den Hauptordner auf LD-DEV vergibt die Hauptsitzung, immer nur an eine Sitzung für genau ihren
+aktuellen Schritt (Meldung „frei“). Dort `git fetch` und den Branch mit `git checkout --detach <commit>` auschecken,
+danach zurück auf `main` mit `chown`, `cache:clear` und leerem `git status`. Alternativ zuerst nach `main`
+zusammenführen (grüne Prüfung) und dort testen.
 
 Regeln für den Hauptordner und die Shop-DB (es testet immer nur eine Sitzung):
 1. Vor dem Test bei der Hauptsitzung anfragen und auf „frei“ warten. Das gilt auch für Tests ohne Hauptordner,
    die in die Shop-DB schreiben (z. B. Worktree-Klassen per `require_once`, Seed-Skripte), weil sie dieselben
    Datensätze und Fixture-IDs nutzen. Meldet die Hauptsitzung gerade einen anderen
    Test, warten.
-2. Vor dem Auschecken prüfen: `git -C sw6-opus status -sb` sauber, `HEAD` auf `main`, `git reflog -3` ohne fremden
-   Checkout der letzten Minuten.
+2. Vor dem Auschecken auf LD-DEV prüfen: `git -C ~/projekte/sw6-entwicklung-lohndruckerei/sw6-opus status -sb` sauber,
+   `HEAD` auf `main`, `git reflog -3` ohne fremden Checkout der letzten Minuten.
 3. Vorher DB-Dump nach `../docker/backups/`, wenn eine Migration läuft. Migrationen bleiben in der DB; das ist
    gewollt, weil derselbe Stand später nach `main` geht.
 4. Direkt nach dem Auschecken und direkt nach dem Zurückstellen auf `main` (in derselben Zeile)
@@ -75,7 +94,7 @@ Regeln für den Hauptordner und die Shop-DB (es testet immer nur eine Sitzung):
 `build-storefront.sh`), nur über `~/projekte/sw6-entwicklung-lohndruckerei/docker/sw` ausführen, nie direkt mit
 `docker exec`. Das Skript nimmt eine gemeinsame Sperre; ein zweiter Aufruf wartet. Zusammengehörige Schritte in
 einen Aufruf. Lesende Befehle (`debug:*`, `plugin:list`, `check-all.sh`) und Shop-Testläufe brauchen sie nicht.
-Im Folgenden steht `SW` für `~/projekte/sw6-entwicklung-lohndruckerei/docker/sw`.
+Im Folgenden steht `SW` für `~/projekte/sw6-entwicklung-lohndruckerei/docker/sw` **auf LD-DEV** (per ssh).
 
 Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Du bist die Sitzung „Opus <Bereich>“. Lies CLAUDE.md, docs/ENTWICKLUNG.md (dein Bereich und die Regeln),
@@ -83,7 +102,9 @@ Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Verschaffe dir einen Überblick und schlage mir den ersten kleinen Schritt vor, bevor du loslegst.
 
 ## Prüfen
-- Lokal im Container: `docker exec -w /var/www/html/custom/plugins/LdOpus shopware bash .github/scripts/check-all.sh`
+- Im Worktree bzw. Hauptordner in WSL: `bash .github/scripts/check-all.sh` (braucht `php` und `node` in WSL; sonst im Container)
+- Im Container auf LD-DEV (Stand des Hauptordners dort, nur lesend, ohne Sperre):
+  `ssh claude_ai@10.167.80.175 'docker exec -w /var/www/html/custom/plugins/LdOpus shopware bash .github/scripts/check-all.sh'`
 - Prüft PHP-Syntax, Vollständigkeit der Snippets (de-DE/en-GB) und den **Vertrag** (`check-contract.py`:
   Schemas gültig, jeder Beispielfall gegen sein Schema laut `docs/contract/fixtures/checks.json`, keine
   Preisfelder, alle Verweise in `admin-api.yaml` vorhanden). Tests kommen nach `tests/`.
@@ -92,6 +113,7 @@ Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 - Neuer Beispielfall: auf dem `contract/<thema>`-Branch zugleich in `checks.json` eintragen, sonst schlägt die Prüfung fehl.
 
 ## Installieren und bauen
+Auf LD-DEV (`ssh claude_ai@10.167.80.175`), Hauptordner dort auf dem gewünschten Stand:
 ```bash
 SW="$HOME/projekte/sw6-entwicklung-lohndruckerei/docker/sw"
 $SW "bin/console plugin:refresh && bin/console plugin:install --activate LdOpus && bin/console cache:clear"
@@ -99,7 +121,7 @@ $SW -u root chmod -R a+rwX custom/plugins/LdOpus/src/Resources/public
 $SW "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
 $SW -u root chown -R 1000:1000 custom/plugins/LdOpus/src/Resources/public
 ```
-Die gebauten Dateien unter `src/Resources/public` werden mit eingecheckt.
+Die gebauten Dateien unter `src/Resources/public` werden mit eingecheckt (im Ordner auf LD-DEV, wo sie entstehen).
 
 Composer-Bibliotheken (z. B. `chillerlan/php-qrcode` für den QR-Code des Laufzettels) stehen in `composer.json`
 unter `require`. `LdOpus::executeComposerCommands()` liefert `true`, deshalb installiert Shopware sie bei
@@ -110,3 +132,5 @@ unter `require`. `LdOpus::executeComposerCommands()` liefert `true`, deshalb ins
 ```bash
 cd ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design && ./sync.sh opus
 ```
+Synchronisiert und gebaut wird auf LD-DEV (macht die Sitzung Admin-Design nach Anfrage); committet wird im
+Opus-Hauptordner dort.
