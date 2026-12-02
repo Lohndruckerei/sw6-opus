@@ -28,6 +28,15 @@ export default {
         <span class="lu-workspace__spacer"></span>
         <lu-job-search @open-job="openJob($event.id, $event.currentStation?.id)" />
         <mt-button
+            :variant="metrics ? 'primary' : 'secondary'"
+            size="small"
+            :aria-pressed="metrics ? 'true' : 'false'"
+            @click="toMetrics"
+        >
+            <mt-icon name="regular-chart-line" size="14px" />
+            {{ $tc('ld-opus.metrics.button') }}
+        </mt-button>
+        <mt-button
             :variant="setupTab ? 'primary' : 'secondary'"
             size="small"
             :aria-pressed="setupTab ? 'true' : 'false'"
@@ -49,7 +58,9 @@ export default {
             {{ $tc('ld-opus.workspace.demoText') }}
         </mt-banner>
 
-        <lu-setup v-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="loadStations" />
+        <lu-metrics v-if="metrics" />
+
+        <lu-setup v-else-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="loadStations" />
 
         <template v-else-if="jobId">
             <mt-button class="lu-workspace__back" variant="secondary" @click="closeJob">
@@ -142,6 +153,7 @@ export default {
         jobId: { type: String, default: null },
         setupTab: { type: String, default: null },
         ruleId: { type: String, default: null },
+        metrics: { type: Boolean, default: false },
     },
 
     metaInfo() {
@@ -191,6 +203,9 @@ export default {
         setupTab() {
             this.scrollTop();
         },
+        metrics() {
+            this.scrollTop();
+        },
         stationId(id) {
             this.scrollTop();
             this.remember(id);
@@ -219,7 +234,7 @@ export default {
                 this.isDemo = await opusApi.isDemo();
                 const { stations } = await opusApi.stations();
                 this.stations = stations;
-                if (!this.stationId && !this.jobId && !this.setupTab) {
+                if (!this.stationId && !this.jobId && !this.setupTab && !this.metrics) {
                     this.openLastStation();
                 }
             } catch (error) {
@@ -287,6 +302,10 @@ export default {
 
         toAdministration() {
             this.$router.push({ name: 'sw.dashboard.index' });
+        },
+
+        toMetrics() {
+            this.$router.push({ name: 'ld.opus.metrics' });
         },
 
         toSetup() {

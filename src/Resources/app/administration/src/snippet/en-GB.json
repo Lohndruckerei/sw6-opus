@@ -414,6 +414,59 @@
                 }
             }
         },
+        "metrics": {
+            "button": "Metrics",
+            "title": "Metrics",
+            "infoTitle": "What the metrics show",
+            "infoText": "Counted is what was finished in the period. Lead time at a station means from “up next” to “Done”; waiting and working times only exist where someone pressed “Start”. A job is on time if it was finished on or before its due date. Example: a median of 2 h at Laminating means half of the jobs passed through there in 2 hours or less. There are deliberately no figures per person.",
+            "period": "Period",
+            "lastDays": "last day | last {n} days",
+            "range": "{from} to {to}",
+            "kpi": {
+                "finished": "jobs finished",
+                "onTime": "on time ({onTime} on time, {late} late)",
+                "leadTime": "lead time (median, 90 %: {p90})",
+                "blocked": "holds (total {duration})"
+            },
+            "express": "Express: {finished} finished, {rate} on time, lead time {median}",
+            "withoutDueDate": "1 job without due date | {n} jobs without due date",
+            "daysTitle": "Jobs finished per day",
+            "daysAria": "Bar chart: jobs finished per day, split into on time, late and without due date",
+            "dayTitle": "{day}: {jobs} jobs finished ({onTime} on time, {late} late), {steps} steps, average lead time {lead}",
+            "legend": {
+                "onTime": "on time",
+                "late": "late",
+                "noDue": "no due date",
+                "max": "highest bar: {n} jobs"
+            },
+            "stationsTitle": "Lead time per station",
+            "stationsHint": "Median: half of the steps were faster. 90 %: nine out of ten steps took at most this long. A dash means: no values in the period.",
+            "col": {
+                "station": "Station",
+                "finished": "done",
+                "through": "Lead time (median)",
+                "throughP90": "90 %",
+                "wait": "Waiting",
+                "work": "Working",
+                "blocked": "Holds"
+            },
+            "skipped": "1 skipped | {n} skipped",
+            "withoutStart": "1 without start | {n} without start",
+            "reasonsTitle": "Holds by reason",
+            "reasonValue": "1 hold, {duration} | {n} holds, total {duration}",
+            "noBlocks": "Nothing was put on hold in this period.",
+            "exchange": "Data exchange",
+            "errorTitle": "Metrics not loaded",
+            "errorText": "The figures could not be loaded. Please try again in a moment.",
+            "unit": {
+                "lessMinute": "< 1 min",
+                "minutes": "{m} min",
+                "hours": "{h} h",
+                "hoursMinutes": "{h} h {m} min",
+                "days": "{d} d",
+                "daysHours": "{d} d {h} h"
+            }
+        },
         "problem": {
             "title": "Problem with {number} at {station}",
             "text": "The step is put on hold until someone releases it. Colleagues see the reason on the card; depending on the Flow Builder setup, e.g. customer service is notified.",

@@ -23,6 +23,8 @@ Shopware.Component.register('lu-condition-node', () => import('./component/lu-co
 Shopware.Component.register('lu-action-row', () => import('./component/lu-action-row'));
 Shopware.Component.register('lu-simulator', () => import('./component/lu-simulator'));
 Shopware.Component.register('lu-change-log', () => import('./component/lu-change-log'));
+// Kennzahlen (Admin-API 0.4)
+Shopware.Component.register('lu-metrics', () => import('./component/lu-metrics'));
 
 const COLOR = '#0B6E79';
 
@@ -34,6 +36,7 @@ const COLOR = '#0B6E79';
  *   /opus/:stationId/job/:jobId   Job-Akte
  *   /opus/einrichtung/:tab?       Einrichtung: Stationen, Regeln, Simulator (Admin-API 0.2)
  *   /opus/einrichtung/regel/:ruleId  Regel bearbeiten („neu“ = anlegen)
+ *   /opus/kennzahlen              Kennzahlen (Admin-API 0.4)
  */
 Shopware.Module.register('ld-opus', {
     type: 'core',
@@ -57,6 +60,13 @@ Shopware.Module.register('ld-opus', {
             path: '/opus/einrichtung/regel/:ruleId',
             coreRoute: true,
             props: { default: (route) => ({ setupTab: 'regeln', ruleId: route.params.ruleId }) },
+            meta: { privilege: 'ld_opus.viewer' },
+        },
+        metrics: {
+            component: 'lu-workspace',
+            path: '/opus/kennzahlen',
+            coreRoute: true,
+            props: { default: () => ({ metrics: true }) },
             meta: { privilege: 'ld_opus.viewer' },
         },
         workspace: {

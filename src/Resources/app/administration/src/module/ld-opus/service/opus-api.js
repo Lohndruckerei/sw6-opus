@@ -149,6 +149,18 @@ export default {
         );
     },
 
+    /** 0.4: Kennzahlen für ganze Tage (YYYY-MM-DD, Europe/Berlin); ohne Angabe die letzten 30 Tage. */
+    metrics(from = null, to = null) {
+        const params = {};
+        if (from) {
+            params.from = from;
+        }
+        if (to) {
+            params.to = to;
+        }
+        return call((d) => d.metrics(), (h, o) => h.get(`${BASE}/metrics`, { ...o, params }));
+    },
+
     ticket(jobId) {
         // Das PDF entsteht synchron; der erste Laufzettel nach einem Cache-Leeren braucht im Test 46 s. Mit den 30 s des
         // Admin-Clients bräche die Oberfläche ab, der Server legte den Laufzettel trotzdem an (beim Wiederholen doppelt).
