@@ -12,6 +12,8 @@
       "finished": 3,
       "onTime": 3,
       "late": 0,
+      "withoutDueDate": 0,
+      "onTimeRate": 1,
       "leadTime": { "count": 3, "avg": 28800, "median": 25200, "p90": 39600 }
     }
   },
@@ -21,6 +23,7 @@
       "finished": 20,
       "finishedWithoutStart": 20,
       "skipped": 0,
+      "throughTime": { "count": 20, "avg": 21600, "median": 14400, "p90": 50400 },
       "waitTime": { "count": 0, "avg": null, "median": null, "p90": null },
       "workTime": { "count": 0, "avg": null, "median": null, "p90": null },
       "blocked": {
@@ -34,6 +37,7 @@
       "finished": 19,
       "finishedWithoutStart": 2,
       "skipped": 0,
+      "throughTime": { "count": 19, "avg": 3500, "median": 2520, "p90": 7800 },
       "waitTime": { "count": 17, "avg": 2700, "median": 1800, "p90": 6300 },
       "workTime": { "count": 17, "avg": 900, "median": 720, "p90": 1500 },
       "blocked": { "count": 0, "duration": { "count": 0, "avg": null, "median": null, "p90": null }, "byReason": [] }
@@ -43,6 +47,7 @@
       "finished": 19,
       "finishedWithoutStart": 0,
       "skipped": 0,
+      "throughTime": { "count": 19, "avg": 17400, "median": 13200, "p90": 34200 },
       "waitTime": { "count": 19, "avg": 14400, "median": 10800, "p90": 28800 },
       "workTime": { "count": 19, "avg": 3000, "median": 2400, "p90": 5400 },
       "blocked": {
@@ -56,6 +61,7 @@
       "finished": 9,
       "finishedWithoutStart": 1,
       "skipped": 1,
+      "throughTime": { "count": 9, "avg": 8820, "median": 6900, "p90": 17400 },
       "waitTime": { "count": 8, "avg": 7200, "median": 5400, "p90": 14400 },
       "workTime": { "count": 8, "avg": 1800, "median": 1500, "p90": 3000 },
       "blocked": {
@@ -69,6 +75,7 @@
       "finished": 8,
       "finishedWithoutStart": 0,
       "skipped": 1,
+      "throughTime": { "count": 8, "avg": 4800, "median": 3900, "p90": 9600 },
       "waitTime": { "count": 8, "avg": 3600, "median": 3000, "p90": 7200 },
       "workTime": { "count": 8, "avg": 1200, "median": 900, "p90": 2400 },
       "blocked": { "count": 0, "duration": { "count": 0, "avg": null, "median": null, "p90": null }, "byReason": [] }
@@ -78,6 +85,7 @@
       "finished": 2,
       "finishedWithoutStart": 0,
       "skipped": 0,
+      "throughTime": { "count": 2, "avg": 8100, "median": 5400, "p90": 10800 },
       "waitTime": { "count": 2, "avg": 5400, "median": 3600, "p90": 7200 },
       "workTime": { "count": 2, "avg": 2700, "median": 1800, "p90": 3600 },
       "blocked": { "count": 0, "duration": { "count": 0, "avg": null, "median": null, "p90": null }, "byReason": [] }
@@ -87,6 +95,7 @@
       "finished": 18,
       "finishedWithoutStart": 5,
       "skipped": 0,
+      "throughTime": { "count": 18, "avg": 2100, "median": 1500, "p90": 4800 },
       "waitTime": { "count": 13, "avg": 1800, "median": 1200, "p90": 3600 },
       "workTime": { "count": 13, "avg": 600, "median": 480, "p90": 1200 },
       "blocked": { "count": 0, "duration": { "count": 0, "avg": null, "median": null, "p90": null }, "byReason": [] }
@@ -96,6 +105,7 @@
       "finished": 18,
       "finishedWithoutStart": 18,
       "skipped": 0,
+      "throughTime": { "count": 18, "avg": 3600, "median": 1800, "p90": 10800 },
       "waitTime": { "count": 0, "avg": null, "median": null, "p90": null },
       "workTime": { "count": 0, "avg": null, "median": null, "p90": null },
       "blocked": { "count": 0, "duration": { "count": 0, "avg": null, "median": null, "p90": null }, "byReason": [] }
@@ -107,12 +117,12 @@
     { "code": "machine_defect", "count": 1, "durationTotal": 5400 }
   ],
   "days": [
-    { "date": "2026-11-24", "jobsFinished": 3, "stepsFinished": 18, "leadTimeAvg": 172800 },
-    { "date": "2026-11-25", "jobsFinished": 4, "stepsFinished": 25, "leadTimeAvg": 144000 },
-    { "date": "2026-11-26", "jobsFinished": 2, "stepsFinished": 14, "leadTimeAvg": 194400 },
-    { "date": "2026-11-27", "jobsFinished": 5, "stepsFinished": 30, "leadTimeAvg": 151200 },
-    { "date": "2026-11-28", "jobsFinished": 4, "stepsFinished": 22, "leadTimeAvg": 147600 },
-    { "date": "2026-11-29", "jobsFinished": 0, "stepsFinished": 4, "leadTimeAvg": null },
-    { "date": "2026-11-30", "jobsFinished": 0, "stepsFinished": 0, "leadTimeAvg": null }
+    { "date": "2026-11-24", "jobsFinished": 3, "onTime": 3, "late": 0, "stepsFinished": 18, "leadTimeAvg": 172800 },
+    { "date": "2026-11-25", "jobsFinished": 4, "onTime": 3, "late": 1, "stepsFinished": 25, "leadTimeAvg": 144000 },
+    { "date": "2026-11-26", "jobsFinished": 2, "onTime": 2, "late": 0, "stepsFinished": 14, "leadTimeAvg": 194400 },
+    { "date": "2026-11-27", "jobsFinished": 5, "onTime": 4, "late": 0, "stepsFinished": 30, "leadTimeAvg": 151200 },
+    { "date": "2026-11-28", "jobsFinished": 4, "onTime": 3, "late": 1, "stepsFinished": 22, "leadTimeAvg": 147600 },
+    { "date": "2026-11-29", "jobsFinished": 0, "onTime": 0, "late": 0, "stepsFinished": 4, "leadTimeAvg": null },
+    { "date": "2026-11-30", "jobsFinished": 0, "onTime": 0, "late": 0, "stepsFinished": 0, "leadTimeAvg": null }
   ]
 }

@@ -228,6 +228,21 @@ falscher Form lehnt der Controller mit 400 ab; fachlich ungültig (from nach to,
 7. **Nur aus vorhandenen Daten**, keine neue Tabelle und keine Migration. Schritte vor 0.3 haben teils kein
    `waitingSince`; sie fehlen dann in `waitTime`.
 
+### Rückmeldung des Arbeitsplatzes (02.12.2026, in Schema und Beispielfall eingetragen)
+Punkte 1–7 passen so. Ergänzt, damit die Seite ohne eigene Rechnerei auskommt:
+
+8. **`throughTime` je Station** = dran (`waitingSince`) bis Fertig, für alle fertigen Schritte mit `waitingSince`,
+   auch „Fertig“ ohne „Start“. Das ist die Kennzahl „Durchlaufzeit je Station“ aus dem Fahrplan; `waitTime` und
+   `workTime` bleiben als Aufteilung, wo „Start“ gemeldet wurde (bei Datenprüfung und Versand sonst nie ein Wert).
+9. **`days[].onTime` / `days[].late`** für ein Diagramm der Termintreue je Tag (Rest = ohne Termin).
+10. **`jobs.express`** bekommt wie `jobs` auch `withoutDueDate` und `onTimeRate`.
+11. **Kein Filter nach Station und kein Vergleichszeitraum in der Route**: Die Antwort enthält alle Stationen, die
+    Oberfläche filtert selbst; für „Vorwoche“ ruft sie die Route ein zweites Mal auf. **Keine Werte je Person**
+    (wer wie schnell arbeitet) – bewusst nicht im Vertrag; käme nur nach Entscheidung des Benutzers dazu.
+
+Offen für den Benutzer: Recht `ld_opus.viewer` (Annahme, Empfehlung des Arbeitsplatzes: so lassen, weil keine
+Preise und keine Werte je Person enthalten sind) oder `ld_opus.planner` bzw. ein eigenes Recht.
+
 Beispielfall: `fixtures/admin/v04/metrics-woche.json` (Woche 24.–30.11.2026 mit den 8 Stationen aus `stations.json`),
 `fixtures/admin/v04/metrics-invalid-period.json` (422).
 

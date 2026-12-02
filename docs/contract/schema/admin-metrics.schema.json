@@ -66,13 +66,15 @@
         "leadTime": { "$ref": "#/$defs/durationStats", "description": "Durchlaufzeit: Job angelegt bis fertig" },
         "express": {
           "type": "object",
-          "required": ["finished", "onTime", "late", "leadTime"],
+          "required": ["finished", "onTime", "late", "withoutDueDate", "onTimeRate", "leadTime"],
           "additionalProperties": false,
           "description": "dieselben Werte nur für Express-Jobs",
           "properties": {
             "finished": { "type": "integer", "minimum": 0 },
             "onTime": { "type": "integer", "minimum": 0 },
             "late": { "type": "integer", "minimum": 0 },
+            "withoutDueDate": { "type": "integer", "minimum": 0 },
+            "onTimeRate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
             "leadTime": { "$ref": "#/$defs/durationStats" }
           }
         }
@@ -94,13 +96,14 @@
     },
     "stationMetrics": {
       "type": "object",
-      "required": ["station", "finished", "finishedWithoutStart", "skipped", "waitTime", "workTime", "blocked"],
+      "required": ["station", "finished", "finishedWithoutStart", "skipped", "throughTime", "waitTime", "workTime", "blocked"],
       "additionalProperties": false,
       "properties": {
         "station": { "$ref": "#/$defs/stationRef" },
         "finished": { "type": "integer", "minimum": 0, "description": "Schritte, die im Zeitraum fertig wurden (auch von Proba bei der Datenprüfung)" },
         "finishedWithoutStart": { "type": "integer", "minimum": 0, "description": "davon „Fertig“ ohne vorheriges „Start“: Bearbeitungszeit unbekannt, nicht in workTime" },
         "skipped": { "type": "integer", "minimum": 0, "description": "im Zeitraum übersprungen" },
+        "throughTime": { "$ref": "#/$defs/durationStats", "description": "Durchlaufzeit an der Station: dran (waitingSince) bis Fertig; alle fertigen Schritte mit waitingSince, auch finishedWithoutStart (Arbeitsplatz, 02.12.2026)" },
         "waitTime": { "$ref": "#/$defs/durationStats", "description": "Wartezeit: dran (waitingSince) bis Start; nur fertige Schritte mit beiden Zeiten" },
         "workTime": { "$ref": "#/$defs/durationStats", "description": "Bearbeitungszeit: Start bis Fertig, ohne finishedWithoutStart; Halte während der Arbeit zählen mit" },
         "blocked": {
@@ -128,11 +131,13 @@
     },
     "dayMetrics": {
       "type": "object",
-      "required": ["date", "jobsFinished", "stepsFinished", "leadTimeAvg"],
+      "required": ["date", "jobsFinished", "onTime", "late", "stepsFinished", "leadTimeAvg"],
       "additionalProperties": false,
       "properties": {
         "date": { "$ref": "#/$defs/date" },
         "jobsFinished": { "type": "integer", "minimum": 0 },
+        "onTime": { "type": "integer", "minimum": 0, "description": "davon pünktlich (für ein Diagramm der Termintreue)" },
+        "late": { "type": "integer", "minimum": 0, "description": "davon verspätet; Rest ohne Termin" },
         "stepsFinished": { "type": "integer", "minimum": 0 },
         "leadTimeAvg": { "$ref": "#/$defs/seconds", "description": "mittlere Durchlaufzeit der an diesem Tag fertigen Jobs, null ohne Jobs" }
       }
