@@ -20,6 +20,9 @@ Vergleich. Nur erweitert, 0.1 bleibt gültig. 0.2 ist umgesetzt.
 erzeugen. Neu am Schritt `blockReasonCode`, `blockedAt`, `blockedBy`, `skipReason`; am Job `revision`,
 `allowedActions` und `ticket`. Kennzahlen kommen danach. Nur erweitert.
 
+**0.4 (Entwurf 02.12.2026 vom Kern, noch nicht abgestimmt)** für Fahrplan 5: Kennzahlen (Durchlaufzeit je Station,
+Termintreue, Halte nach Grund, Tageswerte) über eine neue lesende Route. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -38,6 +41,7 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag |
 | `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis |
 | `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*` |
+| `schema/admin-metrics.schema.json` | 0.4 (Entwurf): Kennzahlen – Durchlaufzeit je Station, Termintreue, Halte nach Grund, Tageswerte |
 | `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
 
@@ -192,6 +196,40 @@ Felder am Schritt. `allowedActions` berechnet die Produktion weiter ohne Rechte;
 
 Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `main`. Die Produktion braucht dafür
 eine Migration (Felder am Schritt und `revision` am Job).
+
+## 0.4 (Entwurf 02.12.2026 vom Kern, noch nicht mit dem Arbeitsplatz abgestimmt)
+
+Kennzahlen für Fahrplan 5: Durchlaufzeit je Station. Nur eine neue lesende Route, nichts Bestehendes ändert sich.
+
+### Route, Recht, Dienst
+| Route | Recht | Dienst | Ergebnis |
+|---|---|---|---|
+| `GET metrics?from=&to=` | `ld_opus.viewer` | `MetricsService::summary(?string $from, ?string $to, Context)` | `metricsResponse`; 422 bei ungültigem Zeitraum |
+
+`from`/`to` sind Daten (`YYYY-MM-DD`); fehlt eines, gilt: `to` = heute, `from` = `to` − 29 Tage. Ein Datum in
+falscher Form lehnt der Controller mit 400 ab; fachlich ungültig (from nach to, mehr als 366 Tage) → 422 vom Dienst.
+
+### Vorschlag des Kerns (zum Abstimmen)
+1. **Zeitraum in ganzen Tagen**, Europe/Berlin, von `from` 00:00 bis `to` 24:00. Gezählt wird ein Schritt, wenn er im
+   Zeitraum fertig (`finishedAt`) bzw. übersprungen wurde (Protokoll `step.skipped`), ein Job, wenn er im Zeitraum
+   `done` wurde, ein Halt, wenn er im Zeitraum begann (Protokoll `step.blocked`).
+2. **Wartezeit** = `waitingSince` (dran) bis Start, **Bearbeitungszeit** = Start bis Fertig. Bei „Fertig“ ohne
+   „Start“ (auch Proba bei der Datenprüfung) ist die Bearbeitungszeit unbekannt: Der Schritt zählt in `finished` und
+   `finishedWithoutStart`, aber nicht in `waitTime`/`workTime`. Halte während der Arbeit zählen in die Bearbeitungszeit.
+3. **Durchlaufzeit des Jobs** = angelegt bis fertig (Zeit im Haus). **Pünktlich** = fertig am Termin (`dueAt`, Tag in
+   Europe/Berlin) oder davor; Jobs ohne Termin stehen in `withoutDueDate` und zählen nicht in `onTimeRate`.
+4. **Halte**: Dauer von `step.blocked` bis zum nächsten `step.unblocked` desselben Schritts. Noch offene Halte zählen
+   bis jetzt (bzw. bis zum Ende des Zeitraums, wenn der in der Vergangenheit liegt). Ältere Halte ohne Grund-Code
+   (vor 0.3, nur Datentausch) zählen als `exchange`.
+5. **Werte**: Dauern in ganzen Sekunden; Mittel, Median und 90 %-Wert (Rang-Methode), `null` ohne Werte. Die
+   Oberfläche formatiert (z. B. „1 h 30 min“).
+6. **Stationen**: alle aktiven nach `position`, dazu inaktive mit Werten im Zeitraum. `blockReasons` nach Anzahl,
+   dann Dauer. `days` hat einen Eintrag je Tag, auch ohne Werte.
+7. **Nur aus vorhandenen Daten**, keine neue Tabelle und keine Migration. Schritte vor 0.3 haben teils kein
+   `waitingSince`; sie fehlen dann in `waitTime`.
+
+Beispielfall: `fixtures/admin/v04/metrics-woche.json` (Woche 24.–30.11.2026 mit den 8 Stationen aus `stations.json`),
+`fixtures/admin/v04/metrics-invalid-period.json` (422).
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

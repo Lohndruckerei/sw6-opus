@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-metrics.schema.json",
+  "title": "0.4: Kennzahlen der Produktion (Durchlaufzeit je Station, Fahrplan 5)",
+  "description": "Nur lesend, keine Preise. Alle Dauern in ganzen Sekunden. Ein Zeitraum sind ganze Tage in Europe/Berlin (from 00:00 bis to 24:00). Gezählt wird, was im Zeitraum fertig wurde (Schritt, Job) bzw. im Zeitraum angehalten wurde (Halt).",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "date": { "type": "string", "format": "date" },
+    "seconds": { "type": ["integer", "null"], "minimum": 0 },
+    "blockReasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange"] },
+    "durationStats": {
+      "type": "object",
+      "required": ["count", "avg", "median", "p90"],
+      "additionalProperties": false,
+      "description": "Verteilung einer Dauer. count = Anzahl der Werte; avg, median, p90 in Sekunden, null bei count 0. p90: 90 % der Werte sind höchstens so lang (Rang-Methode).",
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "avg": { "$ref": "#/$defs/seconds" },
+        "median": { "$ref": "#/$defs/seconds" },
+        "p90": { "$ref": "#/$defs/seconds" }
+      }
+    },
+    "metricsRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Query-Parameter von GET metrics. Ohne Angabe: die letzten 30 Tage bis heute. Höchstens 366 Tage, from nicht nach to, sonst 422.",
+      "properties": {
+        "from": { "$ref": "#/$defs/date" },
+        "to": { "$ref": "#/$defs/date" }
+      }
+    },
+    "metricsResponse": {
+      "type": "object",
+      "required": ["period", "generatedAt", "jobs", "stations", "blockReasons", "days"],
+      "additionalProperties": false,
+      "properties": {
+        "period": {
+          "type": "object",
+          "required": ["from", "to", "days", "timezone"],
+          "additionalProperties": false,
+          "properties": {
+            "from": { "$ref": "#/$defs/date" },
+            "to": { "$ref": "#/$defs/date" },
+            "days": { "type": "integer", "minimum": 1, "maximum": 366 },
+            "timezone": { "const": "Europe/Berlin" }
+          }
+        },
+        "generatedAt": { "type": "string", "format": "date-time" },
+        "jobs": { "$ref": "#/$defs/jobMetrics" },
+        "stations": { "type": "array", "items": { "$ref": "#/$defs/stationMetrics" }, "description": "Alle aktiven Stationen nach position, dazu inaktive, wenn sie im Zeitraum Werte haben" },
+        "blockReasons": { "type": "array", "items": { "$ref": "#/$defs/blockReasonMetrics" }, "description": "Halte im Zeitraum je Grund über alle Stationen, häufigster zuerst; Gründe ohne Halt fehlen" },
+        "days": { "type": "array", "items": { "$ref": "#/$defs/dayMetrics" }, "description": "Ein Eintrag je Tag des Zeitraums, auch ohne Werte (für ein Diagramm)" }
+      }
+    },
+    "jobMetrics": {
+      "type": "object",
+      "required": ["finished", "onTime", "late", "withoutDueDate", "onTimeRate", "leadTime", "express"],
+      "additionalProperties": false,
+      "description": "Jobs, die im Zeitraum fertig wurden (Status done). Abgebrochene zählen nicht.",
+      "properties": {
+        "finished": { "type": "integer", "minimum": 0 },
+        "onTime": { "type": "integer", "minimum": 0, "description": "fertig am Termin (dueAt) oder davor, Tag in Europe/Berlin" },
+        "late": { "type": "integer", "minimum": 0, "description": "fertig nach dem Termin" },
+        "withoutDueDate": { "type": "integer", "minimum": 0 },
+        "onTimeRate": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "onTime / (onTime + late), null ohne Jobs mit Termin" },
+        "leadTime": { "$ref": "#/$defs/durationStats", "description": "Durchlaufzeit: Job angelegt bis fertig" },
+        "express": {
+          "type": "object",
+          "required": ["finished", "onTime", "late", "leadTime"],
+          "additionalProperties": false,
+          "description": "dieselben Werte nur für Express-Jobs",
+          "properties": {
+            "finished": { "type": "integer", "minimum": 0 },
+            "onTime": { "type": "integer", "minimum": 0 },
+            "late": { "type": "integer", "minimum": 0 },
+            "leadTime": { "$ref": "#/$defs/durationStats" }
+          }
+        }
+      }
+    },
+    "stationRef": {
+      "type": "object",
+      "required": ["id", "name", "shortName", "position", "color", "icon", "active"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "shortName": { "type": "string", "maxLength": 8 },
+        "position": { "type": "integer", "minimum": 0 },
+        "color": { "enum": ["c1", "c2", "c3", "c4", null] },
+        "icon": { "type": ["string", "null"], "pattern": "^regular-[a-z0-9-]+$" },
+        "active": { "type": "boolean" }
+      }
+    },
+    "stationMetrics": {
+      "type": "object",
+      "required": ["station", "finished", "finishedWithoutStart", "skipped", "waitTime", "workTime", "blocked"],
+      "additionalProperties": false,
+      "properties": {
+        "station": { "$ref": "#/$defs/stationRef" },
+        "finished": { "type": "integer", "minimum": 0, "description": "Schritte, die im Zeitraum fertig wurden (auch von Proba bei der Datenprüfung)" },
+        "finishedWithoutStart": { "type": "integer", "minimum": 0, "description": "davon „Fertig“ ohne vorheriges „Start“: Bearbeitungszeit unbekannt, nicht in workTime" },
+        "skipped": { "type": "integer", "minimum": 0, "description": "im Zeitraum übersprungen" },
+        "waitTime": { "$ref": "#/$defs/durationStats", "description": "Wartezeit: dran (waitingSince) bis Start; nur fertige Schritte mit beiden Zeiten" },
+        "workTime": { "$ref": "#/$defs/durationStats", "description": "Bearbeitungszeit: Start bis Fertig, ohne finishedWithoutStart; Halte während der Arbeit zählen mit" },
+        "blocked": {
+          "type": "object",
+          "required": ["count", "duration", "byReason"],
+          "additionalProperties": false,
+          "description": "Halte, die im Zeitraum begannen",
+          "properties": {
+            "count": { "type": "integer", "minimum": 0 },
+            "duration": { "$ref": "#/$defs/durationStats", "description": "Dauer bis zur Freigabe; noch angehaltene zählen bis jetzt bzw. bis zum Ende des Zeitraums" },
+            "byReason": { "type": "array", "items": { "$ref": "#/$defs/blockReasonMetrics" } }
+          }
+        }
+      }
+    },
+    "blockReasonMetrics": {
+      "type": "object",
+      "required": ["code", "count", "durationTotal"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "#/$defs/blockReasonCode" },
+        "count": { "type": "integer", "minimum": 1 },
+        "durationTotal": { "type": "integer", "minimum": 0, "description": "Summe der Haltedauer in Sekunden" }
+      }
+    },
+    "dayMetrics": {
+      "type": "object",
+      "required": ["date", "jobsFinished", "stepsFinished", "leadTimeAvg"],
+      "additionalProperties": false,
+      "properties": {
+        "date": { "$ref": "#/$defs/date" },
+        "jobsFinished": { "type": "integer", "minimum": 0 },
+        "stepsFinished": { "type": "integer", "minimum": 0 },
+        "leadTimeAvg": { "$ref": "#/$defs/seconds", "description": "mittlere Durchlaufzeit der an diesem Tag fertigen Jobs, null ohne Jobs" }
+      }
+    }
+  }
+}

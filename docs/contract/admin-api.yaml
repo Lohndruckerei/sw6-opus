@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -13,6 +13,8 @@ info:
     **0.3 (Fahrplan 4 und 5, mit der Produktion abgestimmt 01.12.2026):** Problem melden (Schritt anhalten/freigeben mit
     Grund-Code), Schritte von Hand überspringen, hinzufügen, verschieben (`expectedRevision` gegen gleichzeitiges Ändern),
     Laufzettel erzeugen. `allowedActions` am Schritt um block, unblock, skip, move erweitert, neu `allowedActions` am Job.
+    **0.4 (Entwurf 02.12.2026 vom Kern, noch nicht mit dem Arbeitsplatz abgestimmt):** Kennzahlen (Fahrplan 5) –
+    Durchlaufzeit je Station, Termintreue, Halte nach Grund, Tageswerte. Eine neue lesende Route, nur erweitert.
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -356,6 +358,37 @@ paths:
                 laufzettel: { externalValue: 'fixtures/admin/v03/ticket.json' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- 0.4: Kennzahlen
+  /_action/ld-opus/metrics:
+    get:
+      summary: Kennzahlen – Durchlaufzeit je Station, Termintreue, Halte (0.4, Fahrplan 5)
+      description: |
+        Nur lesend. Zeitraum in ganzen Tagen (Europe/Berlin), ohne Angabe die letzten 30 Tage bis heute, höchstens
+        366 Tage. Gezählt wird, was im Zeitraum fertig bzw. übersprungen wurde oder angehalten wurde. Wartezeit = dran
+        bis Start, Bearbeitungszeit = Start bis Fertig („Fertig“ ohne „Start“ zählt nur in `finishedWithoutStart`),
+        Durchlaufzeit = Job angelegt bis fertig. Dauern in Sekunden mit Mittel, Median und 90 %-Wert. Keine Preise.
+        `from` nach `to` oder mehr als 366 Tage → 422 (`meta.errors` mit Pfad `from` bzw. `to`).
+      operationId: opusMetrics
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Kennzahlen des Zeitraums
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-metrics.schema.json#/$defs/metricsResponse' }
+              examples:
+                woche: { externalValue: 'fixtures/admin/v04/metrics-woche.json' }
+        '422':
+          description: Zeitraum ungültig (`OPUS__VALIDATION_FAILED`)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                zuLang: { externalValue: 'fixtures/admin/v04/metrics-invalid-period.json' }
 
   # ---------------------------------------------------------------- 0.2: Stationen pflegen
   /_action/ld-opus/station:

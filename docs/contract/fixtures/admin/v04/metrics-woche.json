@@ -1,0 +1,118 @@
+{
+  "period": { "from": "2026-11-24", "to": "2026-11-30", "days": 7, "timezone": "Europe/Berlin" },
+  "generatedAt": "2026-11-30T11:20:00+01:00",
+  "jobs": {
+    "finished": 18,
+    "onTime": 15,
+    "late": 2,
+    "withoutDueDate": 1,
+    "onTimeRate": 0.8824,
+    "leadTime": { "count": 18, "avg": 158400, "median": 136800, "p90": 302400 },
+    "express": {
+      "finished": 3,
+      "onTime": 3,
+      "late": 0,
+      "leadTime": { "count": 3, "avg": 28800, "median": 25200, "p90": 39600 }
+    }
+  },
+  "stations": [
+    {
+      "station": { "id": "01960000000070008000000000005101", "name": "Datenprüfung", "shortName": "DP", "position": 10, "color": "c1", "icon": "regular-search", "active": true },
+      "finished": 20,
+      "finishedWithoutStart": 20,
+      "skipped": 0,
+      "waitTime": { "count": 0, "avg": null, "median": null, "p90": null },
+      "workTime": { "count": 0, "avg": null, "median": null, "p90": null },
+      "blocked": {
+        "count": 1,
+        "duration": { "count": 1, "avg": 86400, "median": 86400, "p90": 86400 },
+        "byReason": [{ "code": "exchange", "count": 1, "durationTotal": 86400 }]
+      }
+    },
+    {
+      "station": { "id": "01960000000070008000000000005102", "name": "Druckdaten (Rip)", "shortName": "RIP", "position": 20, "color": "c1", "icon": "regular-file-export", "active": true },
+      "finished": 19,
+      "finishedWithoutStart": 2,
+      "skipped": 0,
+      "waitTime": { "count": 17, "avg": 2700, "median": 1800, "p90": 6300 },
+      "workTime": { "count": 17, "avg": 900, "median": 720, "p90": 1500 },
+      "blocked": { "count": 0, "duration": { "count": 0, "avg": null, "median": null, "p90": null }, "byReason": [] }
+    },
+    {
+      "station": { "id": "01960000000070008000000000005103", "name": "Druck", "shortName": "DR", "position": 30, "color": "c2", "icon": "regular-printer", "active": true },
+      "finished": 19,
+      "finishedWithoutStart": 0,
+      "skipped": 0,
+      "waitTime": { "count": 19, "avg": 14400, "median": 10800, "p90": 28800 },
+      "workTime": { "count": 19, "avg": 3000, "median": 2400, "p90": 5400 },
+      "blocked": {
+        "count": 1,
+        "duration": { "count": 1, "avg": 5400, "median": 5400, "p90": 5400 },
+        "byReason": [{ "code": "machine_defect", "count": 1, "durationTotal": 5400 }]
+      }
+    },
+    {
+      "station": { "id": "01960000000070008000000000005104", "name": "Laminieren", "shortName": "LA", "position": 40, "color": "c3", "icon": "regular-layer-group", "active": true },
+      "finished": 9,
+      "finishedWithoutStart": 1,
+      "skipped": 1,
+      "waitTime": { "count": 8, "avg": 7200, "median": 5400, "p90": 14400 },
+      "workTime": { "count": 8, "avg": 1800, "median": 1500, "p90": 3000 },
+      "blocked": {
+        "count": 2,
+        "duration": { "count": 2, "avg": 5400, "median": 3600, "p90": 7200 },
+        "byReason": [{ "code": "material_missing", "count": 2, "durationTotal": 10800 }]
+      }
+    },
+    {
+      "station": { "id": "01960000000070008000000000005105", "name": "Schneiden (Plotter)", "shortName": "SP", "position": 50, "color": "c4", "icon": "regular-crop", "active": true },
+      "finished": 8,
+      "finishedWithoutStart": 0,
+      "skipped": 1,
+      "waitTime": { "count": 8, "avg": 3600, "median": 3000, "p90": 7200 },
+      "workTime": { "count": 8, "avg": 1200, "median": 900, "p90": 2400 },
+      "blocked": { "count": 0, "duration": { "count": 0, "avg": null, "median": null, "p90": null }, "byReason": [] }
+    },
+    {
+      "station": { "id": "01960000000070008000000000005106", "name": "Schneiden (Hand)", "shortName": "SH", "position": 51, "color": "c4", "icon": "regular-crop", "active": true },
+      "finished": 2,
+      "finishedWithoutStart": 0,
+      "skipped": 0,
+      "waitTime": { "count": 2, "avg": 5400, "median": 3600, "p90": 7200 },
+      "workTime": { "count": 2, "avg": 2700, "median": 1800, "p90": 3600 },
+      "blocked": { "count": 0, "duration": { "count": 0, "avg": null, "median": null, "p90": null }, "byReason": [] }
+    },
+    {
+      "station": { "id": "01960000000070008000000000005107", "name": "Verpacken", "shortName": "VP", "position": 60, "color": null, "icon": "regular-archive", "active": true },
+      "finished": 18,
+      "finishedWithoutStart": 5,
+      "skipped": 0,
+      "waitTime": { "count": 13, "avg": 1800, "median": 1200, "p90": 3600 },
+      "workTime": { "count": 13, "avg": 600, "median": 480, "p90": 1200 },
+      "blocked": { "count": 0, "duration": { "count": 0, "avg": null, "median": null, "p90": null }, "byReason": [] }
+    },
+    {
+      "station": { "id": "01960000000070008000000000005108", "name": "Versand", "shortName": "VS", "position": 70, "color": null, "icon": "regular-truck", "active": true },
+      "finished": 18,
+      "finishedWithoutStart": 18,
+      "skipped": 0,
+      "waitTime": { "count": 0, "avg": null, "median": null, "p90": null },
+      "workTime": { "count": 0, "avg": null, "median": null, "p90": null },
+      "blocked": { "count": 0, "duration": { "count": 0, "avg": null, "median": null, "p90": null }, "byReason": [] }
+    }
+  ],
+  "blockReasons": [
+    { "code": "material_missing", "count": 2, "durationTotal": 10800 },
+    { "code": "exchange", "count": 1, "durationTotal": 86400 },
+    { "code": "machine_defect", "count": 1, "durationTotal": 5400 }
+  ],
+  "days": [
+    { "date": "2026-11-24", "jobsFinished": 3, "stepsFinished": 18, "leadTimeAvg": 172800 },
+    { "date": "2026-11-25", "jobsFinished": 4, "stepsFinished": 25, "leadTimeAvg": 144000 },
+    { "date": "2026-11-26", "jobsFinished": 2, "stepsFinished": 14, "leadTimeAvg": 194400 },
+    { "date": "2026-11-27", "jobsFinished": 5, "stepsFinished": 30, "leadTimeAvg": 151200 },
+    { "date": "2026-11-28", "jobsFinished": 4, "stepsFinished": 22, "leadTimeAvg": 147600 },
+    { "date": "2026-11-29", "jobsFinished": 0, "stepsFinished": 4, "leadTimeAvg": null },
+    { "date": "2026-11-30", "jobsFinished": 0, "stepsFinished": 0, "leadTimeAvg": null }
+  ]
+}

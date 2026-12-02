@@ -1,0 +1,18 @@
+{
+  "errors": [
+    {
+      "status": "422",
+      "code": "OPUS__VALIDATION_FAILED",
+      "title": "Eingaben prüfen",
+      "detail": "Ein Feld ist nicht in Ordnung.",
+      "meta": {
+        "errors": [
+          {
+            "path": "to",
+            "message": "Zeitraum höchstens 366 Tage, z. B. vom 01.12.2025 bis 30.11.2026."
+          }
+        ]
+      }
+    }
+  ]
+}
