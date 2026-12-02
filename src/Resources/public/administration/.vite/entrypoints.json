@@ -3,13 +3,13 @@
   "entryPoints": {
     "ld-opus": {
       "css": [
-        "/bundles/ldopus/administration/assets/ld-opus-D2GVY96o.css"
+        "/bundles/ldopus/administration/assets/ld-opus-B4rcF6By.css"
       ],
       "dynamic": [
         "/bundles/ldopus/administration/assets/index-Cgl9urJw.js",
-        "/bundles/ldopus/administration/assets/index-D7tKoD6C.js",
-        "/bundles/ldopus/administration/assets/index-B-e8OJUX.js",
-        "/bundles/ldopus/administration/assets/index-CphvY7sv.js",
+        "/bundles/ldopus/administration/assets/index-CDvqH9eU.js",
+        "/bundles/ldopus/administration/assets/index-BgzyTJlq.js",
+        "/bundles/ldopus/administration/assets/index-XBsfHflt.js",
         "/bundles/ldopus/administration/assets/index-DsaceWNz.js",
         "/bundles/ldopus/administration/assets/index-DJKzNn-M.js",
         "/bundles/ldopus/administration/assets/index-SJq3GC_Y.js",
@@ -18,23 +18,23 @@
         "/bundles/ldopus/administration/assets/index-tnOtqOJu.js",
         "/bundles/ldopus/administration/assets/index-CRbTfo3s.js",
         "/bundles/ldopus/administration/assets/index-DXiyTkgH.js",
-        "/bundles/ldopus/administration/assets/index-D3ATvqea.js",
-        "/bundles/ldopus/administration/assets/index-M6nnxg1f.js",
-        "/bundles/ldopus/administration/assets/index-DJ_A4ToA.js",
-        "/bundles/ldopus/administration/assets/index-E4WB6GYg.js",
-        "/bundles/ldopus/administration/assets/index-BZOf_O0K.js",
-        "/bundles/ldopus/administration/assets/index-CcKt4g41.js",
-        "/bundles/ldopus/administration/assets/index-DeYmX00-.js",
-        "/bundles/ldopus/administration/assets/index-BAykyl21.js",
-        "/bundles/ldopus/administration/assets/index-DPlrfCkh.js",
+        "/bundles/ldopus/administration/assets/index-C2x0dbA1.js",
+        "/bundles/ldopus/administration/assets/index-Dg3dbCiK.js",
+        "/bundles/ldopus/administration/assets/index-DfjDnrKr.js",
+        "/bundles/ldopus/administration/assets/index-D_WlLCmk.js",
+        "/bundles/ldopus/administration/assets/index-D_UQDHUt.js",
+        "/bundles/ldopus/administration/assets/index-6FzsjvKf.js",
+        "/bundles/ldopus/administration/assets/index-If_WwdG5.js",
+        "/bundles/ldopus/administration/assets/index-B676rgVQ.js",
+        "/bundles/ldopus/administration/assets/index-DYrXyy59.js",
         "/bundles/ldopus/administration/assets/index-B1l8ROBz.js",
         "/bundles/ldopus/administration/assets/index-BuBZs_Ma.js",
-        "/bundles/ldopus/administration/assets/index-InJlFQUK.js",
-        "/bundles/ldopus/administration/assets/index-DJdGidth.js",
-        "/bundles/ldopus/administration/assets/index-BAudjoS0.js"
+        "/bundles/ldopus/administration/assets/index-BbCgnY3Z.js",
+        "/bundles/ldopus/administration/assets/index-D6hQkT2p.js",
+        "/bundles/ldopus/administration/assets/index-CL01CJ1_.js"
       ],
       "js": [
-        "/bundles/ldopus/administration/assets/ld-opus-Cw0vDc2k.js"
+        "/bundles/ldopus/administration/assets/ld-opus-C39Vp7dg.js"
       ],
       "legacy": false,
       "preload": []

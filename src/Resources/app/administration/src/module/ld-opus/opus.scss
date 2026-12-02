@@ -109,11 +109,6 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     }
 }
 
-// Design A: ohne Markenbalken (Shopware-nah)
-.lu-design--a .lu-workspace__bar {
-    border-top-width: 0;
-}
-
 // ---------- Suche in der Kopfleiste ----------
 .lu-job-search {
     position: relative;
@@ -512,13 +507,6 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
 .lu-num-inline {
     font-variant-numeric: tabular-nums;
-}
-
-// Design A: keine Kopfkarte, nur Titel (Shopware-nah, DESIGN.md 7.5)
-.lu-design--a .lu-job-file__header {
-    padding: 0;
-    border: 0;
-    background: none;
 }
 
 .lu-finish__text {
