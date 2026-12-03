@@ -1,4 +1,4 @@
-import{s,f as i}from"./setup-api-DfmkdkF7.js";import{a as o}from"./opus-api-CMYS8FMA.js";import"./ld-opus-C39Vp7dg.js";const{Mixin:r}=Shopware,l=["regular-search","regular-file-export","regular-printer","regular-layer-group","regular-crop","regular-archive","regular-truck","regular-cog","regular-sliders-v","regular-view-grid"],d={template:`
+import{s,f as i}from"./setup-api-RyzBn-Ng.js";import{a as o}from"./opus-api-CKtff04m.js";import"./ld-opus-CVbnoktW.js";const{Mixin:r}=Shopware,l=["regular-search","regular-file-export","regular-printer","regular-layer-group","regular-crop","regular-archive","regular-truck","regular-cog","regular-sliders-v","regular-view-grid"],d={template:`
 <sw-modal :title="title" @modal-close="$emit('close')">
     <div class="lu-form">
         <mt-text-field v-model="form.name" :label="$tc('ld-opus.setup.stations.fieldName')" :help-text="$tc('ld-opus.setup.stations.helpName')"

@@ -1,10 +1,10 @@
-import{s}from"./setup-api-DfmkdkF7.js";import{a as l}from"./opus-api-CMYS8FMA.js";import"./ld-opus-C39Vp7dg.js";const{Mixin:u}=Shopware,d={template:`
+import{s}from"./setup-api-RyzBn-Ng.js";import{a as i}from"./opus-api-CKtff04m.js";import"./ld-opus-CVbnoktW.js";const{Mixin:u}=Shopware,d={template:`
 <section class="lu-rule-list">
     <lu-info-card name="setup-rules" :title="$tc('ld-opus.setup.rules.infoTitle')">
         {{ $tc('ld-opus.setup.rules.infoText') }}
     </lu-info-card>
 
-    <div class="lu-toolbar">
+    <div class="lu-setup__actions">
         <mt-button
             v-tooltip="{ message: $tc('ld-opus.setup.noPermission'), disabled: canAdmin }"
             variant="primary"
@@ -73,4 +73,4 @@ import{s}from"./setup-api-DfmkdkF7.js";import{a as l}from"./opus-api-CMYS8FMA.js
             <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.rules.deleteButton') }}</mt-button>
         </template>
     </sw-modal>
-</section>`,mixins:[u.getByName("notification")],props:{canAdmin:{type:Boolean,default:!1}},data(){return{rules:[],isLoading:!1,isSaving:!1,deleting:null}},created(){this.load()},methods:{async load(){this.isLoading=!0;try{this.rules=(await s.rules()).rules}catch(t){this.createNotificationError({message:l(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},open(t){this.$router.push({name:"ld.opus.setupRule",params:{ruleId:t}})},async toggle(t){try{await s.updateRule(t.id,{active:!t.active,expectedUpdatedAt:t.updatedAt}),this.createNotificationSuccess({message:this.$tc(t.active?"ld-opus.setup.rules.deactivated":"ld-opus.setup.rules.activated",0,{name:t.name})})}catch(e){const{status:i,detail:a}=l(e);(i===409?this.createNotificationWarning:this.createNotificationError)({message:a||this.$tc("ld-opus.errors.action")})}this.load()},async remove(){const t=this.deleting;this.isSaving=!0;try{await s.deleteRule(t.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.rules.deleted",0,{name:t.name})})}catch(e){this.createNotificationError({message:l(e).detail||this.$tc("ld-opus.errors.action")})}finally{this.isSaving=!1,this.deleting=null,this.load()}}}};export{d as default};
+</section>`,mixins:[u.getByName("notification")],props:{canAdmin:{type:Boolean,default:!1}},data(){return{rules:[],isLoading:!1,isSaving:!1,deleting:null}},created(){this.load()},methods:{async load(){this.isLoading=!0;try{this.rules=(await s.rules()).rules}catch(t){this.createNotificationError({message:i(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},open(t){this.$router.push({name:"ld.opus.setupRule",params:{ruleId:t}})},async toggle(t){try{await s.updateRule(t.id,{active:!t.active,expectedUpdatedAt:t.updatedAt}),this.createNotificationSuccess({message:this.$tc(t.active?"ld-opus.setup.rules.deactivated":"ld-opus.setup.rules.activated",0,{name:t.name})})}catch(e){const{status:l,detail:a}=i(e);(l===409?this.createNotificationWarning:this.createNotificationError)({message:a||this.$tc("ld-opus.errors.action")})}this.load()},async remove(){const t=this.deleting;this.isSaving=!0;try{await s.deleteRule(t.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.rules.deleted",0,{name:t.name})})}catch(e){this.createNotificationError({message:i(e).detail||this.$tc("ld-opus.errors.action")})}finally{this.isSaving=!1,this.deleting=null,this.load()}}}};export{d as default};
