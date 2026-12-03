@@ -99,40 +99,49 @@ export default {
                 {{ $tc('ld-opus.workspace.infoText') }}
             </lu-info-card>
 
-            <div v-if="stations.length" class="lu-tiles">
-                <a
-                    v-for="station in stations"
-                    :key="station.id"
-                    href="#"
-                    class="lu-tile lu-workspace__tile"
-                    :class="{ 'is--inactive': !station.active }"
-                    @click.prevent="selectStation(station.id)"
-                >
-                    <div class="lu-tile__top">
-                        <span class="lu-sicon"><mt-icon :name="station.icon || 'regular-cog'" size="18px" /></span>
-                        <div>
-                            <b>{{ station.name }}</b>
-                            <small>{{ station.shortName }}</small>
-                        </div>
-                        <lu-status
-                            v-if="station.counts.overdue"
-                            class="lu-tile__status"
-                            state="err"
-                            :label="$tc('ld-opus.station.overdueCount', station.counts.overdue, { n: station.counts.overdue })"
-                        />
-                    </div>
-                    <div class="lu-workspace__tile-counts">
-                        <span><b>{{ station.counts.waiting }}</b> {{ $tc('ld-opus.station.columns.waiting') }}</span>
-                        <span><b>{{ station.counts.inProgress }}</b> {{ $tc('ld-opus.station.columns.inProgress') }}</span>
-                        <span v-if="station.counts.blocked" class="lu-workspace__tile-blocked"><b>{{ station.counts.blocked }}</b> {{ $tc('ld-opus.station.columns.blocked') }}</span>
-                        <span><b>{{ station.counts.doneToday }}</b> {{ $tc('ld-opus.station.columns.done') }}</span>
-                    </div>
-                    <div class="lu-tile__meta">
-                        <span>{{ $tc('ld-opus.station.upcoming', station.counts.upcoming, { n: station.counts.upcoming }) }}</span>
-                        <span v-if="station.capacity">{{ $tc('ld-opus.station.capacity', 0, { n: station.capacity }) }}</span>
-                    </div>
-                </a>
-            </div>
+            <table v-if="stations.length" class="lu-setup__table lu-workspace__stations">
+                <thead>
+                    <tr>
+                        <th>{{ $tc('ld-opus.setup.stations.columnName') }}</th>
+                        <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
+                        <th class="is--num">{{ $tc('ld-opus.station.columns.waiting') }}</th>
+                        <th class="is--num">{{ $tc('ld-opus.station.columns.inProgress') }}</th>
+                        <th class="is--num">{{ $tc('ld-opus.station.columns.blocked') }}</th>
+                        <th class="is--num">{{ $tc('ld-opus.station.columns.done') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="station in stations"
+                        :key="station.id"
+                        :class="{ 'is--inactive': !station.active }"
+                        @click="selectStation(station.id)"
+                    >
+                        <td>
+                            <span class="lu-namecell">
+                                <span class="lu-sicon"><mt-icon :name="station.icon || 'regular-cog'" size="18px" /></span>
+                                <span>
+                                    <a href="#" @click.prevent.stop="selectStation(station.id)">{{ station.name }}</a>
+                                    <small>
+                                        <template v-if="station.shortName">{{ station.shortName }} · </template>{{ $tc('ld-opus.station.upcoming', station.counts.upcoming, { n: station.counts.upcoming }) }}<template v-if="station.capacity"> · {{ $tc('ld-opus.station.capacity', 0, { n: station.capacity }) }}</template>
+                                    </small>
+                                </span>
+                            </span>
+                        </td>
+                        <td>
+                            <lu-status
+                                v-if="station.counts.overdue"
+                                state="err"
+                                :label="$tc('ld-opus.station.overdueCount', station.counts.overdue, { n: station.counts.overdue })"
+                            />
+                        </td>
+                        <td class="is--num">{{ station.counts.waiting }}</td>
+                        <td class="is--num">{{ station.counts.inProgress }}</td>
+                        <td class="is--num" :class="{ 'is--err': station.counts.blocked }">{{ station.counts.blocked }}</td>
+                        <td class="is--num">{{ station.counts.doneToday }}</td>
+                    </tr>
+                </tbody>
+            </table>
 
             <mt-empty-state
                 v-else-if="!isLoading"

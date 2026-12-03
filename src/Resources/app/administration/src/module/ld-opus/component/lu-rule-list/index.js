@@ -11,7 +11,7 @@ export default {
         {{ $tc('ld-opus.setup.rules.infoText') }}
     </lu-info-card>
 
-    <div class="lu-toolbar">
+    <div class="lu-setup__actions">
         <mt-button
             v-tooltip="{ message: $tc('ld-opus.setup.noPermission'), disabled: canAdmin }"
             variant="primary"

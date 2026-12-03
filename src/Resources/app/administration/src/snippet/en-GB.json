@@ -441,6 +441,7 @@
             },
             "stationsTitle": "Lead time per station",
             "stationsHint": "Median: half of the steps were faster. 90 %: nine out of ten steps took at most this long. A dash means: no values in the period.",
+            "leadTimeHelp": "For a job, the time from “created” to “finished” is measured; at a station, the time from “up next” to “Done”. Median: half were finished within this time at most. 90 %: nine out of ten were finished within this time at most. Example: median 2 d, 90 %: 4 d means half of the jobs were finished after 2 days at most, nine out of ten after 4 days at most.",
             "col": {
                 "station": "Station",
                 "finished": "done",

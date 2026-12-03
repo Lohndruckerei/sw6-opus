@@ -1,4 +1,4 @@
-// Opus-eigene Seitenstile. Bausteine und Tokens kommen aus ld-admin-design (--lu-*, .lu-status, .lu-chip, .lu-tiles …);
+// Opus-eigene Seitenstile. Bausteine und Tokens kommen aus ld-admin-design (--lu-*, .lu-status, .lu-chip, .lu-filters …);
 // hier nur Aufbau der Arbeitsoberfläche. Keine Hex-Farben (DESIGN.md 8).
 
 $lu-text2: var(--color-text-secondary-default, #52667a);
@@ -75,25 +75,29 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         margin-bottom: 16px;
     }
 
-    &__tile {
-        cursor: pointer;
-    }
+    // Stationsauswahl als Liste (DESIGN.md 7.7, ersetzt die C-Kacheln lu-tiles)
+    &__stations {
+        tbody tr {
+            cursor: pointer;
 
-    &__tile-counts {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 16px;
-        color: $lu-text2;
+            &:hover td {
+                background: $lu-sunken;
+            }
+        }
 
-        b {
-            color: var(--color-text-primary-default);
-            font-size: 22px;
+        .is--num {
+            text-align: right;
             font-variant-numeric: tabular-nums;
         }
-    }
 
-    &__tile-blocked b {
-        color: var(--lu-err);
+        td.is--num {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        td.is--err {
+            color: var(--lu-err);
+        }
     }
 
     @media (max-width: 1000px) {
@@ -585,6 +589,15 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     &__strong {
         font-weight: 600;
     }
+
+    // Knopfzeile über Listen und unter Formularen (ersetzt die C-Werkzeugleiste lu-toolbar)
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+    }
 }
 
 .lu-form {
@@ -822,33 +835,35 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         margin: 0;
     }
 
-    &__toolbar {
+    // Zeitraum als Filterchips (DESIGN.md 7.7), rechts „Neu laden“
+    &__bar {
+        display: flex;
         flex-wrap: wrap;
-        margin-bottom: 0;
-    }
+        align-items: center;
+        gap: 8px 12px;
 
-    &__period-label {
-        color: $lu-text2;
-        font-size: 13px;
-    }
-
-    // lu-seg steht hier links (im Design rechtsbündig gedacht)
-    &__periods.lu-seg {
-        margin-left: 0;
-
-        button {
-            padding: 6px 12px;
-            font-size: 13px;
+        .lu-filters {
+            margin-bottom: 0;
         }
     }
 
-    &__kpis {
-        margin-bottom: 0;
+    &__spacer {
+        flex: 1;
+    }
 
-        // nicht klickbar (Kennzahl, kein Filter)
-        .lu-kpi {
-            cursor: default;
-        }
+    // Kennzahlen in der Kopfkarte (DESIGN.md 7.5, __stats)
+    &__header {
+        margin-bottom: 0;
+    }
+
+    &__stats {
+        gap: 16px 28px;
+    }
+
+    &__stat-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
     }
 
     &__express {

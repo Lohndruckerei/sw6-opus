@@ -1,4 +1,4 @@
-import{s,f as l}from"./setup-api-DfmkdkF7.js";import{a}from"./opus-api-CMYS8FMA.js";import{f as n}from"./format-BYUQwuya.js";import"./ld-opus-C39Vp7dg.js";const{Mixin:d}=Shopware,r=t=>JSON.parse(JSON.stringify(t)),h={template:`
+import{s,f as l}from"./setup-api-RyzBn-Ng.js";import{a}from"./opus-api-CKtff04m.js";import{f as n}from"./format-BYUQwuya.js";import"./ld-opus-CVbnoktW.js";const{Mixin:d}=Shopware,r=t=>JSON.parse(JSON.stringify(t)),h={template:`
 <section class="lu-rule-editor">
     <mt-button class="lu-workspace__back" variant="secondary" @click="back">
         <mt-icon name="regular-chevron-left-xs" size="12px" /> {{ $tc('ld-opus.setup.rules.back') }}
@@ -54,7 +54,7 @@ import{s,f as l}from"./setup-api-DfmkdkF7.js";import{a}from"./opus-api-CMYS8FMA.
                     </mt-button>
                 </mt-card>
 
-                <div class="lu-toolbar">
+                <div class="lu-setup__actions">
                     <mt-button
                         v-tooltip="{ message: $tc('ld-opus.setup.noPermission'), disabled: canAdmin }"
                         variant="primary"

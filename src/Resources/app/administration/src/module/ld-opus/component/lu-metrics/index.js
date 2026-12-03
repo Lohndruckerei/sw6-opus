@@ -29,22 +29,19 @@ export default {
         {{ $tc('ld-opus.metrics.infoText') }}
     </lu-info-card>
 
-    <div class="lu-toolbar lu-metrics__toolbar">
-        <span class="lu-metrics__period-label">{{ $tc('ld-opus.metrics.period') }}</span>
-        <div class="lu-seg lu-metrics__periods" role="group" :aria-label="$tc('ld-opus.metrics.period')">
+    <div class="lu-metrics__bar">
+        <div class="lu-filters lu-metrics__periods" role="group" :aria-label="$tc('ld-opus.metrics.period')">
             <button
                 v-for="days in periods"
                 :key="days"
                 type="button"
+                class="lu-filter"
                 :class="{ 'is--active': days === period }"
                 :aria-pressed="days === period ? 'true' : 'false'"
                 @click="setPeriod(days)"
             >{{ $tc('ld-opus.metrics.lastDays', days, { n: days }) }}</button>
         </div>
-        <span v-if="data" class="lu-muted">
-            {{ $tc('ld-opus.metrics.range', 0, { from: formatDay(data.period.from), to: formatDay(data.period.to) }) }}
-        </span>
-        <span class="lu-workspace__spacer"></span>
+        <span class="lu-metrics__spacer"></span>
         <mt-button variant="secondary" size="small" :disabled="isLoading" @click="load">
             <mt-icon name="regular-sync" size="14px" /> {{ $tc('ld-opus.station.reload') }}
         </mt-button>
@@ -53,36 +50,36 @@ export default {
     <mt-loader v-if="isLoading && !data" />
 
     <template v-if="data">
-        <div class="lu-kpis lu-metrics__kpis">
-            <div class="lu-kpi lu-kpi--all">
-                <mt-icon name="regular-checkmark-circle" size="20px" />
-                <div>
+        <header class="lu-header lu-metrics__header">
+            <span class="lu-header__icon"><mt-icon name="regular-calendar" size="24px" /></span>
+            <div class="lu-header__main">
+                <h2 class="lu-header__title">{{ $tc('ld-opus.metrics.lastDays', period, { n: period }) }}</h2>
+                <p class="lu-header__meta">
+                    <span>{{ $tc('ld-opus.metrics.range', 0, { from: formatDay(data.period.from), to: formatDay(data.period.to) }) }}</span>
+                </p>
+            </div>
+            <div class="lu-header__stats lu-metrics__stats">
+                <div class="lu-header__stat">
                     <b>{{ data.jobs.finished }}</b>
-                    <small>{{ $tc('ld-opus.metrics.kpi.finished') }}</small>
+                    <span>{{ $tc('ld-opus.metrics.kpi.finished') }}</span>
                 </div>
-            </div>
-            <div class="lu-kpi" :class="rateDesign(data.jobs.onTimeRate)">
-                <mt-icon name="regular-calendar" size="20px" />
-                <div>
+                <div class="lu-header__stat" :class="{ 'is--warn': rateWarn(data.jobs.onTimeRate) }">
                     <b>{{ percent(data.jobs.onTimeRate) }}</b>
-                    <small>{{ $tc('ld-opus.metrics.kpi.onTime', 0, { onTime: data.jobs.onTime, late: data.jobs.late }) }}</small>
+                    <span>{{ $tc('ld-opus.metrics.kpi.onTime', 0, { onTime: data.jobs.onTime, late: data.jobs.late }) }}</span>
                 </div>
-            </div>
-            <div class="lu-kpi lu-kpi--all">
-                <mt-icon name="regular-clock" size="20px" />
-                <div>
+                <div class="lu-header__stat">
                     <b>{{ duration(data.jobs.leadTime.median) }}</b>
-                    <small>{{ $tc('ld-opus.metrics.kpi.leadTime', 0, { p90: duration(data.jobs.leadTime.p90) }) }}</small>
+                    <span class="lu-metrics__stat-label">
+                        {{ $tc('ld-opus.metrics.kpi.leadTime', 0, { p90: duration(data.jobs.leadTime.p90) }) }}
+                        <sw-help-text :text="$tc('ld-opus.metrics.leadTimeHelp')" />
+                    </span>
                 </div>
-            </div>
-            <div class="lu-kpi" :class="blockedTotal ? 'lu-kpi--err' : 'lu-kpi--off'">
-                <mt-icon name="regular-exclamation-triangle" size="20px" />
-                <div>
+                <div class="lu-header__stat" :class="{ 'is--warn': blockedTotal > 0 }">
                     <b>{{ blockedTotal }}</b>
-                    <small>{{ $tc('ld-opus.metrics.kpi.blocked', 0, { duration: duration(blockedDuration) }) }}</small>
+                    <span>{{ $tc('ld-opus.metrics.kpi.blocked', 0, { duration: duration(blockedDuration) }) }}</span>
                 </div>
             </div>
-        </div>
+        </header>
         <p class="lu-muted lu-metrics__express">
             {{ $tc('ld-opus.metrics.express', 0, {
                 finished: data.jobs.express.finished,
@@ -122,7 +119,7 @@ export default {
                         <tr>
                             <th>{{ $tc('ld-opus.metrics.col.station') }}</th>
                             <th class="is--num">{{ $tc('ld-opus.metrics.col.finished') }}</th>
-                            <th class="is--num">{{ $tc('ld-opus.metrics.col.through') }}</th>
+                            <th class="is--num">{{ $tc('ld-opus.metrics.col.through') }} <sw-help-text :text="$tc('ld-opus.metrics.leadTimeHelp')" /></th>
                             <th class="is--num">{{ $tc('ld-opus.metrics.col.throughP90') }}</th>
                             <th class="is--num">{{ $tc('ld-opus.metrics.col.wait') }}</th>
                             <th class="is--num">{{ $tc('ld-opus.metrics.col.work') }}</th>
@@ -282,11 +279,9 @@ export default {
             return rate === null || rate === undefined ? '–' : `${Math.round(rate * 100)} %`;
         },
 
-        rateDesign(rate) {
-            if (rate === null || rate === undefined) {
-                return 'lu-kpi--off';
-            }
-            return rate >= 0.9 ? 'lu-kpi--ok' : rate >= 0.75 ? 'lu-kpi--warn' : 'lu-kpi--err';
+        /** Termintreue unter 90 % als Warnwert (Kopfkarte, DESIGN.md 7.5); ohne Wert keine Warnung. */
+        rateWarn(rate) {
+            return rate !== null && rate !== undefined && rate < 0.9;
         },
 
         /** Sekunden → „45 min“, „2 h 30 min“, „3 T 4 h“; null → „–“. */
