@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-process.schema.json",
+  "title": "0.7: Prozesse und Maschinenwahl (Stations-Editor Stufe 1)",
+  "description": "KONZEPT-STATIONEN §3–§5. Ein Prozess sagt, *was* mit dem Job passiert (Druck, Laminieren, Schneiden …), eine Station, *wo* (Mimaki D, Plot Summa …). Jede Station gehört zu genau einem Prozess. Die Route eines neuen Jobs entsteht aus den Prozessen; die Maschine je Prozess wählt Opus automatisch (README 0.7). Keine Preise.",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "processMode": {
+      "enum": ["required", "rule"],
+      "description": "required = Pflicht, steht in jeder Route (z. B. Vorstufe, Druck, Verpacken); rule = nur, wenn eine Regel „Prozess hinzufügen“ greift (z. B. Laminieren, Schneiden)"
+    },
+    "process": {
+      "type": "object",
+      "required": ["id", "name", "label", "position", "mode", "defaultStationId", "active", "stationIds", "inUse", "counts"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "admin-setting.schema.json#/$defs/translated" },
+        "label": { "type": "string", "description": "Name in der Sprache des Benutzers, z. B. „Druck“" },
+        "position": { "type": "integer", "minimum": 0, "description": "Reihenfolge in der Route (aufsteigend)" },
+        "mode": { "$ref": "#/$defs/processMode" },
+        "defaultStationId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Standardstation: gewinnt, wenn nach Fähigkeiten und Regeln mehrere Stationen passen; muss zum Prozess gehören" },
+        "active": { "type": "boolean", "description": "false = kommt in neue Routen nicht mehr (auch nicht per Regel); laufende Jobs behalten ihre Schritte" },
+        "stationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" }, "description": "Stationen dieses Prozesses (aktive und inaktive), nach position der Station" },
+        "inUse": { "type": "boolean", "description": "true = Stationen, Arbeitsschritte oder Regeln nennen den Prozess; dann nur deaktivieren, nicht löschen" },
+        "counts": {
+          "type": "object",
+          "required": ["withoutStation"],
+          "additionalProperties": false,
+          "properties": {
+            "withoutStation": { "type": "integer", "minimum": 0, "description": "offene Schritte dieses Prozesses ohne Maschine („Bitte in RIP wählen“)" }
+          }
+        }
+      }
+    },
+    "processWrite": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "description": "Anlegen (POST). position fehlt → ans Ende",
+      "properties": {
+        "name": { "$ref": "admin-setting.schema.json#/$defs/translated" },
+        "position": { "type": "integer", "minimum": 0 },
+        "mode": { "$ref": "#/$defs/processMode", "default": "required" },
+        "defaultStationId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "default": null },
+        "active": { "type": "boolean", "default": true }
+      }
+    },
+    "processPatch": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "Ändern (PATCH), nur geänderte Felder; wirkt nur auf neue Jobs",
+      "properties": {
+        "name": { "$ref": "admin-setting.schema.json#/$defs/translated" },
+        "position": { "type": "integer", "minimum": 0 },
+        "mode": { "$ref": "#/$defs/processMode" },
+        "defaultStationId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Station eines anderen Prozesses → 422 (path defaultStationId)" },
+        "active": { "type": "boolean" }
+      }
+    },
+    "processOrder": {
+      "type": "object",
+      "required": ["processIds"],
+      "additionalProperties": false,
+      "properties": { "processIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" }, "description": "alle Prozesse (auch inaktive) in neuer Reihenfolge" } }
+    },
+    "processesResponse": {
+      "type": "object",
+      "required": ["processes"],
+      "additionalProperties": false,
+      "properties": {
+        "processes": { "type": "array", "items": { "$ref": "#/$defs/process" }, "description": "nach position, dann label; mit ?inactive=1 auch inaktive" }
+      }
+    },
+    "processBrief": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "description": "Name in der Sprache des Benutzers" }
+      }
+    },
+
+    "machineReason": {
+      "enum": ["pinned", "only", "default", "preferred", "first", "none"],
+      "description": "Warum diese Station: pinned = von einer Stationsaktion festgelegt (addStation/replaceStation, wie vor 0.7); only = als einzige übrig; default = Standardstation des Prozesses; preferred = von einer Regel bevorzugt; first = mehrere übrig, keine Standardstation darunter → erste nach Reihenfolge; none = keine passt → Schritt ohne Maschine („Bitte in RIP wählen“)"
+    },
+    "candidate": {
+      "type": "object",
+      "required": ["station", "result"],
+      "additionalProperties": false,
+      "properties": {
+        "station": { "$ref": "admin-job.schema.json#/$defs/stationBrief" },
+        "result": {
+          "enum": ["chosen", "candidate", "inactive", "capability", "excluded", "not_preferred"],
+          "description": "chosen = gewählt; candidate = hätte gepasst, verlor gegen die gewählte; inactive = Station inaktiv; capability = Fähigkeit passt nicht (siehe settingKey); excluded = von einer Regel ausgeschlossen; not_preferred = andere Station bevorzugt"
+        },
+        "settingKey": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingKey" }, { "type": "null" }], "description": "nur bei result capability: die Einstellung, an der es scheitert" },
+        "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "bei excluded/not_preferred: die Regel" },
+        "ruleName": { "type": ["string", "null"] }
+      }
+    },
+    "machineChoice": {
+      "type": "object",
+      "required": ["reason", "candidates", "info"],
+      "additionalProperties": false,
+      "description": "Nachvollziehbare Maschinenwahl je Schritt (Simulator; am Job als Schnappschuss)",
+      "properties": {
+        "reason": { "$ref": "#/$defs/machineReason" },
+        "candidates": { "type": "array", "items": { "$ref": "#/$defs/candidate" }, "description": "alle Stationen des Prozesses, nach Reihenfolge" },
+        "info": { "type": ["string", "null"], "description": "Satz in der Sprache des Benutzers, z. B. „Druckmodus WS+4C kann nur Mimaki D“ bzw. „Keine passende Maschine – bitte in RIP wählen“" }
+      }
+    }
+  }
+}

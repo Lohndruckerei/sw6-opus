@@ -50,5 +50,14 @@
     "events/v06/step-unblocked-exchange.json": "events.schema.json",
     "events/v06/job-cancelled-target-changed.json": "events.schema.json",
     "status/v06/for-order-10061.json": "job-status.schema.json#/$defs/forOrderResult",
-    "events/v06/step-problem-reported-data-error.json": "events.schema.json"
+    "events/v06/step-problem-reported-data-error.json": "events.schema.json",
+    "admin/v07/processes.json": "admin-process.schema.json#/$defs/processesResponse",
+    "admin/v07/process-create-request.json": "admin-process.schema.json#/$defs/processWrite",
+    "admin/v07/process-in-use.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v07/setting-types.json": "admin-setting.schema.json#/$defs/settingTypesResponse",
+    "admin/v07/setting-type-create-request.json": "admin-setting.schema.json#/$defs/settingTypeWrite",
+    "admin/v07/station-mimaki-d.json": "admin-station.schema.json#/$defs/station",
+    "admin/v07/rule-set-setting-request.json": "admin-routing.schema.json#/$defs/ruleWrite",
+    "admin/v07/simulate-stations.json": "admin-routing.schema.json#/$defs/simulateResponse",
+    "admin/v07/step-assign-station-request.json": "admin-action.schema.json#/$defs/stepAssignStation"
 }

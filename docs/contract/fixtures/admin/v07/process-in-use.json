@@ -1,0 +1,21 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "OPUS__PROCESS_IN_USE",
+      "title": "Prozess wird noch gebraucht",
+      "detail": "Zum Prozess „Druck“ gehören 4 Stationen und 37 Arbeitsschritte, und die Regel „Weiß unterlegt → Druckmodus WS+4C“ nennt ihn. Statt zu löschen bitte deaktivieren – dann kommt er in neue Routen nicht mehr.",
+      "meta": {
+        "processId": "01960000000070008000000000007002",
+        "stationCount": 4,
+        "stepCount": 37,
+        "rules": [
+          {
+            "id": "0196000000007000800000000000e011",
+            "name": "Weiß unterlegt → Druckmodus WS+4C"
+          }
+        ]
+      }
+    }
+  ]
+}

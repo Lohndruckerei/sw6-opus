@@ -1,0 +1,55 @@
+{
+  "id": "01960000000070008000000000005114",
+  "name": "Mimaki D",
+  "shortName": "MD",
+  "color": "c2",
+  "icon": "regular-printer",
+  "position": 24,
+  "active": true,
+  "capacity": 1,
+  "counts": {
+    "waiting": 3,
+    "inProgress": 1,
+    "blocked": 0,
+    "doneToday": 4,
+    "upcoming": 6,
+    "overdue": 0
+  },
+  "inDefaultRoute": false,
+  "inUse": true,
+  "dataCheck": false,
+  "statusOnStart": {
+    "key": "printing",
+    "label": "Wird gedruckt"
+  },
+  "statusOnFinish": {
+    "key": "printed",
+    "label": "Gedruckt"
+  },
+  "processId": "01960000000070008000000000007002",
+  "capabilities": {
+    "print_mode": {
+      "values": [
+        "4c",
+        "4c_ws",
+        "ws_4c",
+        "varnish"
+      ]
+    }
+  },
+  "defaults": {
+    "printer": "mimaki_d",
+    "print_mode": "4c",
+    "rip_profile": "Standard 4C – 600 dpi"
+  },
+  "presets": [
+    {
+      "id": "0196000000007000800000000000a001",
+      "name": "Mimaki D – WS+4C – Folie transparent",
+      "settings": {
+        "print_mode": "ws_4c",
+        "rip_profile": "Folie transparent – WS+4C – 600 dpi"
+      }
+    }
+  ]
+}

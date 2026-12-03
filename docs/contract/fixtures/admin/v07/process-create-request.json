@@ -1,0 +1,10 @@
+{
+  "name": {
+    "de-DE": "Laminieren",
+    "en-GB": "Laminating"
+  },
+  "position": 30,
+  "mode": "rule",
+  "defaultStationId": null,
+  "active": true
+}

@@ -127,6 +127,49 @@
             "type": { "const": "setPriority" },
             "value": { "type": "integer" }
           }
+        },
+        {
+          "type": "object", "required": ["type", "processId"], "additionalProperties": false,
+          "description": "0.7: Prozess in die Route nehmen (an seiner position), z. B. Laminat ≠ ohne → Laminieren",
+          "properties": {
+            "type": { "const": "addProcess" },
+            "processId": { "$ref": "#/$defs/id" },
+            "note": { "type": ["string", "null"], "maxLength": 500 }
+          }
+        },
+        {
+          "type": "object", "required": ["type", "processId"], "additionalProperties": false,
+          "description": "0.7: Prozess aus der Route nehmen (auch einen Pflichtprozess)",
+          "properties": {
+            "type": { "const": "removeProcess" },
+            "processId": { "$ref": "#/$defs/id" }
+          }
+        },
+        {
+          "type": "object", "required": ["type", "processId", "settingKey", "value"], "additionalProperties": false,
+          "description": "0.7: Einstellung für einen Prozess setzen, z. B. Option weiss = unterlegt → Druck: Druckmodus = WS+4C. Der Wert muss zur Einstellungsart passen (422). Setzen zwei Regeln denselben Schlüssel, gewinnt die zuerst angewendete (höhere Priorität)",
+          "properties": {
+            "type": { "const": "setSetting" },
+            "processId": { "$ref": "#/$defs/id" },
+            "settingKey": { "$ref": "admin-setting.schema.json#/$defs/settingKey" },
+            "value": { "$ref": "admin-setting.schema.json#/$defs/settingValue" }
+          }
+        },
+        {
+          "type": "object", "required": ["type", "stationId"], "additionalProperties": false,
+          "description": "0.7: Station bei der Maschinenwahl ihres Prozesses bevorzugen, ohne sie festzulegen (passt sie nicht, gilt sie nicht)",
+          "properties": {
+            "type": { "const": "preferStation" },
+            "stationId": { "$ref": "#/$defs/id" }
+          }
+        },
+        {
+          "type": "object", "required": ["type", "stationId"], "additionalProperties": false,
+          "description": "0.7: Station bei der Maschinenwahl ausschließen, z. B. Format > 1600 mm → Mimaki A ausschließen. Ausschließen schlägt Bevorzugen",
+          "properties": {
+            "type": { "const": "excludeStation" },
+            "stationId": { "$ref": "#/$defs/id" }
+          }
         }
       ]
     },
@@ -335,11 +378,14 @@
             "required": ["station", "origin", "note"],
             "additionalProperties": false,
             "properties": {
-              "station": { "$ref": "admin-job.schema.json#/$defs/stationBrief" },
+              "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "0.7: null = keine passende Maschine („Bitte in RIP wählen“)" },
+              "process": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/processBrief" }, { "type": "null" }], "description": "0.7: Prozess des Schritts" },
+              "settings": { "type": "array", "items": { "$ref": "admin-setting.schema.json#/$defs/stepSetting" }, "description": "0.7: Einstellungen mit Herkunft" },
+              "machine": { "$ref": "admin-process.schema.json#/$defs/machineChoice", "description": "0.7: wie die Maschine gewählt wurde" },
               "origin": {
                 "type": "object", "required": ["type", "ruleId", "ruleName"], "additionalProperties": false,
                 "properties": {
-                  "type": { "enum": ["route", "rule"] },
+                  "type": { "enum": ["route", "rule"], "description": "route = Pflichtprozess bzw. Standard-Route; rule = Regel (addProcess oder addStation)" },
                   "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
                   "ruleName": { "type": ["string", "null"] },
                   "draft": { "type": "boolean", "description": "true = aus draftRule" }
@@ -377,13 +423,15 @@
                   "required": ["type", "applied", "reason", "info"],
                   "additionalProperties": false,
                   "properties": {
-                    "type": { "enum": ["addStation", "removeStation", "replaceStation", "setNote", "setPriority", "unknown"] },
+                    "type": { "enum": ["addStation", "removeStation", "replaceStation", "setNote", "setPriority", "addProcess", "removeProcess", "setSetting", "preferStation", "excludeStation", "unknown"] },
                     "applied": { "type": "boolean" },
                     "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] },
                     "withStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] },
+                    "process": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/processBrief" }, { "type": "null" }], "description": "0.7: bei addProcess, removeProcess, setSetting" },
+                    "setting": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/stepSetting" }, { "type": "null" }], "description": "0.7: bei setSetting der gesetzte Wert" },
                     "reason": {
-                      "enum": [null, "unknown_station", "not_in_route", "already_in_route", "note_added", "replacement_unknown", "empty_note", "missing_value", "unknown_action"],
-                      "description": "maschinenlesbarer Grund: null = einfach angewendet; note_added = Station war schon in der Route, nur Hinweis ergänzt (applied true); die übrigen = nicht angewendet (applied false)"
+                      "enum": [null, "unknown_station", "not_in_route", "already_in_route", "note_added", "replacement_unknown", "empty_note", "missing_value", "unknown_action", "unknown_process", "process_inactive", "process_not_in_route", "unknown_setting", "invalid_value", "setting_already_set", "station_inactive"],
+                      "description": "maschinenlesbarer Grund: null = einfach angewendet; note_added = Station war schon in der Route, nur Hinweis ergänzt (applied true); die übrigen = nicht angewendet (applied false). 0.7: unknown_process/process_inactive = Prozess fehlt bzw. inaktiv; process_not_in_route = setSetting/removeProcess/preferStation/excludeStation für einen Prozess, der nicht in der Route ist; unknown_setting/invalid_value = Einstellungsart unbekannt bzw. Wert passt nicht; setting_already_set = eine Regel mit höherer Priorität hat den Schlüssel schon gesetzt; station_inactive = bevorzugte/ausgeschlossene Station ist inaktiv"
                     },
                     "info": { "type": ["string", "null"], "description": "derselbe Grund als Satz in der Sprache des Benutzers" }
                   }
@@ -393,9 +441,21 @@
           }
         },
         "job": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/jobBrief" }, { "type": "null" }], "description": "nur bei jobId: der Job, dessen Konfiguration simuliert wurde" },
+        "actualSteps": {
+          "type": ["array", "null"],
+          "description": "0.7, nur bei jobId: die gespeicherten Schritte des Jobs mit Prozess, Maschine (auch ohne) und Einstellungen zum Vergleich",
+          "items": {
+            "type": "object", "required": ["process", "station", "settings"], "additionalProperties": false,
+            "properties": {
+              "process": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/processBrief" }, { "type": "null" }] },
+              "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] },
+              "settings": { "type": "array", "items": { "$ref": "admin-setting.schema.json#/$defs/stepSetting" } }
+            }
+          }
+        },
         "actualRoute": {
           "type": ["array", "null"],
-          "description": "nur bei jobId: Stationen der gespeicherten Route des Jobs zum Vergleich (Regeländerungen wirken nicht auf laufende Jobs)",
+          "description": "nur bei jobId: Stationen der gespeicherten Route des Jobs zum Vergleich (Regeländerungen wirken nicht auf laufende Jobs); 0.7: ohne Schritte ohne Maschine, vollständig in actualSteps",
           "items": { "$ref": "admin-job.schema.json#/$defs/stationBrief" }
         }
       }

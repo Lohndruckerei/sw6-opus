@@ -42,6 +42,8 @@
         "stepId": { "$ref": "#/$defs/nullableId", "description": "Schritt, um den es geht; bei opus.job.started der Schritt, dessen Start den Job gestartet hat; sonst bei opus.job.* null" },
         "stationId": { "$ref": "#/$defs/nullableId" },
         "stationName": { "type": ["string", "null"] },
+        "processId": { "$ref": "#/$defs/nullableId", "description": "0.7: Prozess des Schritts (bei opus.step.* und opus.job.started); fehlt vor 0.7" },
+        "processName": { "type": ["string", "null"], "description": "0.7: Name des Prozesses in der Sprache des Betriebs (de-DE)" },
         "statusKey": { "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$", "description": "0.6: Stand der Station (admin-station statusMark): bei opus.step.started bzw. opus.job.started statusOnStart.key, bei opus.step.finished statusOnFinish.key, sonst null. null = kein neuer Stand (Ordo ändert nichts)" },
         "statusLabel": { "type": ["string", "null"], "maxLength": 255, "description": "0.6: Text zum statusKey (statusMark.label); null genau dann, wenn statusKey null ist" },
         "blockReason": { "type": ["string", "null"], "description": "Text des Grundes; bei opus.step.blocked der neue, bei opus.step.unblocked der aufgehobene" },
@@ -76,7 +78,13 @@
         {
           "if": { "properties": { "name": { "enum": ["opus.job.created", "opus.job.finished", "opus.job.cancelled"] } } },
           "then": { "properties": { "stepId": { "type": "null" }, "stationId": { "type": "null" }, "stationName": { "type": "null" } } },
-          "else": { "properties": { "stepId": { "$ref": "#/$defs/id" }, "stationId": { "$ref": "#/$defs/id" }, "stationName": { "type": "string" } } }
+          "else": { "properties": { "stepId": { "$ref": "#/$defs/id" } } }
+        },
+        {
+          "description": "0.7: Schritt ohne Maschine → stationId und stationName null (nur opus.step.ready, opus.step.blocked/unblocked durch Proba, opus.step.skipped); sonst beides gesetzt",
+          "if": { "properties": { "stationId": { "type": "string" } }, "required": ["stationId"] },
+          "then": { "properties": { "stationName": { "type": "string" } } },
+          "else": { "properties": { "stationName": { "type": "null" } } }
         },
         { "if": { "properties": { "name": { "const": "opus.step.unblocked" } } }, "then": { "properties": { "customerActionRequired": { "const": false } } } },
         { "if": { "properties": { "name": { "const": "opus.step.problem_reported" } } }, "then": { "properties": { "blockReasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other"] } } } },

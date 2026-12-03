@@ -1,0 +1,517 @@
+{
+  "steps": [
+    {
+      "station": {
+        "id": "01960000000070008000000000005101",
+        "name": "Datenprüfung",
+        "shortName": "DP",
+        "color": "c1",
+        "icon": "regular-search"
+      },
+      "process": {
+        "id": "01960000000070008000000000007001",
+        "label": "Datenprüfung"
+      },
+      "settings": [],
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005101",
+              "name": "Datenprüfung",
+              "shortName": "DP",
+              "color": "c1",
+              "icon": "regular-search"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": null
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005114",
+        "name": "Mimaki D",
+        "shortName": "MD",
+        "color": "c2",
+        "icon": "regular-printer"
+      },
+      "process": {
+        "id": "01960000000070008000000000007002",
+        "label": "Druck"
+      },
+      "settings": [
+        {
+          "key": "print_mode",
+          "label": "Druckmodus",
+          "value": "ws_4c",
+          "valueLabel": "WS+4C",
+          "origin": {
+            "type": "rule",
+            "ruleId": "0196000000007000800000000000e011",
+            "ruleName": "Weiß unterlegt → Druckmodus WS+4C"
+          }
+        },
+        {
+          "key": "printer",
+          "label": "Drucker",
+          "value": "mimaki_d",
+          "valueLabel": "Mimaki D",
+          "origin": {
+            "type": "default",
+            "ruleId": null,
+            "ruleName": null
+          }
+        },
+        {
+          "key": "rip_profile",
+          "label": "RIP-Vorlage/Profil",
+          "value": "Standard 4C – 600 dpi",
+          "valueLabel": "Standard 4C – 600 dpi",
+          "origin": {
+            "type": "default",
+            "ruleId": null,
+            "ruleName": null
+          }
+        }
+      ],
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005111",
+              "name": "Mimaki A",
+              "shortName": "MA",
+              "color": "c2",
+              "icon": "regular-printer"
+            },
+            "result": "capability",
+            "settingKey": "print_mode",
+            "ruleId": null,
+            "ruleName": null
+          },
+          {
+            "station": {
+              "id": "01960000000070008000000000005112",
+              "name": "Mimaki B",
+              "shortName": "MB",
+              "color": "c2",
+              "icon": "regular-printer"
+            },
+            "result": "capability",
+            "settingKey": "print_mode",
+            "ruleId": null,
+            "ruleName": null
+          },
+          {
+            "station": {
+              "id": "01960000000070008000000000005113",
+              "name": "Mimaki C",
+              "shortName": "MC",
+              "color": "c2",
+              "icon": "regular-printer"
+            },
+            "result": "inactive",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          },
+          {
+            "station": {
+              "id": "01960000000070008000000000005114",
+              "name": "Mimaki D",
+              "shortName": "MD",
+              "color": "c2",
+              "icon": "regular-printer"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": "Druckmodus WS+4C kann nur Mimaki D"
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    },
+    {
+      "station": null,
+      "process": {
+        "id": "01960000000070008000000000007003",
+        "label": "Laminieren"
+      },
+      "settings": [
+        {
+          "key": "lamination",
+          "label": "Laminat",
+          "value": "structure",
+          "valueLabel": "Struktur",
+          "origin": {
+            "type": "rule",
+            "ruleId": "0196000000007000800000000000e013",
+            "ruleName": "Laminat Struktur → Laminieren mit Struktur"
+          }
+        }
+      ],
+      "machine": {
+        "reason": "none",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005104",
+              "name": "Laminator",
+              "shortName": "LA",
+              "color": "c3",
+              "icon": "regular-layer-group"
+            },
+            "result": "capability",
+            "settingKey": "lamination",
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": "Laminat Struktur kann keine Station von Laminieren – bitte in RIP wählen"
+      },
+      "origin": {
+        "type": "rule",
+        "ruleId": "0196000000007000800000000000e001",
+        "ruleName": "Laminat ≠ ohne → Laminieren"
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005105",
+        "name": "Plot Summa",
+        "shortName": "PS",
+        "color": "c4",
+        "icon": "regular-crop"
+      },
+      "process": {
+        "id": "01960000000070008000000000007004",
+        "label": "Schneiden"
+      },
+      "settings": [
+        {
+          "key": "cut_type",
+          "label": "Schnittart",
+          "value": "contour",
+          "valueLabel": "Kontur",
+          "origin": {
+            "type": "rule",
+            "ruleId": "0196000000007000800000000000e002",
+            "ruleName": "Freiform → Schneiden mit Plotter, Kontur"
+          }
+        },
+        {
+          "key": "cut_method",
+          "label": "Plotter/Handschnitt",
+          "value": "plotter",
+          "valueLabel": "Plotter",
+          "origin": {
+            "type": "default",
+            "ruleId": null,
+            "ruleName": null
+          }
+        }
+      ],
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005105",
+              "name": "Plot Summa",
+              "shortName": "PS",
+              "color": "c4",
+              "icon": "regular-crop"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          },
+          {
+            "station": {
+              "id": "01960000000070008000000000005106",
+              "name": "Handschnitt",
+              "shortName": "SH",
+              "color": "c4",
+              "icon": "regular-crop"
+            },
+            "result": "capability",
+            "settingKey": "cut_type",
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": "Schnittart Kontur kann nur Plot Summa"
+      },
+      "origin": {
+        "type": "rule",
+        "ruleId": "0196000000007000800000000000e002",
+        "ruleName": "Freiform → Schneiden mit Plotter, Kontur"
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005107",
+        "name": "Verpacken",
+        "shortName": "VP",
+        "color": null,
+        "icon": "regular-archive"
+      },
+      "process": {
+        "id": "01960000000070008000000000007005",
+        "label": "Verpacken"
+      },
+      "settings": [],
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005107",
+              "name": "Verpacken",
+              "shortName": "VP",
+              "color": null,
+              "icon": "regular-archive"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": null
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    }
+  ],
+  "priority": 0,
+  "express": false,
+  "rules": [
+    {
+      "id": "0196000000007000800000000000e011",
+      "name": "Weiß unterlegt → Druckmodus WS+4C"
+    },
+    {
+      "id": "0196000000007000800000000000e013",
+      "name": "Laminat Struktur → Laminieren mit Struktur"
+    },
+    {
+      "id": "0196000000007000800000000000e001",
+      "name": "Laminat ≠ ohne → Laminieren"
+    },
+    {
+      "id": "0196000000007000800000000000e002",
+      "name": "Freiform → Schneiden mit Plotter, Kontur"
+    },
+    {
+      "id": "0196000000007000800000000000e012",
+      "name": "Standard-Druckmodus 4C"
+    }
+  ],
+  "trace": [
+    {
+      "ruleId": "0196000000007000800000000000e011",
+      "name": "Weiß unterlegt → Druckmodus WS+4C",
+      "priority": 20,
+      "matched": true,
+      "actions": [
+        {
+          "type": "setSetting",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007002",
+            "label": "Druck"
+          },
+          "setting": {
+            "key": "print_mode",
+            "label": "Druckmodus",
+            "value": "ws_4c",
+            "valueLabel": "WS+4C",
+            "origin": {
+              "type": "rule",
+              "ruleId": "0196000000007000800000000000e011",
+              "ruleName": "Weiß unterlegt → Druckmodus WS+4C"
+            }
+          },
+          "reason": null,
+          "info": null
+        }
+      ]
+    },
+    {
+      "ruleId": "0196000000007000800000000000e013",
+      "name": "Laminat Struktur → Laminieren mit Struktur",
+      "priority": 15,
+      "matched": true,
+      "actions": [
+        {
+          "type": "setSetting",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007003",
+            "label": "Laminieren"
+          },
+          "setting": {
+            "key": "lamination",
+            "label": "Laminat",
+            "value": "structure",
+            "valueLabel": "Struktur",
+            "origin": {
+              "type": "rule",
+              "ruleId": "0196000000007000800000000000e013",
+              "ruleName": "Laminat Struktur → Laminieren mit Struktur"
+            }
+          },
+          "reason": null,
+          "info": null
+        }
+      ]
+    },
+    {
+      "ruleId": "0196000000007000800000000000e001",
+      "name": "Laminat ≠ ohne → Laminieren",
+      "priority": 10,
+      "matched": true,
+      "actions": [
+        {
+          "type": "addProcess",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007003",
+            "label": "Laminieren"
+          },
+          "setting": null,
+          "reason": null,
+          "info": null
+        }
+      ]
+    },
+    {
+      "ruleId": "0196000000007000800000000000e002",
+      "name": "Freiform → Schneiden mit Plotter, Kontur",
+      "priority": 10,
+      "matched": true,
+      "actions": [
+        {
+          "type": "addProcess",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007004",
+            "label": "Schneiden"
+          },
+          "setting": null,
+          "reason": null,
+          "info": null
+        },
+        {
+          "type": "setSetting",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007004",
+            "label": "Schneiden"
+          },
+          "setting": {
+            "key": "cut_type",
+            "label": "Schnittart",
+            "value": "contour",
+            "valueLabel": "Kontur",
+            "origin": {
+              "type": "rule",
+              "ruleId": "0196000000007000800000000000e002",
+              "ruleName": "Freiform → Schneiden mit Plotter, Kontur"
+            }
+          },
+          "reason": null,
+          "info": null
+        },
+        {
+          "type": "preferStation",
+          "applied": true,
+          "station": {
+            "id": "01960000000070008000000000005105",
+            "name": "Plot Summa",
+            "shortName": "PS",
+            "color": "c4",
+            "icon": "regular-crop"
+          },
+          "withStation": null,
+          "process": null,
+          "setting": null,
+          "reason": null,
+          "info": null
+        }
+      ]
+    },
+    {
+      "ruleId": "0196000000007000800000000000e012",
+      "name": "Standard-Druckmodus 4C",
+      "priority": 0,
+      "matched": true,
+      "actions": [
+        {
+          "type": "setSetting",
+          "applied": false,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007002",
+            "label": "Druck"
+          },
+          "setting": {
+            "key": "print_mode",
+            "label": "Druckmodus",
+            "value": "4c",
+            "valueLabel": "4C",
+            "origin": {
+              "type": "rule",
+              "ruleId": "0196000000007000800000000000e012",
+              "ruleName": "Standard-Druckmodus 4C"
+            }
+          },
+          "reason": "setting_already_set",
+          "info": "Druckmodus ist schon gesetzt (WS+4C von „Weiß unterlegt → Druckmodus WS+4C“)"
+        }
+      ]
+    }
+  ],
+  "job": null,
+  "actualRoute": null,
+  "actualSteps": null
+}

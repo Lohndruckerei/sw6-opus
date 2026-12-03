@@ -36,11 +36,15 @@
         "icon": { "type": ["string", "null"], "pattern": "^regular-[a-z0-9-]+$", "description": "Meteor-Icon, z. B. regular-printer" },
         "active": { "type": "boolean" },
         "capacity": { "type": ["integer", "null"], "minimum": 1, "description": "optional: wie viele Jobs gleichzeitig in Arbeit sein sollen (nur Anzeige, keine Sperre)" },
-        "inDefaultRoute": { "type": "boolean", "description": "0.2: true = gehört zur Standard-Route; false = kommt nur über eine Routing-Regel in die Route (z. B. Laminieren, Plotter)" },
+        "inDefaultRoute": { "type": "boolean", "description": "0.2: true = gehört zur Standard-Route; false = kommt nur über eine Routing-Regel in die Route (z. B. Laminieren, Plotter). 0.7: abgeleitet = Prozess ist Pflicht und die Station seine Standardstation" },
         "inUse": { "type": "boolean", "description": "0.2: true = es gibt Arbeitsschritte an dieser Station oder eine Routing-Regel nennt sie; dann nur deaktivieren, nicht löschen" },
         "dataCheck": { "type": "boolean", "description": "0.2: true = Station der Datenprüfung; diesen Schritt erledigt Proba bei der Übergabe automatisch. Höchstens eine Station." },
         "statusOnStart": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: Stand bei „Start“ an dieser Station (steht in opus.step.started); null = kein Stand. Fehlt in Antworten vor 0.6" },
         "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: Stand bei „Fertig“ an dieser Station (steht in opus.step.finished); null = kein Stand. Fehlt in Antworten vor 0.6" },
+        "processId": { "$ref": "#/$defs/id", "description": "0.7: Prozess der Station (admin-process.schema.json); ab 0.7 immer gesetzt, fehlt in Antworten vor 0.7" },
+        "capabilities": { "$ref": "admin-setting.schema.json#/$defs/capabilities", "description": "0.7: Fähigkeiten, z. B. Druckmodi der Mimaki D" },
+        "defaults": { "$ref": "admin-setting.schema.json#/$defs/settingValues", "description": "0.7: Vorgaben (Standardwerte der Einstellungen), z. B. Plot Summa: Schnittart Kontur" },
+        "presets": { "type": "array", "maxItems": 50, "items": { "$ref": "admin-setting.schema.json#/$defs/preset" }, "description": "0.7: optionale Vorlagen (benannte Einstellungssätze); verwendet ab Stufe 2" },
         "counts": { "$ref": "#/$defs/stationCounts" }
       }
     },
@@ -60,7 +64,11 @@
         "capacity": { "type": ["integer", "null"], "minimum": 1 },
         "dataCheck": { "type": "boolean", "default": false, "description": "Station der Datenprüfung; hat schon eine andere Station dataCheck → 422" },
         "statusOnStart": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "default": null, "description": "0.6: Stand bei „Start“" },
-        "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "default": null, "description": "0.6: Stand bei „Fertig“" }
+        "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "default": null, "description": "0.6: Stand bei „Fertig“" },
+        "processId": { "$ref": "#/$defs/id", "description": "0.7: Prozess der Station. Fehlt er (Aufrufer vor 0.7), legt der Kern einen eigenen Prozess mit dem Namen der Station an (mode aus inDefaultRoute, die Station als Standardstation)" },
+        "capabilities": { "$ref": "admin-setting.schema.json#/$defs/capabilities", "default": {} },
+        "defaults": { "$ref": "admin-setting.schema.json#/$defs/settingValues", "default": {} },
+        "presets": { "type": "array", "maxItems": 50, "items": { "$ref": "admin-setting.schema.json#/$defs/presetWrite" }, "default": [] }
       }
     },
     "stationPatch": {
@@ -79,7 +87,11 @@
         "capacity": { "type": ["integer", "null"], "minimum": 1 },
         "dataCheck": { "type": "boolean" },
         "statusOnStart": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: null = Stand entfernen" },
-        "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: null = Stand entfernen" }
+        "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: null = Stand entfernen" },
+        "processId": { "$ref": "#/$defs/id", "description": "0.7: Station in einen anderen Prozess verschieben (nur neue Jobs; war sie dort Standardstation, wird diese null)" },
+        "capabilities": { "$ref": "admin-setting.schema.json#/$defs/capabilities", "description": "0.7: ersetzt alle Fähigkeiten" },
+        "defaults": { "$ref": "admin-setting.schema.json#/$defs/settingValues", "description": "0.7: ersetzt alle Vorgaben" },
+        "presets": { "type": "array", "maxItems": 50, "items": { "$ref": "admin-setting.schema.json#/$defs/presetWrite" }, "description": "0.7: ersetzt alle Vorlagen (fehlende werden gelöscht)" }
       }
     },
     "stationOrder": {

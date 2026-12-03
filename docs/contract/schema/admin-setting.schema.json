@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-setting.schema.json",
+  "title": "0.7: Einstellungsarten, Fähigkeiten, Vorgaben und Einstellungen (Stations-Editor Stufe 1)",
+  "description": "KONZEPT-STATIONEN §3, §4.3. Eine Einstellungsart ist ein Feld, das der Planer im Editor anlegt (z. B. „Druckmodus“). Stationen geben damit ihre Fähigkeiten und Vorgaben an, Regeln setzen damit Einstellungen je Prozess, die Route am Job trägt die Werte. Der Schlüssel ist technisch und bleibt stabil, Name und Hilfetext dürfen sich ändern. Keine Preise.",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "settingKey": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "description": "technisch, klein mit Ziffern und _, z. B. „print_mode“; nach dem Anlegen nicht änderbar" },
+    "optionKey": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$", "description": "Auswahlwert, technisch, z. B. „ws_4c“" },
+    "translated": {
+      "type": "object",
+      "required": ["de-DE"],
+      "additionalProperties": false,
+      "description": "Text je Sprache; de-DE Pflicht, en-GB optional (fehlt → de-DE)",
+      "properties": {
+        "de-DE": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "en-GB": { "type": ["string", "null"], "maxLength": 255 }
+      }
+    },
+    "translatedLong": {
+      "type": "object",
+      "required": ["de-DE"],
+      "additionalProperties": false,
+      "properties": {
+        "de-DE": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "en-GB": { "type": ["string", "null"], "maxLength": 1000 }
+      }
+    },
+    "settingKind": {
+      "enum": ["select", "number", "bool", "text"],
+      "description": "select = ein Wert aus options; number = Zahl (mit unit); bool = ja/nein; text = freier Text bis 255 Zeichen (z. B. RIP-Profil). text taugt nicht als Fähigkeit"
+    },
+    "settingOption": {
+      "type": "object",
+      "required": ["key", "name", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "$ref": "#/$defs/optionKey" },
+        "name": { "$ref": "#/$defs/translated" },
+        "label": { "type": "string", "description": "Name in der Sprache des Benutzers" },
+        "active": { "type": "boolean", "default": true, "description": "false = in neuen Regeln und Vorgaben nicht mehr wählbar; vorhandene Werte bleiben gültig" }
+      }
+    },
+    "settingType": {
+      "type": "object",
+      "required": ["id", "key", "name", "label", "kind", "options", "unit", "help", "helpText", "position", "active", "inUse"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "key": { "$ref": "#/$defs/settingKey" },
+        "name": { "$ref": "#/$defs/translated" },
+        "label": { "type": "string", "description": "Name in der Sprache des Benutzers, z. B. „Druckmodus“" },
+        "kind": { "$ref": "#/$defs/settingKind" },
+        "options": { "type": "array", "items": { "$ref": "#/$defs/settingOption" }, "description": "nur bei select, sonst leer; Reihenfolge = Anzeige" },
+        "unit": { "type": ["string", "null"], "maxLength": 16, "description": "nur bei number, z. B. „mm“" },
+        "help": { "oneOf": [{ "$ref": "#/$defs/translatedLong" }, { "type": "null" }], "description": "Hilfetext mit Praxisbeispiel" },
+        "helpText": { "type": ["string", "null"], "description": "help in der Sprache des Benutzers" },
+        "position": { "type": "integer", "minimum": 0 },
+        "active": { "type": "boolean", "description": "false = in neuen Regeln, Fähigkeiten und Vorgaben nicht wählbar; Werte an Jobs bleiben" },
+        "inUse": { "type": "boolean", "description": "true = eine Station, Regel oder Route nennt den Schlüssel; dann nur deaktivieren, nicht löschen" }
+      }
+    },
+    "settingTypeWrite": {
+      "type": "object",
+      "required": ["key", "name", "kind"],
+      "additionalProperties": false,
+      "description": "Anlegen (POST). key eindeutig; select braucht mindestens einen Auswahlwert",
+      "properties": {
+        "key": { "$ref": "#/$defs/settingKey" },
+        "name": { "$ref": "#/$defs/translated" },
+        "kind": { "$ref": "#/$defs/settingKind" },
+        "options": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/settingOptionWrite" } },
+        "unit": { "type": ["string", "null"], "maxLength": 16 },
+        "help": { "oneOf": [{ "$ref": "#/$defs/translatedLong" }, { "type": "null" }] },
+        "position": { "type": "integer", "minimum": 0 },
+        "active": { "type": "boolean", "default": true }
+      }
+    },
+    "settingTypePatch": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "Ändern (PATCH), nur geänderte Felder. key und kind sind fest. options ersetzt die Liste; ein Auswahlwert, der noch benutzt wird, darf nicht fehlen (422, dann active false)",
+      "properties": {
+        "name": { "$ref": "#/$defs/translated" },
+        "options": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/settingOptionWrite" } },
+        "unit": { "type": ["string", "null"], "maxLength": 16 },
+        "help": { "oneOf": [{ "$ref": "#/$defs/translatedLong" }, { "type": "null" }] },
+        "position": { "type": "integer", "minimum": 0 },
+        "active": { "type": "boolean" }
+      }
+    },
+    "settingOptionWrite": {
+      "type": "object",
+      "required": ["key", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "$ref": "#/$defs/optionKey" },
+        "name": { "$ref": "#/$defs/translated" },
+        "active": { "type": "boolean", "default": true }
+      }
+    },
+    "settingTypesResponse": {
+      "type": "object",
+      "required": ["settingTypes"],
+      "additionalProperties": false,
+      "properties": {
+        "settingTypes": { "type": "array", "items": { "$ref": "#/$defs/settingType" }, "description": "nach position, dann label; mit ?inactive=1 auch inaktive" }
+      }
+    },
+
+    "settingValue": {
+      "description": "Wert passend zur Einstellungsart: select → optionKey, number → Zahl, bool → true/false, text → Text bis 255",
+      "oneOf": [
+        { "type": "string", "maxLength": 255 },
+        { "type": "number" },
+        { "type": "boolean" }
+      ]
+    },
+    "settingValues": {
+      "type": "object",
+      "description": "Schlüssel der Einstellungsart → Wert, z. B. {\"print_mode\": \"ws_4c\", \"cut_type\": \"contour\"}",
+      "propertyNames": { "$ref": "#/$defs/settingKey" },
+      "additionalProperties": { "$ref": "#/$defs/settingValue" },
+      "maxProperties": 50
+    },
+    "capability": {
+      "description": "Was die Station bei dieser Einstellungsart kann. select: values = mögliche Auswahlwerte; number: min und/oder max (eingeschlossen); bool: supported = die Station kann „ja“ (false = nur „nein“). text: keine Fähigkeit",
+      "oneOf": [
+        {
+          "type": "object", "required": ["values"], "additionalProperties": false,
+          "properties": { "values": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/optionKey" } } }
+        },
+        {
+          "type": "object", "minProperties": 1, "additionalProperties": false,
+          "properties": { "min": { "type": "number" }, "max": { "type": "number" } }
+        },
+        {
+          "type": "object", "required": ["supported"], "additionalProperties": false,
+          "properties": { "supported": { "type": "boolean" } }
+        }
+      ]
+    },
+    "capabilities": {
+      "type": "object",
+      "description": "Schlüssel der Einstellungsart → Fähigkeit, z. B. {\"print_mode\": {\"values\": [\"4c\", \"4c_ws\", \"ws_4c\", \"varnish\"]}, \"max_width_mm\": {\"max\": 1600}}. Fehlt ein Schlüssel, ist die Station darin nicht eingeschränkt – es sei denn, eine andere Station desselben Prozesses pflegt ihn (Maschinenwahl, README 0.7)",
+      "propertyNames": { "$ref": "#/$defs/settingKey" },
+      "additionalProperties": { "$ref": "#/$defs/capability" },
+      "maxProperties": 50
+    },
+    "preset": {
+      "type": "object",
+      "required": ["id", "name", "settings"],
+      "additionalProperties": false,
+      "description": "Vorlage: benannter Satz Einstellungen an einer Station (wie „Quick Set“ im RIP). In Stufe 1 nur gepflegt und angezeigt; verwendet wird sie ab Stufe 2 in der RIP-Ansicht",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 255, "examples": ["Mimaki D – WS+4C – Folie transparent"] },
+        "settings": { "$ref": "#/$defs/settingValues" }
+      }
+    },
+    "presetWrite": {
+      "type": "object",
+      "required": ["name", "settings"],
+      "additionalProperties": false,
+      "description": "id fehlt oder null = neue Vorlage (id vergibt der Kern), sonst bestehende",
+      "properties": {
+        "id": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "settings": { "$ref": "#/$defs/settingValues" }
+      }
+    },
+
+    "settingOrigin": {
+      "type": "object",
+      "required": ["type", "ruleId", "ruleName"],
+      "additionalProperties": false,
+      "description": "Woher eine Einstellung am Schritt kommt: rule = Regel „Einstellung setzen“, default = Vorgabe der gewählten Station, manual = von Hand (ab Stufe 2)",
+      "properties": {
+        "type": { "enum": ["rule", "default", "manual"] },
+        "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "ruleName": { "type": ["string", "null"], "description": "Name zum Zeitpunkt der Anlage (Schnappschuss)" },
+        "draft": { "type": "boolean", "description": "nur im Simulator: aus draftRule" }
+      }
+    },
+    "stepSetting": {
+      "type": "object",
+      "required": ["key", "label", "value", "valueLabel", "origin"],
+      "additionalProperties": false,
+      "description": "Eine Einstellung an einem Schritt, lesbar (Akte, Simulator, Laufzettel ab Stufe 2)",
+      "properties": {
+        "key": { "$ref": "#/$defs/settingKey" },
+        "label": { "type": "string", "description": "Name der Einstellungsart in der Sprache des Benutzers; unbekannter Schlüssel → der Schlüssel" },
+        "value": { "$ref": "#/$defs/settingValue" },
+        "valueLabel": { "type": "string", "description": "lesbarer Wert, z. B. „WS+4C“, „1600 mm“, „ja“" },
+        "origin": { "$ref": "#/$defs/settingOrigin" }
+      }
+    }
+  }
+}

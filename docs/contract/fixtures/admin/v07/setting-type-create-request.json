@@ -1,0 +1,43 @@
+{
+  "key": "print_mode",
+  "name": {
+    "de-DE": "Druckmodus",
+    "en-GB": "Print mode"
+  },
+  "kind": "select",
+  "options": [
+    {
+      "key": "4c",
+      "name": {
+        "de-DE": "4C",
+        "en-GB": "4C"
+      }
+    },
+    {
+      "key": "4c_ws",
+      "name": {
+        "de-DE": "4C+WS",
+        "en-GB": "4C+W"
+      }
+    },
+    {
+      "key": "ws_4c",
+      "name": {
+        "de-DE": "WS+4C",
+        "en-GB": "W+4C"
+      }
+    },
+    {
+      "key": "varnish",
+      "name": {
+        "de-DE": "Lack",
+        "en-GB": "Varnish"
+      }
+    }
+  ],
+  "help": {
+    "de-DE": "Farbaufbau im RIP. Beispiel: WS+4C = erst Weiß, dann Farbe – für transparente Folie hinter Glas.",
+    "en-GB": null
+  },
+  "position": 20
+}
