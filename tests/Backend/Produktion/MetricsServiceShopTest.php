@@ -128,7 +128,8 @@ try {
     $check(false, 'Ausnahme: ' . get_class($ex) . ': ' . $ex->getMessage() . ' @ ' . $ex->getFile() . ':' . $ex->getLine());
 } finally {
     foreach ($jobs as $id) { $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]); }
-    foreach ($st as $id) { $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$id]); }
+    // 0.7: eigener Prozess der Station mit löschen
+    foreach ($st as $id) { $conn->executeStatement('DELETE p FROM ld_opus_process p JOIN ld_opus_station s ON s.process_id = p.id WHERE s.id = UNHEX(?) AND (SELECT COUNT(*) FROM ld_opus_station x WHERE x.process_id = p.id) = 1', [$id]); $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$id]); }
     $after = ['stations' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_station'), 'jobs' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job'), 'steps' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job_step'), 'logs' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_log'), 'changes' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_change_log')];
     echo 'Nachher in den Opus-Tabellen: ' . json_encode($after) . (isset($before) && $after === $before ? ' (wie vorher)' : ' ABWEICHUNG') . PHP_EOL;
     echo 'Reste: ' . (isset($before) && $after === $before ? 0 : 'siehe oben') . PHP_EOL;

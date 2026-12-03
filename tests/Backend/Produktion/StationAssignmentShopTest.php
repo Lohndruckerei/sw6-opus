@@ -142,7 +142,7 @@ try {
 
     // Flow-Vorlage
     $flow = $conn->fetchAssociative('SELECT name, event_name, active FROM flow WHERE id = UNHEX(?)', [Migration1796001000OpusProblemFlow::flowId()]);
-    $check($flow !== false && $flow['event_name'] === 'opus.step.blocked' && (int) $flow['active'] === 0, 'Flow „Problem gemeldet“ inaktiv auf opus.step.blocked', $flow);
+    $check($flow !== false && $flow['event_name'] === 'opus.step.problem_reported' && (int) $flow['active'] === 0, 'Flow „Problem gemeldet“ inaktiv auf opus.step.problem_reported (seit 0.6)', $flow);
     $seq = $conn->fetchAssociative('SELECT action_name, config FROM flow_sequence WHERE flow_id = UNHEX(?)', [Migration1796001000OpusProblemFlow::flowId()]);
     $cfg = $seq ? json_decode($seq['config'], true) : [];
     $tpl = $conn->fetchOne('SELECT LOWER(HEX(t.id)) FROM mail_template t JOIN mail_template_type y ON y.id = t.mail_template_type_id WHERE y.technical_name = ? AND t.id = UNHEX(?)', [Migration1796001000OpusProblemFlow::TYPE, $cfg['mailTemplateId'] ?? '00']);
@@ -152,7 +152,8 @@ try {
     $check((int) $conn->fetchOne('SELECT COUNT(*) FROM mail_template_type WHERE technical_name = ?', [Migration1796001000OpusProblemFlow::TYPE]) === 1 && (int) $conn->fetchOne('SELECT COUNT(*) FROM flow_sequence WHERE flow_id = UNHEX(?)', [Migration1796001000OpusProblemFlow::flowId()]) === 1, 'Migration ein zweites Mal: nichts doppelt');
 } finally {
     $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$jobId]);
-    foreach ($st as $id) { $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$id]); }
+    // 0.7: eigener Prozess der Station mit löschen
+    foreach ($st as $id) { $conn->executeStatement('DELETE p FROM ld_opus_process p JOIN ld_opus_station s ON s.process_id = p.id WHERE s.id = UNHEX(?) AND (SELECT COUNT(*) FROM ld_opus_station x WHERE x.process_id = p.id) = 1', [$id]); $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$id]); }
     foreach ([$userId, $plannerId] as $id) { $conn->executeStatement('DELETE FROM `user` WHERE id = UNHEX(?)', [$id]); }
     foreach ([$roleViewer, $rolePlanner] as $id) { $conn->executeStatement('DELETE FROM acl_role WHERE id = UNHEX(?)', [$id]); }
     $conn->executeStatement("DELETE FROM ld_opus_change_log WHERE subject_id IN (UNHEX(?), UNHEX(?), UNHEX(?), UNHEX(?))", [$userId, $plannerId, $st['A'], $st['B']]);

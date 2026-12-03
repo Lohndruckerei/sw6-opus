@@ -28,16 +28,18 @@ final class RoutingRuleSummary
     /**
      * @param array<string, mixed>  $vocabulary RoutingConditionCatalog::vocabulary()
      * @param array<string, string> $stationNames Station-ID → Name
+     * @param array<string, string> $processNames 0.7: Prozess-ID → Name
+     * @param array<string, array<string, mixed>> $settingTypes 0.7: SettingCatalog::types()
      *
      * @return array{conditions: string, actions: string}
      */
-    public static function build(mixed $conditions, mixed $actions, array $vocabulary, array $stationNames, bool $german): array
+    public static function build(mixed $conditions, mixed $actions, array $vocabulary, array $stationNames, bool $german, array $processNames = [], array $settingTypes = []): array
     {
         return [
             'conditions' => $conditions === null || $conditions === [] || ($conditions['conditions'] ?? null) === []
                 ? ($german ? 'immer' : 'always')
                 : self::node($conditions, self::labels($vocabulary), $german, true),
-            'actions' => self::actions(\is_array($actions) ? $actions : [], $stationNames, $german),
+            'actions' => self::actions(\is_array($actions) ? $actions : [], $stationNames, $german, $processNames, $settingTypes),
         ];
     }
 
@@ -93,9 +95,18 @@ final class RoutingRuleSummary
     /**
      * @param list<mixed>           $actions
      * @param array<string, string> $stationNames
+     * @param array<string, string> $processNames
+     * @param array<string, array<string, mixed>> $settingTypes
      */
-    private static function actions(array $actions, array $stationNames, bool $german): string
+    private static function actions(array $actions, array $stationNames, bool $german, array $processNames = [], array $settingTypes = []): string
     {
+        $process = static fn (mixed $id) => \is_string($id) ? ($processNames[strtolower($id)] ?? ($german ? 'unbekannter Prozess' : 'unknown process')) : '?';
+        $setting = static function (array $action) use ($settingTypes, $german): string {
+            $key = \is_string($action['settingKey'] ?? null) ? $action['settingKey'] : '?';
+            $type = $settingTypes[$key] ?? null;
+
+            return SettingCatalog::label($type, $key, $german) . ' = ' . SettingCatalog::valueLabel($type, $action['value'] ?? null, $german);
+        };
         $name = static fn (mixed $id) => \is_string($id) ? ($stationNames[strtolower($id)] ?? ($german ? 'unbekannte Station' : 'unknown station')) : '?';
         $withNote = $german ? ', mit Hinweis' : ', with note';
         $parts = [];
@@ -110,6 +121,11 @@ final class RoutingRuleSummary
                 'replaceStation' => $name($action['stationId'] ?? null) . ' → ' . $name($action['withStationId'] ?? null) . ($hasNote ? $withNote : ''),
                 'setNote' => ($german ? 'Hinweis an ' : 'Note to ') . $name($action['stationId'] ?? null),
                 'setPriority' => ($german ? 'Priorität ' : 'Priority ') . (string) ($action['value'] ?? '?'),
+                'addProcess' => '+ ' . $process($action['processId'] ?? null) . ($hasNote ? $withNote : ''),
+                'removeProcess' => '− ' . $process($action['processId'] ?? null),
+                'setSetting' => $process($action['processId'] ?? null) . ': ' . $setting($action),
+                'preferStation' => ($german ? 'bevorzugt ' : 'prefer ') . $name($action['stationId'] ?? null),
+                'excludeStation' => ($german ? 'ohne ' : 'not ') . $name($action['stationId'] ?? null),
                 default => (string) ($action['type'] ?? '?'),
             };
         }

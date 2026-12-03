@@ -180,9 +180,11 @@ final class StepFlow
             return [];
         }
 
+        // 0.7: ohne Maschine weder start, finish noch block; assignStation (Planer) bei wartenden Schritten
         return match (true) {
-            $step->getStatus() === StepStatus::WAITING && $ready => ['start', 'finish', 'block', 'skip', 'move'],
-            $step->getStatus() === StepStatus::WAITING => ['skip', 'move'],
+            $step->getStatus() === StepStatus::WAITING && $step->getStationId() === null => ['skip', 'move', 'assignStation'],
+            $step->getStatus() === StepStatus::WAITING && $ready => ['start', 'finish', 'block', 'skip', 'move', 'assignStation'],
+            $step->getStatus() === StepStatus::WAITING => ['skip', 'move', 'assignStation'],
             $step->getStatus() === StepStatus::IN_PROGRESS => ['finish', 'block'],
             $step->getStatus() === StepStatus::BLOCKED => $step->getBlockReasonCode() === BlockReason::EXCHANGE ? [] : ['unblock'],
             default => [],

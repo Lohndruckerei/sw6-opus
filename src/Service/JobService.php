@@ -24,7 +24,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * Proba bei proba.artwork.released mit Ziel opus.
  *
  * - Idempotent je Position: gibt es schon einen nicht abgebrochenen Job, kommt dessen ID zurück, nichts wird doppelt angelegt.
- * - Route: vorerst die Standard-Route (alle aktiven Stationen nach Reihenfolge). Routing-Regeln folgen (Fahrplan 3).
+ * - Route aus RoutingEngine (0.7: Prozesse, Maschinenwahl, Einstellungen mit Herkunft; Schritt ohne Maschine möglich).
  * - Schnappschuss: Konfiguration aus dem Mensura-Payload in Vertragsform, dazu der Roh-Payload unter `mensura`
  *   (für die Regeln). Termin aus `ldDeliveryDate` bzw. dem Gesamttermin der Bestellung, Express aus der Lieferart.
  *   Spätere Änderungen an Regeln oder Position ändern den Job nicht.
@@ -107,7 +107,10 @@ class JobService
             foreach ($route['steps'] as $index => $routeStep) {
                 $steps[] = [
                     'id' => Uuid::randomHex(),
-                    'stationId' => $routeStep['stationId'],
+                    'stationId' => $routeStep['stationId'], // 0.7: null = Schritt ohne Maschine
+                    'processId' => $routeStep['processId'],
+                    'settings' => $routeStep['settings'],
+                    'machine' => $routeStep['machine'],
                     'position' => $index + 1,
                     'status' => StepStatus::WAITING,
                     'originType' => $routeStep['origin']['type'],
@@ -135,7 +138,8 @@ class JobService
                 'express' => $express,
                 'route' => [
                     'type' => $route['rules'] === [] ? 'standard' : 'rules',
-                    'stations' => array_column($route['steps'], 'stationId'),
+                    'stations' => array_values(array_filter(array_column($route['steps'], 'stationId'))),
+                    'processes' => array_column($route['steps'], 'processId'),
                     'rules' => $route['rules'],
                 ],
                 'configuration' => $configuration,
@@ -143,7 +147,7 @@ class JobService
                 'logs' => [[
                     'action' => 'job.created',
                     'oldValue' => null,
-                    'newValue' => ['status' => JobStatus::WAITING, 'route' => array_column($route['steps'], 'shortName')],
+                    'newValue' => ['status' => JobStatus::WAITING, 'route' => array_map(static fn (array $s) => $s['stationId'] !== null ? $s['shortName'] : $s['processName'] . ' (ohne Maschine)', $route['steps'])],
                     'reason' => $reason !== null ? mb_substr($reason, 0, 1000) : null,
                     'actorType' => $actor->type,
                     'userId' => $actor->userId,
@@ -182,15 +186,16 @@ class JobService
             );
             // 0.6: der erste Schritt ist dran
             $first = $this->connection->fetchAssociative(
-                'SELECT LOWER(HEX(s.id)) AS id, LOWER(HEX(s.station_id)) AS station_id, st.name, s.note
-                 FROM ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id
+                'SELECT LOWER(HEX(s.id)) AS id, LOWER(HEX(s.station_id)) AS station_id, st.name, s.note, LOWER(HEX(s.process_id)) AS process_id, p.name AS process_name
+                 FROM ld_opus_job_step s LEFT JOIN ld_opus_station st ON st.id = s.station_id LEFT JOIN ld_opus_process p ON p.id = s.process_id
                  WHERE s.job_id = :id ORDER BY s.position LIMIT 1',
                 ['id' => Uuid::fromHexToBytes($jobId)],
             );
             if ($first !== false) {
                 $this->eventDispatcher->dispatch(
-                    OpusStepEvent::create(OpusStepEvent::STEP_READY, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, (string) $first['id'], (string) $first['station_id'], $context, [
-                        'stationName' => (string) $first['name'], 'note' => $first['note'],
+                    OpusStepEvent::create(OpusStepEvent::STEP_READY, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, (string) $first['id'], $first['station_id'] ?: null, $context, [
+                        'stationName' => $first['station_id'] ? (string) $first['name'] : null, 'note' => $first['note'],
+                        'processId' => $first['process_id'] ?: null, 'processName' => $first['process_name'],
                     ] + $details),
                     OpusStepEvent::STEP_READY,
                 );

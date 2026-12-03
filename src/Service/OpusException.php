@@ -30,6 +30,11 @@ class OpusException extends HttpException
     public const STATION_NOT_ASSIGNED = 'OPUS__STATION_NOT_ASSIGNED';
     public const USER_NOT_FOUND = 'OPUS__USER_NOT_FOUND';
     public const ASSIGNMENT_CHANGED = 'OPUS__ASSIGNMENT_CHANGED';
+    public const PROCESS_NOT_FOUND = 'OPUS__PROCESS_NOT_FOUND';
+    public const PROCESS_IN_USE = 'OPUS__PROCESS_IN_USE';
+    public const SETTING_TYPE_NOT_FOUND = 'OPUS__SETTING_TYPE_NOT_FOUND';
+    public const SETTING_TYPE_IN_USE = 'OPUS__SETTING_TYPE_IN_USE';
+    public const STEP_STATION_MISSING = 'OPUS__STEP_STATION_MISSING';
 
     /**
      * 0.5: Station dem Benutzer nicht zugeordnet (403).
@@ -359,5 +364,110 @@ class OpusException extends HttpException
         }
 
         yield $error;
+    }
+
+    /**
+     * 0.7: Prozess unbekannt (404).
+     */
+    public static function processNotFound(string $processId, bool $german): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::PROCESS_NOT_FOUND,
+            $german ? 'Prozess nicht gefunden' : 'Process not found',
+            $german ? 'Diesen Prozess gibt es nicht (mehr). Bitte die Liste neu laden.' : 'This process does not exist (any more). Please reload the list.',
+            ['processId' => $processId],
+        );
+    }
+
+    /**
+     * 0.7: Einstellungsart unbekannt (404).
+     */
+    public static function settingTypeNotFound(string $settingTypeId, bool $german): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::SETTING_TYPE_NOT_FOUND,
+            $german ? 'Einstellungsart nicht gefunden' : 'Setting type not found',
+            $german ? 'Diese Einstellungsart gibt es nicht (mehr). Bitte die Liste neu laden.' : 'This setting type does not exist (any more). Please reload the list.',
+            ['settingTypeId' => $settingTypeId],
+        );
+    }
+
+    /**
+     * 0.7: Prozess wird benutzt (409) – Stationen, Schritte, Regeln.
+     *
+     * @param list<array{id: string, name: string}> $rules
+     */
+    public static function processInUse(string $processId, string $name, int $stationCount, int $stepCount, array $rules, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::PROCESS_IN_USE,
+            $german ? 'Prozess wird noch gebraucht' : 'Process is still in use',
+            self::usageSentence($german ? \sprintf('Zum Prozess „%s“', $name) : \sprintf('The process “%s”', $name), $stationCount, $stepCount, $rules, $german)
+                . ($german ? ' Statt zu löschen bitte deaktivieren – dann kommt er in neue Routen nicht mehr.' : ' Please deactivate it instead of deleting – it will then no longer be added to new routes.'),
+            ['processId' => $processId, 'stationCount' => $stationCount, 'stepCount' => $stepCount, 'rules' => $rules],
+        );
+    }
+
+    /**
+     * 0.7: Einstellungsart wird benutzt (409).
+     *
+     * @param list<array{id: string, name: string}> $rules
+     */
+    public static function settingTypeInUse(string $settingTypeId, string $name, int $stationCount, int $stepCount, array $rules, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::SETTING_TYPE_IN_USE,
+            $german ? 'Einstellungsart wird noch gebraucht' : 'Setting type is still in use',
+            self::usageSentence($german ? \sprintf('Die Einstellungsart „%s“', $name) : \sprintf('The setting type “%s”', $name), $stationCount, $stepCount, $rules, $german, true)
+                . ($german ? ' Statt zu löschen bitte deaktivieren.' : ' Please deactivate it instead of deleting.'),
+            ['settingTypeId' => $settingTypeId, 'stationCount' => $stationCount, 'stepCount' => $stepCount, 'rules' => $rules],
+        );
+    }
+
+    /**
+     * 0.7: Schritt ohne Maschine lässt sich nicht starten, fertig melden oder anhalten (409).
+     *
+     * @param array<string, mixed> $job aktuelle Akte
+     */
+    public static function stepStationMissing(string $stepId, string $currentStatus, string $processName, string $jobNumber, array $job, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::STEP_STATION_MISSING,
+            $german ? 'Keine Maschine gewählt' : 'No machine chosen',
+            $german
+                ? \sprintf('Für „%s“ von %s ist noch keine Maschine gewählt. Bitte zuerst eine Maschine wählen (Planer).', $processName, $jobNumber)
+                : \sprintf('No machine has been chosen yet for “%s” of %s. Please choose a machine first (planner).', $processName, $jobNumber),
+            ['stepId' => $stepId, 'currentStatus' => $currentStatus, 'job' => $job],
+        );
+    }
+
+    /**
+     * @param list<array{id: string, name: string}> $rules
+     */
+    private static function usageSentence(string $subject, int $stationCount, int $stepCount, array $rules, bool $german, bool $uses = false): string
+    {
+        $parts = [];
+        if ($stationCount > 0) {
+            $parts[] = $german ? \sprintf('%d Stationen', $stationCount) : \sprintf('%d stations', $stationCount);
+        }
+        if ($stepCount > 0) {
+            $parts[] = $german ? \sprintf('%d Arbeitsschritte', $stepCount) : \sprintf('%d work steps', $stepCount);
+        }
+        $names = implode(', ', array_map(static fn (array $r) => ($german ? '„' : '“') . $r['name'] . ($german ? '“' : '”'), $rules));
+        $sentence = $german
+            ? $subject . ($uses ? ' nutzen ' : ' gehören ') . ($parts !== [] ? implode(' und ', $parts) : 'keine Stationen')
+            : $subject . ' is used by ' . ($parts !== [] ? implode(' and ', $parts) : 'no stations');
+        if ($rules !== []) {
+            $sentence .= $german
+                ? (\count($rules) === 1 ? ', und die Regel ' . $names . ' nennt ' . ($uses ? 'sie' : 'ihn') : ', und die Regeln ' . $names . ' nennen ' . ($uses ? 'sie' : 'ihn'))
+                : ', and ' . (\count($rules) === 1 ? 'the rule ' : 'the rules ') . $names . ' ' . (\count($rules) === 1 ? 'uses' : 'use') . ' it';
+        }
+
+        return $sentence . '.';
     }
 }

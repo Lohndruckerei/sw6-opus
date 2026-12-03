@@ -25,6 +25,13 @@
         <service id="Lohndruckerei\Opus\Core\Content\RoutingRule\OpusRoutingRuleDefinition">
             <tag name="shopware.entity.definition" entity="ld_opus_routing_rule"/>
         </service>
+        <!-- 0.7: Prozesse und Einstellungsarten (Stations-Editor Stufe 1) -->
+        <service id="Lohndruckerei\Opus\Core\Content\Process\OpusProcessDefinition">
+            <tag name="shopware.entity.definition" entity="ld_opus_process"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Core\Content\SettingType\OpusSettingTypeDefinition">
+            <tag name="shopware.entity.definition" entity="ld_opus_setting_type"/>
+        </service>
 
         <!-- Routing (KONZEPT 2): Bedingungstypen per Tag opus.routing_condition erweiterbar -->
         <service id="Lohndruckerei\Opus\Routing\Condition\CalculationCondition"><tag name="opus.routing_condition"/></service>
@@ -58,6 +65,11 @@
         <service id="Lohndruckerei\Opus\Service\StationService" public="true">
             <argument key="$ldOpusStationRepository" type="service" id="ld_opus_station.repository"/>
         </service>
+        <!-- Admin-API 0.7: Prozesse und Einstellungsarten pflegen; Einstellungen und Maschinenwahl -->
+        <service id="Lohndruckerei\Opus\Routing\SettingCatalog" public="true"/>
+        <service id="Lohndruckerei\Opus\Routing\MachineChooser"/>
+        <service id="Lohndruckerei\Opus\Service\ProcessService" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\SettingTypeService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\JobReader" public="true">
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
         </service>

@@ -33,6 +33,9 @@ class LdOpus extends Plugin
         'ld_opus_routing_rule',
         // Migration1796000600OpusChangeLog (ohne Fremdschlüssel)
         'ld_opus_change_log',
+        // Migration1796001200OpusProcesses (ohne Fremdschlüssel)
+        'ld_opus_process',
+        'ld_opus_setting_type',
     ];
 
     /**

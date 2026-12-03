@@ -31,7 +31,7 @@ Stand bei Start/Fertig an der Station, `customerActionRequired`, Abbruch bei Uml
 `JobStatusProvider` erweitert, neue Ereignisse `opus.step.ready`, `opus.step.skipped` und `opus.step.problem_reported`
 (Flow-Vorlage „Problem melden“ hängt daran). Nur erweitert.
 
-**0.7 (Entwurf 03.12.2026 vom Kern)**: Stations-Editor Stufe 1 (KONZEPT-STATIONEN) – Prozesse, Einstellungsarten,
+**0.7 (Entwurf 03.12.2026 vom Kern, vom Benutzer am 03.12.2026 freigegeben)**: Stations-Editor Stufe 1 (KONZEPT-STATIONEN) – Prozesse, Einstellungsarten,
 Fähigkeiten/Vorgaben/Vorlagen an der Station, neue Regel-Aktionen, automatische Maschinenwahl je Prozess, Maschine von
 Hand wählen. Regeln mit `addStation` usw. bleiben gültig. Einzige nicht nur erweiternde Änderung: `step.station` darf
 `null` sein (Schritt ohne Maschine).
@@ -566,12 +566,12 @@ nach und nach von `addStation`/`replaceStation` auf `addProcess`/`setSetting`/`p
 Station in einen anderen Prozess verschoben und war sie im alten Prozess Standardstation, wird dort
 `defaultStationId` null.
 
-### Offene Punkte (zum Abstimmen)
-1. Einstellungsart „Drucker“ doppelt die Maschinenwahl. Vorschlag: nur als Vorgabe/Vorlage und für den Laufzettel,
-   Regeln wählen die Maschine mit preferStation/excludeStation.
-2. Fähigkeiten werden beim Wählen von Hand (`PUT step/{id}/station`) nicht erzwungen – der Planer entscheidet; die
+### Entschieden (Benutzer, 03.12.2026, mit dem Merge nach `main`)
+1. Die Einstellungsart „Drucker“ ist nur Vorgabe/Vorlage und Angabe für den Laufzettel; die Maschine wählen Regeln mit
+   preferStation/excludeStation bzw. die automatische Maschinenwahl.
+2. Beim Wählen von Hand (`PUT step/{id}/station`) werden Fähigkeiten nicht erzwungen – der Planer entscheidet; die
    Akte zeigt danach die Kandidaten der automatischen Wahl.
-3. Wer Prozesse und Einstellungsarten pflegt: Vorschlag `ld_opus.admin` wie bei Stationen und Regeln.
+3. Prozesse und Einstellungsarten pflegt `ld_opus.admin` (wie Stationen und Regeln), lesen geht mit `ld_opus.viewer`.
 
 ### Beispielfälle (`fixtures/admin/v07/`, nur Beispiele, keine echten Daten)
 | Datei | Fall |

@@ -94,6 +94,7 @@ class JobStatusProvider
     {
         $criteria = (new Criteria())->addFilter($filter);
         $criteria->addAssociation('steps.station');
+        $criteria->addAssociation('steps.process');
         $criteria->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING));
 
         /** @var OpusJobCollection $jobs */
@@ -122,7 +123,9 @@ class JobStatusProvider
         $sorted = StepFlow::sorted($job->getSteps() ?? []);
         $startedAt = StepFlow::productionStartedAt($sorted);
         $finished = \in_array($job->getStatus(), [JobStatus::DONE, JobStatus::CANCELLED], true);
-        $current = $finished ? null : StepFlow::current($sorted)?->getStation();
+        $currentStep = $finished ? null : StepFlow::current($sorted);
+        $current = $currentStep?->getStation();
+        $process = $currentStep?->getProcess();
 
         return [
             'lineItemId' => $job->getOrderLineItemId(),
@@ -132,6 +135,8 @@ class JobStatusProvider
             'started' => $startedAt !== null,
             'currentStation' => $current !== null ? ['id' => $current->getId(), 'name' => $current->getName(), 'shortName' => $current->getShortName()] : null,
             'startedAt' => OpusTime::dateTime($startedAt),
+            // 0.7: Prozess des aktuellen Schritts (auch ohne Maschine; Name in de-DE wie die Ereignisse)
+            'currentProcess' => $process !== null ? ['id' => $process->getId(), 'label' => $process->getName()] : null,
             ...self::reported($sorted),
             'blocked' => self::blocked($sorted),
             'cancelled' => $job->getStatus() === JobStatus::CANCELLED ? [

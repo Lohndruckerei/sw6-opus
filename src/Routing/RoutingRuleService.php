@@ -32,6 +32,7 @@ class RoutingRuleService
         private readonly ChangeLog $changeLog,
         private readonly ActorResolver $actorResolver,
         private readonly Connection $connection,
+        private readonly SettingCatalog $settingCatalog,
     ) {
     }
 
@@ -162,19 +163,21 @@ class RoutingRuleService
     }
 
     /**
-     * @return array{vocabulary: array<string, mixed>, stations: array<string, string>}
+     * @return array{vocabulary: array<string, mixed>, stations: array<string, string>, processes: array<string, string>, settingTypes: array<string, array<string, mixed>>}
      */
     private function summaryContext(): array
     {
         return [
             'vocabulary' => $this->catalog->vocabulary(),
             'stations' => $this->connection->fetchAllKeyValue('SELECT LOWER(HEX(id)), name FROM ld_opus_station'),
+            'processes' => $this->connection->fetchAllKeyValue('SELECT LOWER(HEX(id)), name FROM ld_opus_process'),
+            'settingTypes' => $this->settingCatalog->types(),
         ];
     }
 
     /**
      * @param array<string, mixed> $row
-     * @param array{vocabulary: array<string, mixed>, stations: array<string, string>} $ctx
+     * @param array{vocabulary: array<string, mixed>, stations: array<string, string>, processes?: array<string, string>, settingTypes?: array<string, array<string, mixed>>} $ctx
      *
      * @return array<string, mixed>
      */
@@ -192,7 +195,7 @@ class RoutingRuleService
             'active' => (bool) $row['active'],
             'conditions' => \is_array($conditions) && $conditions !== [] ? $conditions : null,
             'actions' => $actions,
-            'summary' => RoutingRuleSummary::build($conditions, $actions, $ctx['vocabulary'], $ctx['stations'], $german),
+            'summary' => RoutingRuleSummary::build($conditions, $actions, $ctx['vocabulary'], $ctx['stations'], $german, $ctx['processes'] ?? [], $ctx['settingTypes'] ?? []),
             'updatedAt' => $updated !== null ? OpusTime::dateTime(new \DateTimeImmutable($updated, new \DateTimeZone('UTC'))) : null,
         ];
     }
@@ -233,7 +236,7 @@ class RoutingRuleService
     private static function normalizeActions(array $actions): array
     {
         return array_map(static function (array $a): array {
-            foreach (['stationId', 'withStationId'] as $k) {
+            foreach (['stationId', 'withStationId', 'processId'] as $k) {
                 if (\is_string($a[$k] ?? null)) {
                     $a[$k] = strtolower($a[$k]);
                 }
