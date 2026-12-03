@@ -73,7 +73,7 @@ Der Container `shopware` läuft auf der VM **LD-DEV** (10.167.80.175, siehe ../C
 
 Testen im Shop: Den Hauptordner auf LD-DEV vergibt die Hauptsitzung, immer nur an eine Sitzung für genau ihren
 aktuellen Schritt (Meldung „frei“). Dort `git fetch` und den Branch mit `git checkout --detach <commit>` auschecken,
-danach zurück auf `main` mit `chown`, `cache:clear` und leerem `git status`. Alternativ zuerst nach `main`
+danach zurück auf `main` mit `cache:clear` und leerem `git status` (kein `chown`/`chmod` mehr, Rechte-Regel seit 2026-12-03 in ../CLAUDE.md „Bauen im Container“). Alternativ zuerst nach `main`
 zusammenführen (grüne Prüfung) und dort testen.
 
 Regeln für den Hauptordner und die Shop-DB (es testet immer nur eine Sitzung):
@@ -129,10 +129,9 @@ Auf LD-DEV, Hauptordner auf dem gewünschten Stand:
 ```bash
 SW="$HOME/projekte/sw6-entwicklung-lohndruckerei/docker/sw"
 $SW "bin/console plugin:refresh && bin/console plugin:install --activate LdOpus && bin/console cache:clear"
-$SW -u root chmod -R a+rwX custom/plugins/LdOpus/src/Resources/public
 $SW "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
-$SW -u root chown -R 1000:1000 custom/plugins/LdOpus/src/Resources/public
 ```
+Kein `chmod`/`chown` auf Build-Ordner. Bei EACCES einmal `~/projekte/sw6-entwicklung-lohndruckerei/docker/rechte.sh` ausführen.
 Die gebauten Dateien unter `src/Resources/public` werden mit eingecheckt (im Ordner auf LD-DEV, wo sie entstehen).
 
 Composer-Bibliotheken (z. B. `chillerlan/php-qrcode` für den QR-Code des Laufzettels) stehen in `composer.json`

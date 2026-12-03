@@ -11,13 +11,12 @@ back() {
   BUILD=$(git status --porcelain -- src/Resources/public src/Resources/app/storefront/dist | cut -c4-)
   if [ -n "$BUILD" ]; then
     echo "Fremde Build-Dateien, werden zurückgesetzt:"; echo "$BUILD"
-    $SW -u root chown -R 1000:1000 custom/plugins/LdOpus/src/Resources/public
     git status --porcelain -- src/Resources/public src/Resources/app/storefront/dist | grep -v '^??' | cut -c4- | xargs -r git checkout --
     git status --porcelain -- src/Resources/public src/Resources/app/storefront/dist | grep '^??' | cut -c4- | xargs -r git clean -fdq --
   fi
   OTHER=$(git status --porcelain | cut -c4-)
   [ -n "$OTHER" ] && { echo "Weitere offene Dateien, nicht angefasst, Wechsel auf main abgebrochen:"; echo "$OTHER"; return; }
-  git checkout -q main && $SW -u root chown -R 1000:1000 custom/plugins/LdOpus/src/Resources/public && $SW bin/console cache:clear -q
+  git checkout -q main && $SW bin/console cache:clear -q
   docker exec -u root shopware bash -c 'rm -rf /tmp/opus-*.php /tmp/opus-out' || true
   rm -rf /tmp/kern-tests
   echo "--- zurück: $(git branch --show-current), $(git status --porcelain | wc -l) offene Dateien, $(git log --oneline -1), $(date +%T)"
