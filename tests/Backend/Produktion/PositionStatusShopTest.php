@@ -53,7 +53,9 @@ $provider = $c->get(JobStatusProvider::class);
 $jobService = $c->get(JobService::class);
 $dispatcher = $c->get('event_dispatcher');
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
-$admin = new Context(new AdminApiSource($adminId));
+$adminSource = new AdminApiSource($adminId);
+$adminSource->setIsAdmin(true);
+$admin = new Context($adminSource);
 $adminName = trim((string) $conn->fetchOne("SELECT CONCAT(first_name, ' ', last_name) FROM `user` WHERE id = UNHEX(?)", [$adminId]));
 $proba = new Actor(LogActor::INTEGRATION, 'Proba');
 
@@ -86,7 +88,7 @@ $flowBefore = $conn->fetchAssociative('SELECT event_name, active FROM flow WHERE
 
 try {
     // (b) Stände an der Station
-    $a = $stations->create(['name' => 'Stand A', 'shortName' => 'ZSA', 'inDefaultRoute' => false,
+    $a = $stations->create(['name' => 'Stand A', 'shortName' => 'ZSA', 'inDefaultRoute' => true, // damit JobService eine Route findet
         'statusOnStart' => ['key' => 'zs_a_started', 'label' => 'Wird gemacht A'], 'statusOnFinish' => ['key' => 'zs_a_done', 'label' => 'A fertig']], $admin);
     $b = $stations->create(['name' => 'Stand B', 'shortName' => 'ZSB', 'inDefaultRoute' => false], $admin);
     $st = ['A' => $a['id'], 'B' => $b['id']];
@@ -195,7 +197,8 @@ try {
     $check($names($ev) === ['opus.step.skipped', 'opus.step.ready'] && $ev[0]['skipReason'] === 'Kunde holt ab' && $ev[1]['stepId'] === $stepB2, 'Überspringen: skipped mit Grund, dann ready', $ev);
     $steps->finish($stepB2, 'waiting', null, $admin);
     $ev = $take(); $all = [...$all, ...$ev];
-    $check($names($ev) === ['opus.step.started', 'opus.step.finished', 'opus.job.finished'] && $ev[0]['statusKey'] === null && $ev[1]['statusKey'] === 'zs_b_done', 'Fertig ohne Start: started, finished (Stand B), job.finished', $names($ev));
+    // A übersprungen → B ist der erste begonnene Schritt, also auch job.started
+    $check($names($ev) === ['opus.step.started', 'opus.job.started', 'opus.step.finished', 'opus.job.finished'] && $ev[0]['statusKey'] === null && $ev[2]['statusKey'] === 'zs_b_done', 'Fertig ohne Start: started, job.started, finished (Stand B), job.finished', $names($ev));
     $s = $provider->forLineItem($item['id'], $admin);
     $check($s['jobId'] === $job2 && $s['status'] === 'done' && is_string($s['finishedAt']) && $s['statusKey'] === 'zs_b_done', 'Provider: fertiger Job mit finishedAt', $s);
     $check(count($provider->forOrder(bin2hex($item['order_id']), $admin)) >= 1, 'forOrder liefert Einträge');
@@ -226,12 +229,12 @@ try {
     $flowEvents = array_keys($c->get(Shopware\Core\Framework\Event\BusinessEventCollector::class)->collect(Context::createDefaultContext())->getElements());
     $check(!array_diff(['opus.step.problem_reported', 'opus.step.ready', 'opus.step.skipped', 'opus.job.cancelled'], $flowEvents), 'neue Ereignisse im Flow Builder wählbar');
 
-    @mkdir('/tmp/opus-out', 0777, true);
-    file_put_contents('/tmp/opus-out/events-v06.json', json_encode($all, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-    echo 'Ereignisse mitgeschnitten: ' . count($all) . PHP_EOL;
 } catch (Throwable $e) {
     $check(false, 'Abbruch: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
 } finally {
+    @mkdir('/tmp/opus-out', 0777, true);
+    file_put_contents('/tmp/opus-out/events-v06.json', json_encode($all, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    echo 'Ereignisse mitgeschnitten: ' . count($all) . PHP_EOL;
     foreach ([$jobId, $job2, ...$created] as $id) { $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]); }
     foreach ($st as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$id]);
