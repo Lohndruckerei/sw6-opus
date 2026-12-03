@@ -1,4 +1,4 @@
-import{o,a as n}from"./opus-api-CKtff04m.js";import{L as a}from"./constants-DoxC6oSJ.js";import{i as c}from"./ld-opus-CVbnoktW.js";const{Mixin:i}=Shopware,p={template:`
+import{o as i,a as n}from"./opus-api-DybBaEya.js";import{L as a}from"./constants-DoxC6oSJ.js";import{i as c}from"./ld-opus-DnLkXQ2p.js";const{Mixin:o}=Shopware,p={template:`
 <div class="lu-workspace" :class="luDesignClass">
     <header class="lu-workspace__bar">
         <a href="#" class="lu-workspace__brand" @click.prevent="toPicker">
@@ -16,6 +16,7 @@ import{o,a as n}from"./opus-api-CKtff04m.js";import{L as a}from"./constants-DoxC
         <span class="lu-workspace__spacer"></span>
         <lu-job-search @open-job="openJob($event.id, $event.currentStation?.id)" />
         <mt-button
+            v-if="canMetrics"
             :variant="metrics ? 'primary' : 'secondary'"
             size="small"
             :aria-pressed="metrics ? 'true' : 'false'"
@@ -46,7 +47,14 @@ import{o,a as n}from"./opus-api-CKtff04m.js";import{L as a}from"./constants-DoxC
             {{ $tc('ld-opus.workspace.demoText') }}
         </mt-banner>
 
-        <lu-metrics v-if="metrics" />
+        <lu-metrics v-if="metrics && canMetrics" />
+
+        <mt-empty-state
+            v-else-if="metrics"
+            :headline="$tc('ld-opus.metrics.noPermissionTitle')"
+            :description="$tc('ld-opus.metrics.noPermissionText')"
+            icon="regular-lock"
+        />
 
         <lu-setup v-else-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="loadStations" />
 
@@ -132,6 +140,14 @@ import{o,a as n}from"./opus-api-CKtff04m.js";import{L as a}from"./constants-DoxC
             </table>
 
             <mt-empty-state
+                v-else-if="!isLoading && visibility && visibility.hint"
+                class="lu-workspace__unassigned"
+                :headline="$tc('ld-opus.workspace.unassignedTitle')"
+                :description="visibility.hint"
+                icon="regular-user"
+            />
+
+            <mt-empty-state
                 v-else-if="!isLoading"
                 :headline="$tc('ld-opus.workspace.noStationsTitle')"
                 :description="$tc('ld-opus.workspace.noStationsText')"
@@ -139,4 +155,4 @@ import{o,a as n}from"./opus-api-CKtff04m.js";import{L as a}from"./constants-DoxC
             />
         </template>
     </main>
-</div>`,inject:["acl","loginService"],mixins:[i.getByName("lu-design"),i.getByName("notification")],props:{stationId:{type:String,default:null},jobId:{type:String,default:null},setupTab:{type:String,default:null},ruleId:{type:String,default:null},metrics:{type:Boolean,default:!1}},metaInfo(){return{title:this.activeStation?`${this.activeStation.name} · Opus`:this.$tc("ld-opus.workspace.title")}},data(){return{stations:[],isLoading:!1,isDemo:!1}},computed:{activeStation(){return this.stations.find(t=>t.id===this.stationId)||null},stationItems(){return this.stations.map(t=>({name:t.id,label:t.name,icon:t.icon||"regular-cog",count:t.counts.waiting+t.counts.inProgress+t.counts.blocked,warn:t.counts.overdue>0||t.counts.blocked>0,warnText:[t.counts.overdue?this.$tc("ld-opus.station.overdueCount",t.counts.overdue,{n:t.counts.overdue}):null,t.counts.blocked?this.$tc("ld-opus.station.blockedCount",t.counts.blocked,{n:t.counts.blocked}):null].filter(Boolean).join(" · ")}))},canWork(){return this.acl.can("ld_opus.worker")},canPlan(){return this.acl.can("ld_opus.planner")},opusOnly(){return c()},userName(){const t=Shopware.Store.get("session").currentUser;return t?`${t.firstName||""} ${t.lastName||""}`.trim()||t.username:""}},watch:{jobId(){this.scrollTop()},setupTab(){this.scrollTop()},metrics(){this.scrollTop()},stationId(t){this.scrollTop(),this.remember(t),this.jobId||this.loadStations()}},created(){this.loadStations(),this.remember(this.stationId)},methods:{scrollTop(){this.$el&&typeof this.$el.scrollTo=="function"&&this.$el.scrollTo({top:0})},async loadStations(){this.isLoading=!0;try{this.isDemo=await o.isDemo();const{stations:t}=await o.stations();this.stations=t,!this.stationId&&!this.jobId&&!this.setupTab&&!this.metrics&&this.openLastStation()}catch(t){this.createNotificationError({message:n(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},openLastStation(){if(this.$route.query.pick)return;let t=null;try{t=window.localStorage.getItem(a)}catch{t=null}t&&this.stations.some(s=>s.id===t)&&this.selectStation(t,!0)},remember(t){if(!(!t||!this.stations.length||!this.stations.some(s=>s.id===t)))try{window.localStorage.setItem(a,t)}catch{}},updateStation(t){const s=this.stations.findIndex(e=>e.id===t.id);s>=0&&this.stations.splice(s,1,t),this.remember(t.id)},selectStation(t,s=!1){const e={name:"ld.opus.workspace",params:{stationId:t}};return s?this.$router.replace(e):this.$router.push(e)},toPicker(){this.$router.push({name:"ld.opus.workspace",params:{stationId:null},query:{pick:"1"}})},openJob(t,s){this.$router.push({name:"ld.opus.job",params:{stationId:this.stationId||s||"-",jobId:t}})},closeJob(){if(this.activeStation){this.selectStation(this.activeStation.id);return}this.toPicker()},toAdministration(){this.$router.push({name:"sw.dashboard.index"})},toMetrics(){this.$router.push({name:"ld.opus.metrics"})},toSetup(){this.$router.push({name:"ld.opus.setup",params:{tab:"stationen"}})},logout(){this.loginService.logout(),this.$router.push({name:"sw.login.index"})}}};export{p as default};
+</div>`,inject:["acl","loginService"],mixins:[o.getByName("lu-design"),o.getByName("notification")],props:{stationId:{type:String,default:null},jobId:{type:String,default:null},setupTab:{type:String,default:null},ruleId:{type:String,default:null},metrics:{type:Boolean,default:!1}},metaInfo(){return{title:this.activeStation?`${this.activeStation.name} · Opus`:this.$tc("ld-opus.workspace.title")}},data(){return{stations:[],visibility:null,isLoading:!1,isDemo:!1}},computed:{activeStation(){return this.stations.find(t=>t.id===this.stationId)||null},stationItems(){return this.stations.map(t=>({name:t.id,label:t.name,icon:t.icon||"regular-cog",count:t.counts.waiting+t.counts.inProgress+t.counts.blocked,warn:t.counts.overdue>0||t.counts.blocked>0,warnText:[t.counts.overdue?this.$tc("ld-opus.station.overdueCount",t.counts.overdue,{n:t.counts.overdue}):null,t.counts.blocked?this.$tc("ld-opus.station.blockedCount",t.counts.blocked,{n:t.counts.blocked}):null].filter(Boolean).join(" · ")}))},canWork(){return this.acl.can("ld_opus.worker")},canPlan(){return this.acl.can("ld_opus.planner")},canMetrics(){return this.acl.can("ld_opus.metrics")},opusOnly(){return c()},userName(){const t=Shopware.Store.get("session").currentUser;return t?`${t.firstName||""} ${t.lastName||""}`.trim()||t.username:""}},watch:{jobId(){this.scrollTop()},setupTab(){this.scrollTop()},metrics(){this.scrollTop()},stationId(t){this.scrollTop(),this.remember(t),this.jobId||this.loadStations()}},created(){this.loadStations(),this.remember(this.stationId)},methods:{scrollTop(){this.$el&&typeof this.$el.scrollTo=="function"&&this.$el.scrollTo({top:0})},async loadStations(){this.isLoading=!0;try{this.isDemo=await i.isDemo();const{stations:t,visibility:s}=await i.stations();this.stations=t,this.visibility=s||null,!this.stationId&&!this.jobId&&!this.setupTab&&!this.metrics&&this.openLastStation()}catch(t){this.createNotificationError({message:n(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},openLastStation(){if(this.$route.query.pick)return;let t=null;try{t=window.localStorage.getItem(a)}catch{t=null}t&&this.stations.some(s=>s.id===t)&&this.selectStation(t,!0)},remember(t){if(!(!t||!this.stations.length||!this.stations.some(s=>s.id===t)))try{window.localStorage.setItem(a,t)}catch{}},updateStation(t){const s=this.stations.findIndex(e=>e.id===t.id);s>=0&&this.stations.splice(s,1,t),this.remember(t.id)},selectStation(t,s=!1){const e={name:"ld.opus.workspace",params:{stationId:t}};return s?this.$router.replace(e):this.$router.push(e)},toPicker(){this.$router.push({name:"ld.opus.workspace",params:{stationId:null},query:{pick:"1"}})},openJob(t,s){this.$router.push({name:"ld.opus.job",params:{stationId:this.stationId||s||"-",jobId:t}})},closeJob(){if(this.activeStation){this.selectStation(this.activeStation.id);return}this.toPicker()},toAdministration(){this.$router.push({name:"sw.dashboard.index"})},toMetrics(){this.$router.push({name:"ld.opus.metrics"})},toSetup(){this.$router.push({name:"ld.opus.setup",params:{tab:"stationen"}})},logout(){this.loginService.logout(),this.$router.push({name:"sw.login.index"})}}};export{p as default};
