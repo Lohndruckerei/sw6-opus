@@ -5,17 +5,19 @@ declare(strict_types=1);
 namespace Lohndruckerei\Opus\Core\Content\JobStep;
 
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobDefinition;
+use Lohndruckerei\Opus\Core\Content\Process\OpusProcessDefinition;
 use Lohndruckerei\Opus\Core\Content\Station\OpusStationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 
 /**
  * Arbeitsschritt = Job an einer Station (KONZEPT Abschnitt 1 und 4).
@@ -50,7 +52,8 @@ class OpusJobStepDefinition extends EntityDefinition
         return new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
             (new FkField('job_id', 'jobId', OpusJobDefinition::class))->addFlags(new Required()),
-            (new FkField('station_id', 'stationId', OpusStationDefinition::class))->addFlags(new Required()),
+            new FkField('station_id', 'stationId', OpusStationDefinition::class), // 0.7: leer = Schritt ohne Maschine („Bitte in RIP wählen“)
+            new FkField('process_id', 'processId', OpusProcessDefinition::class), // 0.7: Prozess des Schritts
             (new IntField('position', 'position', 0))->addFlags(new Required()), // Reihenfolge innerhalb des Jobs
             (new StringField('status', 'status', 32))->addFlags(new Required()), // StepStatus
             (new StringField('origin_type', 'originType', 16))->addFlags(new Required()), // StepOrigin
@@ -77,6 +80,9 @@ class OpusJobStepDefinition extends EntityDefinition
             new StringField('status_key', 'statusKey', 64), // 0.6: zuletzt gemeldeter Stand (statusOnStart/statusOnFinish der Station)
             new StringField('status_label', 'statusLabel', 255),
             new DateTimeField('status_at', 'statusAt'),
+            new JsonField('settings', 'settings'), // 0.7: [{key, value, origin}] (Schnappschuss)
+            new JsonField('machine', 'machine'), // 0.7: Maschinenwahl {reason, candidates, info} (Schnappschuss)
+            new ManyToOneAssociationField('process', 'process_id', OpusProcessDefinition::class, 'id', false),
             new ManyToOneAssociationField('job', 'job_id', OpusJobDefinition::class, 'id', false),
             new ManyToOneAssociationField('station', 'station_id', OpusStationDefinition::class, 'id', false),
         ]);

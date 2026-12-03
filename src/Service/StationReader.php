@@ -25,7 +25,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
 class StationReader
 {
     public const COLORS = ['c1', 'c2', 'c3', 'c4'];
-    private const COLUMNS = 'LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, capacity, status_on_start, status_on_finish';
+    private const COLUMNS = 'LOWER(HEX(s.id)) AS id, s.name, s.short_name, s.code, s.position, s.color, s.icon, s.active, s.in_default_route, s.capacity, s.status_on_start, s.status_on_finish,
+        LOWER(HEX(s.process_id)) AS process_id, s.capabilities, s.defaults, s.presets, p.mode AS process_mode, LOWER(HEX(p.default_station_id)) AS process_default';
+    private const FROM = ' FROM ld_opus_station s LEFT JOIN ld_opus_process p ON p.id = s.process_id';
 
     public function __construct(
         private readonly Connection $connection,
@@ -42,7 +44,7 @@ class StationReader
     public function withCounts(Context $context, bool $includeInactive = false): array
     {
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT ' . self::COLUMNS . ' FROM ld_opus_station' . ($includeInactive ? '' : ' WHERE active = 1') . ' ORDER BY position, name',
+            'SELECT ' . self::COLUMNS . self::FROM . ($includeInactive ? '' : ' WHERE s.active = 1') . ' ORDER BY s.position, s.name',
         );
         $visible = $this->stationAccess->visibleStationIds($context);
         if ($visible !== null) {
@@ -117,7 +119,7 @@ class StationReader
             return null;
         }
         $row = $this->connection->fetchAssociative(
-            'SELECT ' . self::COLUMNS . ' FROM ld_opus_station WHERE id = :id',
+            'SELECT ' . self::COLUMNS . self::FROM . ' WHERE s.id = :id',
             ['id' => Uuid::fromHexToBytes($stationId)],
         );
 
@@ -156,11 +158,17 @@ class StationReader
             'icon' => self::icon($row['icon']),
             'active' => (bool) $row['active'],
             'capacity' => $capacity !== null && $capacity >= 1 ? $capacity : null,
-            'inDefaultRoute' => (bool) $row['in_default_route'],
+            // 0.7: abgeleitet = Prozess Pflicht und die Station seine Standardstation (ohne Prozess wie vor 0.7)
+            'inDefaultRoute' => $row['process_id'] ? ($row['process_mode'] === 'required' && $row['process_default'] === $row['id']) : (bool) $row['in_default_route'],
             'inUse' => $usage['stepCount'] > 0 || $usage['rules'] !== [],
             'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
             'statusOnStart' => StatusMark::normalize($row['status_on_start'] ?? null),
             'statusOnFinish' => StatusMark::normalize($row['status_on_finish'] ?? null),
+            'processId' => $row['process_id'] ?: null,
+            'capabilities' => (object) self::jsonMap($row['capabilities'] ?? null),
+            'defaults' => (object) self::jsonMap($row['defaults'] ?? null),
+            'presets' => array_map(static fn (array $p) => ['id' => (string) $p['id'], 'name' => (string) $p['name'], 'settings' => (object) (\is_array($p['settings'] ?? null) ? $p['settings'] : [])],
+                array_values(array_filter(self::jsonList($row['presets'] ?? null), static fn ($p) => \is_array($p) && isset($p['id'], $p['name'])))),
             'counts' => [
                 'waiting' => (int) ($counts['waiting'] ?? 0),
                 'inProgress' => (int) ($counts['in_progress'] ?? 0),
@@ -217,5 +225,27 @@ class StationReader
         }
 
         return $result;
+    }
+
+    /**
+     * JSON-Objekt (Schlüssel → Wert) aus der Datenbank; leer bzw. ungültig → [].
+     *
+     * @return array<string, mixed>
+     */
+    public static function jsonMap(mixed $json): array
+    {
+        $value = \is_string($json) ? json_decode($json, true) : $json;
+
+        return \is_array($value) && !array_is_list($value) ? $value : [];
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    public static function jsonList(mixed $json): array
+    {
+        $value = \is_string($json) ? json_decode($json, true) : $json;
+
+        return \is_array($value) && array_is_list($value) ? $value : [];
     }
 }

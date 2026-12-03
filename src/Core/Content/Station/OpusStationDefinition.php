@@ -5,17 +5,20 @@ declare(strict_types=1);
 namespace Lohndruckerei\Opus\Core\Content\Station;
 
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepDefinition;
+use Lohndruckerei\Opus\Core\Content\Process\OpusProcessDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\RestrictDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 
 /**
  * Arbeitsstation der internen Produktion (KONZEPT Abschnitt 1 und 4), frei anlegbar.
@@ -60,6 +63,11 @@ class OpusStationDefinition extends EntityDefinition
             new IntField('capacity', 'capacity', 0), // Jobs gleichzeitig in Arbeit (optional)
             new JsonField('status_on_start', 'statusOnStart'), // 0.6: Stand bei „Start“ {key, label} für Ordo (StatusMark)
             new JsonField('status_on_finish', 'statusOnFinish'), // 0.6: Stand bei „Fertig“ {key, label}
+            new FkField('process_id', 'processId', OpusProcessDefinition::class), // 0.7: Prozess (ab 0.7 immer gesetzt)
+            new JsonField('capabilities', 'capabilities'), // 0.7: Fähigkeiten je Einstellungsart
+            new JsonField('defaults', 'defaults'), // 0.7: Vorgaben (Standardwerte)
+            new JsonField('presets', 'presets'), // 0.7: Vorlagen [{id, name, settings}]
+            new ManyToOneAssociationField('process', 'process_id', OpusProcessDefinition::class, 'id', false),
             (new OneToManyAssociationField('steps', OpusJobStepDefinition::class, 'station_id'))->addFlags(new RestrictDelete()),
         ]);
     }

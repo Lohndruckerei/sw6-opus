@@ -237,6 +237,7 @@ try {
     echo 'Ereignisse mitgeschnitten: ' . count($all) . PHP_EOL;
     foreach ([$jobId, $job2, ...$created] as $id) { $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]); }
     foreach ($st as $id) {
+        $conn->executeStatement('DELETE p FROM ld_opus_process p JOIN ld_opus_station s ON s.process_id = p.id WHERE s.id = UNHEX(?) AND (SELECT COUNT(*) FROM ld_opus_station x WHERE x.process_id = p.id) = 1', [$id]); // 0.7: eigener Prozess der Station
         $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$id]);
         $conn->executeStatement('DELETE FROM ld_opus_change_log WHERE subject_id = UNHEX(?)', [$id]);
     }

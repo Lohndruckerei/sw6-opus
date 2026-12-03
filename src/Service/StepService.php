@@ -67,6 +67,7 @@ class StepService
         [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $actor, $context): array {
             $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING], $actor, $context);
             $this->assertReady($job, $step, $sorted, $actor, $context);
+            $this->assertMachine($job, $step, $actor, $context);
 
             $now = OpusTime::now();
             $this->ldOpusJobStepRepository->update([[
@@ -157,6 +158,7 @@ class StepService
             if ($step->getStatus() === StepStatus::WAITING) {
                 $this->assertReady($job, $step, $sorted, $actor, $context);
             }
+            $this->assertMachine($job, $step, $actor, $context);
 
             $events = $this->applyBlock($job, $step, $sorted, $reasonCode, BlockReason::text($reasonCode, $note, $actor->german), $note, $actor, $context);
             // 0.6: nur „Problem melden“ (nicht Datentausch, nicht Abbruch) – darauf hört die Flow-Vorlage für den Kundenservice
@@ -249,7 +251,7 @@ class StepService
                 throw OpusException::validationFailed([['path' => 'position', 'message' => $actor->german ? 'Der Job ist schon fertig, es lassen sich keine Schritte mehr hinzufügen.' : 'The job is already finished; no more steps can be added.']], $actor->german);
             }
             $station = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
-                'SELECT LOWER(HEX(id)) AS id, name, active FROM ld_opus_station WHERE id = :id',
+                'SELECT LOWER(HEX(id)) AS id, name, active, LOWER(HEX(process_id)) AS process_id FROM ld_opus_station WHERE id = :id',
                 ['id' => Uuid::fromHexToBytes($stationId)],
             ) : false;
             if ($station === false || !(bool) $station['active']) {
@@ -272,7 +274,7 @@ class StepService
             array_splice($ordered, $position - 1, 0, [$new]);
 
             $this->ldOpusJobStepRepository->create([[
-                'id' => $newId, 'jobId' => $job->getId(), 'stationId' => $station['id'], 'position' => $position,
+                'id' => $newId, 'jobId' => $job->getId(), 'stationId' => $station['id'], 'processId' => $station['process_id'] ?: null, 'position' => $position,
                 'status' => StepStatus::WAITING, 'originType' => StepOrigin::MANUAL, 'note' => $note,
             ]], $context);
             $this->renumber($ordered, [$newId], $context);
@@ -289,6 +291,88 @@ class StepService
         $this->dispatch($events);
 
         return $this->jobReader->job($jobId, $context);
+    }
+
+    /**
+     * 0.7: Maschine eines wartenden Schritts wählen oder ändern (Planer, PUT step/{id}/station). Station aktiv und im
+     * Prozess des Schritts (sonst 422 path stationId); Fähigkeiten werden nicht erzwungen (Entscheidung 03.12.2026).
+     * Einstellungen von Regeln bleiben, Vorgaben werden durch die der neuen Station ersetzt. Protokoll step.station_assigned;
+     * ist der Schritt dran, kommt opus.step.ready für die neue Station.
+     *
+     * @return array<string, mixed> neue Akte
+     */
+    public function assignStation(string $stepId, string $stationId, int $expectedRevision, ?string $reason, Context $context): array
+    {
+        $actor = $this->actorResolver->resolve($context);
+        $reason = self::clean($reason);
+        if ($reason !== null && mb_strlen($reason) > self::NOTE_LENGTH) {
+            throw OpusException::validationFailed([['path' => 'reason', 'message' => $actor->german ? 'Grund: höchstens 1000 Zeichen.' : 'Reason: at most 1000 characters.']], $actor->german);
+        }
+
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($stationId, $expectedRevision, $reason, $actor, $context): array {
+            $this->assertRevision($job, $expectedRevision, $actor, $context);
+            if ($step->getStatus() !== StepStatus::WAITING) {
+                throw OpusException::validationFailed([['path' => 'stationId', 'message' => $actor->german ? 'Die Maschine lässt sich nur bei wartenden Schritten wählen.' : 'The machine can only be chosen for waiting steps.']], $actor->german);
+            }
+            $station = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
+                'SELECT LOWER(HEX(id)) AS id, name, short_name, active, LOWER(HEX(process_id)) AS process_id, defaults FROM ld_opus_station WHERE id = :id',
+                ['id' => Uuid::fromHexToBytes($stationId)],
+            ) : false;
+            $processId = $step->getProcessId() ?? $step->getStation()?->getProcessId();
+            if ($station === false || !(bool) $station['active'] || ($processId !== null && $station['process_id'] !== $processId)) {
+                throw OpusException::validationFailed([['path' => 'stationId', 'message' => $actor->german
+                    ? 'Bitte eine aktive Station dieses Prozesses wählen.'
+                    : 'Please choose an active station of this process.']], $actor->german);
+            }
+            $old = $step->getStationId();
+            if ($old === $station['id']) {
+                return [];
+            }
+            $before = StepFlow::readiness($sorted);
+            $now = OpusTime::now();
+            $settings = array_values(array_filter($step->getSettings(), static fn ($s) => \is_array($s) && (($s['origin']['type'] ?? null) !== 'default')));
+            $set = array_column($settings, null, 'key');
+            foreach (StationReader::jsonMap($station['defaults']) as $key => $value) {
+                if (!isset($set[$key])) {
+                    $settings[] = ['key' => (string) $key, 'value' => $value, 'origin' => ['type' => 'default', 'ruleId' => null, 'ruleName' => null]];
+                }
+            }
+            $machine = $step->getMachine();
+            if (\is_array($machine)) {
+                $machine['assigned'] = ['stationId' => $station['id'], 'by' => $actor->name, 'at' => OpusTime::dateTime($now)];
+            }
+            $this->ldOpusJobStepRepository->update([[
+                'id' => $step->getId(), 'stationId' => $station['id'], 'processId' => $processId ?? ($station['process_id'] ?: null),
+                'settings' => $settings, 'machine' => $machine,
+            ]], $context);
+            $this->logStation($job, $step->getId(), $station['id'], (string) $station['name'], 'step.station_assigned',
+                ['stationId' => $old, 'station' => $step->getStation()?->getName()],
+                ['stationId' => $station['id'], 'station' => (string) $station['name']], $reason, $actor, $now, $context);
+            $this->bump($job);
+            if (!($before[$step->getId()] ?? false)) {
+                return [];
+            }
+            // der Schritt ist dran: an der neuen Station melden (Station neu laden für das Ereignis)
+            $fresh = $this->jobReader->load($job->getId(), $context);
+            $freshStep = $fresh?->getSteps()?->get($step->getId());
+
+            return $fresh !== null && $freshStep !== null ? [$this->event(OpusStepEvent::STEP_READY, $fresh, $freshStep, $context, $actor, $now)] : [];
+        });
+        $this->dispatch($events);
+
+        return $this->jobReader->job($job->getId(), $context);
+    }
+
+    /**
+     * 0.7: Schritt ohne Maschine lässt sich nicht starten, fertig melden oder anhalten.
+     */
+    private function assertMachine(OpusJobEntity $job, OpusJobStepEntity $step, Actor $actor, Context $context): void
+    {
+        if ($step->getStationId() !== null) {
+            return;
+        }
+
+        throw OpusException::stepStationMissing($step->getId(), $step->getStatus(), $step->getProcess()?->label($actor->german) ?? '', $job->getJobNumber(), $this->jobReader->format($job, $context), $actor->german);
     }
 
     /**
@@ -528,6 +612,7 @@ class StepService
         [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $handoverNote, $reason, $actor, $context, &$done): array {
             if ($expectedStatus !== null) {
                 $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS], $actor, $context);
+                $this->assertMachine($job, $step, $actor, $context);
             } elseif (!\in_array($step->getStatus(), [StepStatus::WAITING, StepStatus::IN_PROGRESS], true)) {
                 return [];
             }
@@ -951,6 +1036,8 @@ class StepService
             'lineItemLabel' => $job->getLabel(),
             'jobStatus' => $job->getStatus(),
             'stationName' => $step?->getStation()?->getName(),
+            'processId' => $step?->getProcessId(),
+            'processName' => $step?->getProcess()?->getName(),
             'statusKey' => $mark['key'] ?? null,
             'statusLabel' => $mark['label'] ?? null,
             'blockReason' => $halt ? $step?->getBlockReason() : null,

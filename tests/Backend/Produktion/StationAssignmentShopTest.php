@@ -152,7 +152,8 @@ try {
     $check((int) $conn->fetchOne('SELECT COUNT(*) FROM mail_template_type WHERE technical_name = ?', [Migration1796001000OpusProblemFlow::TYPE]) === 1 && (int) $conn->fetchOne('SELECT COUNT(*) FROM flow_sequence WHERE flow_id = UNHEX(?)', [Migration1796001000OpusProblemFlow::flowId()]) === 1, 'Migration ein zweites Mal: nichts doppelt');
 } finally {
     $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$jobId]);
-    foreach ($st as $id) { $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$id]); }
+    // 0.7: eigener Prozess der Station mit löschen
+    foreach ($st as $id) { $conn->executeStatement('DELETE p FROM ld_opus_process p JOIN ld_opus_station s ON s.process_id = p.id WHERE s.id = UNHEX(?) AND (SELECT COUNT(*) FROM ld_opus_station x WHERE x.process_id = p.id) = 1', [$id]); $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$id]); }
     foreach ([$userId, $plannerId] as $id) { $conn->executeStatement('DELETE FROM `user` WHERE id = UNHEX(?)', [$id]); }
     foreach ([$roleViewer, $rolePlanner] as $id) { $conn->executeStatement('DELETE FROM acl_role WHERE id = UNHEX(?)', [$id]); }
     $conn->executeStatement("DELETE FROM ld_opus_change_log WHERE subject_id IN (UNHEX(?), UNHEX(?), UNHEX(?), UNHEX(?))", [$userId, $plannerId, $st['A'], $st['B']]);

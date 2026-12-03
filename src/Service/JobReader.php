@@ -13,6 +13,7 @@ use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogEntity;
 use Lohndruckerei\Opus\Core\Content\Station\OpusStationEntity;
+use Lohndruckerei\Opus\Routing\SettingCatalog;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -35,8 +36,14 @@ class JobReader
         private readonly StationReader $stationReader,
         private readonly Connection $connection,
         private readonly StationAccess $stationAccess,
+        private readonly SettingCatalog $settingCatalog,
     ) {
     }
+
+    /** @var array<string, array<string, mixed>>|null 0.7: Einstellungsarten je Aufruf von format() */
+    private ?array $types = null;
+    /** @var array<string, array<string, mixed>>|null 0.7: Stationen (Kurzform) für die Maschinenwahl */
+    private ?array $briefs = null;
 
     public const SEARCH_LIMIT = 25;
     /** 0.5: Aktionen, die nur an zugeordneten Stationen gehen (403 OPUS__STATION_NOT_ASSIGNED) */
@@ -206,6 +213,7 @@ class JobReader
         }
         $criteria = new Criteria($jobIds);
         $criteria->addAssociation('steps.station');
+        $criteria->addAssociation('steps.process');
         $criteria->addAssociation('order.orderCustomer');
         $criteria->addAssociation('orderLineItem');
 
@@ -313,6 +321,7 @@ class JobReader
         }
         $criteria = new Criteria([$jobId]);
         $criteria->addAssociation('steps.station');
+        $criteria->addAssociation('steps.process');
         $criteria->addAssociation('order.orderCustomer');
         $criteria->addAssociation('orderLineItem');
         $criteria->getAssociation('steps')->addSorting(new FieldSorting('position'));
@@ -332,14 +341,19 @@ class JobReader
 
         // 0.5: an fremden Stationen (Zuordnung) keine Arbeitsaktionen; die Zuordnung ist Datenlage, kein Recht
         $visible = $this->stationAccess->visibleStationIds($context);
+        $german = $this->actorResolver->resolve($context)->german;
+        $this->types = $this->settingCatalog->types();
+        $this->briefs = $this->stationBriefs();
         $steps = [];
         foreach ($sorted as $index => $step) {
-            $formatted = $this->formatStep($step, $index + 1, $ready[$step->getId()], $job->getStatus());
-            if ($visible !== null && !\in_array(strtolower($step->getStationId()), $visible, true)) {
+            $formatted = $this->formatStep($step, $index + 1, $ready[$step->getId()], $job->getStatus(), $german);
+            if ($visible !== null && $step->getStationId() !== null && !\in_array(strtolower($step->getStationId()), $visible, true)) {
                 $formatted['allowedActions'] = array_values(array_diff($formatted['allowedActions'], self::STATION_WORK_ACTIONS));
             }
             $steps[] = $formatted;
         }
+        $this->types = null;
+        $this->briefs = null;
 
         $logs = [];
         foreach ($job->getLogs() ?? [] as $log) {
@@ -373,6 +387,81 @@ class JobReader
     }
 
     /**
+     * 0.7: Einstellungen am Schritt lesbar (admin-setting.schema.json#/$defs/stepSetting).
+     *
+     * @param list<mixed> $settings gespeichert: [{key, value, origin}]
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function stepSettings(array $settings, bool $german): array
+    {
+        $types = $this->types ?? $this->settingCatalog->types();
+        $result = [];
+        foreach ($settings as $s) {
+            if (!\is_array($s) || !\is_string($s['key'] ?? null) || !\array_key_exists('value', $s)) {
+                continue;
+            }
+            $type = $types[$s['key']] ?? null;
+            $origin = \is_array($s['origin'] ?? null) ? $s['origin'] : [];
+            $result[] = [
+                'key' => $s['key'],
+                'label' => SettingCatalog::label($type, $s['key'], $german),
+                'value' => $s['value'],
+                'valueLabel' => SettingCatalog::valueLabel($type, $s['value'], $german),
+                'origin' => [
+                    'type' => \in_array($origin['type'] ?? null, ['rule', 'default', 'manual'], true) ? $origin['type'] : 'rule',
+                    'ruleId' => $origin['ruleId'] ?? null,
+                    'ruleName' => $origin['ruleName'] ?? null,
+                ] + (isset($origin['draft']) ? ['draft' => (bool) $origin['draft']] : []),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * 0.7: Maschinenwahl (admin-process.schema.json#/$defs/machineChoice); gespeichert mit Stations-ID und Namen als
+     * Schnappschuss, gezeigt mit dem aktuellen Stand der Station (gelöscht → Schnappschuss).
+     *
+     * @param array<string, mixed>|null $machine
+     *
+     * @return array<string, mixed>|null
+     */
+    public function machine(?array $machine): ?array
+    {
+        if ($machine === null || !\is_string($machine['reason'] ?? null)) {
+            return null;
+        }
+        $briefs = $this->briefs ?? $this->stationBriefs();
+        $candidates = [];
+        foreach (\is_array($machine['candidates'] ?? null) ? $machine['candidates'] : [] as $c) {
+            if (!\is_array($c) || !\is_string($c['stationId'] ?? null)) {
+                continue;
+            }
+            $candidates[] = [
+                'station' => $briefs[$c['stationId']] ?? ['id' => $c['stationId'], 'name' => (string) ($c['name'] ?? ''), 'shortName' => (string) ($c['shortName'] ?? ''), 'color' => null, 'icon' => null],
+                'result' => (string) ($c['result'] ?? 'candidate'),
+                'settingKey' => $c['settingKey'] ?? null,
+                'ruleId' => $c['ruleId'] ?? null,
+                'ruleName' => $c['ruleName'] ?? null,
+            ];
+        }
+
+        return ['reason' => $machine['reason'], 'candidates' => $candidates, 'info' => \is_string($machine['info'] ?? null) ? $machine['info'] : null];
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function stationBriefs(): array
+    {
+        return array_column(array_map(static fn (array $r) => [
+            'id' => $r['id'], 'name' => (string) $r['name'], 'shortName' => (string) $r['short_name'],
+            'color' => StationReader::color($r['color']), 'icon' => StationReader::icon($r['icon']),
+        ], $this->connection->fetchAllAssociative('SELECT LOWER(HEX(id)) AS id, name, short_name, color, icon FROM ld_opus_station')), null, 'id');
+    }
+
+    /**
      * @return array{id: string, name: string, shortName: string, color: ?string, icon: ?string}
      */
     public function stationBrief(OpusStationEntity $station): array
@@ -389,14 +478,19 @@ class JobReader
     /**
      * @return array<string, mixed>
      */
-    private function formatStep(OpusJobStepEntity $step, int $position, bool $ready, string $jobStatus): array
+    private function formatStep(OpusJobStepEntity $step, int $position, bool $ready, string $jobStatus, bool $german = true): array
     {
         $station = $step->getStation();
+        $process = $step->getProcess();
 
         return [
             'id' => $step->getId(),
             'position' => $position,
-            'station' => $station ? $this->stationBrief($station) : ['id' => $step->getStationId(), 'name' => '', 'shortName' => '', 'color' => null, 'icon' => null],
+            // 0.7: null = Schritt ohne Maschine („Bitte in RIP wählen“)
+            'station' => $step->getStationId() === null ? null : ($station ? $this->stationBrief($station) : ['id' => $step->getStationId(), 'name' => '', 'shortName' => '', 'color' => null, 'icon' => null]),
+            'process' => $process !== null ? ['id' => $process->getId(), 'label' => $process->label($german)] : null,
+            'settings' => $this->stepSettings($step->getSettings(), $german),
+            'machine' => $this->machine($step->getMachine()),
             'status' => $step->getStatus(),
             'ready' => $ready,
             'origin' => [

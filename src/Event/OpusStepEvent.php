@@ -71,6 +71,8 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
     private const VALUE_FIELDS = [
         'lineItemLabel', 'jobStatus', 'stationName', 'statusKey', 'statusLabel', 'blockReason', 'blockReasonCode',
         'customerActionRequired', 'note', 'skipReason', 'cancelReason', 'cancelReasonCode', 'haltedStepId',
+        // 0.7: Prozess des Schritts (bei Schritt ohne Maschine sind stationId und stationName null)
+        'processId', 'processName',
     ];
 
     /**

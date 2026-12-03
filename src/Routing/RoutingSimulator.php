@@ -19,6 +19,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * - draftRule: noch nicht gespeicherte Regel; ersetzt die Regel gleicher id bzw. kommt neu dazu (draft: true).
  *   Ungültiger Entwurf → 422 OPUS__VALIDATION_FAILED (Pfade mit draftRule/…)
  * - Ablauf je Regel mit Stationsdaten, reason-Code und info in der Sprache des Benutzers
+ * - 0.7: je Schritt Prozess, Maschine (darf null sein), Einstellungen mit Herkunft und Maschinenwahl; bei jobId actualSteps
  */
 class RoutingSimulator
 {
@@ -40,6 +41,7 @@ class RoutingSimulator
         $german = $this->actorResolver->resolve($context)->german;
         $job = null;
         $actualRoute = null;
+        $actualSteps = null;
 
         if (isset($request['jobId'])) {
             $entity = \is_string($request['jobId']) ? $this->jobReader->load($request['jobId'], $context) : null;
@@ -55,6 +57,12 @@ class RoutingSimulator
                 \Lohndruckerei\Opus\Service\StepFlow::sorted($entity->getSteps() ?? []),
             ));
             $actualRoute = array_values(array_filter($actualRoute));
+            // 0.7: alle Schritte mit Prozess, Maschine (auch ohne) und Einstellungen
+            $actualSteps = array_values(array_map(fn ($step) => [
+                'process' => $step->getProcess() !== null ? ['id' => $step->getProcess()->getId(), 'label' => $step->getProcess()->label($german)] : null,
+                'station' => $step->getStationId() !== null && $step->getStation() !== null ? $this->jobReader->stationBrief($step->getStation()) : null,
+                'settings' => $this->jobReader->stepSettings($step->getSettings(), $german),
+            ], \Lohndruckerei\Opus\Service\StepFlow::sorted($entity->getSteps() ?? [])));
         } else {
             $configuration = \is_array($request['configuration'] ?? null) ? $request['configuration'] : [];
             $quantity = max(1, (int) ($request['quantity'] ?? 1));
@@ -90,6 +98,8 @@ class RoutingSimulator
 
         $result = $this->engine->run(RoutingInput::fromConfiguration($configuration, $quantity, $express), $rules, $german);
         $stations = $result['stations'];
+        $processes = $result['processes'];
+        $process = static fn (?string $id) => $id !== null && isset($processes[$id]) ? ['id' => $id, 'label' => RoutingEngine::processLabel($processes[$id], $german)] : null;
         $brief = static fn (?string $id) => $id !== null && isset($stations[$id]) ? [
             'id' => $id,
             'name' => (string) $stations[$id]['name'],
@@ -99,27 +109,39 @@ class RoutingSimulator
         ] : null;
 
         return [
-            'steps' => array_map(static fn (array $s) => ['station' => $brief($s['stationId']), 'origin' => $s['origin'], 'note' => $s['note']], $result['steps']),
+            'steps' => array_map(fn (array $s) => [
+                'station' => $brief($s['stationId']),
+                'process' => $process($s['processId']),
+                'settings' => $this->jobReader->stepSettings($s['settings'], $german),
+                'machine' => $this->jobReader->machine($s['machine']),
+                'origin' => $s['origin'],
+                'note' => $s['note'],
+            ], $result['steps']),
             'priority' => $result['priority'],
             'express' => $express,
             'rules' => array_map(static fn (array $r) => ['id' => $r['id'], 'name' => $r['name']] + ($r['draft'] ? ['draft' => true] : []), $result['rules']),
-            'trace' => array_map(static fn (array $t) => [
+            'trace' => array_map(fn (array $t) => [
                 'ruleId' => $t['ruleId'],
                 'name' => $t['name'],
                 'priority' => $t['priority'],
             ] + ($t['draft'] ? ['draft' => true] : []) + [
                 'matched' => $t['matched'],
-                'actions' => array_map(static fn (array $a) => [
+                'actions' => array_map(fn (array $a) => [
                     'type' => $a['type'],
                     'applied' => $a['applied'],
                     'station' => $brief($a['stationId']),
                     'withStation' => $brief($a['withStationId']),
+                ] + (\in_array($a['type'], [...RoutingEngine::PROCESS_ACTIONS, 'preferStation', 'excludeStation'], true) ? [
+                    'process' => $process($a['processId'] ?? null),
+                    'setting' => \is_array($a['setting'] ?? null) ? ($this->jobReader->stepSettings([$a['setting']], $german)[0] ?? null) : null,
+                ] : []) + [
                     'reason' => $a['reason'],
                     'info' => $a['info'],
                 ], $t['actions']),
             ], $result['trace']),
             'job' => $job,
             'actualRoute' => $actualRoute,
+            'actualSteps' => $actualSteps,
         ];
     }
 }

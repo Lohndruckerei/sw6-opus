@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Station\OpusStationCollection;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 use Lohndruckerei\Opus\Core\Content\Station\StatusMark;
+use Lohndruckerei\Opus\Routing\SettingCatalog;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -19,11 +20,15 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * - code (intern) erzeugt die Produktion: data_check für die Station der Datenprüfung, sonst aus shortName.
  * - Höchstens eine Station mit dataCheck; shortName eindeutig (ohne Groß/klein).
  * - Löschen nur ohne Arbeitsschritte und ohne Regel, die die Station nennt (409 OPUS__STATION_IN_USE).
+ * - 0.7: Prozess, Fähigkeiten, Vorgaben, Vorlagen (README 0.7). Ohne processId (Aufrufer vor 0.7) bekommt die Station
+ *   einen eigenen Prozess. Solange der Prozess nur diese Station hat, folgen ihm Name, Reihenfolge, aktiv und
+ *   inDefaultRoute der Station – so laufen Routen und Pflege von vor 0.7 weiter. Wird der Prozess durch Löschen oder
+ *   Verschieben leer, wird er gelöscht (unbenutzt) bzw. deaktiviert.
  * Rechte (ld_opus.admin) prüft der Controller.
  */
 class StationService
 {
-    private const FIELDS = ['name', 'shortName', 'position', 'color', 'icon', 'active', 'inDefaultRoute', 'capacity', 'dataCheck', 'statusOnStart', 'statusOnFinish'];
+    private const FIELDS = ['name', 'shortName', 'position', 'color', 'icon', 'active', 'inDefaultRoute', 'capacity', 'dataCheck', 'statusOnStart', 'statusOnFinish', 'processId', 'capabilities', 'defaults', 'presets'];
 
     /**
      * @param EntityRepository<OpusStationCollection> $ldOpusStationRepository
@@ -34,6 +39,8 @@ class StationService
         private readonly ChangeLog $changeLog,
         private readonly ActorResolver $actorResolver,
         private readonly Connection $connection,
+        private readonly ProcessService $processService,
+        private readonly SettingCatalog $settingCatalog,
     ) {
     }
 
@@ -45,7 +52,9 @@ class StationService
     public function create(array $data, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'color' => null, 'icon' => null, 'capacity' => null, 'statusOnStart' => null, 'statusOnFinish' => null];
+        $legacyRoute = \array_key_exists('inDefaultRoute', $data) || !\array_key_exists('processId', $data);
+        $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'color' => null, 'icon' => null, 'capacity' => null, 'statusOnStart' => null, 'statusOnFinish' => null,
+            'capabilities' => [], 'defaults' => [], 'presets' => []];
         $errors = $this->validate($data, null, true, $actor->german);
         if ($errors !== []) {
             throw OpusException::validationFailed($errors, $actor->german);
@@ -58,11 +67,22 @@ class StationService
             'color' => $data['color'], 'icon' => $data['icon'], 'active' => (bool) $data['active'],
             'inDefaultRoute' => (bool) $data['inDefaultRoute'], 'capacity' => $data['capacity'], 'dataCheck' => (bool) $data['dataCheck'],
             'statusOnStart' => StatusMark::normalize($data['statusOnStart']), 'statusOnFinish' => StatusMark::normalize($data['statusOnFinish']),
+            'processId' => \is_string($data['processId'] ?? null) ? strtolower($data['processId']) : null,
+            'capabilities' => $data['capabilities'], 'defaults' => $data['defaults'], 'presets' => self::presets($data['presets'], []),
         ];
 
-        $this->connection->transactional(function () use ($id, $values, $actor, $context): void {
+        $this->connection->transactional(function () use ($id, $values, $legacyRoute, $actor, $context): void {
+            $own = $values['processId'] === null;
+            if ($own) {
+                $values['processId'] = $this->processService->createOwn($values['name'], $values['position'], (bool) $values['inDefaultRoute'], (bool) $values['active'], $actor);
+            }
             $this->write([['id' => $id] + $this->entityFields($values) + ['code' => $this->code($values['shortName'], $values['dataCheck'], null)]], $context);
             $this->changeLog->record(ChangeLog::STATION, $id, 'created', null, $values, $actor);
+            if ($own) {
+                $this->processService->apply($values['processId'], ['defaultStationId' => $id], $actor);
+            } elseif ($legacyRoute) {
+                $this->legacyRoute($id, $values['processId'], (bool) $values['inDefaultRoute'], $actor);
+            }
         });
 
         return $this->stationReader->station($id, $context) ?? [];
@@ -87,15 +107,25 @@ class StationService
                 $after[$field] = match (true) {
                     \in_array($field, ['statusOnStart', 'statusOnFinish'], true) => StatusMark::normalize($data[$field]),
                     \is_string($data[$field]) && \in_array($field, ['name', 'shortName'], true) => trim($data[$field]),
+                    $field === 'processId' => strtolower((string) $data[$field]),
+                    $field === 'presets' => self::presets($data[$field], $current['values']['presets']),
                     default => $data[$field],
                 };
             }
         }
         [$old, $new] = ChangeLog::diff($current['values'], $after);
         if ($new !== []) {
-            $this->connection->transactional(function () use ($current, $after, $old, $new, $actor, $context): void {
+            $this->connection->transactional(function () use ($current, $after, $old, $new, $data, $actor, $context): void {
                 $this->write([['id' => $current['id']] + $this->entityFields($after) + ['code' => $this->code($after['shortName'], (bool) $after['dataCheck'], $current)]], $context);
                 $this->changeLog->record(ChangeLog::STATION, $current['id'], 'updated', $old, $new, $actor);
+                $before = $current['values']['processId'];
+                if ($before !== null && $before !== $after['processId']) {
+                    $this->leaveProcess($current['id'], $before, $actor);
+                }
+                $this->followOwnProcess($current['id'], $current['values'], $after, $actor);
+                if (\array_key_exists('inDefaultRoute', $data) && $after['processId'] !== null) {
+                    $this->legacyRoute($current['id'], $after['processId'], (bool) $after['inDefaultRoute'], $actor);
+                }
             });
         }
 
@@ -113,6 +143,9 @@ class StationService
         $this->connection->transactional(function () use ($current, $actor, $context): void {
             $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->ldOpusStationRepository->delete([['id' => $current['id']]], $c));
             $this->changeLog->record(ChangeLog::STATION, $current['id'], 'deleted', $current['values'], null, $actor);
+            if ($current['values']['processId'] !== null) {
+                $this->leaveProcess($current['id'], $current['values']['processId'], $actor);
+            }
         });
     }
 
@@ -168,6 +201,12 @@ class StationService
             }
             if ($updates !== []) {
                 $this->write($updates, $context);
+                foreach ($updates as $update) {
+                    $own = $this->ownProcess($update['id']);
+                    if ($own !== null) {
+                        $this->processService->apply($own, ['position' => $update['position']], $actor);
+                    }
+                }
             }
         });
 
@@ -228,6 +267,7 @@ class StationService
                 $add($field, \sprintf('Stand bei „%s“: leer oder Schlüssel (klein, Ziffern, _ . -, bis 64 Zeichen) und Text (bis 255 Zeichen), z. B. lamination_started „Wird laminiert“.', $de), \sprintf('Status on %s: empty or key (lower case, digits, _ . -, up to 64 characters) and text (up to 255 characters), e.g. lamination_started “Being laminated”.', $en));
             }
         }
+        $this->validateProcessFields($data, $add);
         if (($data['dataCheck'] ?? false) === true) {
             $other = $this->connection->fetchOne(
                 'SELECT name FROM ld_opus_station WHERE code = :code' . ($ownId !== null ? ' AND id <> :id' : ''),
@@ -247,7 +287,8 @@ class StationService
     private function current(string $stationId, Actor $actor): array
     {
         $row = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, capacity, status_on_start, status_on_finish FROM ld_opus_station WHERE id = :id',
+            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, capacity, status_on_start, status_on_finish,
+                    LOWER(HEX(process_id)) AS process_id, capabilities, defaults, presets FROM ld_opus_station WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($stationId)],
         ) : false;
         if ($row === false) {
@@ -260,7 +301,199 @@ class StationService
             'inDefaultRoute' => (bool) $row['in_default_route'], 'capacity' => $row['capacity'] !== null ? (int) $row['capacity'] : null,
             'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
             'statusOnStart' => StatusMark::normalize($row['status_on_start']), 'statusOnFinish' => StatusMark::normalize($row['status_on_finish']),
+            'processId' => $row['process_id'] ?: null,
+            'capabilities' => StationReader::jsonMap($row['capabilities']), 'defaults' => StationReader::jsonMap($row['defaults']),
+            'presets' => StationReader::jsonList($row['presets']),
         ]];
+    }
+
+    /**
+     * 0.7: processId, capabilities, defaults, presets prüfen.
+     *
+     * @param array<string, mixed>                   $data
+     * @param callable(string, string, string): void $add
+     */
+    private function validateProcessFields(array $data, callable $add): void
+    {
+        if (\array_key_exists('processId', $data)) {
+            $pid = $data['processId'];
+            if (!\is_string($pid) || !Uuid::isValid($pid) || $this->connection->fetchOne('SELECT 1 FROM ld_opus_process WHERE id = :id', ['id' => Uuid::fromHexToBytes($pid)]) === false) {
+                $add('processId', 'Prozess wählen, z. B. Druck.', 'Choose a process, e.g. printing.');
+            }
+        }
+        $types = null;
+        if (\array_key_exists('capabilities', $data)) {
+            $types ??= $this->settingCatalog->types();
+            $caps = $data['capabilities'];
+            if (!\is_array($caps) || (\count($caps) > 0 && array_is_list($caps)) || \count($caps) > 50) {
+                $add('capabilities', 'Fähigkeiten je Einstellungsart (höchstens 50).', 'Capabilities per setting type (at most 50).');
+            } else {
+                foreach ($caps as $key => $cap) {
+                    $type = $types[$key] ?? null;
+                    if ($type === null) {
+                        $add('capabilities/' . $key, 'Diese Einstellungsart gibt es nicht.', 'This setting type does not exist.');
+                    } elseif ($type['kind'] === 'text') {
+                        $add('capabilities/' . $key, 'Freier Text taugt nicht als Fähigkeit.', 'Free text cannot be a capability.');
+                    } elseif (!SettingCatalog::validCapability($type, $cap)) {
+                        $add('capabilities/' . $key, match ($type['kind']) {
+                            'select' => 'Mögliche Werte wählen (mindestens einen).',
+                            'number' => 'Von/bis als Zahl (mindestens eins, von ≤ bis).',
+                            default => 'Kann „ja“: ja oder nein.',
+                        }, match ($type['kind']) {
+                            'select' => 'Choose the possible values (at least one).',
+                            'number' => 'From/to as numbers (at least one, from ≤ to).',
+                            default => 'Can do “yes”: yes or no.',
+                        });
+                    }
+                }
+            }
+        }
+        $checkValues = function (mixed $values, string $path) use (&$types, $add): void {
+            $types ??= $this->settingCatalog->types();
+            if (!\is_array($values) || (\count($values) > 0 && array_is_list($values)) || \count($values) > 50) {
+                $add($path, 'Einstellungen je Einstellungsart (höchstens 50).', 'Settings per setting type (at most 50).');
+
+                return;
+            }
+            foreach ($values as $key => $value) {
+                $type = $types[$key] ?? null;
+                if ($type === null) {
+                    $add($path . '/' . $key, 'Diese Einstellungsart gibt es nicht.', 'This setting type does not exist.');
+                } elseif (!SettingCatalog::validValue($type, $value)) {
+                    $add($path . '/' . $key, \sprintf('Der Wert passt nicht zu „%s“.', $type['name']), \sprintf('The value does not fit “%s”.', $type['nameEn'] ?? $type['name']));
+                }
+            }
+        };
+        if (\array_key_exists('defaults', $data)) {
+            $checkValues($data['defaults'], 'defaults');
+        }
+        if (\array_key_exists('presets', $data)) {
+            $presets = $data['presets'];
+            if (!\is_array($presets) || !array_is_list($presets) || \count($presets) > 50) {
+                $add('presets', 'Vorlagen als Liste (höchstens 50).', 'Presets as a list (at most 50).');
+            } else {
+                foreach ($presets as $i => $preset) {
+                    if (!\is_array($preset) || array_diff(array_keys($preset), ['id', 'name', 'settings']) !== []
+                        || (isset($preset['id']) && (!\is_string($preset['id']) || !Uuid::isValid($preset['id'])))) {
+                        $add('presets/' . $i, 'Vorlage mit Name und Einstellungen.', 'Preset with name and settings.');
+                        continue;
+                    }
+                    if (!\is_string($preset['name'] ?? null) || trim($preset['name']) === '' || mb_strlen($preset['name']) > 255) {
+                        $add('presets/' . $i . '/name', 'Name der Vorlage angeben, z. B. „Mimaki D – WS+4C – Folie transparent“.', 'Enter a preset name.');
+                    }
+                    $checkValues($preset['settings'] ?? null, 'presets/' . $i . '/settings');
+                }
+            }
+        }
+    }
+
+    /**
+     * Vorlagen normalisieren: neue bekommen eine ID, bestehende behalten ihre.
+     *
+     * @param list<array<string, mixed>> $presets
+     * @param list<array<string, mixed>> $current
+     *
+     * @return list<array{id: string, name: string, settings: array<string, mixed>}>
+     */
+    private static function presets(array $presets, array $current): array
+    {
+        return array_map(static fn (array $p) => [
+            'id' => \is_string($p['id'] ?? null) ? strtolower($p['id']) : Uuid::randomHex(),
+            'name' => trim((string) $p['name']),
+            'settings' => (array) $p['settings'],
+        ], array_values($presets));
+    }
+
+    /**
+     * Prozess, der nur diese Station hat (Migrationspfad 1:1), sonst null.
+     */
+    private function ownProcess(string $stationId): ?string
+    {
+        $pid = $this->connection->fetchOne('SELECT LOWER(HEX(process_id)) FROM ld_opus_station WHERE id = :id', ['id' => Uuid::fromHexToBytes($stationId)]);
+        if (!\is_string($pid) || $pid === '') {
+            return null;
+        }
+        $count = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM ld_opus_station WHERE process_id = :p', ['p' => Uuid::fromHexToBytes($pid)]);
+
+        return $count === 1 ? $pid : null;
+    }
+
+    /**
+     * Prozess mit nur dieser Station folgt Name (wenn er noch wie die Station hieß), Reihenfolge und aktiv.
+     *
+     * @param array<string, mixed> $before
+     * @param array<string, mixed> $after
+     */
+    private function followOwnProcess(string $stationId, array $before, array $after, Actor $actor): void
+    {
+        $pid = $this->ownProcess($stationId);
+        if ($pid === null) {
+            return;
+        }
+        $changes = [];
+        if ($before['position'] !== $after['position']) {
+            $changes['position'] = (int) $after['position'];
+        }
+        if ($before['active'] !== $after['active']) {
+            $changes['active'] = (bool) $after['active'];
+        }
+        if ($before['name'] !== $after['name'] && $this->connection->fetchOne('SELECT name FROM ld_opus_process WHERE id = :p', ['p' => Uuid::fromHexToBytes($pid)]) === $before['name']) {
+            $taken = $this->connection->fetchOne('SELECT 1 FROM ld_opus_process WHERE LOWER(name) = :n AND id <> :p', ['n' => mb_strtolower($after['name']), 'p' => Uuid::fromHexToBytes($pid)]);
+            if ($taken === false) {
+                $changes['name'] = ['de-DE' => $after['name'], 'en-GB' => $this->connection->fetchOne('SELECT name_en FROM ld_opus_process WHERE id = :p', ['p' => Uuid::fromHexToBytes($pid)]) ?: null];
+            }
+        }
+        $this->processService->apply($pid, $changes, $actor);
+    }
+
+    /**
+     * inDefaultRoute wie vor 0.7 geschrieben: true → Prozess Pflicht, Station Standardstation; false → war sie
+     * Standardstation, ist der Prozess mit nur ihr „nur per Regel“, mit weiteren Stationen ohne Standardstation.
+     */
+    private function legacyRoute(string $stationId, string $processId, bool $inDefaultRoute, Actor $actor): void
+    {
+        $process = $this->connection->fetchAssociative(
+            'SELECT mode, LOWER(HEX(default_station_id)) AS default_station_id FROM ld_opus_process WHERE id = :p',
+            ['p' => Uuid::fromHexToBytes($processId)],
+        );
+        if ($process === false) {
+            return;
+        }
+        if ($inDefaultRoute) {
+            $this->processService->apply($processId, ['mode' => 'required', 'defaultStationId' => $stationId], $actor);
+
+            return;
+        }
+        if ($process['default_station_id'] === $stationId) {
+            $this->processService->apply($processId, $this->ownProcess($stationId) === $processId ? ['mode' => 'rule'] : ['defaultStationId' => null], $actor);
+        }
+    }
+
+    /**
+     * Station verlässt einen Prozess (verschoben oder gelöscht): war sie Standardstation, hat er keine mehr; ist er leer,
+     * wird er gelöscht (unbenutzt) bzw. deaktiviert, damit neue Routen keinen Schritt ohne Maschine bekommen.
+     */
+    private function leaveProcess(string $stationId, string $processId, Actor $actor): void
+    {
+        $bytes = Uuid::fromHexToBytes($processId);
+        $default = $this->connection->fetchOne('SELECT LOWER(HEX(default_station_id)) FROM ld_opus_process WHERE id = :p', ['p' => $bytes]);
+        if ($default === false) {
+            return;
+        }
+        if ($default === $stationId) {
+            $this->processService->apply($processId, ['defaultStationId' => null], $actor);
+        }
+        if ((int) $this->connection->fetchOne('SELECT COUNT(*) FROM ld_opus_station WHERE process_id = :p', ['p' => $bytes]) > 0) {
+            return;
+        }
+        $usage = $this->processService->usage([$processId])[$processId];
+        if ($usage['stepCount'] === 0 && $usage['rules'] === []) {
+            $before = $this->connection->fetchAssociative('SELECT name, name_en, position, mode, active FROM ld_opus_process WHERE id = :p', ['p' => $bytes]);
+            $this->connection->delete('ld_opus_process', ['id' => $bytes]);
+            $this->changeLog->record(ChangeLog::PROCESS, $processId, 'deleted', $before ?: null, null, $actor);
+        } else {
+            $this->processService->apply($processId, ['active' => false], $actor);
+        }
     }
 
     /**

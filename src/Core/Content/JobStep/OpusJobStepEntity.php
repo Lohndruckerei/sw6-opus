@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Opus\Core\Content\JobStep;
 
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
+use Lohndruckerei\Opus\Core\Content\Process\OpusProcessEntity;
 use Lohndruckerei\Opus\Core\Content\Station\OpusStationEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
@@ -14,7 +15,13 @@ class OpusJobStepEntity extends Entity
     use EntityIdTrait;
 
     protected string $jobId;
-    protected string $stationId;
+    protected ?string $stationId = null;
+    protected ?string $processId = null;
+    /** @var list<array<string, mixed>>|null */
+    protected ?array $settings = null;
+    /** @var array<string, mixed>|null */
+    protected ?array $machine = null;
+    protected ?OpusProcessEntity $process = null;
     protected int $position = 0;
     protected string $status;
     protected string $originType = StepOrigin::ROUTE;
@@ -46,8 +53,15 @@ class OpusJobStepEntity extends Entity
 
     public function getJobId(): string { return $this->jobId; }
     public function setJobId(string $jobId): void { $this->jobId = $jobId; }
-    public function getStationId(): string { return $this->stationId; }
-    public function setStationId(string $stationId): void { $this->stationId = $stationId; }
+    /** 0.7: null = Schritt ohne Maschine */
+    public function getStationId(): ?string { return $this->stationId; }
+    public function setStationId(?string $stationId): void { $this->stationId = $stationId; }
+    public function getProcessId(): ?string { return $this->processId; }
+    /** @return list<array<string, mixed>> */
+    public function getSettings(): array { return $this->settings ?? []; }
+    /** @return array<string, mixed>|null */
+    public function getMachine(): ?array { return $this->machine; }
+    public function getProcess(): ?OpusProcessEntity { return $this->process; }
     public function getPosition(): int { return $this->position; }
     public function setPosition(int $position): void { $this->position = $position; }
     public function getStatus(): string { return $this->status; }

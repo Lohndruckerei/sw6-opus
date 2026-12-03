@@ -24,6 +24,7 @@ class RoutingRuleValidator
     public function __construct(
         private readonly RoutingEngine $engine,
         private readonly Connection $connection,
+        private readonly SettingCatalog $settingCatalog,
     ) {
     }
 
@@ -116,10 +117,12 @@ class RoutingRuleValidator
             return $errors;
         }
         $known = $this->stationIds();
+        $processes = null;
+        $types = null;
         foreach ($actions as $i => $action) {
             $path = 'actions/' . $i;
             if (!\is_array($action) || !\in_array($action['type'] ?? null, self::ACTIONS, true)) {
-                $add($path . '/type', 'Aktion wählen: Station hinzufügen, entfernen, ersetzen, Hinweis oder Priorität.', 'Choose an action: add, remove or replace a station, note or priority.');
+                $add($path . '/type', 'Aktion wählen: Prozess hinzufügen/entfernen, Einstellung setzen, Station bevorzugen/ausschließen, Station hinzufügen/entfernen/ersetzen, Hinweis oder Priorität.', 'Choose an action: add/remove a process, set a setting, prefer/exclude a station, add/remove/replace a station, note or priority.');
                 continue;
             }
             $type = $action['type'];
@@ -128,6 +131,10 @@ class RoutingRuleValidator
                 'removeStation' => ['type', 'stationId'],
                 'replaceStation' => ['type', 'stationId', 'withStationId', 'note'],
                 'setNote' => ['type', 'stationId', 'note'],
+                'addProcess' => ['type', 'processId', 'note'],
+                'removeProcess' => ['type', 'processId'],
+                'setSetting' => ['type', 'processId', 'settingKey', 'value'],
+                'preferStation', 'excludeStation' => ['type', 'stationId'],
                 default => ['type', 'value'],
             };
             foreach (array_keys($action) as $field) {
@@ -135,7 +142,30 @@ class RoutingRuleValidator
                     $add($path . '/' . $field, 'Dieses Feld gehört nicht zu dieser Aktion.', 'This field does not belong to this action.');
                 }
             }
-            if ($type !== 'setPriority') {
+            if (\in_array($type, RoutingEngine::PROCESS_ACTIONS, true)) {
+                $processes ??= $this->processIds();
+                $pid = $action['processId'] ?? null;
+                if (!\is_string($pid) || $pid === '') {
+                    $add($path . '/processId', 'Prozess wählen, z. B. Laminieren.', 'Choose a process, e.g. laminating.');
+                } elseif (!isset($processes[strtolower($pid)])) {
+                    $add($path . '/processId', 'Diesen Prozess gibt es nicht (mehr).', 'This process does not exist (any more).');
+                }
+            }
+            if ($type === 'setSetting') {
+                $types ??= $this->settingCatalog->types();
+                $key = $action['settingKey'] ?? null;
+                if (!\is_string($key) || !isset($types[$key])) {
+                    $add($path . '/settingKey', 'Einstellung wählen, z. B. Druckmodus.', 'Choose a setting, e.g. print mode.');
+                } elseif (!\array_key_exists('value', $action) || !SettingCatalog::validValue($types[$key], $action['value'])) {
+                    $add($path . '/value', \sprintf('Wert für „%s“ wählen bzw. eingeben.', $types[$key]['name']), \sprintf('Choose or enter a value for “%s”.', $types[$key]['nameEn'] ?? $types[$key]['name']));
+                }
+            }
+            if (\in_array($type, ['preferStation', 'excludeStation'], true)) {
+                $this->station($action['stationId'] ?? null, $path . '/stationId', $known, $errors, $german, $type === 'preferStation'
+                    ? ['Station wählen, die bevorzugt werden soll.', 'Choose the station to prefer.']
+                    : ['Station wählen, die ausgeschlossen werden soll.', 'Choose the station to exclude.']);
+            }
+            if (\in_array($type, RoutingEngine::STATION_ACTIONS, true)) {
                 $this->station($action['stationId'] ?? null, $path . '/stationId', $known, $errors, $german, $type === 'replaceStation'
                     ? ['Station wählen, die ersetzt werden soll.', 'Choose the station to be replaced.']
                     : ['Station wählen, zu der der Job gehen soll.', 'Choose the station the job should go to.']);
@@ -218,5 +248,13 @@ class RoutingRuleValidator
     private function stationIds(): array
     {
         return array_fill_keys($this->connection->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_station'), true);
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function processIds(): array
+    {
+        return array_fill_keys($this->connection->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_process'), true);
     }
 }

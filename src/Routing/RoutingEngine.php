@@ -10,26 +10,33 @@ use Lohndruckerei\Opus\Routing\Condition\RoutingConditionInterface;
 use Lohndruckerei\Opus\Service\JobService;
 
 /**
- * Regelbasiertes Routing (KONZEPT 2): Standard-Route (aktive Stationen mit in_default_route) wird durch die aktiven
- * Regeln verändert. Regeln laufen nach Priorität (höher zuerst, dann Name); Ergebnis ist die geordnete Liste der
- * Stationen (nach Stations-Reihenfolge) mit Herkunft und Hinweis, dazu die Priorität des Jobs.
+ * Regelbasiertes Routing (KONZEPT 2; ab 0.7 KONZEPT-STATIONEN §5, README 0.7). Die Route besteht aus Prozessen: die
+ * aktiven Pflichtprozesse, verändert durch die aktiven Regeln (Priorität absteigend, dann Name); je Prozess wählt der
+ * MachineChooser die Maschine (ein Schritt ohne Maschine ist möglich). Reihenfolge = position des Prozesses.
  *
  * Aktionen:
- * - {type: addStation, stationId, note?}            Station hinzufügen (schon da → nur Hinweis: note_added)
- * - {type: removeStation, stationId}                Station entfernen
+ * - {type: addProcess, processId, note?} / {type: removeProcess, processId}          0.7
+ * - {type: setSetting, processId, settingKey, value}   0.7, die zuerst angewendete Regel gewinnt
+ * - {type: preferStation, stationId} / {type: excludeStation, stationId}             0.7, Maschinenwahl
+ * - {type: addStation, stationId, note?}               Prozess der Station dazu, Station festgelegt (schon da → note_added)
+ * - {type: removeStation, stationId}                   Schritt an der Station entfernen
  * - {type: replaceStation, stationId, withStationId, note?}  ersetzen, z. B. Schneiden (Hand) → Plotter
- * - {type: setNote, stationId, note}                Hinweis für die Station (wird angehängt)
- * - {type: setPriority, value}                      Priorität des Jobs setzen
- * Nicht angewendete Aktionen haben einen reason-Code (Admin-API 0.2): unknown_station, not_in_route,
- * already_in_route, replacement_unknown, empty_note, missing_value, unknown_action.
+ * - {type: setNote, stationId, note}                   Hinweis an den Schritt der Station (wird angehängt)
+ * - {type: setPriority, value}                         Priorität des Jobs setzen
+ * Nicht angewendete Aktionen haben einen reason-Code (REASONS, admin-routing.schema.json).
  *
  * route() ist für das Anlegen eines Jobs; run() liefert zusätzlich den Ablauf je Regel (für den Simulator) und nimmt
  * auf Wunsch eine eigene Regelliste (Entwurf).
  */
 class RoutingEngine
 {
-    public const REASONS = ['unknown_station', 'not_in_route', 'already_in_route', 'note_added', 'replacement_unknown', 'empty_note', 'missing_value', 'unknown_action'];
-    public const ACTIONS = ['addStation', 'removeStation', 'replaceStation', 'setNote', 'setPriority'];
+    public const REASONS = ['unknown_station', 'not_in_route', 'already_in_route', 'note_added', 'replacement_unknown', 'empty_note', 'missing_value', 'unknown_action',
+        'unknown_process', 'process_inactive', 'process_not_in_route', 'unknown_setting', 'invalid_value', 'setting_already_set', 'station_inactive'];
+    public const ACTIONS = ['addStation', 'removeStation', 'replaceStation', 'setNote', 'setPriority', 'addProcess', 'removeProcess', 'setSetting', 'preferStation', 'excludeStation'];
+    /** Aktionen wie vor 0.7 (Phase 3, nach der Maschinenwahl) */
+    public const STATION_ACTIONS = ['addStation', 'removeStation', 'replaceStation', 'setNote'];
+    /** 0.7: Aktionen mit Prozess (Phase 1) */
+    public const PROCESS_ACTIONS = ['addProcess', 'removeProcess', 'setSetting'];
 
     /** @var array<string, RoutingConditionInterface> */
     private array $conditions = [];
@@ -37,7 +44,7 @@ class RoutingEngine
     /**
      * @param iterable<RoutingConditionInterface> $conditions getaggt mit opus.routing_condition
      */
-    public function __construct(iterable $conditions, private readonly Connection $connection)
+    public function __construct(iterable $conditions, private readonly Connection $connection, private readonly MachineChooser $machineChooser)
     {
         foreach ($conditions as $condition) {
             $this->conditions[$condition->type()] = $condition;
@@ -58,15 +65,19 @@ class RoutingEngine
     }
 
     /**
-     * @return array{steps: list<array{stationId: string, shortName: string, name: string, origin: array{type: string, ruleId: ?string, ruleName: ?string}, note: ?string}>, priority: int, rules: list<array{id: string, name: string}>}
+     * @return array{steps: list<array{processId: string, processName: string, stationId: ?string, shortName: string, name: string, origin: array{type: string, ruleId: ?string, ruleName: ?string}, note: ?string, settings: list<array<string, mixed>>, machine: array<string, mixed>}>, priority: int, rules: list<array{id: string, name: string}>}
      */
     public function route(RoutingInput $input): array
     {
         $result = $this->run($input);
-        unset($result['trace']);
+        unset($result['trace'], $result['stations'], $result['processes'], $result['settingTypes']);
         $result['rules'] = array_map(static fn (array $r) => ['id' => (string) $r['id'], 'name' => $r['name']], $result['rules']);
         foreach ($result['steps'] as &$step) {
             unset($step['origin']['draft']);
+            foreach ($step['settings'] as &$setting) {
+                unset($setting['origin']['draft']);
+            }
+            unset($setting);
         }
 
         return $result;
@@ -99,52 +110,405 @@ class RoutingEngine
     /**
      * Wertet die Regeln aus. Mit $rules = null die gespeicherten aktiven Regeln, sonst genau diese (schon sortiert).
      *
+     * 0.7 in drei Phasen (README 0.7): (1) Absicht – Pflichtprozesse, addProcess/removeProcess, setSetting,
+     * preferStation/excludeStation; (2) Maschinenwahl je Prozess (MachineChooser); (3) Stationsaktionen wie vor 0.7
+     * (addStation, removeStation, replaceStation, setNote) in Regel-Reihenfolge. setPriority wirkt sofort.
+     *
      * @param list<array{id: ?string, name: string, priority: int, conditions: mixed, actions: list<mixed>, draft: bool}>|null $rules
      *
-     * @return array{steps: list<array<string, mixed>>, priority: int, rules: list<array{id: ?string, name: string, draft: bool}>, trace: list<array<string, mixed>>, stations: array<string, array<string, mixed>>}
+     * @return array{steps: list<array<string, mixed>>, priority: int, rules: list<array{id: ?string, name: string, draft: bool}>, trace: list<array<string, mixed>>, stations: array<string, array<string, mixed>>, processes: array<string, array<string, mixed>>, settingTypes: array<string, array<string, mixed>>}
      */
     public function run(RoutingInput $input, ?array $rules = null, bool $german = true): array
     {
-        // alle Stationen (auch inaktive, für die Anzeige im Ablauf); in die Route kommen nur aktive
-        $stations = [];
-        foreach ($this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, short_name, position, color, icon, active, in_default_route FROM ld_opus_station ORDER BY position, name'
-        ) as $index => $row) {
-            $stations[$row['id']] = $row + ['order' => $index];
-        }
+        $data = $this->machineChooser->load();
+        $stations = $data['stations'];
+        $processes = $data['processes'];
+        $types = $data['settingTypes'];
 
+        // Phase 1: Pflichtprozesse (aktiv, mode required)
         $route = [];
-        foreach ($stations as $id => $station) {
-            if ((bool) $station['active'] && (bool) $station['in_default_route']) {
-                $route[$id] = ['origin' => ['type' => StepOrigin::ROUTE, 'ruleId' => null, 'ruleName' => null], 'note' => null];
+        foreach ($processes as $pid => $process) {
+            if ($process['active'] && $process['mode'] === 'required') {
+                $route[$pid] = self::entry(['type' => StepOrigin::ROUTE, 'ruleId' => null, 'ruleName' => null]);
             }
         }
         $priority = $input->express ? JobService::EXPRESS_PRIORITY : 0;
-        $applied = [];
         $trace = [];
+        $deferred = [];
+        $intents = [];
+        $ctx = ['stations' => $stations, 'processes' => $processes, 'types' => $types, 'german' => $german];
 
-        foreach ($rules ?? $this->storedRules() as $rule) {
+        foreach ($rules ?? $this->storedRules() as $r => $rule) {
             $matched = $this->group($rule['conditions'], $input);
             $actions = [];
             if ($matched) {
                 $origin = ['type' => StepOrigin::RULE, 'ruleId' => $rule['id'], 'ruleName' => $rule['name']] + ($rule['draft'] ? ['draft' => true] : []);
-                foreach ($rule['actions'] as $action) {
-                    $actions[] = $this->apply(\is_array($action) ? $action : [], $origin, $stations, $route, $priority, $german);
-                }
-                if (array_filter($actions, static fn (array $a) => $a['applied']) !== []) {
-                    $applied[] = ['id' => $rule['id'], 'name' => $rule['name'], 'draft' => $rule['draft']];
+                foreach ($rule['actions'] as $a => $action) {
+                    $action = \is_array($action) ? $action : [];
+                    $type = \in_array($action['type'] ?? null, self::ACTIONS, true) ? $action['type'] : 'unknown';
+                    if (\in_array($type, self::STATION_ACTIONS, true)) {
+                        $actions[$a] = null;
+                        $deferred[] = [$r, $a, $action, $origin];
+                        continue;
+                    }
+                    $actions[$a] = $this->applyIntent($type, $action, $origin, $ctx, $route, $intents, $priority, $r, $a);
                 }
             }
-            $trace[] = ['ruleId' => $rule['id'], 'name' => $rule['name'], 'priority' => $rule['priority'], 'draft' => $rule['draft'], 'matched' => $matched, 'actions' => $actions];
+            $trace[$r] = ['ruleId' => $rule['id'], 'name' => $rule['name'], 'priority' => $rule['priority'], 'draft' => $rule['draft'], 'matched' => $matched, 'actions' => $actions];
         }
 
-        uksort($route, static fn (string $a, string $b) => $stations[$a]['order'] <=> $stations[$b]['order']);
+        // Ende Phase 1: Einstellungen und Vorlieben nur für Prozesse, die in der Route sind
+        foreach ($intents as [$r, $a, $pid, $kind, $payload]) {
+            if (!isset($route[$pid])) {
+                $trace[$r]['actions'][$a] = self::result($trace[$r]['actions'][$a], false, 'process_not_in_route', $ctx);
+                continue;
+            }
+            if ($kind === 'setting') {
+                $route[$pid]['settings'][$payload['key']] ??= ['value' => $payload['value'], 'origin' => $payload['origin']];
+            } else {
+                $route[$pid][$kind][$payload['stationId']] ??= $payload['origin'];
+            }
+        }
+
+        // Phase 2: Maschine je Prozess
+        foreach ($route as $pid => &$entry) {
+            $choice = $this->machineChooser->choose($pid, $entry, $data, $german);
+            $entry['stationId'] = $choice['stationId'];
+            $entry['machine'] = $choice['machine'];
+        }
+        unset($entry);
+
+        // Phase 3: Stationsaktionen wie vor 0.7, in Regel-Reihenfolge
+        foreach ($deferred as [$r, $a, $action, $origin]) {
+            $trace[$r]['actions'][$a] = $this->applyStation($action, $origin, $ctx, $data, $route);
+        }
+
+        $applied = [];
+        $trace = array_values($trace);
+        foreach ($trace as &$t) {
+            $t['actions'] = array_values($t['actions']);
+            if (array_filter($t['actions'], static fn (array $x) => $x['applied']) !== []) {
+                $applied[] = ['id' => $t['ruleId'], 'name' => $t['name'], 'draft' => $t['draft']];
+            }
+        }
+        unset($t);
+
+        // Einstellungen: Regelwerte plus Vorgaben der gewählten Station für Schlüssel ohne Regel
+        uksort($route, static fn (string $a, string $b) => $processes[$a]['order'] <=> $processes[$b]['order']);
         $steps = [];
-        foreach ($route as $id => $entry) {
-            $steps[] = ['stationId' => $id, 'shortName' => (string) $stations[$id]['short_name'], 'name' => (string) $stations[$id]['name']] + $entry;
+        foreach ($route as $pid => $entry) {
+            $sid = $entry['stationId'];
+            $settings = [];
+            foreach ($entry['settings'] as $key => $s) {
+                $settings[] = ['key' => (string) $key, 'value' => $s['value'], 'origin' => $s['origin']];
+            }
+            if ($sid !== null) {
+                foreach ($stations[$sid]['defaults'] as $key => $value) {
+                    if (!isset($entry['settings'][$key])) {
+                        $settings[] = ['key' => (string) $key, 'value' => $value, 'origin' => ['type' => 'default', 'ruleId' => null, 'ruleName' => null]];
+                    }
+                }
+            }
+            $steps[] = [
+                'processId' => $pid,
+                'processName' => (string) $processes[$pid]['name'],
+                'stationId' => $sid,
+                'shortName' => $sid !== null ? (string) $stations[$sid]['short_name'] : '',
+                'name' => $sid !== null ? (string) $stations[$sid]['name'] : (string) $processes[$pid]['name'],
+                'origin' => $entry['origin'],
+                'note' => $entry['note'],
+                'settings' => $settings,
+                'machine' => $entry['machine'],
+            ];
         }
 
-        return ['steps' => $steps, 'priority' => $priority, 'rules' => $applied, 'trace' => $trace, 'stations' => $stations];
+        return ['steps' => $steps, 'priority' => $priority, 'rules' => $applied, 'trace' => $trace, 'stations' => $stations, 'processes' => $processes, 'settingTypes' => $types];
+    }
+
+    /**
+     * @param array<string, mixed> $origin
+     *
+     * @return array<string, mixed>
+     */
+    private static function entry(array $origin): array
+    {
+        return ['origin' => $origin, 'note' => null, 'settings' => [], 'prefer' => [], 'exclude' => [], 'pinned' => null, 'stationId' => null, 'machine' => null];
+    }
+
+    /**
+     * Phase 1: addProcess, removeProcess, setSetting, preferStation, excludeStation, setPriority, unbekannte Aktion.
+     *
+     * @param array<string, mixed>                $action
+     * @param array<string, mixed>                $origin
+     * @param array<string, mixed>                $ctx
+     * @param array<string, array<string, mixed>> $route
+     * @param list<array{0: int, 1: int, 2: string, 3: string, 4: array<string, mixed>}> $intents
+     *
+     * @return array<string, mixed>
+     */
+    private function applyIntent(string $type, array $action, array $origin, array $ctx, array &$route, array &$intents, int &$priority, int $r, int $a): array
+    {
+        $pid = \is_string($action['processId'] ?? null) ? strtolower($action['processId']) : null;
+        $sid = \is_string($action['stationId'] ?? null) ? strtolower($action['stationId']) : null;
+        $note = \is_string($action['note'] ?? null) && trim($action['note']) !== '' ? trim($action['note']) : null;
+        $base = ['type' => $type, 'applied' => false, 'stationId' => $sid, 'withStationId' => null, 'processId' => $pid, 'setting' => null, 'reason' => null, 'info' => null];
+        $done = static fn (bool $applied, ?string $reason = null, array $extra = []) => self::result($extra + $base, $applied, $reason, $ctx);
+        $processes = $ctx['processes'];
+
+        switch ($type) {
+            case 'addProcess':
+                if ($pid === null) {
+                    return $done(false, 'missing_value');
+                }
+                if (!isset($processes[$pid])) {
+                    return $done(false, 'unknown_process');
+                }
+                if (!$processes[$pid]['active']) {
+                    return $done(false, 'process_inactive');
+                }
+                if (isset($route[$pid])) {
+                    if ($note !== null) {
+                        $route[$pid]['note'] = $route[$pid]['note'] !== null ? $route[$pid]['note'] . "\n" . $note : $note;
+
+                        return $done(true, 'note_added');
+                    }
+
+                    return $done(false, 'already_in_route');
+                }
+                $route[$pid] = self::entry($origin);
+                $route[$pid]['note'] = $note;
+
+                return $done(true);
+            case 'removeProcess':
+                if ($pid === null) {
+                    return $done(false, 'missing_value');
+                }
+                if (!isset($processes[$pid])) {
+                    return $done(false, 'unknown_process');
+                }
+                if (!isset($route[$pid])) {
+                    return $done(false, 'process_not_in_route');
+                }
+                unset($route[$pid]);
+
+                return $done(true);
+            case 'setSetting':
+                $key = \is_string($action['settingKey'] ?? null) ? $action['settingKey'] : null;
+                if ($pid === null || $key === null || !\array_key_exists('value', $action)) {
+                    return $done(false, 'missing_value');
+                }
+                if (!isset($processes[$pid])) {
+                    return $done(false, 'unknown_process');
+                }
+                $settingType = $ctx['types'][$key] ?? null;
+                $setting = ['key' => $key, 'value' => $action['value'], 'origin' => $origin];
+                if ($settingType === null) {
+                    return $done(false, 'unknown_setting', ['setting' => $setting]);
+                }
+                if (!SettingCatalog::validValue($settingType, $action['value'])) {
+                    return $done(false, 'invalid_value', ['setting' => $setting]);
+                }
+                foreach ($intents as $intent) {
+                    if ($intent[2] === $pid && $intent[3] === 'setting' && $intent[4]['key'] === $key) {
+                        return $done(false, 'setting_already_set', ['setting' => $setting, 'previous' => $intent[4]]);
+                    }
+                }
+                $intents[] = [$r, $a, $pid, 'setting', $setting];
+
+                return $done(true, null, ['setting' => $setting]);
+            case 'preferStation':
+            case 'excludeStation':
+                if ($sid === null) {
+                    return $done(false, 'missing_value');
+                }
+                $station = $ctx['stations'][$sid] ?? null;
+                if ($station === null || $station['process_id'] === null) {
+                    return $done(false, 'unknown_station');
+                }
+                if (!$station['active']) {
+                    return $done(false, 'station_inactive');
+                }
+                $intents[] = [$r, $a, (string) $station['process_id'], $type === 'preferStation' ? 'prefer' : 'exclude', ['stationId' => $sid, 'origin' => $origin]];
+
+                return $done(true, null, ['processId' => (string) $station['process_id']]);
+            case 'setPriority':
+                if (!is_numeric($action['value'] ?? null)) {
+                    return $done(false, 'missing_value');
+                }
+                $priority = (int) $action['value'];
+
+                return $done(true);
+            default:
+                return $done(false, 'unknown_action');
+        }
+    }
+
+    /**
+     * Phase 3: Stationsaktionen wie vor 0.7, jetzt über den Prozess der Station (README 0.7, „Bestehende Routen“).
+     *
+     * @param array<string, mixed>                $action
+     * @param array<string, mixed>                $origin
+     * @param array<string, mixed>                $ctx
+     * @param array<string, mixed>                $data
+     * @param array<string, array<string, mixed>> $route
+     *
+     * @return array<string, mixed>
+     */
+    private function applyStation(array $action, array $origin, array $ctx, array $data, array &$route): array
+    {
+        $type = (string) $action['type'];
+        $id = \is_string($action['stationId'] ?? null) ? strtolower($action['stationId']) : null;
+        $with = \is_string($action['withStationId'] ?? null) ? strtolower($action['withStationId']) : null;
+        $note = \is_string($action['note'] ?? null) && trim($action['note']) !== '' ? trim($action['note']) : null;
+        $stations = $ctx['stations'];
+        $base = ['type' => $type, 'applied' => false, 'stationId' => $id, 'withStationId' => $with, 'processId' => null, 'setting' => null, 'reason' => null, 'info' => null];
+        $done = static fn (bool $applied, ?string $reason = null) => self::result($base, $applied, $reason, $ctx);
+        $usable = static fn (?string $sid) => $sid !== null && isset($stations[$sid]) && $stations[$sid]['active'] && $stations[$sid]['process_id'] !== null;
+        $stepOf = static function (?string $sid) use (&$route): ?string {
+            foreach ($route as $pid => $entry) {
+                if ($sid !== null && $entry['stationId'] === $sid) {
+                    return $pid;
+                }
+            }
+
+            return null;
+        };
+        $addNote = static function (string $pid) use (&$route, $note): void {
+            if ($note !== null) {
+                $route[$pid]['note'] = $route[$pid]['note'] !== null ? $route[$pid]['note'] . "\n" . $note : $note;
+            }
+        };
+        $pin = function (string $sid, array $entryOrigin) use (&$route, $data, $ctx): string {
+            $pid = (string) $ctx['stations'][$sid]['process_id'];
+            $route[$pid] ??= self::entry($entryOrigin);
+            $route[$pid]['pinned'] = $sid;
+            $choice = $this->machineChooser->choose($pid, $route[$pid], $data, $ctx['german']);
+            $route[$pid]['stationId'] = $choice['stationId'];
+            $route[$pid]['machine'] = $choice['machine'];
+
+            return $pid;
+        };
+
+        switch ($type) {
+            case 'addStation':
+                if ($id === null) {
+                    return $done(false, 'missing_value');
+                }
+                if (!$usable($id)) {
+                    return $done(false, 'unknown_station');
+                }
+                $existing = $stepOf($id);
+                if ($existing !== null) {
+                    $addNote($existing);
+
+                    return $note !== null ? $done(true, 'note_added') : $done(false, 'already_in_route');
+                }
+                $addNote($pin($id, $origin));
+
+                return $done(true);
+            case 'removeStation':
+                if ($id === null) {
+                    return $done(false, 'missing_value');
+                }
+                $pid = $stepOf($id);
+                if ($pid === null) {
+                    return $done(false, 'not_in_route');
+                }
+                unset($route[$pid]);
+
+                return $done(true);
+            case 'replaceStation':
+                if ($id === null || $with === null) {
+                    return $done(false, 'missing_value');
+                }
+                $pid = $stepOf($id);
+                if ($pid === null) {
+                    return $done(false, 'not_in_route');
+                }
+                if (!$usable($with)) {
+                    return $done(false, 'replacement_unknown');
+                }
+                $target = (string) $stations[$with]['process_id'];
+                if ($target === $pid) {
+                    $addNote($pin($with, $origin));
+
+                    return $done(true);
+                }
+                unset($route[$pid]);
+                if (isset($route[$target]) && $route[$target]['stationId'] === $with) {
+                    $addNote($target);
+
+                    return $done(true);
+                }
+                // wie vor 0.7: der Schritt der ersetzten Station fällt weg (samt Hinweis), die Ersatzstation kommt dazu
+                $addNote($pin($with, $origin));
+
+                return $done(true);
+            case 'setNote':
+                if ($id === null) {
+                    return $done(false, 'missing_value');
+                }
+                if ($note === null) {
+                    return $done(false, 'empty_note');
+                }
+                $pid = $stepOf($id);
+                if ($pid === null) {
+                    return $done(false, 'not_in_route');
+                }
+                $addNote($pid);
+
+                return $done(true);
+        }
+
+        return $done(false, 'unknown_action');
+    }
+
+    /**
+     * @param array<string, mixed> $base
+     * @param array<string, mixed> $ctx
+     *
+     * @return array<string, mixed>
+     */
+    private static function result(array $base, bool $applied, ?string $reason, array $ctx): array
+    {
+        $base['applied'] = $applied;
+        $base['reason'] = $reason;
+        $german = $ctx['german'];
+        $stationName = static fn (?string $sid) => $sid !== null && isset($ctx['stations'][$sid]) ? (string) $ctx['stations'][$sid]['name'] : ($german ? 'unbekannte Station' : 'unknown station');
+        $processName = static fn (?string $pid) => $pid !== null && isset($ctx['processes'][$pid]) ? self::processLabel($ctx['processes'][$pid], $german) : ($german ? 'unbekannter Prozess' : 'unknown process');
+        $setting = $base['setting'];
+        $type = \is_array($setting) ? ($ctx['types'][$setting['key']] ?? null) : null;
+        $settingLabel = \is_array($setting) ? SettingCatalog::label($type, (string) $setting['key'], $german) : '';
+        $previous = $base['previous'] ?? null;
+        unset($base['previous']);
+        $base['info'] = match ($reason) {
+            'unknown_process' => $german ? 'Den Prozess gibt es nicht.' : 'The process does not exist.',
+            'process_inactive' => $german ? \sprintf('Der Prozess %s ist inaktiv.', $processName($base['processId'])) : \sprintf('The process %s is inactive.', $processName($base['processId'])),
+            'process_not_in_route' => $german ? \sprintf('%s ist nicht in der Route.', $processName($base['processId'])) : \sprintf('%s is not in the route.', $processName($base['processId'])),
+            'unknown_setting' => $german ? \sprintf('Die Einstellungsart „%s“ gibt es nicht.', $setting['key'] ?? '') : \sprintf('The setting type “%s” does not exist.', $setting['key'] ?? ''),
+            'invalid_value' => $german ? \sprintf('Der Wert passt nicht zu „%s“.', $settingLabel) : \sprintf('The value does not fit “%s”.', $settingLabel),
+            'setting_already_set' => $german
+                ? \sprintf('%s ist schon gesetzt (%s von „%s“).', $settingLabel, SettingCatalog::valueLabel($type, $previous['value'] ?? null, true), (string) ($previous['origin']['ruleName'] ?? ''))
+                : \sprintf('%s is already set (%s by “%s”).', $settingLabel, SettingCatalog::valueLabel($type, $previous['value'] ?? null, false), (string) ($previous['origin']['ruleName'] ?? '')),
+            'station_inactive' => $german ? \sprintf('Die Station %s ist inaktiv.', $stationName($base['stationId'])) : \sprintf('The station %s is inactive.', $stationName($base['stationId'])),
+            'already_in_route' => $base['processId'] !== null && $base['stationId'] === null
+                ? ($german ? \sprintf('%s ist schon in der Route.', $processName($base['processId'])) : \sprintf('%s is already in the route.', $processName($base['processId'])))
+                : self::info($reason, $stationName($base['stationId']), $stationName($base['withStationId']), $german),
+            'note_added' => $base['processId'] !== null && $base['stationId'] === null
+                ? ($german ? \sprintf('%s ist schon in der Route – nur der Hinweis wurde ergänzt.', $processName($base['processId'])) : \sprintf('%s is already in the route – only the note was added.', $processName($base['processId'])))
+                : self::info($reason, $stationName($base['stationId']), $stationName($base['withStationId']), $german),
+            default => self::info($reason, $stationName($base['stationId']), $stationName($base['withStationId']), $german),
+        };
+
+        return $base;
+    }
+
+    /**
+     * @param array<string, mixed> $process
+     */
+    public static function processLabel(array $process, bool $german): string
+    {
+        return !$german && $process['name_en'] !== null && $process['name_en'] !== '' ? (string) $process['name_en'] : (string) $process['name'];
     }
 
     /**
@@ -180,99 +544,6 @@ class RoutingEngine
 
         // unbekannter Typ (z. B. Plugin entfernt) → Regel greift nicht
         return $condition !== null && $condition->matches($node, $input);
-    }
-
-    /**
-     * @param array<string, mixed>                $action
-     * @param array<string, mixed>                $origin
-     * @param array<string, array<string, mixed>> $stations
-     * @param array<string, array<string, mixed>> $route
-     *
-     * @return array{type: string, applied: bool, stationId: ?string, withStationId: ?string, reason: ?string, info: ?string}
-     */
-    private function apply(array $action, array $origin, array $stations, array &$route, int &$priority, bool $german): array
-    {
-        $type = \in_array($action['type'] ?? null, self::ACTIONS, true) ? $action['type'] : 'unknown';
-        $id = \is_string($action['stationId'] ?? null) ? strtolower($action['stationId']) : null;
-        $with = \is_string($action['withStationId'] ?? null) ? strtolower($action['withStationId']) : null;
-        $note = \is_string($action['note'] ?? null) && trim($action['note']) !== '' ? trim($action['note']) : null;
-        $name = static fn (?string $sid) => $sid !== null && isset($stations[$sid]) ? (string) $stations[$sid]['name'] : ($german ? 'unbekannte Station' : 'unknown station');
-        $active = static fn (?string $sid) => $sid !== null && isset($stations[$sid]) && (bool) $stations[$sid]['active'];
-        $result = static fn (bool $applied, ?string $reason = null) => [
-            'type' => $type, 'applied' => $applied, 'stationId' => $id, 'withStationId' => $with,
-            'reason' => $reason, 'info' => self::info($reason, $name($id), $name($with), $german),
-        ];
-        $addNote = static function (string $stationId) use (&$route, $note): void {
-            if ($note !== null) {
-                $route[$stationId]['note'] = $route[$stationId]['note'] !== null ? $route[$stationId]['note'] . "\n" . $note : $note;
-            }
-        };
-
-        switch ($type) {
-            case 'addStation':
-                if ($id === null) {
-                    return $result(false, 'missing_value');
-                }
-                if (!$active($id)) {
-                    return $result(false, 'unknown_station');
-                }
-                if (isset($route[$id])) {
-                    $addNote($id);
-
-                    return $note !== null ? $result(true, 'note_added') : $result(false, 'already_in_route');
-                }
-                $route[$id] = ['origin' => $origin, 'note' => null];
-                $addNote($id);
-
-                return $result(true);
-            case 'removeStation':
-                if ($id === null) {
-                    return $result(false, 'missing_value');
-                }
-                if (!isset($route[$id])) {
-                    return $result(false, 'not_in_route');
-                }
-                unset($route[$id]);
-
-                return $result(true);
-            case 'replaceStation':
-                if ($id === null || $with === null) {
-                    return $result(false, 'missing_value');
-                }
-                if (!isset($route[$id])) {
-                    return $result(false, 'not_in_route');
-                }
-                if (!$active($with)) {
-                    return $result(false, 'replacement_unknown');
-                }
-                unset($route[$id]);
-                $route[$with] ??= ['origin' => $origin, 'note' => null];
-                $addNote($with);
-
-                return $result(true);
-            case 'setNote':
-                if ($id === null) {
-                    return $result(false, 'missing_value');
-                }
-                if ($note === null) {
-                    return $result(false, 'empty_note');
-                }
-                if (!isset($route[$id])) {
-                    return $result(false, 'not_in_route');
-                }
-                $addNote($id);
-
-                return $result(true);
-            case 'setPriority':
-                if (!is_numeric($action['value'] ?? null)) {
-                    return $result(false, 'missing_value');
-                }
-                $priority = (int) $action['value'];
-
-                return $result(true);
-            default:
-                return $result(false, 'unknown_action');
-        }
     }
 
     /**
