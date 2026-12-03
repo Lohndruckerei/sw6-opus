@@ -26,23 +26,35 @@ class StationReader
     public const COLORS = ['c1', 'c2', 'c3', 'c4'];
     private const COLUMNS = 'LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, capacity';
 
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly StationAccess $stationAccess,
+        private readonly ActorResolver $actorResolver,
+    ) {
     }
 
     /**
-     * @return array{stations: list<array<string, mixed>>}
+     * 0.5: nur die Stationen, die der Benutzer sieht (Zuordnung Mitarbeiter ↔ Station), dazu visibility.
+     *
+     * @return array{stations: list<array<string, mixed>>, visibility: array<string, mixed>}
      */
     public function withCounts(Context $context, bool $includeInactive = false): array
     {
         $rows = $this->connection->fetchAllAssociative(
             'SELECT ' . self::COLUMNS . ' FROM ld_opus_station' . ($includeInactive ? '' : ' WHERE active = 1') . ' ORDER BY position, name',
         );
+        $visible = $this->stationAccess->visibleStationIds($context);
+        if ($visible !== null) {
+            $rows = array_values(array_filter($rows, static fn (array $row) => \in_array($row['id'], $visible, true)));
+        }
         $ids = array_column($rows, 'id');
         $counts = $this->counts($ids);
         $usage = $this->usageMany($ids);
 
-        return ['stations' => array_map(fn (array $row) => $this->formatStation($row, $counts[$row['id']] ?? null, $usage[$row['id']]), $rows)];
+        return [
+            'stations' => array_map(fn (array $row) => $this->formatStation($row, $counts[$row['id']] ?? null, $usage[$row['id']]), $rows),
+            'visibility' => $this->stationAccess->visibility($context, $this->actorResolver->resolve($context)->german),
+        ];
     }
 
     /**

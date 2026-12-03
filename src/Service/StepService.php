@@ -49,6 +49,7 @@ class StepService
         private readonly ActorResolver $actorResolver,
         private readonly Connection $connection,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly StationAccess $stationAccess,
     ) {
     }
 
@@ -60,6 +61,7 @@ class StepService
     public function start(string $stepId, string $expectedStatus, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
+        $this->stationAccess->assertStep($stepId, $context, $actor->german);
 
         [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $actor, $context): array {
             $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING], $actor, $context);
@@ -101,6 +103,7 @@ class StepService
     public function finish(string $stepId, string $expectedStatus, ?string $note, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
+        $this->stationAccess->assertStep($stepId, $context, $actor->german);
         $note = self::clean($note);
 
         $jobId = $this->runFinish($stepId, $expectedStatus, $note, $note, $actor, $context);
@@ -131,6 +134,7 @@ class StepService
     public function block(string $stepId, string $expectedStatus, string $reasonCode, ?string $note, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
+        $this->stationAccess->assertStep($stepId, $context, $actor->german);
         $note = self::clean($note);
         $errors = [];
         if (!\in_array($reasonCode, BlockReason::MANUAL, true)) {
@@ -167,6 +171,7 @@ class StepService
     public function unblock(string $stepId, string $expectedStatus, ?string $note, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
+        $this->stationAccess->assertStep($stepId, $context, $actor->german);
         $note = self::clean($note);
 
         [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $note, $actor, $context): array {

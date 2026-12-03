@@ -34,10 +34,13 @@ class JobReader
         private readonly ActorResolver $actorResolver,
         private readonly StationReader $stationReader,
         private readonly Connection $connection,
+        private readonly StationAccess $stationAccess,
     ) {
     }
 
     public const SEARCH_LIMIT = 25;
+    /** 0.5: Aktionen, die nur an zugeordneten Stationen gehen (403 OPUS__STATION_NOT_ASSIGNED) */
+    public const STATION_WORK_ACTIONS = ['start', 'finish', 'block', 'unblock'];
     public const QUEUE_LIMIT = 100;
     public const QUEUE_LIMIT_MAX = 200;
 
@@ -58,6 +61,7 @@ class JobReader
             throw OpusException::stationNotFound($stationId, $this->actorResolver->resolve($context)->german);
         }
         $stationId = $station['id'];
+        $this->stationAccess->assertStation($stationId, $context, $this->actorResolver->resolve($context)->german);
         $term = \is_string($request['term'] ?? null) ? mb_strtolower(trim(mb_substr($request['term'], 0, 100))) : '';
         $materials = array_values(array_filter(\is_array($request['materials'] ?? null) ? $request['materials'] : [], 'is_string'));
         $limit = max(1, min(self::QUEUE_LIMIT_MAX, (int) ($request['limit'] ?? self::QUEUE_LIMIT)));
@@ -326,9 +330,15 @@ class JobReader
         $ready = StepFlow::readiness($sorted);
         $current = StepFlow::current($sorted);
 
+        // 0.5: an fremden Stationen (Zuordnung) keine Arbeitsaktionen; die Zuordnung ist Datenlage, kein Recht
+        $visible = $this->stationAccess->visibleStationIds($context);
         $steps = [];
         foreach ($sorted as $index => $step) {
-            $steps[] = $this->formatStep($step, $index + 1, $ready[$step->getId()], $job->getStatus());
+            $formatted = $this->formatStep($step, $index + 1, $ready[$step->getId()], $job->getStatus());
+            if ($visible !== null && !\in_array(strtolower($step->getStationId()), $visible, true)) {
+                $formatted['allowedActions'] = array_values(array_diff($formatted['allowedActions'], self::STATION_WORK_ACTIONS));
+            }
+            $steps[] = $formatted;
         }
 
         $logs = [];

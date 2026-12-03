@@ -9,13 +9,15 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
- * Änderungsprotokoll für Stationen und Routing-Regeln (Tabelle ld_opus_change_log, Admin-API 0.2:
+ * Änderungsprotokoll für Stationen, Routing-Regeln und (0.5) die Zuordnung Mitarbeiter ↔ Station (Tabelle ld_opus_change_log, Admin-API 0.2:
  * admin-routing.schema.json#/$defs/changeLogResponse). Bleibt nach dem Löschen lesbar.
  */
 class ChangeLog
 {
     public const STATION = 'station';
     public const ROUTING_RULE = 'routing_rule';
+    /** 0.5: Zuordnung Mitarbeiter ↔ Station, subject_id = Benutzer */
+    public const USER_STATIONS = 'user_stations';
     public const ACTIONS = ['created', 'updated', 'deleted', 'reordered'];
     public const LIMIT = 100;
 

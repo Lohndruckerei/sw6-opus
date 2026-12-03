@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Opus;
 
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Opus\Migration\Migration1796001000OpusProblemFlow;
 use Shopware\Core\Framework\Plugin;
 use Shopware\Core\Framework\Plugin\Context\UninstallContext;
 
@@ -25,6 +26,8 @@ class LdOpus extends Plugin
         // Migration1796000100OpusJobFile
         'ld_opus_job_file',
         'ld_opus_job',
+        // Migration1796000900OpusStationUser (Fremdschlüssel auf ld_opus_station, daher davor)
+        'ld_opus_station_user',
         'ld_opus_station',
         // Migration1796000300OpusRouting (ohne Fremdschlüssel)
         'ld_opus_routing_rule',
@@ -42,7 +45,8 @@ class LdOpus extends Plugin
     }
 
     /**
-     * Ohne „Daten behalten“ werden alle Tabellen des Plugins entfernt.
+     * Ohne „Daten behalten“ werden alle Tabellen des Plugins entfernt, dazu der mitgelieferte Flow
+     * „Problem gemeldet“ und der Mail-Template-Typ samt Vorlagen (Migration1796001000OpusProblemFlow).
      */
     public function uninstall(UninstallContext $uninstallContext): void
     {
@@ -58,5 +62,13 @@ class LdOpus extends Plugin
         foreach (self::TABLES as $table) {
             $connection->executeStatement('DROP TABLE IF EXISTS `' . $table . '`');
         }
+
+        // flow_sequence, mail_template_translation und mail_template_type_translation löschen per Fremdschlüssel mit
+        $connection->executeStatement('DELETE FROM `flow` WHERE id = UNHEX(:id)', ['id' => Migration1796001000OpusProblemFlow::flowId()]);
+        $connection->executeStatement(
+            'DELETE t FROM `mail_template` t JOIN `mail_template_type` y ON y.id = t.mail_template_type_id WHERE y.technical_name = :type',
+            ['type' => Migration1796001000OpusProblemFlow::TYPE],
+        );
+        $connection->executeStatement('DELETE FROM `mail_template_type` WHERE technical_name = :type', ['type' => Migration1796001000OpusProblemFlow::TYPE]);
     }
 }
