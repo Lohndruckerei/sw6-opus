@@ -64,7 +64,7 @@ class MachineChooser
      * @param array<string, mixed> $entry {settings: key → {value, origin}, prefer: sid → origin, exclude: sid → origin, pinned: ?sid}
      * @param array<string, mixed> $data  aus load()
      *
-     * @return array{stationId: ?string, machine: array{reason: string, candidates: list<array<string, mixed>>, info: ?string}}
+     * @return array{stationId: ?string, machine: array{reason: string, candidates: list<array<string, mixed>>, info: ?string, infoText: array{de-DE: ?string, en-GB: ?string}}}
      */
     public function choose(string $processId, array $entry, array $data, bool $german): array
     {
@@ -157,9 +157,13 @@ class MachineChooser
             $candidates[] = ['stationId' => $pinned, 'name' => (string) $stations[$pinned]['name'], 'shortName' => (string) $stations[$pinned]['short_name'], 'result' => 'chosen', 'settingKey' => null, 'ruleId' => null, 'ruleName' => null];
         }
 
+        // 0.7.1: beide Sprachen im Schnappschuss am Schritt (infoText, intern); JobReader gibt info in der Sprache des Benutzers aus
+        $infoDe = self::info($reason, $chosen, $candidates, $entry, $process, $data, true);
+        $infoEn = self::info($reason, $chosen, $candidates, $entry, $process, $data, false);
+
         return [
             'stationId' => $chosen,
-            'machine' => ['reason' => $reason, 'candidates' => $candidates, 'info' => self::info($reason, $chosen, $candidates, $entry, $process, $data, $german)],
+            'machine' => ['reason' => $reason, 'candidates' => $candidates, 'info' => $german ? $infoDe : $infoEn, 'infoText' => ['de-DE' => $infoDe, 'en-GB' => $infoEn]],
         ];
     }
 
