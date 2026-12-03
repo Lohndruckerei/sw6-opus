@@ -391,7 +391,7 @@ Neues Ereignis `opus.job.cancelled` mit `cancelReasonCode` und `cancelReason`. O
 | Ordo | Bedingung | `cancelReasonCode` / `cancelReason` |
 |---|---|---|
 | `ordo.position.target_changed` | `getValues()['target']`: `internal` = false und `previousTarget` = `internal`; die Position (`lineItemId`) hat einen nicht abgebrochenen Job | `target_changed`, „Umgeleitet an <Lieferant>: <reason>“ |
-| `ordo.position.state_changed` (kommt mit Ordos Vertrag `contract/statuskatalog`) | `getValues()['position']`: `to` = `cancelled`; die Position (`lineItemId`) hat einen nicht abgebrochenen Job | `position_cancelled`, „Position storniert“ (+ „: <reason>“, wenn gesetzt) |
+| `ordo.position.state_changed` (Ordos Vertrag `contract/statuskatalog`, Admin-API 0.4 Abschnitt 5.2, in Ordo `main` 4b2e8d2) | `getValues()['position']`: `to` = `cancelled`; die Position (`lineItemId`) hat einen nicht abgebrochenen Job | `position_cancelled`, „Position storniert“ (+ „: <reason>“, wenn gesetzt) |
 
 Werte laut Ordo (03.12.2026): `target` = `{lineItemId, orderId, previousSupplierId, supplierId, internal, reason, actor,
 target, previousTarget, source}`; `position` = `{positionId, lineItemId, orderId, from, to, reason, actor}`, ausgelöst
@@ -451,7 +451,9 @@ Alle Ereignisse sind im Flow Builder wählbar (Daten `order` und `opus`).
    Ereignis.
 2. ~~Grundwechsel beim Datentausch ohne Ereignis~~ – mit Ordo geklärt (03.12.2026): reicht, siehe (c).
 3. ~~Storno über Ordos Tabelle~~ – mit Ordo geklärt (03.12.2026): eigenes Ereignis `ordo.position.state_changed`, siehe (d).
-   Offen ist nur der Commit von Ordos Vertrag `contract/statuskatalog`.
+   Ordos Vertrag `contract/statuskatalog` (f172ff1) ist in Ordo `main` 4b2e8d2 (03.12.2026), dort noch nicht gebaut
+   (Ordo `kern/statuskatalog`). Ordo nimmt als Schlüssel `statusKey`, bei blocked/unblocked `blockReasonCode`, bei
+   job.cancelled `cancelReasonCode`, und übergeht Meldungen, deren `occurredAt` älter als der aktuelle Stand ist.
 
 ### Beispielfälle (`fixtures/admin/v06/`, `fixtures/events/v06/`, `fixtures/status/v06/`)
 | Datei | Fall |
