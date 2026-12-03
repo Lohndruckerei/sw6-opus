@@ -1,4 +1,4 @@
-import{s as a}from"./setup-api-BZ-63rGd.js";import{a as n}from"./opus-api-DybBaEya.js";import"./ld-opus-DnLkXQ2p.js";const{Mixin:o}=Shopware,u={template:`
+import{s as a}from"./setup-api-C5M2sk3a.js";import{a as l}from"./opus-api-5xjp24IW.js";import"./ld-opus-BAx3Gv1u.js";const{Mixin:r}=Shopware,g={template:`
 <section class="lu-station-admin">
     <lu-info-card name="setup-stations" :title="$tc('ld-opus.setup.stations.infoTitle')">
         {{ $tc('ld-opus.setup.stations.infoText') }}
@@ -25,6 +25,7 @@ import{s as a}from"./setup-api-BZ-63rGd.js";import{a as n}from"./opus-api-DybBaE
             <tr>
                 <th class="lu-setup__order-col">{{ $tc('ld-opus.setup.stations.columnOrder') }}</th>
                 <th>{{ $tc('ld-opus.setup.stations.columnName') }}</th>
+                <th v-if="hasProcesses">{{ $tc('ld-opus.setup.stations.columnProcess') }}</th>
                 <th>{{ $tc('ld-opus.setup.stations.columnRoute') }}</th>
                 <th class="lu-num-inline">{{ $tc('ld-opus.setup.stations.columnCapacity') }}</th>
                 <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
@@ -51,6 +52,18 @@ import{s as a}from"./setup-api-BZ-63rGd.js";import{a as n}from"./opus-api-DybBaE
                             <small>{{ station.shortName }}</small>
                         </div>
                     </div>
+                </td>
+                <td v-if="hasProcesses">
+                    <template v-if="processOf(station)">
+                        <lu-chip
+                            :color="processOf(station).active ? 'c1' : 'c4'"
+                            :icon="processOf(station).defaultStationId === station.id ? 'regular-star' : 'regular-list'"
+                            :label="processOf(station).label"
+                            :title="processOf(station).defaultStationId === station.id ? $tc('ld-opus.setup.processes.isDefault') : null"
+                        />
+                        <small v-if="settingSummary(station)" class="lu-muted lu-station-admin__caps">{{ settingSummary(station) }}</small>
+                    </template>
+                    <span v-else class="lu-muted">–</span>
                 </td>
                 <td>
                     <lu-chip v-if="station.inDefaultRoute !== false" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.stations.defaultRoute')" />
@@ -90,7 +103,15 @@ import{s as a}from"./setup-api-BZ-63rGd.js";import{a as n}from"./opus-api-DybBaE
         @button-click="editing = {}"
     />
 
-    <lu-station-modal v-if="editing" :station="editing" :can-admin="canAdmin" @close="editing = null" @saved="onSaved" />
+    <lu-station-modal
+        v-if="editing"
+        :station="editing"
+        :can-admin="canAdmin"
+        :processes="hasProcesses ? processes : []"
+        :setting-types="settingTypes"
+        @close="editing = null"
+        @saved="onSaved"
+    />
 
     <sw-modal v-if="deleting" :title="$tc('ld-opus.setup.stations.deleteTitle', 0, { name: deleting.name })" variant="small" @modal-close="deleting = null">
         <p>{{ $tc('ld-opus.setup.stations.deleteText') }}</p>
@@ -106,4 +127,4 @@ import{s as a}from"./setup-api-BZ-63rGd.js";import{a as n}from"./opus-api-DybBaE
             <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
         </template>
     </sw-modal>
-</section>`,mixins:[o.getByName("notification")],emits:["changed"],props:{canAdmin:{type:Boolean,default:!1}},data(){return{stations:[],savedOrder:[],isLoading:!1,isSaving:!1,editing:null,deleting:null,logFor:null}},computed:{orderChanged(){return this.stations.map(t=>t.id).join()!==this.savedOrder.join()}},created(){this.load()},methods:{async load(){this.isLoading=!0;try{const{stations:t}=await a.stations();this.stations=t,this.savedOrder=t.map(s=>s.id)}catch(t){this.createNotificationError({message:n(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},move(t,s){const e=[...this.stations],[i]=e.splice(t,1);e.splice(t+s,0,i),this.stations=e},async saveOrder(){this.isSaving=!0;try{const{stations:t}=await a.orderStations(this.stations.map(s=>s.id));this.stations=t,this.savedOrder=t.map(s=>s.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.stations.orderSaved")}),this.$emit("changed")}catch(t){this.createNotificationError({message:n(t).detail||this.$tc("ld-opus.errors.action")})}finally{this.isSaving=!1}},deleteHint(t){return this.canAdmin?t.inUse?this.$tc("ld-opus.setup.stations.inUseHint"):"":this.$tc("ld-opus.setup.noPermission")},async remove(){const t=this.deleting;this.isSaving=!0;try{await a.deleteStation(t.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.stations.deleted",0,{name:t.name})}),this.deleting=null,this.$emit("changed"),this.load()}catch(s){this.deleting=null;const{status:e,detail:i}=n(s);(e===409?this.createNotificationWarning:this.createNotificationError)({message:i||this.$tc("ld-opus.errors.action")}),this.load()}finally{this.isSaving=!1}},onSaved(){this.editing=null,this.$emit("changed"),this.load()}}};export{u as default};
+</section>`,mixins:[r.getByName("notification")],emits:["changed"],props:{canAdmin:{type:Boolean,default:!1}},data(){return{stations:[],processes:[],settingTypes:[],savedOrder:[],isLoading:!1,isSaving:!1,editing:null,deleting:null,logFor:null}},computed:{hasProcesses(){return this.stations.some(t=>t.processId)&&this.processes.length>0},orderChanged(){return this.stations.map(t=>t.id).join()!==this.savedOrder.join()}},created(){this.load()},methods:{async load(){this.isLoading=!0;try{const[{stations:t},e,i]=await Promise.all([a.stations(),a.processes().catch(()=>({processes:[]})),a.settingTypes().catch(()=>({settingTypes:[]}))]);this.stations=t,this.processes=e.processes,this.settingTypes=i.settingTypes,this.savedOrder=t.map(s=>s.id)}catch(t){this.createNotificationError({message:l(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},processOf(t){return this.processes.find(e=>e.id===t.processId)||null},settingSummary(t){return Object.entries(t.capabilities||{}).map(([e,i])=>{const s=this.settingTypes.find(o=>o.key===e),n=(s==null?void 0:s.label)||e;if(i.values)return`${n}: ${i.values.map(o=>{var c;return((c=s==null?void 0:s.options.find(u=>u.key===o))==null?void 0:c.label)||o}).join(", ")}`;if("supported"in i)return`${n}: ${this.$tc(i.supported?"ld-opus.setup.stations.boolYes":"ld-opus.setup.stations.boolNo")}`;const d=s!=null&&s.unit?` ${s.unit}`:"";return`${n}: ${i.min??"…"}–${i.max??"…"}${d}`}).join(" · ")},move(t,e){const i=[...this.stations],[s]=i.splice(t,1);i.splice(t+e,0,s),this.stations=i},async saveOrder(){this.isSaving=!0;try{const{stations:t}=await a.orderStations(this.stations.map(e=>e.id));this.stations=t,this.savedOrder=t.map(e=>e.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.stations.orderSaved")}),this.$emit("changed")}catch(t){this.createNotificationError({message:l(t).detail||this.$tc("ld-opus.errors.action")})}finally{this.isSaving=!1}},deleteHint(t){return this.canAdmin?t.inUse?this.$tc("ld-opus.setup.stations.inUseHint"):"":this.$tc("ld-opus.setup.noPermission")},async remove(){const t=this.deleting;this.isSaving=!0;try{await a.deleteStation(t.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.stations.deleted",0,{name:t.name})}),this.deleting=null,this.$emit("changed"),this.load()}catch(e){this.deleting=null;const{status:i,detail:s}=l(e);(i===409?this.createNotificationWarning:this.createNotificationError)({message:s||this.$tc("ld-opus.errors.action")}),this.load()}finally{this.isSaving=!1}},onSaved(){this.editing=null,this.$emit("changed"),this.load()}}};export{g as default};

@@ -1,4 +1,4 @@
-const i={template:`
+const a={template:`
 <sw-modal :title="$tc('ld-opus.addStep.title', 0, { number: job.jobNumber })" variant="small" @modal-close="$emit('close')">
     <mt-select
         v-model="stationId"
@@ -28,4 +28,4 @@ const i={template:`
             {{ $tc('ld-opus.addStep.button') }}
         </mt-button>
     </template>
-</sw-modal>`,emits:["close","confirm"],props:{job:{type:Object,required:!0},stations:{type:Array,default:()=>[]},busy:{type:Boolean,default:!1},errors:{type:Object,default:()=>({})}},data(){return{stationId:null,position:null,note:""}},computed:{firstFree(){const t=this.job.steps.filter(e=>e.status!=="waiting").map(e=>e.position);return(t.length?Math.max(...t):0)+1},stationOptions(){return this.stations.filter(t=>t.active).map(t=>({value:t.id,label:`${t.name} (${t.shortName})`}))},positionOptions(){const t=[];for(let e=this.firstFree;e<=this.job.steps.length+1;e+=1){const o=this.job.steps.find(s=>s.position===e);t.push({value:e,label:o?this.$tc("ld-opus.addStep.before",0,{pos:e,station:o.station.name}):this.$tc("ld-opus.addStep.atEnd",0,{pos:e})})}return t}},created(){var t;this.position=((t=this.positionOptions[0])==null?void 0:t.value)??null}};export{i as default};
+</sw-modal>`,emits:["close","confirm"],props:{job:{type:Object,required:!0},stations:{type:Array,default:()=>[]},busy:{type:Boolean,default:!1},errors:{type:Object,default:()=>({})}},data(){return{stationId:null,position:null,note:""}},computed:{firstFree(){const t=this.job.steps.filter(e=>e.status!=="waiting").map(e=>e.position);return(t.length?Math.max(...t):0)+1},stationOptions(){return this.stations.filter(t=>t.active).map(t=>({value:t.id,label:`${t.name} (${t.shortName})`}))},positionOptions(){var e,i;const t=[];for(let o=this.firstFree;o<=this.job.steps.length+1;o+=1){const s=this.job.steps.find(l=>l.position===o);t.push({value:o,label:s?this.$tc("ld-opus.addStep.before",0,{pos:o,station:((e=s.station)==null?void 0:e.name)||((i=s.process)==null?void 0:i.label)||"–"}):this.$tc("ld-opus.addStep.atEnd",0,{pos:o})})}return t}},created(){var t;this.position=((t=this.positionOptions[0])==null?void 0:t.value)??null}};export{a as default};
