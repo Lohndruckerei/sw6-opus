@@ -47,6 +47,8 @@
         <!-- Dienste für den Arbeitsplatz (docs/contract/README.md, „Dienste der Produktion“) -->
         <service id="Lohndruckerei\Opus\Service\ActorResolver"/>
         <service id="Lohndruckerei\Opus\Service\StationReader" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\StationAccess" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\StationAssignmentService" public="true"/>
 
         <!-- Admin-API 0.4 (Entwurf): Kennzahlen, nur lesend -->
         <service id="Lohndruckerei\Opus\Service\MetricsService" public="true"/>
