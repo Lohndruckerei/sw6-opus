@@ -50,6 +50,7 @@
     "events/v06/step-unblocked-exchange.json": "events.schema.json",
     "events/v06/job-cancelled-target-changed.json": "events.schema.json",
     "status/v06/for-order-10061.json": "job-status.schema.json#/$defs/forOrderResult",
+    "status/v071/blocked-without-machine.json": "job-status.schema.json#/$defs/forOrderResult",
     "events/v06/step-problem-reported-data-error.json": "events.schema.json",
     "admin/v07/processes.json": "admin-process.schema.json#/$defs/processesResponse",
     "admin/v07/process-create-request.json": "admin-process.schema.json#/$defs/processWrite",

@@ -57,7 +57,7 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `schema/admin-metrics.schema.json` | 0.4 (Entwurf): Kennzahlen – Durchlaufzeit je Station, Termintreue, Halte nach Grund, Tageswerte |
 | `schema/admin-assignment.schema.json` | 0.5: Zuordnung Mitarbeiter ↔ Station (Liste, Body, `visibility` für `GET stations`) |
 | `schema/events.schema.json` | 0.6: Werte der Ereignisse `opus.*` (für Ordo, Proba, Flow Builder) |
-| `schema/job-status.schema.json` | 0.6: Stand je Position aus `JobStatusProvider`; 0.7: `currentProcess` |
+| `schema/job-status.schema.json` | 0.6: Stand je Position aus `JobStatusProvider`; 0.7: `currentProcess`; 0.7.1: `blocked.stationId` nullable |
 | `schema/admin-process.schema.json` | 0.7: Prozesse, Bodies, Maschinenwahl (Gründe, Kandidaten) |
 | `schema/admin-setting.schema.json` | 0.7: Einstellungsarten, Werte, Fähigkeiten, Vorgaben, Vorlagen, Einstellung am Schritt mit Herkunft |
 | `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
@@ -599,6 +599,24 @@ Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `m
 `ld_opus_process`, Einstellungsarten, Spalten an Station und Schritt, Prozess je Station wie oben), Dienste,
 RoutingEngine mit Maschinenwahl, Simulator. Arbeitsplatz danach: Editor für Prozesse, Einstellungsarten und Stationen,
 neue Regel-Aktionen, Anzeige „ohne Maschine“ und Maschine wählen.
+
+## 0.7.1 (Nachtrag 03.12.2026 vom Kern, nach dem Shop-Test des Kerns 0.7)
+
+### Angehalten ohne Maschine (`job-status.schema.json`)
+Ein Schritt ohne Maschine (Prozess ohne passende Station, `machine.reason` `none`) kann von Proba angehalten werden,
+bevor der Planer eine Maschine wählt. Dann ist im Stand je Position `blocked.stationId` **null**, `currentStation`
+ist null, und der Prozess steht in `currentProcess`. Das Ereignis `opus.step.blocked` erlaubt das schon seit 0.7
+(`stationId`/`stationName` null). Ordo zeigt dann den Prozess statt der Station. Wer `blocked.stationId` liest, muss
+null erwarten.
+
+Beispielfall: `fixtures/status/v071/blocked-without-machine.json` – Druck fertig, Laminieren ohne Maschine
+(Laminat Struktur kann keine Station), von Proba mit `data_error` angehalten.
+
+### Hinweistext der Maschinenwahl in beiden Sprachen
+`machine.info` am Job ist ein Schnappschuss vom Anlegen und wurde bisher nur auf Deutsch gespeichert. Ab 0.7.1
+speichert der Kern im JSON-Feld `machine` des Schritts beide Texte; Leser (`JobReader`, Simulator) geben `info` wie
+im Vertrag in der Sprache des Benutzers aus. Keine Migration, keine Schemaänderung: das Feld bleibt
+`info: string|null`. Schritte, die vor 0.7.1 angelegt wurden, behalten den deutschen Text.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

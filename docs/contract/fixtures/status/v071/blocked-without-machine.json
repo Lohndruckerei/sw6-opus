@@ -1,0 +1,28 @@
+[
+  {
+    "lineItemId": "0196000000007000800000000000d071",
+    "jobId": "0196000000007000800000000000a071",
+    "jobNumber": "10071-1",
+    "status": "blocked",
+    "started": true,
+    "currentStation": null,
+    "startedAt": "2026-12-01T09:10:00+01:00",
+    "currentProcess": {
+      "id": "0196000000007000800000000000c703",
+      "label": "Laminieren"
+    },
+    "statusKey": "print_started",
+    "statusLabel": "Wird gedruckt",
+    "blocked": {
+      "stepId": "0196000000007000800000000000b713",
+      "stationId": null,
+      "blockReasonCode": "data_error",
+      "blockReason": "Datenfehler: Laminat Struktur auf Rückseite nicht möglich",
+      "customerActionRequired": true,
+      "blockedAt": "2026-12-01T11:25:00+01:00"
+    },
+    "cancelled": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-01T11:25:00+01:00"
+  }
+]
