@@ -94,9 +94,10 @@
                 "enum": [
                   "OPUS__STEP_STATUS_CHANGED", "OPUS__STEP_NOT_READY", "OPUS__STEP_NOT_FOUND", "OPUS__JOB_NOT_FOUND", "OPUS__STATION_NOT_FOUND", "OPUS__JOB_CANCELLED",
                   "OPUS__VALIDATION_FAILED", "OPUS__RULE_NOT_FOUND", "OPUS__RULE_CHANGED", "OPUS__STATION_IN_USE",
-                  "OPUS__STEP_BLOCKED_BY_EXCHANGE", "OPUS__JOB_CHANGED"
+                  "OPUS__STEP_BLOCKED_BY_EXCHANGE", "OPUS__JOB_CHANGED",
+                  "OPUS__STATION_NOT_ASSIGNED", "OPUS__USER_NOT_FOUND", "OPUS__ASSIGNMENT_CHANGED"
                 ],
-                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision)"
+                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision). 0.5 neu: STATION_NOT_ASSIGNED (403, Station dem Benutzer nicht zugeordnet; meta.stationId), USER_NOT_FOUND (404, meta.userId), ASSIGNMENT_CHANGED (409, Zuordnung inzwischen geändert; meta.assignment)"
               },
               "title": { "type": "string" },
               "detail": { "type": "string", "description": "Satz in der Sprache des Benutzers: was los ist und was zu tun ist" },
@@ -120,6 +121,8 @@
                   },
                   "rule": { "$ref": "admin-routing.schema.json#/$defs/rule" },
                   "stationId": { "$ref": "admin-job.schema.json#/$defs/id" },
+                  "userId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "0.5, USER_NOT_FOUND" },
+                  "assignment": { "$ref": "admin-assignment.schema.json#/$defs/assignmentUser", "description": "0.5, ASSIGNMENT_CHANGED: aktueller Stand" },
                   "ruleId": { "$ref": "admin-job.schema.json#/$defs/id" },
                   "stepCount": { "type": "integer", "minimum": 0, "description": "0.2, STATION_IN_USE: Anzahl Arbeitsschritte an der Station" },
                   "expectedRevision": { "type": "integer", "description": "0.3, JOB_CHANGED: gesendeter Stand" },

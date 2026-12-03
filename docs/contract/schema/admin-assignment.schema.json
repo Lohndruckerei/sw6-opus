@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-assignment.schema.json",
+  "title": "0.5: Zuordnung Mitarbeiter ↔ Station (pflegt der Planer)",
+  "description": "Feste Zuordnung von Admin-Benutzern zu Stationen. Sie bestimmt, welche Stationen ein Mitarbeiter in der Stationsansicht sieht und wo er Schritte bearbeiten darf (Vorgabe, Fragenkatalog Opus-Entwicklung Nr. 3: Planer und Admins sehen alle Stationen, alle anderen nur ihre zugeordneten). Keine Preise, keine Werte je Person.",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+
+    "assignmentUser": {
+      "type": "object",
+      "required": ["userId", "name", "username", "active", "seesAll", "stationIds"],
+      "additionalProperties": false,
+      "description": "Ein Admin-Benutzer mit Opus-Recht (ld_opus.viewer über eine Rolle oder Shopware-Administrator) und seinen Stationen",
+      "properties": {
+        "userId": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "description": "Vor- und Nachname, z. B. „Max Muster“" },
+        "username": { "type": "string", "description": "Anmeldename, zur Unterscheidung bei gleichen Namen" },
+        "active": { "type": "boolean", "description": "false = Benutzer in Shopware deaktiviert; Zuordnung bleibt erhalten" },
+        "seesAll": { "type": "boolean", "description": "true = sieht ohnehin alle Stationen (ld_opus.planner, ld_opus.admin oder Shopware-Administrator); die Zuordnung wirkt dann nur als Hinweis" },
+        "stationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" }, "description": "zugeordnete Stationen, nach position der Station" }
+      }
+    },
+    "assignmentsResponse": {
+      "type": "object",
+      "required": ["users"],
+      "additionalProperties": false,
+      "properties": {
+        "users": { "type": "array", "items": { "$ref": "#/$defs/assignmentUser" }, "description": "nach Name sortiert; aktive zuerst" }
+      }
+    },
+    "assignmentWrite": {
+      "type": "object",
+      "required": ["stationIds", "expectedStationIds"],
+      "additionalProperties": false,
+      "description": "Zuordnung eines Benutzers vollständig ersetzen. expectedStationIds = Stand, den der Planer sieht (Reihenfolge egal); passt er nicht mehr → 409 OPUS__ASSIGNMENT_CHANGED mit meta.assignment.",
+      "properties": {
+        "stationIds": { "type": "array", "uniqueItems": true, "maxItems": 100, "items": { "$ref": "#/$defs/id" }, "description": "leer = keine Station mehr; unbekannte Station → 422 (path stationIds/<n>)" },
+        "expectedStationIds": { "type": "array", "uniqueItems": true, "maxItems": 100, "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+
+    "visibility": {
+      "type": "object",
+      "required": ["mode", "assignedStationIds", "hint"],
+      "additionalProperties": false,
+      "description": "0.5: Welche Stationen der aufrufende Benutzer sieht und warum (Antwort von GET stations)",
+      "properties": {
+        "mode": { "enum": ["all", "assigned"], "description": "all = Planer, Admin, Shopware-Administrator oder Integration; assigned = nur zugeordnete Stationen" },
+        "assignedStationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" }, "description": "eigene Zuordnung (auch bei mode all, z. B. um „Meine Station“ vorzuwählen)" },
+        "hint": { "type": ["string", "null"], "description": "Satz in der Sprache des Benutzers, wenn mode assigned und keine Station zugeordnet ist, sonst null" }
+      }
+    }
+  }
+}

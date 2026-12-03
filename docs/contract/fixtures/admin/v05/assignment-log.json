@@ -1,0 +1,27 @@
+{
+  "entries": [
+    {
+      "action": "updated",
+      "actor": {
+        "type": "user",
+        "name": "Mia Prüfer",
+        "userId": "0196000000007000800000000000f001"
+      },
+      "oldValue": {
+        "stationIds": [],
+        "stations": []
+      },
+      "newValue": {
+        "stationIds": [
+          "01960000000070008000000000005107",
+          "01960000000070008000000000005108"
+        ],
+        "stations": [
+          "Verpacken",
+          "Versand"
+        ]
+      },
+      "createdAt": "2026-11-30T11:20:00+01:00"
+    }
+  ]
+}
