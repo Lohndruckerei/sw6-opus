@@ -427,7 +427,7 @@ class JobReader
      *
      * @return array<string, mixed>|null
      */
-    public function machine(?array $machine): ?array
+    public function machine(?array $machine, bool $german = true): ?array
     {
         if ($machine === null || !\is_string($machine['reason'] ?? null)) {
             return null;
@@ -447,7 +447,11 @@ class JobReader
             ];
         }
 
-        return ['reason' => $machine['reason'], 'candidates' => $candidates, 'info' => \is_string($machine['info'] ?? null) ? $machine['info'] : null];
+        // 0.7.1: infoText hält beide Sprachen; Schnappschüsse von vor 0.7.1 haben nur den deutschen Text in info
+        $text = \is_array($machine['infoText'] ?? null) ? $machine['infoText'] : [];
+        $info = $text[$german ? 'de-DE' : 'en-GB'] ?? (\is_string($machine['info'] ?? null) ? $machine['info'] : null);
+
+        return ['reason' => $machine['reason'], 'candidates' => $candidates, 'info' => \is_string($info) ? $info : null];
     }
 
     /**
@@ -490,7 +494,7 @@ class JobReader
             'station' => $step->getStationId() === null ? null : ($station ? $this->stationBrief($station) : ['id' => $step->getStationId(), 'name' => '', 'shortName' => '', 'color' => null, 'icon' => null]),
             'process' => $process !== null ? ['id' => $process->getId(), 'label' => $process->label($german)] : null,
             'settings' => $this->stepSettings($step->getSettings(), $german),
-            'machine' => $this->machine($step->getMachine()),
+            'machine' => $this->machine($step->getMachine(), $german),
             'status' => $step->getStatus(),
             'ready' => $ready,
             'origin' => [

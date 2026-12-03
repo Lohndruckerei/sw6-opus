@@ -244,6 +244,14 @@ try {
     $check($job['steps'][1]['machine']['reason'] === 'default' && $job['steps'][1]['settings'][0]['key'] === 'ze_print_mode' && $job['steps'][2]['station'] === null && $job['steps'][2]['machine']['reason'] === 'none', 'Maschinenwahl und Einstellungen als Schnappschuss am Job', $job['steps'][2]);
     $check($ev[1]['name'] === 'opus.step.ready' && $ev[1]['processId'] === $pr['v'] && $ev[1]['processName'] === 'ZE Vorstufe 2' && $ev[1]['stationId'] === $st['v'], 'step.ready mit Prozess', $ev[1] ?? null);
     $lamStep = $job['steps'][2];
+    // 0.7.1: Hinweistext der Maschinenwahl in beiden Sprachen am Schritt, Ausgabe in der Sprache des Benutzers
+    $raw = json_decode((string) $conn->fetchOne('SELECT machine FROM ld_opus_job_step WHERE id = UNHEX(?)', [$lamStep['id']]), true);
+    $de = $raw['infoText']['de-DE'] ?? null;
+    $en = $raw['infoText']['en-GB'] ?? null;
+    $check(is_string($de) && str_contains($de, 'bitte in RIP wählen') && is_string($en) && str_contains($en, 'RIP') && $de !== $en && $lamStep['machine']['info'] === $de, 'Maschinenhinweis: beide Sprachen gespeichert, Deutsch ausgegeben', [$raw['infoText'] ?? null, $lamStep['machine']['info']]);
+    $check($jobReader->machine($raw, false)['info'] === $en && !array_key_exists('infoText', $jobReader->machine($raw, true)), 'Maschinenhinweis: Englisch für englische Benutzer, infoText nicht in der Ausgabe', $jobReader->machine($raw, false));
+    $old = ['reason' => 'none', 'candidates' => [], 'info' => 'Alter Hinweis'];
+    $check($jobReader->machine($old, false)['info'] === 'Alter Hinweis', 'Maschinenhinweis: Schnappschuss von vor 0.7.1 behält den deutschen Text', $jobReader->machine($old, false));
     $check(in_array('assignStation', $lamStep['allowedActions'], true) && !in_array('start', $lamStep['allowedActions'], true), 'ohne Maschine: assignStation, kein start', $lamStep['allowedActions']);
     $counts = $processes->process($pr['lam'], $admin)['counts'];
     $check($counts['withoutStation'] === 1, 'Prozess zählt Schritte ohne Maschine', $counts);

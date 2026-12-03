@@ -113,7 +113,7 @@ class RoutingSimulator
                 'station' => $brief($s['stationId']),
                 'process' => $process($s['processId']),
                 'settings' => $this->jobReader->stepSettings($s['settings'], $german),
-                'machine' => $this->jobReader->machine($s['machine']),
+                'machine' => $this->jobReader->machine($s['machine'], $german),
                 'origin' => $s['origin'],
                 'note' => $s['note'],
             ], $result['steps']),
