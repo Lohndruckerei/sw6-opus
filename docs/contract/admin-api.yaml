@@ -18,8 +18,8 @@ info:
     **0.5 (Entwurf 03.12.2026 vom Kern, Entscheidungen des Benutzers vom 03.12.2026):** eigenes Recht `ld_opus.metrics`
     für die Kennzahlen (statt `ld_opus.viewer`); feste Zuordnung Mitarbeiter ↔ Station, die der Planer pflegt
     (`station-assignments`, `user/{userId}/stations`), und danach gefilterte Stationen (`visibility` in `GET stations`,
-    403 `OPUS__STATION_NOT_ASSIGNED`). Wer ohne Zuordnung was sieht, ist eine **Vorgabe** (Fragenkatalog Nr. 3, noch
-    offen). Dazu die inaktive Flow-Vorlage „Problem melden“ (README 0.5). Nur erweitert.
+    403 `OPUS__STATION_NOT_ASSIGNED`). Wer ohne Zuordnung was sieht, hat der Benutzer am 03.12.2026 entschieden
+    (Fragenkatalog Nr. 3, Option c). Dazu die inaktive Flow-Vorlage „Problem melden“ (README 0.5). Nur erweitert.
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -57,7 +57,7 @@ info:
     `ld_opus.viewer`, damit auch die Produktionsleitung ohne Pflegerecht nachsehen kann, warum ein Job eine Station hat ·
     `ld_opus.planner` seit 0.5 auch die Zuordnung Mitarbeiter ↔ Station pflegen ·
     `ld_opus.metrics` Kennzahlen lesen (0.5, setzt viewer voraus; statt viewer in 0.4).
-    **Zuordnung (0.5, Vorgabe bis zur Entscheidung des Benutzers):** Wer `ld_opus.planner` oder `ld_opus.admin` hat
+    **Zuordnung (0.5, entschieden vom Benutzer am 03.12.2026):** Wer `ld_opus.planner` oder `ld_opus.admin` hat
     (oder Shopware-Administrator ist), sieht alle Stationen. Alle anderen sehen in `GET stations` nur ihre zugeordneten
     und arbeiten nur dort: Liste einer fremden Station und Schritt-Aktionen an fremden Stationen → 403
     `OPUS__STATION_NOT_ASSIGNED`. Ohne Zuordnung keine Station, dafür `visibility.hint`. Akte, Suche, Regeln und Simulator
@@ -753,7 +753,7 @@ components:
   responses:
     NotAssigned:
       description: |
-        0.5: `OPUS__STATION_NOT_ASSIGNED` – die Station ist dem Benutzer nicht zugeordnet (Vorgabe zur Zuordnung, siehe
+        0.5: `OPUS__STATION_NOT_ASSIGNED` – die Station ist dem Benutzer nicht zugeordnet (Regel zur Zuordnung, siehe
         oben). Gilt für `station/{id}/queue` und alle Schritt-Aktionen (start, finish, block, unblock) an fremden Stationen.
       content:
         application/json:

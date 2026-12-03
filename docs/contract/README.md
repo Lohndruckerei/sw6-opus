@@ -24,7 +24,7 @@ erzeugen. Neu am Schritt `blockReasonCode`, `blockedAt`, `blockedBy`, `skipReaso
 Termintreue, Halte nach Grund, Tageswerte) über eine neue lesende Route. Nur erweitert.
 
 **0.5 (Entwurf 03.12.2026 vom Kern)**: Recht `ld_opus.metrics`, Zuordnung Mitarbeiter ↔ Station (Planer pflegt,
-Sichtbarkeit als Vorgabe), inaktive Flow-Vorlage „Problem melden“. Nur erweitert.
+Sichtbarkeit vom Benutzer bestätigt), inaktive Flow-Vorlage „Problem melden“. Nur erweitert.
 
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
@@ -277,8 +277,7 @@ Benutzers; nicht „Meine Stationen“ per `user_config`).
 | `PUT user/{userId}/stations` | `ld_opus.planner` | `StationAssignmentService::set(string $userId, array $stationIds, array $expectedStationIds, Context)` | `assignmentUser`; 404 `OPUS__USER_NOT_FOUND`, 409 `OPUS__ASSIGNMENT_CHANGED` (`meta.assignment`), 422 unbekannte Station |
 | `GET user/{userId}/stations/log` | `ld_opus.planner` | `ChangeLog::entries(ChangeLog::USER_STATIONS, $userId)` | `changeLogResponse` |
 
-**Wer was sieht – Vorgabe, bis der Benutzer Frage Nr. 3 (Fragenkatalog Opus-Entwicklung) entschieden hat.**
-Empfehlung des Kerns, so gebaut:
+**Wer was sieht – vom Benutzer am 03.12.2026 bestätigt (Fragenkatalog Opus-Entwicklung Nr. 3, Option c), so gebaut:**
 1. Wer `ld_opus.planner` oder `ld_opus.admin` hat, Shopware-Administrator ist oder ohne Admin-Benutzer aufruft
    (Integration, Automatik), sieht **alle** Stationen (`visibility.mode: all`).
 2. Alle anderen sehen in `GET stations` **nur ihre zugeordneten** Stationen (`mode: assigned`).
@@ -290,9 +289,6 @@ Empfehlung des Kerns, so gebaut:
    `start`, `finish`, `block`, `unblock` in `allowedActions` (der Kern lässt sie weg, weil die Zuordnung Daten und kein
    Recht ist; der Controller filtert weiter nur nach Rechten).
 5. `skip`, `move`, `addStep` (Planer) und die Pflege (Admin) sind von der Zuordnung nicht betroffen.
-
-Entscheidet der Benutzer anders (a: streng auch für Planer, b: ohne Zuordnung alle), ändert sich nur `StationAccess`
-im Kern und `visibility.mode`; Routen und Schemas bleiben.
 
 Dienste dazu im Kern (`Lohndruckerei\Opus\Service`):
 
@@ -352,4 +348,4 @@ Stationsname in 0.1 einsprachig.
 7. **Konfiguration der Position** als Schnappschuss am Job (Kalkulation, Material, Format, Motive, Optionen mit
    Schlüssel und Anzeige), damit Liste und Akte ohne Mensura auskommen.
 8. **Welche Stationen ein Mitarbeiter sieht** („nur seine Stationen“): in 0.1 alle aktiven; die Zuordnung
-   Benutzer ↔ Station ist noch offen (siehe 0.2, Punkt 8).
+   Benutzer ↔ Station regelt 0.5 (Planer pflegt, entschieden 03.12.2026).
