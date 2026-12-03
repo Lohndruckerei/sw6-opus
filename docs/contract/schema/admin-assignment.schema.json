@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contract.ld-opus.local/schema/admin-assignment.schema.json",
   "title": "0.5: Zuordnung Mitarbeiter ↔ Station (pflegt der Planer)",
-  "description": "Feste Zuordnung von Admin-Benutzern zu Stationen. Sie bestimmt, welche Stationen ein Mitarbeiter in der Stationsansicht sieht und wo er Schritte bearbeiten darf (Vorgabe, Fragenkatalog Opus-Entwicklung Nr. 3: Planer und Admins sehen alle Stationen, alle anderen nur ihre zugeordneten). Keine Preise, keine Werte je Person.",
+  "description": "Feste Zuordnung von Admin-Benutzern zu Stationen. Sie bestimmt, welche Stationen ein Mitarbeiter in der Stationsansicht sieht und wo er Schritte bearbeiten darf (vom Benutzer am 03.12.2026 entschieden, Fragenkatalog Opus-Entwicklung Nr. 3 Option c: Planer und Admins sehen alle Stationen, alle anderen nur ihre zugeordneten). Keine Preise, keine Werte je Person.",
   "$defs": {
     "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
 
