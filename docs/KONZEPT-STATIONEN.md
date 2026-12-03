@@ -1,11 +1,22 @@
 # Opus – Stations-Editor und Routing (Konzeptentwurf)
 
-Stand: 2026-12-03 · Status: **Entwurf zur Abstimmung**, nichts davon ist gebaut · Fragen: `../../fragenkatalog/Opus-Entwicklung.md`
+Stand: 2026-12-03 · Status: **Grundsatz entschieden 2026-12-03** (§0), Stufe 1 in Arbeit, gebaut ist noch nichts · Fragen: `../../fragenkatalog/Opus-Entwicklung.md`
 Grundlage:
 - Nachtrag des Benutzers vom 03.12. (Maschinenliste, Vorbelegung in RIP, Stations-Editor)
 - `KONZEPT.md` §2 (Routing)
 - `sw6-ordo/docs/SOM-AUSWERTUNG.md` (SOM, der heutige Leitstand)
 - die Marktrecherche in §8
+
+## 0. Entscheidungen (Benutzer, 2026-12-03, 4. Runde)
+
+| Frage | Entscheidung |
+|---|---|
+| Wo sitzt der Editor? | **In Opus**, als Ausbau der Stationspflege und Routing-Regeln; kein neues Repo |
+| Mimaki D | **Eine Station „Mimaki D“**; Druckmodi 4C, 4C+WS, WS+4C und Lack sind Einstellung bzw. Fähigkeit |
+| Wer entscheidet die Maschine? | **Opus schlägt vor, der Mitarbeiter in RIP bestätigt oder ändert** (protokolliert) |
+| Einstellungen in RIP | **Drucker, Druckmodus, Laminat, Plotter/Handschnitt, Schnittart, RIP-Vorlage/Profil (Text)**; weitere legt der Planer im Editor an |
+| SOM-Regeln | **Erst auslesen, dann gemeinsam durchgehen** (Startregeln: `STATIONEN-START.md`) |
+| Schema der Arbeitsplätze | **Gemeinsam anhand des Konzepts** (Arbeitsblatt: `STATIONEN-START.md`) |
 
 ## 1. Ziel in einem Satz
 
@@ -56,7 +67,7 @@ Vorschlag zum Start:
 | Pos. | Prozess | Stationen (aus dem Nachtrag) | Im Standardweg |
 |---|---|---|---|
 | 10 | Vorstufe | RIP | ja |
-| 20 | Druck | Mimaki A, Mimaki B, Mimaki C, Mimaki D (Modi 4C, WS, Lack – siehe Frage) | ja |
+| 20 | Druck | Mimaki A, Mimaki B, Mimaki C, Mimaki D (Druckmodi 4C, 4C+WS, WS+4C, Lack als Einstellung) | ja |
 | 30 | Laminieren | Laminieren | nur bei Regel |
 | 40 | Schneiden | Plot CG, Plot Summa, Plot Wild, Schneiden von Hand | nur bei Regel |
 | 50 | Verpacken | Verpacken | ja |
@@ -186,7 +197,7 @@ Quellen:
 Noch zu prüfen, bevor es in den Code geht: Die Grenzen des Flow-Scopes (nur ganze Bestellung) sind aus der Doku
 abgeleitet, nicht ausdrücklich belegt; vor dem Bau im Code nachsehen (`FlowRuleScopeBuilder`).
 
-## 9. Stufen (Vorschlag)
+## 9. Stufen
 
 | Stufe | Inhalt | Bereich |
 |---|---|---|
