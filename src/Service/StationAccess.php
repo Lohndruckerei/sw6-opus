@@ -12,12 +12,10 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * Welche Stationen ein Benutzer sieht und wo er Schritte bearbeiten darf (Vertrag 0.5, Zuordnung Mitarbeiter ↔ Station).
  *
- * Vorgabe bis zur Entscheidung des Benutzers (Fragenkatalog Opus-Entwicklung Nr. 3, Empfehlung c):
+ * Vom Benutzer am 03.12.2026 bestätigt (Fragenkatalog Opus-Entwicklung Nr. 3, Option c):
  * - Planer (ld_opus.planner), Admins (ld_opus.admin), Shopware-Administratoren und Aufrufe ohne Admin-Benutzer
  *   (Integration, Automatik) sehen alle Stationen.
  * - Alle anderen sehen nur ihre zugeordneten Stationen; ohne Zuordnung keine, dafür ein Hinweis.
- *
- * Entscheidet der Benutzer anders, ändert sich nur diese Klasse.
  */
 class StationAccess
 {
