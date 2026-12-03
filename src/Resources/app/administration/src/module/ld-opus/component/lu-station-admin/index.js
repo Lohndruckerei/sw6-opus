@@ -6,6 +6,8 @@ const { Mixin } = Shopware;
 /**
  * Stationen pflegen (0.2): Liste aller Stationen (auch inaktive) in Routen-Reihenfolge, Reihenfolge mit
  * Hoch/Runter ändern und speichern, anlegen und bearbeiten im Dialog, löschen nur ohne Arbeitsschritte und Regeln.
+ * 0.7: Prozess der Station (Standardstation mit Stern), Fähigkeiten, Vorgaben und Vorlagen im Dialog. Die Reihenfolge
+ * hier entscheidet nur noch innerhalb eines Prozesses (Maschinenwahl „erste nach Reihenfolge“).
  */
 export default {
     template: `
@@ -35,6 +37,7 @@ export default {
             <tr>
                 <th class="lu-setup__order-col">{{ $tc('ld-opus.setup.stations.columnOrder') }}</th>
                 <th>{{ $tc('ld-opus.setup.stations.columnName') }}</th>
+                <th v-if="hasProcesses">{{ $tc('ld-opus.setup.stations.columnProcess') }}</th>
                 <th>{{ $tc('ld-opus.setup.stations.columnRoute') }}</th>
                 <th class="lu-num-inline">{{ $tc('ld-opus.setup.stations.columnCapacity') }}</th>
                 <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
@@ -61,6 +64,18 @@ export default {
                             <small>{{ station.shortName }}</small>
                         </div>
                     </div>
+                </td>
+                <td v-if="hasProcesses">
+                    <template v-if="processOf(station)">
+                        <lu-chip
+                            :color="processOf(station).active ? 'c1' : 'c4'"
+                            :icon="processOf(station).defaultStationId === station.id ? 'regular-star' : 'regular-list'"
+                            :label="processOf(station).label"
+                            :title="processOf(station).defaultStationId === station.id ? $tc('ld-opus.setup.processes.isDefault') : null"
+                        />
+                        <small v-if="settingSummary(station)" class="lu-muted lu-station-admin__caps">{{ settingSummary(station) }}</small>
+                    </template>
+                    <span v-else class="lu-muted">–</span>
                 </td>
                 <td>
                     <lu-chip v-if="station.inDefaultRoute !== false" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.stations.defaultRoute')" />
@@ -100,7 +115,15 @@ export default {
         @button-click="editing = {}"
     />
 
-    <lu-station-modal v-if="editing" :station="editing" :can-admin="canAdmin" @close="editing = null" @saved="onSaved" />
+    <lu-station-modal
+        v-if="editing"
+        :station="editing"
+        :can-admin="canAdmin"
+        :processes="hasProcesses ? processes : []"
+        :setting-types="settingTypes"
+        @close="editing = null"
+        @saved="onSaved"
+    />
 
     <sw-modal v-if="deleting" :title="$tc('ld-opus.setup.stations.deleteTitle', 0, { name: deleting.name })" variant="small" @modal-close="deleting = null">
         <p>{{ $tc('ld-opus.setup.stations.deleteText') }}</p>
@@ -127,10 +150,17 @@ export default {
     },
 
     data() {
-        return { stations: [], savedOrder: [], isLoading: false, isSaving: false, editing: null, deleting: null, logFor: null };
+        return {
+            stations: [], processes: [], settingTypes: [], savedOrder: [],
+            isLoading: false, isSaving: false, editing: null, deleting: null, logFor: null,
+        };
     },
 
     computed: {
+        /** 0.7: Stationen tragen ihren Prozess (Kern 0.7); die Testdaten vor 0.7 nicht. */
+        hasProcesses() {
+            return this.stations.some((s) => s.processId) && this.processes.length > 0;
+        },
         orderChanged() {
             return this.stations.map((s) => s.id).join() !== this.savedOrder.join();
         },
@@ -144,14 +174,40 @@ export default {
         async load() {
             this.isLoading = true;
             try {
-                const { stations } = await setupApi.stations();
+                const [{ stations }, processes, settingTypes] = await Promise.all([
+                    setupApi.stations(),
+                    setupApi.processes().catch(() => ({ processes: [] })),
+                    setupApi.settingTypes().catch(() => ({ settingTypes: [] })),
+                ]);
                 this.stations = stations;
+                this.processes = processes.processes;
+                this.settingTypes = settingTypes.settingTypes;
                 this.savedOrder = stations.map((s) => s.id);
             } catch (error) {
                 this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.errors.load') });
             } finally {
                 this.isLoading = false;
             }
+        },
+
+        processOf(station) {
+            return this.processes.find((p) => p.id === station.processId) || null;
+        },
+
+        /** Kurzfassung der Fähigkeiten, z. B. „Druckmodus: 4C, WS+4C · Max. Breite ≤ 1600 mm“. */
+        settingSummary(station) {
+            return Object.entries(station.capabilities || {}).map(([key, cap]) => {
+                const type = this.settingTypes.find((t) => t.key === key);
+                const name = type?.label || key;
+                if (cap.values) {
+                    return `${name}: ${cap.values.map((v) => type?.options.find((o) => o.key === v)?.label || v).join(', ')}`;
+                }
+                if ('supported' in cap) {
+                    return `${name}: ${this.$tc(cap.supported ? 'ld-opus.setup.stations.boolYes' : 'ld-opus.setup.stations.boolNo')}`;
+                }
+                const unit = type?.unit ? ` ${type.unit}` : '';
+                return `${name}: ${cap.min ?? '…'}–${cap.max ?? '…'}${unit}`;
+            }).join(' · ');
         },
 
         move(index, delta) {

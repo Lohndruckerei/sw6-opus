@@ -1034,3 +1034,202 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         margin: 8px 0 0;
     }
 }
+
+// ---------------------------------------------------------------- 0.7 Stations-Editor
+
+.lu-process-list {
+    tr[draggable='true'] {
+        cursor: grab;
+    }
+
+    tr.is--dragging {
+        opacity: 0.5;
+    }
+
+    &__grip {
+        display: inline-flex;
+        margin-right: 4px;
+        color: $lu-text2;
+        vertical-align: middle;
+    }
+}
+
+.lu-form__hint {
+    margin: -4px 0 8px;
+    font-size: 13px;
+}
+
+.lu-setting-type-modal {
+    &__options {
+        margin: 8px 0 16px;
+        padding: 12px;
+        border: 1px solid $lu-border;
+        border-radius: 8px;
+
+        legend {
+            padding: 0 4px;
+            font-weight: 600;
+        }
+    }
+
+    &__option {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(140px, 1fr)) auto auto;
+        gap: 0 12px;
+        align-items: end;
+
+        &.is--inactive {
+            opacity: 0.7;
+        }
+    }
+}
+
+.lu-station-modal {
+    &__tabs {
+        margin-bottom: 16px;
+    }
+
+    &__marks {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 4px 16px;
+        grid-column: 1 / -1;
+        padding: 12px;
+        border: 1px solid $lu-border;
+        border-radius: 8px;
+
+        legend {
+            padding: 0 4px;
+            font-weight: 600;
+        }
+    }
+
+    &__settings td {
+        vertical-align: top;
+    }
+
+    &__key {
+        display: block;
+        font-family: monospace;
+    }
+
+    &__values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 16px;
+    }
+
+    &__range {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 12px;
+    }
+
+    &__presets .mt-card {
+        margin-bottom: 12px;
+    }
+
+    &__warnings {
+        margin-top: 12px;
+    }
+}
+
+.lu-station-admin__caps {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+}
+
+.lu-action__hint {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 12px;
+}
+
+.lu-machine-choice {
+    margin-top: 6px;
+    font-size: 13px;
+
+    &__settings {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        margin: 0 0 4px;
+        padding: 0;
+        list-style: none;
+
+        li {
+            display: inline-flex;
+            gap: 4px;
+            align-items: center;
+        }
+    }
+
+    &__reason {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin: 0;
+        color: $lu-text2;
+
+        &.is--none {
+            color: var(--lu-warn);
+            font-weight: 600;
+        }
+    }
+
+    &__candidates {
+        margin-top: 2px;
+
+        summary {
+            cursor: pointer;
+            color: $lu-text2;
+        }
+
+        ul {
+            margin: 4px 0 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        li {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            padding: 2px 0;
+        }
+    }
+}
+
+.lu-simulator__nomachine,
+.lu-job-file__nomachine {
+    color: var(--lu-warn);
+}
+
+.lu-assign-station {
+    display: grid;
+    gap: 6px;
+    margin: 12px 0;
+
+    &__option {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 8px 12px;
+        border: 1px solid $lu-border;
+        border-radius: 8px;
+        cursor: pointer;
+
+        &.is--active {
+            border-color: var(--lu-brand);
+            background: $lu-sunken;
+        }
+    }
+
+    &__name {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+    }
+}

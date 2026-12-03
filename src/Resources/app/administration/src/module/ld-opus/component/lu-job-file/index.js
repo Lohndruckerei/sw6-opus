@@ -7,6 +7,9 @@ const { Mixin } = Shopware;
 /**
  * Job-Akte (GET job/{id}): Kopfkarte, Konfiguration der Position, Schritte mit Herkunft (Route/Regel/Hand),
  * Start/Fertig am aktuellen Schritt, Protokoll. Schritte von Hand ändern kommt mit Admin-API 0.2.
+ * 0.7: je Schritt Prozess, Maschine (auch „ohne Maschine – bitte in RIP wählen“), Einstellungen mit Herkunft und die
+ * automatische Maschinenwahl; der Planer wählt die Maschine eines wartenden Schritts von Hand (assignStation), danach
+ * zeigt die Akte, was die Automatik gewählt hätte.
  */
 export default {
     template: `
@@ -48,8 +51,11 @@ export default {
                         <span class="lu-job-file__pos">{{ step.position }}</span>
                         <div class="lu-job-file__step-main">
                             <div class="lu-job-file__step-head">
-                                <strong>{{ step.station.name }}</strong>
+                                <strong v-if="step.station">{{ step.station.name }}</strong>
+                                <strong v-else class="lu-job-file__nomachine">{{ $tc('ld-opus.machine.none') }}</strong>
+                                <span v-if="step.process && step.process.label !== (step.station && step.station.name)" class="lu-muted">{{ step.process.label }}</span>
                                 <lu-status :state="stepDesign(step)" :label="stepLabel(step)" />
+                                <lu-chip v-if="isManualMachine(step)" color="c4" icon="regular-user" :label="$tc('ld-opus.machine.manualChip')" />
                                 <lu-chip
                                     v-if="step.origin.type !== 'route'"
                                     color="c1"
@@ -75,7 +81,21 @@ export default {
                                 {{ $tc('ld-opus.job.skipReason', 0, { reason: step.skipReason }) }}
                             </p>
                             <p v-if="step.note" class="lu-job-file__note">{{ step.note }}</p>
+                            <p v-if="!step.station && step.status === 'waiting'" class="lu-job-file__blocked">
+                                <mt-icon name="regular-exclamation-triangle" size="12px" />
+                                <span>{{ $tc(actions(step).includes('assignStation') ? 'ld-opus.machine.missingPlanner' : 'ld-opus.machine.missing') }}</span>
+                            </p>
+                            <lu-machine-choice
+                                v-if="(step.settings && step.settings.length) || step.machine"
+                                :settings="step.settings || []"
+                                :machine="step.machine || null"
+                                :manual="isManualMachine(step)"
+                            />
                             <div v-if="actions(step).length" class="lu-job-file__actions">
+                                <mt-button v-if="actions(step).includes('assignStation')" :variant="step.station ? 'secondary' : 'primary'"
+                                    :size="step.station ? 'small' : 'large'" :disabled="busy" @click="openAssign(step)">
+                                    <mt-icon name="regular-cog" size="14px" /> {{ $tc(step.station ? 'ld-opus.machine.change' : 'ld-opus.machine.choose') }}
+                                </mt-button>
                                 <mt-button v-if="actions(step).includes('start')" variant="primary" size="large" :disabled="busy" @click="start(step)">
                                     <mt-icon name="regular-play" size="16px" /> {{ $tc('ld-opus.actions.start') }}
                                 </mt-button>
@@ -99,11 +119,11 @@ export default {
                                 </mt-button>
                                 <template v-if="actions(step).includes('move')">
                                     <button type="button" class="lu-setup__move" :disabled="busy || !canMove(step, -1)"
-                                        :aria-label="$tc('ld-opus.actions.moveUp', 0, { station: step.station.name })" @click="move(step, -1)">
+                                        :aria-label="$tc('ld-opus.actions.moveUp', 0, { station: stepName(step) })" @click="move(step, -1)">
                                         <mt-icon name="regular-chevron-up-s" size="14px" />
                                     </button>
                                     <button type="button" class="lu-setup__move" :disabled="busy || !canMove(step, 1)"
-                                        :aria-label="$tc('ld-opus.actions.moveDown', 0, { station: step.station.name })" @click="move(step, 1)">
+                                        :aria-label="$tc('ld-opus.actions.moveDown', 0, { station: stepName(step) })" @click="move(step, 1)">
                                         <mt-icon name="regular-chevron-down-s" size="14px" />
                                     </button>
                                 </template>
@@ -191,7 +211,7 @@ export default {
     <lu-finish-modal
         v-if="finishing"
         :job-number="job.jobNumber"
-        :station-name="finishing.station.name"
+        :station-name="stepName(finishing)"
         :next-station="nextOf(finishing)"
         :busy="busy"
         @close="finishing = null"
@@ -201,7 +221,7 @@ export default {
     <lu-problem-modal
         v-if="blocking"
         :job-number="job.jobNumber"
-        :station-name="blocking.station.name"
+        :station-name="stepName(blocking)"
         :busy="busy"
         :error="modalError"
         @close="blocking = null; modalError = null"
@@ -210,7 +230,7 @@ export default {
 
     <lu-note-modal
         v-if="unblocking"
-        :title="$tc('ld-opus.unblock.title', 0, { number: job.jobNumber, station: unblocking.station.name })"
+        :title="$tc('ld-opus.unblock.title', 0, { number: job.jobNumber, station: stepName(unblocking) })"
         :text="unblocking.blockReason ? $tc('ld-opus.unblock.textReason', 0, { reason: unblocking.blockReason }) : $tc('ld-opus.unblock.text')"
         :label="$tc('ld-opus.unblock.note')"
         :help="$tc('ld-opus.unblock.noteHelp')"
@@ -223,7 +243,7 @@ export default {
 
     <lu-note-modal
         v-if="skipping"
-        :title="$tc('ld-opus.skip.title', 0, { number: job.jobNumber, station: skipping.station.name })"
+        :title="$tc('ld-opus.skip.title', 0, { number: job.jobNumber, station: stepName(skipping) })"
         :text="$tc('ld-opus.skip.text')"
         :label="$tc('ld-opus.skip.reason')"
         :help="$tc('ld-opus.skip.reasonHelp')"
@@ -234,6 +254,17 @@ export default {
         :busy="busy"
         @close="skipping = null"
         @confirm="skip"
+    />
+
+    <lu-assign-station-modal
+        v-if="assigning"
+        :job-number="job.jobNumber"
+        :step="assigning"
+        :stations="stations"
+        :busy="busy"
+        :error="modalError"
+        @close="assigning = null; modalError = null"
+        @confirm="assignStation"
     />
 
     <lu-add-step-modal
@@ -261,7 +292,7 @@ export default {
         return {
             job: null, isLoading: false, busy: false, finishing: null,
             blocking: null, unblocking: null, skipping: null, adding: false,
-            modalError: null, addErrors: {}, stations: [],
+            modalError: null, addErrors: {}, stations: [], assigning: null,
         };
     },
 
@@ -321,6 +352,54 @@ export default {
             return permittedActions(step.allowedActions, this.rights);
         },
 
+        /** Station oder – ohne Maschine – der Prozess, für Titel und Meldungen. */
+        stepName(step) {
+            return step.station?.name || step.process?.label || this.$tc('ld-opus.machine.noneShort');
+        },
+
+        /** Maschine weicht von der automatischen Wahl beim Anlegen ab (von Hand gewählt bzw. geändert). */
+        isManualMachine(step) {
+            if (!step.machine || !step.station) {
+                return false;
+            }
+            const chosen = step.machine.candidates.find((c) => c.result === 'chosen');
+            return chosen?.station.id !== step.station.id;
+        },
+
+        async loadStations() {
+            if (!this.stations.length) {
+                try {
+                    this.stations = (await opusApi.stations()).stations;
+                } catch (error) {
+                    this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.errors.load') });
+                    return false;
+                }
+            }
+            return true;
+        },
+
+        async openAssign(step) {
+            if (await this.loadStations()) {
+                this.modalError = null;
+                this.assigning = step;
+            }
+        },
+
+        async assignStation({ stationId, reason }) {
+            const step = this.assigning;
+            const result = await this.run(() => opusApi.assignStation(step.id, stationId, this.job.revision ?? 0, reason));
+            if (result === true) {
+                this.assigning = null;
+                const name = this.stations.find((s) => s.id === stationId)?.name || '';
+                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.stationAssigned', 0, { number: this.job.jobNumber, station: name }) });
+            } else if (result) {
+                const { meta, detail, code } = apiError(result);
+                this.modalError = code === 'DEMO' ? this.$tc('ld-opus.machine.demo') : ((meta?.errors || []).map((e) => e.message).join(' ') || detail);
+            } else {
+                this.assigning = null;
+            }
+        },
+
         /** Verschieben nur zwischen wartenden Schritten hinter allen festen (Vertrag 0.3, Punkt 5). */
         canMove(step, delta) {
             const target = this.job.steps.find((s) => s.position === step.position + delta);
@@ -352,7 +431,7 @@ export default {
             const result = await this.run(() => opusApi.block(step.id, step.status, reasonCode, note));
             if (result === true) {
                 this.blocking = null;
-                this.createNotificationWarning({ message: this.$tc('ld-opus.notify.blocked', 0, { number: this.job.jobNumber, station: step.station.name }) });
+                this.createNotificationWarning({ message: this.$tc('ld-opus.notify.blocked', 0, { number: this.job.jobNumber, station: this.stepName(step) }) });
             } else if (result) {
                 const { meta, detail } = apiError(result);
                 this.modalError = (meta?.errors || []).map((e) => e.message).join(' ') || detail;
@@ -365,7 +444,7 @@ export default {
             const step = this.unblocking;
             this.unblocking = null;
             if (await this.run(() => opusApi.unblock(step.id, note)) === true) {
-                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.unblocked', 0, { number: this.job.jobNumber, station: step.station.name }) });
+                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.unblocked', 0, { number: this.job.jobNumber, station: this.stepName(step) }) });
             }
         },
 
@@ -374,7 +453,7 @@ export default {
             this.skipping = null;
             const result = await this.run(() => opusApi.skip(step.id, reason));
             if (result === true) {
-                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.skipped', 0, { number: this.job.jobNumber, station: step.station.name }) });
+                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.skipped', 0, { number: this.job.jobNumber, station: this.stepName(step) }) });
             } else if (result) {
                 this.createNotificationError({ message: apiError(result).detail || this.$tc('ld-opus.errors.action') });
             }
@@ -388,13 +467,8 @@ export default {
         },
 
         async openAddStep() {
-            if (!this.stations.length) {
-                try {
-                    this.stations = (await opusApi.stations()).stations;
-                } catch (error) {
-                    this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.errors.load') });
-                    return;
-                }
+            if (!(await this.loadStations())) {
+                return;
             }
             this.addErrors = {};
             this.adding = true;
