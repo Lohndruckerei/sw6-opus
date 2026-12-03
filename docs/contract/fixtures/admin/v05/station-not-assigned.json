@@ -1,0 +1,13 @@
+{
+  "errors": [
+    {
+      "status": "403",
+      "code": "OPUS__STATION_NOT_ASSIGNED",
+      "title": "Nicht zugeordnet",
+      "detail": "„Druck“ ist dir nicht zugeordnet. Die Zuordnung pflegt der Planer – bitte dort melden.",
+      "meta": {
+        "stationId": "01960000000070008000000000005103"
+      }
+    }
+  ]
+}

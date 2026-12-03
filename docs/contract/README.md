@@ -23,6 +23,9 @@ erzeugen. Neu am Schritt `blockReasonCode`, `blockedAt`, `blockedBy`, `skipReaso
 **0.4 (Entwurf 02.12.2026 vom Kern, noch nicht abgestimmt)** für Fahrplan 5: Kennzahlen (Durchlaufzeit je Station,
 Termintreue, Halte nach Grund, Tageswerte) über eine neue lesende Route. Nur erweitert.
 
+**0.5 (Entwurf 03.12.2026 vom Kern)**: Recht `ld_opus.metrics`, Zuordnung Mitarbeiter ↔ Station (Planer pflegt,
+Sichtbarkeit als Vorgabe), inaktive Flow-Vorlage „Problem melden“. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -42,6 +45,7 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis |
 | `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*` |
 | `schema/admin-metrics.schema.json` | 0.4 (Entwurf): Kennzahlen – Durchlaufzeit je Station, Termintreue, Halte nach Grund, Tageswerte |
+| `schema/admin-assignment.schema.json` | 0.5: Zuordnung Mitarbeiter ↔ Station (Liste, Body, `visibility` für `GET stations`) |
 | `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
 
@@ -248,8 +252,88 @@ Punkte 1–7 passen so. Ergänzt, damit die Seite ohne eigene Rechnerei auskommt
 Offen für den Benutzer: Recht `ld_opus.viewer` (Annahme, Empfehlung des Arbeitsplatzes: so lassen, weil keine
 Preise und keine Werte je Person enthalten sind) oder `ld_opus.planner` bzw. ein eigenes Recht.
 
+Entschieden am 03.12.2026: eigenes Recht `ld_opus.metrics` (siehe 0.5); Median und 90 %-Wert bleiben (Rang-Methode).
+
 Beispielfall: `fixtures/admin/v04/metrics-woche.json` (Woche 24.–30.11.2026 mit den 8 Stationen aus `stations.json`),
 `fixtures/admin/v04/metrics-invalid-period.json` (422).
+
+## 0.5 (Entwurf 03.12.2026 vom Kern, nach den Entscheidungen des Benutzers vom 03.12.2026)
+
+Drei Dinge, nur erweitert: Recht für die Kennzahlen, feste Zuordnung Mitarbeiter ↔ Station, Flow-Vorlage „Problem
+melden“. Löst 0.2 Punkt 8 und 0.1 Punkt 8 ab.
+
+### Recht `ld_opus.metrics`
+`GET metrics` prüft `ld_opus.metrics` statt `ld_opus.viewer` (Entscheidung des Benutzers). Das Recht setzt
+`ld_opus.viewer` voraus und steht im Arbeitsplatz unter den zusätzlichen Rechten (`acl/index.js`). Die Kennzahlen
+filtert die Zuordnung nicht: Wer `metrics` hat, sieht alle Stationen.
+
+### Zuordnung Mitarbeiter ↔ Station
+Der Planer (`ld_opus.planner`) ordnet jeden Mitarbeiter fest einer oder mehreren Stationen zu (Entscheidung des
+Benutzers; nicht „Meine Stationen“ per `user_config`).
+
+| Route | Recht | Dienst (Kern) | Ergebnis |
+|---|---|---|---|
+| `GET station-assignments` | `ld_opus.planner` | `StationAssignmentService::list(Context)` | `assignmentsResponse` |
+| `PUT user/{userId}/stations` | `ld_opus.planner` | `StationAssignmentService::set(string $userId, array $stationIds, array $expectedStationIds, Context)` | `assignmentUser`; 404 `OPUS__USER_NOT_FOUND`, 409 `OPUS__ASSIGNMENT_CHANGED` (`meta.assignment`), 422 unbekannte Station |
+| `GET user/{userId}/stations/log` | `ld_opus.planner` | `ChangeLog::entries(ChangeLog::USER_STATIONS, $userId)` | `changeLogResponse` |
+
+**Wer was sieht – Vorgabe, bis der Benutzer Frage Nr. 3 (Fragenkatalog Opus-Entwicklung) entschieden hat.**
+Empfehlung des Kerns, so gebaut:
+1. Wer `ld_opus.planner` oder `ld_opus.admin` hat, Shopware-Administrator ist oder ohne Admin-Benutzer aufruft
+   (Integration, Automatik), sieht **alle** Stationen (`visibility.mode: all`).
+2. Alle anderen sehen in `GET stations` **nur ihre zugeordneten** Stationen (`mode: assigned`).
+3. **Ohne Zuordnung keine Station**, dafür `visibility.hint` „Noch keiner Station zugeordnet – bitte an den Planer
+   wenden.“ (in der Sprache des Benutzers). Die Oberfläche zeigt den Satz als leeren Zustand.
+4. An fremden Stationen arbeitet nur, wer alle sieht: `POST station/{id}/queue` und `step/{id}/start|finish|block|unblock`
+   an einer nicht zugeordneten Station → 403 `OPUS__STATION_NOT_ASSIGNED` (`meta.stationId`). Akte (`job/{id}`), Suche,
+   Laufzettel, Regeln und Simulator bleiben mit `ld_opus.viewer` lesbar; in der Akte fehlen an fremden Stationen
+   `start`, `finish`, `block`, `unblock` in `allowedActions` (der Kern lässt sie weg, weil die Zuordnung Daten und kein
+   Recht ist; der Controller filtert weiter nur nach Rechten).
+5. `skip`, `move`, `addStep` (Planer) und die Pflege (Admin) sind von der Zuordnung nicht betroffen.
+
+Entscheidet der Benutzer anders (a: streng auch für Planer, b: ohne Zuordnung alle), ändert sich nur `StationAccess`
+im Kern und `visibility.mode`; Routen und Schemas bleiben.
+
+Dienste dazu im Kern (`Lohndruckerei\Opus\Service`):
+
+| Dienst | Zweck |
+|---|---|
+| `StationAccess::visibility(Context)` | `visibility` für `GET stations`; `StationReader::withCounts` filtert damit und hängt `visibility` an |
+| `StationAccess::visibleStationIds(Context): ?array` | `null` = alle, sonst die zugeordneten IDs |
+| `StationAccess::assertStation(string $stationId, Context)` | 403 `OPUS__STATION_NOT_ASSIGNED`; aufgerufen in `JobReader::queue` und `StepService::start/finish/block/unblock` |
+
+Regeln:
+- Tabelle `ld_opus_station_user` (`station_id`, `user_id`, `created_at`, `created_by_user_id`), Fremdschlüssel auf die
+  eigene Station und Shopwares `user`, beide `ON DELETE CASCADE`.
+- Benutzer in der Liste: aktive und inaktive Admin-Benutzer, die `ld_opus.viewer` über eine Rolle haben oder
+  Administrator sind. `seesAll` wie Regel 1.
+- Jede Änderung im Änderungsprotokoll (`ld_opus_change_log`, `subject_type` `user_stations`, `subject_id` = Benutzer,
+  `action` `updated`, alt/neu `stationIds` und `stations` = Namen), lesbar über `user/{userId}/stations/log`. Ohne
+  Änderung (gleiche Menge) kein Eintrag und kein 409.
+- Inaktive Stationen dürfen zugeordnet bleiben; `GET stations` zeigt sie wie bisher nur mit `?inactive=1`.
+
+### Flow-Vorlage „Problem melden“
+Der Kern liefert per Migration einen **inaktiven** Flow „Opus: Problem gemeldet → Kundenservice“ auf dem vorhandenen
+Ereignis `opus.step.blocked` mit, dazu einen eigenen Mail-Template-Typ `ld_opus_problem_reported` mit Vorlage (de-DE,
+en-GB). Aktion „E-Mail versenden“ an die Shop-E-Mail aus den Grundeinstellungen (Empfänger `admin`); vor dem Aktivieren
+im Flow Builder auf die Adresse des Kundenservice ändern. Inhalt: Jobnummer, Position, Station, Grund
+(`opus.blockReason`), Hinweis, Bestellnummer. `opus.step.blocked` kommt nur von „Problem melden“ (der Datentausch mit
+Proba feuert kein Ereignis), also keine Mail beim Datentausch. Keine Admin-API, nichts für den Arbeitsplatz.
+
+### Beispielfälle (`fixtures/admin/v05/`)
+| Datei | Fall |
+|---|---|
+| `station-assignments.json` | 7 Mitarbeiter: Jana Folie (Laminieren, Plotter), Lea Druck, Max Muster, Mia Prüfer (Planerin, `seesAll`), Ole Neu (ohne Station), Tom Rip, Paul Alt (inaktiv, Versand) |
+| `assignment-request.json` / `assignment-user.json` | Ole Neu bekommt Verpacken und Versand |
+| `assignment-changed.json` | 409: jemand hat Oles Stationen inzwischen geändert |
+| `assignment-log.json` | Protokoll: Mia Prüfer ordnet Ole Verpacken und Versand zu |
+| `stations-jana.json` | `GET stations` als Jana Folie: nur Laminieren und Plotter |
+| `stations-unassigned.json` | `GET stations` als Ole Neu vor der Zuordnung: leer mit Hinweis |
+| `station-not-assigned.json` | 403: Liste „Druck“ ohne Zuordnung |
+
+Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `main`. Der Kern braucht eine Migration
+(Tabelle, Flow, Mail-Vorlage); der Arbeitsplatz baut Recht `metrics` in `acl/index.js`, die Route-Prüfung in
+`OpusMetricsController`, die drei neuen Routen und die Pflegeoberfläche.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

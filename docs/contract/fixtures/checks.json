@@ -29,5 +29,13 @@
     "admin/v03/conflict-job-changed.json": "admin-action.schema.json#/$defs/errors",
     "admin/v03/ticket.json": "admin-job.schema.json#/$defs/ticket",
     "admin/v04/metrics-woche.json": "admin-metrics.schema.json#/$defs/metricsResponse",
-    "admin/v04/metrics-invalid-period.json": "admin-action.schema.json#/$defs/errors"
+    "admin/v04/metrics-invalid-period.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v05/station-assignments.json": "admin-assignment.schema.json#/$defs/assignmentsResponse",
+    "admin/v05/assignment-request.json": "admin-assignment.schema.json#/$defs/assignmentWrite",
+    "admin/v05/assignment-user.json": "admin-assignment.schema.json#/$defs/assignmentUser",
+    "admin/v05/assignment-changed.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v05/assignment-log.json": "admin-routing.schema.json#/$defs/changeLogResponse",
+    "admin/v05/stations-unassigned.json": "admin-station.schema.json#/$defs/stationsResponse",
+    "admin/v05/stations-jana.json": "admin-station.schema.json#/$defs/stationsResponse",
+    "admin/v05/station-not-assigned.json": "admin-action.schema.json#/$defs/errors"
 }

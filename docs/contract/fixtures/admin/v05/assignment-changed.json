@@ -1,0 +1,24 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "OPUS__ASSIGNMENT_CHANGED",
+      "title": "Zuordnung geändert",
+      "detail": "Die Stationen von Ole Neu wurden inzwischen von jemand anderem geändert. Bitte den aktuellen Stand prüfen und erneut speichern.",
+      "meta": {
+        "userId": "0196000000007000800000000000f006",
+        "assignment": {
+          "userId": "0196000000007000800000000000f006",
+          "name": "Ole Neu",
+          "username": "ole.neu",
+          "active": true,
+          "seesAll": false,
+          "stationIds": [
+            "01960000000070008000000000005107",
+            "01960000000070008000000000005108"
+          ]
+        }
+      }
+    }
+  ]
+}

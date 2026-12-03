@@ -1,0 +1,8 @@
+{
+  "stations": [],
+  "visibility": {
+    "mode": "assigned",
+    "assignedStationIds": [],
+    "hint": "Noch keiner Station zugeordnet – bitte an den Planer wenden."
+  }
+}

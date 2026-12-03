@@ -1,0 +1,73 @@
+{
+  "users": [
+    {
+      "userId": "0196000000007000800000000000f005",
+      "name": "Jana Folie",
+      "username": "jana.folie",
+      "active": true,
+      "seesAll": false,
+      "stationIds": [
+        "01960000000070008000000000005104",
+        "01960000000070008000000000005105"
+      ]
+    },
+    {
+      "userId": "0196000000007000800000000000f003",
+      "name": "Lea Druck",
+      "username": "lea.druck",
+      "active": true,
+      "seesAll": false,
+      "stationIds": [
+        "01960000000070008000000000005103"
+      ]
+    },
+    {
+      "userId": "0196000000007000800000000000f004",
+      "name": "Max Muster",
+      "username": "max.muster",
+      "active": true,
+      "seesAll": false,
+      "stationIds": [
+        "01960000000070008000000000005104"
+      ]
+    },
+    {
+      "userId": "0196000000007000800000000000f001",
+      "name": "Mia Prüfer",
+      "username": "mia.pruefer",
+      "active": true,
+      "seesAll": true,
+      "stationIds": [
+        "01960000000070008000000000005101"
+      ]
+    },
+    {
+      "userId": "0196000000007000800000000000f006",
+      "name": "Ole Neu",
+      "username": "ole.neu",
+      "active": true,
+      "seesAll": false,
+      "stationIds": []
+    },
+    {
+      "userId": "0196000000007000800000000000f002",
+      "name": "Tom Rip",
+      "username": "tom.rip",
+      "active": true,
+      "seesAll": false,
+      "stationIds": [
+        "01960000000070008000000000005102"
+      ]
+    },
+    {
+      "userId": "0196000000007000800000000000f007",
+      "name": "Paul Alt",
+      "username": "paul.alt",
+      "active": false,
+      "seesAll": false,
+      "stationIds": [
+        "01960000000070008000000000005108"
+      ]
+    }
+  ]
+}

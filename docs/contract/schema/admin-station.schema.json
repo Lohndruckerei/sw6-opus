@@ -9,7 +9,8 @@
       "required": ["stations"],
       "additionalProperties": false,
       "properties": {
-        "stations": { "type": "array", "items": { "$ref": "#/$defs/station" } }
+        "stations": { "type": "array", "items": { "$ref": "#/$defs/station" } },
+        "visibility": { "$ref": "admin-assignment.schema.json#/$defs/visibility", "description": "0.5: welche Stationen der Benutzer sieht (Zuordnung Mitarbeiter ↔ Station); fehlt bei Antworten vor 0.5" }
       }
     },
     "station": {
