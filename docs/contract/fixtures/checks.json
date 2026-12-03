@@ -37,5 +37,17 @@
     "admin/v05/assignment-log.json": "admin-routing.schema.json#/$defs/changeLogResponse",
     "admin/v05/stations-unassigned.json": "admin-station.schema.json#/$defs/stationsResponse",
     "admin/v05/stations-jana.json": "admin-station.schema.json#/$defs/stationsResponse",
-    "admin/v05/station-not-assigned.json": "admin-action.schema.json#/$defs/errors"
+    "admin/v05/station-not-assigned.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v06/station-laminieren-status.json": "admin-station.schema.json#/$defs/station",
+    "admin/v06/station-patch-status.json": "admin-station.schema.json#/$defs/stationPatch",
+    "events/v06/job-created.json": "events.schema.json",
+    "events/v06/step-started-laminieren.json": "events.schema.json",
+    "events/v06/step-finished-laminieren.json": "events.schema.json",
+    "events/v06/step-ready-plotter.json": "events.schema.json",
+    "events/v06/step-skipped-plotter.json": "events.schema.json",
+    "events/v06/step-blocked-data-error.json": "events.schema.json",
+    "events/v06/step-blocked-material.json": "events.schema.json",
+    "events/v06/step-unblocked-exchange.json": "events.schema.json",
+    "events/v06/job-cancelled-target-changed.json": "events.schema.json",
+    "status/v06/for-order-10061.json": "job-status.schema.json#/$defs/forOrderResult"
 }

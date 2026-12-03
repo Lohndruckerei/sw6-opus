@@ -1,0 +1,10 @@
+{
+  "statusOnStart": {
+    "key": "lamination_started",
+    "label": "Wird laminiert"
+  },
+  "statusOnFinish": {
+    "key": "lamination_done",
+    "label": "Laminiert"
+  }
+}

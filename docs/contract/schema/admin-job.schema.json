@@ -29,8 +29,8 @@
       "description": "0.3: Aktionen am Job – addStep (ld_opus.planner, solange der Job nicht fertig/storniert ist), ticket = Laufzettel erzeugen (ld_opus.worker)."
     },
     "blockReasonCode": {
-      "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange", null],
-      "description": "0.3: maschinenlesbarer Grund des Anhaltens. exchange = Datentausch mit Proba (nur durch Proba, nicht von Hand freizugeben); die übrigen aus „Problem melden“. null = nicht angehalten oder Grund unbekannt (vor 0.3)."
+      "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange", "job_cancelled", null],
+      "description": "0.3: maschinenlesbarer Grund des Anhaltens. exchange = Datentausch mit Proba (nur durch Proba, nicht von Hand freizugeben); die übrigen aus „Problem melden“. null = nicht angehalten oder Grund unbekannt (vor 0.3). 0.6: job_cancelled = lief, als der Job abgebrochen wurde (nur durch Opus, kein „Problem melden“, nicht freizugeben)."
     },
     "ticket": {
       "type": "object",
