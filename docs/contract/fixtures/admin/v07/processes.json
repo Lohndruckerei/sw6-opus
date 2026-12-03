@@ -1,0 +1,103 @@
+{
+  "processes": [
+    {
+      "id": "01960000000070008000000000007001",
+      "name": {
+        "de-DE": "Datenprüfung",
+        "en-GB": "Data check"
+      },
+      "label": "Datenprüfung",
+      "position": 10,
+      "mode": "required",
+      "defaultStationId": "01960000000070008000000000005101",
+      "active": true,
+      "stationIds": [
+        "01960000000070008000000000005101"
+      ],
+      "inUse": true,
+      "counts": {
+        "withoutStation": 0
+      }
+    },
+    {
+      "id": "01960000000070008000000000007002",
+      "name": {
+        "de-DE": "Druck",
+        "en-GB": "Printing"
+      },
+      "label": "Druck",
+      "position": 20,
+      "mode": "required",
+      "defaultStationId": "01960000000070008000000000005111",
+      "active": true,
+      "stationIds": [
+        "01960000000070008000000000005111",
+        "01960000000070008000000000005112",
+        "01960000000070008000000000005113",
+        "01960000000070008000000000005114"
+      ],
+      "inUse": true,
+      "counts": {
+        "withoutStation": 0
+      }
+    },
+    {
+      "id": "01960000000070008000000000007003",
+      "name": {
+        "de-DE": "Laminieren",
+        "en-GB": "Laminating"
+      },
+      "label": "Laminieren",
+      "position": 30,
+      "mode": "rule",
+      "defaultStationId": "01960000000070008000000000005104",
+      "active": true,
+      "stationIds": [
+        "01960000000070008000000000005104"
+      ],
+      "inUse": true,
+      "counts": {
+        "withoutStation": 1
+      }
+    },
+    {
+      "id": "01960000000070008000000000007004",
+      "name": {
+        "de-DE": "Schneiden",
+        "en-GB": "Cutting"
+      },
+      "label": "Schneiden",
+      "position": 40,
+      "mode": "rule",
+      "defaultStationId": null,
+      "active": true,
+      "stationIds": [
+        "01960000000070008000000000005105",
+        "01960000000070008000000000005106"
+      ],
+      "inUse": true,
+      "counts": {
+        "withoutStation": 0
+      }
+    },
+    {
+      "id": "01960000000070008000000000007005",
+      "name": {
+        "de-DE": "Verpacken",
+        "en-GB": "Packing"
+      },
+      "label": "Verpacken",
+      "position": 50,
+      "mode": "required",
+      "defaultStationId": "01960000000070008000000000005107",
+      "active": true,
+      "stationIds": [
+        "01960000000070008000000000005107"
+      ],
+      "inUse": true,
+      "counts": {
+        "withoutStation": 0
+      }
+    }
+  ]
+}

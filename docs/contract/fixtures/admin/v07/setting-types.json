@@ -1,0 +1,282 @@
+{
+  "settingTypes": [
+    {
+      "id": "01960000000070008000000000007101",
+      "key": "printer",
+      "name": {
+        "de-DE": "Drucker",
+        "en-GB": "Printer"
+      },
+      "label": "Drucker",
+      "kind": "select",
+      "options": [
+        {
+          "key": "mimaki_a",
+          "name": {
+            "de-DE": "Mimaki A",
+            "en-GB": "Mimaki A"
+          },
+          "label": "Mimaki A",
+          "active": true
+        },
+        {
+          "key": "mimaki_b",
+          "name": {
+            "de-DE": "Mimaki B",
+            "en-GB": "Mimaki B"
+          },
+          "label": "Mimaki B",
+          "active": true
+        },
+        {
+          "key": "mimaki_c",
+          "name": {
+            "de-DE": "Mimaki C",
+            "en-GB": "Mimaki C"
+          },
+          "label": "Mimaki C",
+          "active": true
+        },
+        {
+          "key": "mimaki_d",
+          "name": {
+            "de-DE": "Mimaki D",
+            "en-GB": "Mimaki D"
+          },
+          "label": "Mimaki D",
+          "active": true
+        }
+      ],
+      "unit": null,
+      "help": {
+        "de-DE": "Welcher Drucker im RIP angesteuert wird. Beispiel: Mimaki D für Weiß unterlegt. Meist reicht die automatische Maschinenwahl; das Feld ist für Vorlagen und den Laufzettel.",
+        "en-GB": null
+      },
+      "helpText": "Welcher Drucker im RIP angesteuert wird. Beispiel: Mimaki D für Weiß unterlegt. Meist reicht die automatische Maschinenwahl; das Feld ist für Vorlagen und den Laufzettel.",
+      "position": 10,
+      "active": true,
+      "inUse": true
+    },
+    {
+      "id": "01960000000070008000000000007102",
+      "key": "print_mode",
+      "name": {
+        "de-DE": "Druckmodus",
+        "en-GB": "Print mode"
+      },
+      "label": "Druckmodus",
+      "kind": "select",
+      "options": [
+        {
+          "key": "4c",
+          "name": {
+            "de-DE": "4C",
+            "en-GB": "4C"
+          },
+          "label": "4C",
+          "active": true
+        },
+        {
+          "key": "4c_ws",
+          "name": {
+            "de-DE": "4C+WS",
+            "en-GB": "4C+W"
+          },
+          "label": "4C+WS",
+          "active": true
+        },
+        {
+          "key": "ws_4c",
+          "name": {
+            "de-DE": "WS+4C",
+            "en-GB": "W+4C"
+          },
+          "label": "WS+4C",
+          "active": true
+        },
+        {
+          "key": "varnish",
+          "name": {
+            "de-DE": "Lack",
+            "en-GB": "Varnish"
+          },
+          "label": "Lack",
+          "active": true
+        }
+      ],
+      "unit": null,
+      "help": {
+        "de-DE": "Farbaufbau im RIP. Beispiel: WS+4C = erst Weiß, dann Farbe – für transparente Folie hinter Glas.",
+        "en-GB": null
+      },
+      "helpText": "Farbaufbau im RIP. Beispiel: WS+4C = erst Weiß, dann Farbe – für transparente Folie hinter Glas.",
+      "position": 20,
+      "active": true,
+      "inUse": true
+    },
+    {
+      "id": "01960000000070008000000000007103",
+      "key": "lamination",
+      "name": {
+        "de-DE": "Laminat",
+        "en-GB": "Laminate"
+      },
+      "label": "Laminat",
+      "kind": "select",
+      "options": [
+        {
+          "key": "none",
+          "name": {
+            "de-DE": "ohne",
+            "en-GB": "none"
+          },
+          "label": "ohne",
+          "active": true
+        },
+        {
+          "key": "gloss",
+          "name": {
+            "de-DE": "glänzend",
+            "en-GB": "gloss"
+          },
+          "label": "glänzend",
+          "active": true
+        },
+        {
+          "key": "matt",
+          "name": {
+            "de-DE": "matt",
+            "en-GB": "matt"
+          },
+          "label": "matt",
+          "active": true
+        },
+        {
+          "key": "structure",
+          "name": {
+            "de-DE": "Struktur",
+            "en-GB": "textured"
+          },
+          "label": "Struktur",
+          "active": true
+        }
+      ],
+      "unit": null,
+      "help": {
+        "de-DE": "Laminat nach dem Druck. Beispiel: matt für Schilder unter Kunstlicht (keine Spiegelung).",
+        "en-GB": null
+      },
+      "helpText": "Laminat nach dem Druck. Beispiel: matt für Schilder unter Kunstlicht (keine Spiegelung).",
+      "position": 30,
+      "active": true,
+      "inUse": true
+    },
+    {
+      "id": "01960000000070008000000000007104",
+      "key": "cut_method",
+      "name": {
+        "de-DE": "Plotter/Handschnitt",
+        "en-GB": "Plotter/hand cut"
+      },
+      "label": "Plotter/Handschnitt",
+      "kind": "select",
+      "options": [
+        {
+          "key": "plotter",
+          "name": {
+            "de-DE": "Plotter",
+            "en-GB": "plotter"
+          },
+          "label": "Plotter",
+          "active": true
+        },
+        {
+          "key": "hand",
+          "name": {
+            "de-DE": "Handschnitt",
+            "en-GB": "hand cut"
+          },
+          "label": "Handschnitt",
+          "active": true
+        }
+      ],
+      "unit": null,
+      "help": {
+        "de-DE": "Wie geschnitten wird. Beispiel: Freiform immer Plotter, gerade Kanten an großen Platten von Hand.",
+        "en-GB": null
+      },
+      "helpText": "Wie geschnitten wird. Beispiel: Freiform immer Plotter, gerade Kanten an großen Platten von Hand.",
+      "position": 40,
+      "active": true,
+      "inUse": true
+    },
+    {
+      "id": "01960000000070008000000000007105",
+      "key": "cut_type",
+      "name": {
+        "de-DE": "Schnittart",
+        "en-GB": "Cut type"
+      },
+      "label": "Schnittart",
+      "kind": "select",
+      "options": [
+        {
+          "key": "straight",
+          "name": {
+            "de-DE": "gerade",
+            "en-GB": "straight"
+          },
+          "label": "gerade",
+          "active": true
+        },
+        {
+          "key": "contour",
+          "name": {
+            "de-DE": "Kontur",
+            "en-GB": "contour"
+          },
+          "label": "Kontur",
+          "active": true
+        },
+        {
+          "key": "kiss_cut",
+          "name": {
+            "de-DE": "Anschnitt",
+            "en-GB": "kiss cut"
+          },
+          "label": "Anschnitt",
+          "active": true
+        }
+      ],
+      "unit": null,
+      "help": {
+        "de-DE": "Schnitt im Plotter. Beispiel: Kontur entlang CutContour bei Freiform-Aufklebern; Anschnitt für Aufkleber auf dem Bogen.",
+        "en-GB": null
+      },
+      "helpText": "Schnitt im Plotter. Beispiel: Kontur entlang CutContour bei Freiform-Aufklebern; Anschnitt für Aufkleber auf dem Bogen.",
+      "position": 50,
+      "active": true,
+      "inUse": true
+    },
+    {
+      "id": "01960000000070008000000000007106",
+      "key": "rip_profile",
+      "name": {
+        "de-DE": "RIP-Vorlage/Profil",
+        "en-GB": "RIP preset/profile"
+      },
+      "label": "RIP-Vorlage/Profil",
+      "kind": "text",
+      "options": [],
+      "unit": null,
+      "help": {
+        "de-DE": "Name der Vorlage bzw. des Profils im RIP, frei als Text. Beispiel: „Folie transparent – WS+4C – 600 dpi“.",
+        "en-GB": null
+      },
+      "helpText": "Name der Vorlage bzw. des Profils im RIP, frei als Text. Beispiel: „Folie transparent – WS+4C – 600 dpi“.",
+      "position": 60,
+      "active": true,
+      "inUse": true
+    }
+  ]
+}

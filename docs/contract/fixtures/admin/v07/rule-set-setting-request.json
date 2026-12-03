@@ -1,0 +1,27 @@
+{
+  "name": "Weiß unterlegt → Druckmodus WS+4C",
+  "description": "Transparente Folie mit weißer Unterlegung.",
+  "priority": 20,
+  "active": true,
+  "conditions": {
+    "type": "all",
+    "conditions": [
+      {
+        "type": "option",
+        "group": "weiss",
+        "operator": "in",
+        "values": [
+          "unterlegt"
+        ]
+      }
+    ]
+  },
+  "actions": [
+    {
+      "type": "setSetting",
+      "processId": "01960000000070008000000000007002",
+      "settingKey": "print_mode",
+      "value": "ws_4c"
+    }
+  ]
+}

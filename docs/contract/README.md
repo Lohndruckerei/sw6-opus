@@ -31,6 +31,11 @@ Stand bei Start/Fertig an der Station, `customerActionRequired`, Abbruch bei Uml
 `JobStatusProvider` erweitert, neue Ereignisse `opus.step.ready`, `opus.step.skipped` und `opus.step.problem_reported`
 (Flow-Vorlage „Problem melden“ hängt daran). Nur erweitert.
 
+**0.7 (Entwurf 03.12.2026 vom Kern)**: Stations-Editor Stufe 1 (KONZEPT-STATIONEN) – Prozesse, Einstellungsarten,
+Fähigkeiten/Vorgaben/Vorlagen an der Station, neue Regel-Aktionen, automatische Maschinenwahl je Prozess, Maschine von
+Hand wählen. Regeln mit `addStation` usw. bleiben gültig. Einzige nicht nur erweiternde Änderung: `step.station` darf
+`null` sein (Schritt ohne Maschine).
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -52,7 +57,9 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `schema/admin-metrics.schema.json` | 0.4 (Entwurf): Kennzahlen – Durchlaufzeit je Station, Termintreue, Halte nach Grund, Tageswerte |
 | `schema/admin-assignment.schema.json` | 0.5: Zuordnung Mitarbeiter ↔ Station (Liste, Body, `visibility` für `GET stations`) |
 | `schema/events.schema.json` | 0.6: Werte der Ereignisse `opus.*` (für Ordo, Proba, Flow Builder) |
-| `schema/job-status.schema.json` | 0.6: Stand je Position aus `JobStatusProvider` |
+| `schema/job-status.schema.json` | 0.6: Stand je Position aus `JobStatusProvider`; 0.7: `currentProcess` |
+| `schema/admin-process.schema.json` | 0.7: Prozesse, Bodies, Maschinenwahl (Gründe, Kandidaten) |
+| `schema/admin-setting.schema.json` | 0.7: Einstellungsarten, Werte, Fähigkeiten, Vorgaben, Vorlagen, Einstellung am Schritt mit Herkunft |
 | `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
 
@@ -472,6 +479,126 @@ Alle Ereignisse sind im Flow Builder wählbar (Daten `order` und `opus`).
 Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `main`. Kern: Migration (zwei JSON-Spalten
 an der Station, gemeldeter Stand am Schritt, Abbruchgrund am Job, Flow-Vorlage umhängen), Ereignisse, zwei Hörer, `JobStatusProvider`. Arbeitsplatz:
 zwei Felder in der Stationspflege, Text für `job_cancelled`.
+
+## 0.7 (Entwurf 03.12.2026 vom Kern): Stations-Editor Stufe 1 – Prozesse, Einstellungen, Maschinenwahl
+Grundlage: `docs/KONZEPT-STATIONEN.md` §0 (Entscheidungen des Benutzers vom 03.12.2026), §3–§5, §9 Stufe 1.
+Ein **Prozess** sagt, *was* mit dem Job passiert (Druck, Laminieren, Schneiden …), eine **Station**, *wo* (Mimaki D,
+Plot Summa …). Die Route eines neuen Jobs entsteht aus Prozessen; die Maschine je Prozess wählt Opus selbst. Die
+Mimaki D ist **eine** Station, ihre Druckmodi sind eine Fähigkeit (keine Unterstationen). Ohne Auslastung.
+
+**Nicht in 0.7:** RIP-Planungsansicht und Bestätigung der Vorschläge (Stufe 2), Auslastung bei der Maschinenwahl
+(Stufe 3), Hotfolder und Barcode (Stufe 4). Vorlagen (`presets`) werden in 0.7 nur gepflegt und angezeigt.
+
+### Bausteine
+| Baustein | Schema | Route | Recht |
+|---|---|---|---|
+| Prozess: Name de/en, Reihenfolge, `mode` required (Pflicht) oder rule (nur per Regel), Standardstation, aktiv | `admin-process.schema.json` | `GET processes`, `POST process`, `PATCH`/`DELETE process/{id}`, `POST processes/order`, `GET process/{id}/log` | lesen viewer, pflegen admin |
+| Einstellungsart: Schlüssel (fest), Name de/en, Typ select/number/bool/text, Auswahlwerte, Einheit, Hilfetext mit Beispiel | `admin-setting.schema.json` | `GET setting-types`, `POST setting-type`, `PATCH`/`DELETE setting-type/{id}`, `GET setting-type/{id}/log` | lesen viewer, pflegen admin |
+| Station: `processId`, `capabilities` (Fähigkeiten), `defaults` (Vorgaben), `presets` (Vorlagen) | `admin-station.schema.json` | wie 0.2 (`station`, `station/{id}`) | admin |
+| Regel-Aktionen addProcess, removeProcess, setSetting, preferStation, excludeStation | `admin-routing.schema.json#/$defs/action` | wie 0.2 | admin |
+| Schritt: `process`, `settings` (mit Herkunft), `machine` (Maschinenwahl), `station` darf null sein | `admin-job.schema.json`, Simulator | `GET job/{id}`, `POST routing/simulate` | viewer |
+| Maschine eines wartenden Schritts wählen | `admin-action.schema.json#/$defs/stepAssignStation` | `PUT step/{id}/station` | planner |
+
+Alles wird protokolliert (Änderungsprotokoll mit Gegenstand `process` bzw. `setting_type`, am Job `step.station_assigned`).
+Startliste der Einstellungsarten laut Benutzer (Beispielfall `setting-types.json`): Drucker, Druckmodus, Laminat,
+Plotter/Handschnitt, Schnittart, RIP-Vorlage/Profil (Text). Der Kern legt sie **nicht** an – der Planer pflegt sie im
+Editor; die Beispielwerte sind keine echten Daten.
+
+**Fähigkeiten** (`capabilities`) je Einstellungsart: select → `values` (mögliche Auswahlwerte), number → `min`/`max`,
+bool → `supported`; text hat keine Fähigkeit. **Vorgaben** (`defaults`) sind Werte, die die Station mitbringt, wenn
+keine Regel etwas setzt (z. B. Plot Summa: Plotter/Handschnitt = Plotter).
+
+### Wie eine Route entsteht (RoutingEngine 0.7)
+1. **Absicht (Regeln nach Priorität absteigend, dann Name):** Start sind die aktiven Prozesse mit `mode required`.
+   `addProcess`/`removeProcess` nehmen Prozesse dazu bzw. heraus (auch Pflichtprozesse). `setSetting` setzt einen Wert
+   für einen Prozess; setzen zwei Regeln denselben Schlüssel, gewinnt die zuerst angewendete (Ablauf:
+   `setting_already_set`). `preferStation`/`excludeStation` merken Stationen für Schritt 2 vor. Aktionen für einen
+   Prozess, der am Ende nicht in der Route ist, laufen ins Leere (`process_not_in_route`, applied false).
+2. **Maschinenwahl je Prozess (§5):**
+   1. Kandidaten = aktive Stationen des Prozesses (inaktive stehen mit `inactive` im Ablauf).
+   2. Filter nach Fähigkeit: für jede gesetzte Einstellung, die **mindestens ein Kandidat** in `capabilities` pflegt,
+      fallen die Kandidaten heraus, die den Wert nicht können (`capability`, mit `settingKey`). Pflegt ein Kandidat den
+      Schlüssel nicht, passt er, solange kein anderer ihn pflegt; pflegt ihn ein anderer, gilt er als „kann nicht“.
+   3. `excludeStation` streicht (`excluded`); Ausschließen schlägt Bevorzugen.
+   4. Bleiben bevorzugte Stationen übrig, nur diese (`not_preferred` für die anderen; `reason preferred`).
+   5. Eine übrig → `only`; mehrere → die Standardstation des Prozesses, wenn darunter (`default`), sonst die erste nach
+      Reihenfolge (`first`).
+   6. Keine übrig → Schritt **ohne Maschine** (`station` null, `reason none`, `info` „… – bitte in RIP wählen“).
+      Der Schritt steht trotzdem in der Route; er kann erst gestartet werden, wenn ein Planer eine Maschine wählt
+      (`PUT step/{id}/station`, sonst 409 `OPUS__STEP_STATION_MISSING`). `counts.withoutStation` am Prozess zählt sie.
+   Danach kommen die Vorgaben der gewählten Station für Schlüssel dazu, die keine Regel gesetzt hat (Herkunft `default`).
+3. **Stationsaktionen wie vor 0.7** (siehe unten), danach `setNote`/`setPriority`.
+
+Reihenfolge der Schritte = `position` des Prozesses. `machine` (Gründe und alle Kandidaten) steht im Simulator und als
+Schnappschuss am Schritt, damit „warum Mimaki D?“ auch später nachvollziehbar ist. Die Route am Job trägt je Schritt
+`process`, `station` (darf null sein), `settings` und die Herkunft (`origin` des Schritts, `origin` je Einstellung).
+
+### Bestehende Routen und Regeln laufen weiter
+- Regeln mit `addStation`, `removeStation`, `replaceStation`, `setNote`, `setPriority` bleiben gültig und wirken wie
+  bisher, jetzt über den Prozess der Station: `addStation S` nimmt den Prozess von S dazu (falls nicht schon drin) und
+  **legt** S fest (`reason pinned`, keine Maschinenwahl); `removeStation S` nimmt den Schritt an S heraus;
+  `replaceStation S → T` gibt dem Schritt an S den Prozess und die Station T (festgelegt); `setNote` hängt an den
+  Schritt mit Station S. Läuft eine Stationsaktion ins Leere, sind die Gründe die aus 0.2.
+- Laufende Jobs behalten ihre Schritte; Regeländerungen wirken nur auf neue Jobs (wie 0.2).
+- `inDefaultRoute` an der Station wird abgeleitet (Prozess required **und** Station ist seine Standardstation); wer es
+  noch schreibt (Aufrufer vor 0.7), setzt damit `mode` des eigenen Prozesses der Station. Beim Anlegen ohne
+  `processId` legt der Kern einen eigenen Prozess mit dem Namen der Station an.
+- `POST job/{id}/steps` (0.3) bleibt: der neue Schritt bekommt den Prozess der Station.
+- Ereignisse (`events.schema.json`): neu optional `processId`/`processName`; bei einem Schritt ohne Maschine sind
+  `stationId`/`stationName` null (nur bei `opus.step.ready`, `opus.step.blocked`/`unblocked` durch Proba,
+  `opus.step.skipped`). `JobStatusProvider`: neu `currentProcess` (bei Schritt ohne Maschine ist `currentStation` null).
+
+**Einzige nicht nur erweiternde Änderung:** `step.station` in Akte und Simulator darf `null` sein. Der Arbeitsplatz
+muss das vor dem Kern-Update können (Anzeige „ohne Maschine – bitte in RIP wählen“, Aktion `assignStation` in
+`allowedActions`). Solange der Planer jedem Prozess höchstens Stationen gibt, die alles können, kommt null nicht vor.
+
+### Migrationspfad für vorhandene Stationen
+Die Migration (Kern) legt für **jede Station ohne Prozess einen eigenen Prozess** an – 1:1, ohne etwas zu raten:
+Name de-DE = Stationsname, `position` = Position der Station, `mode` = `inDefaultRoute ? required : rule`,
+Standardstation = die Station selbst. Vorhandene Schritte bekommen den Prozess ihrer Station, `settings` leer,
+`machine` null (vor 0.7 angelegt). Regeln bleiben, wie sie sind. Ergebnis: jede Route, die vorher entstand, entsteht
+genauso weiter.
+
+Danach räumt der Planer im Editor auf: Stationen gleicher Arbeit in einen Prozess legen (z. B. Mimaki A–D in
+„Druck“, Plot Summa und Handschnitt in „Schneiden“, `PATCH station/{id}` mit `processId`), die Standardstation wählen,
+Fähigkeiten und Vorgaben pflegen, die leeren Prozesse löschen (geht nur ohne `inUse`, sonst deaktivieren) und Regeln
+nach und nach von `addStation`/`replaceStation` auf `addProcess`/`setSetting`/`preferStation` umstellen. Wird eine
+Station in einen anderen Prozess verschoben und war sie im alten Prozess Standardstation, wird dort
+`defaultStationId` null.
+
+### Offene Punkte (zum Abstimmen)
+1. Einstellungsart „Drucker“ doppelt die Maschinenwahl. Vorschlag: nur als Vorgabe/Vorlage und für den Laufzettel,
+   Regeln wählen die Maschine mit preferStation/excludeStation.
+2. Fähigkeiten werden beim Wählen von Hand (`PUT step/{id}/station`) nicht erzwungen – der Planer entscheidet; die
+   Akte zeigt danach die Kandidaten der automatischen Wahl.
+3. Wer Prozesse und Einstellungsarten pflegt: Vorschlag `ld_opus.admin` wie bei Stationen und Regeln.
+
+### Beispielfälle (`fixtures/admin/v07/`, nur Beispiele, keine echten Daten)
+| Datei | Fall |
+|---|---|
+| `processes.json` | fünf Prozesse: Datenprüfung, Druck (Mimaki A–D, Standard A), Laminieren (nur per Regel, ein Schritt ohne Maschine), Schneiden (Plot Summa, Handschnitt, keine Standardstation), Verpacken |
+| `process-create-request.json` | Prozess „Laminieren“ anlegen, nur per Regel |
+| `process-in-use.json` | 409 „Druck“ löschen – 4 Stationen, 37 Schritte, eine Regel |
+| `setting-types.json` | Startliste des Benutzers mit Hilfetexten und Beispielen |
+| `setting-type-create-request.json` | Druckmodus mit vier Auswahlwerten anlegen |
+| `station-mimaki-d.json` | Mimaki D im Prozess Druck: Druckmodi 4C, 4C+WS, WS+4C, Lack; Vorgaben; eine Vorlage |
+| `rule-set-setting-request.json` | Regel „Weiß unterlegt → Druckmodus WS+4C“ (setSetting) |
+| `simulate-stations.json` | Weiß unterlegt + Laminat Struktur + Freiform: Druck → Mimaki D (nur sie kann WS+4C), Laminieren ohne Maschine (Struktur kann keine), Schneiden → Plot Summa (Kontur); „Standard-Druckmodus 4C“ läuft ins Leere (`setting_already_set`) |
+| `step-assign-station-request.json` | Planer wählt für Laminieren den Laminator von Hand |
+
+### Dienste des Kerns (nach Freigabe)
+| Dienst | Route |
+|---|---|
+| `ProcessService::list/create/update/delete/order(…, Context)` | `processes`, `process[/{id}]`, `processes/order` |
+| `SettingTypeService::list/create/update/delete(…, Context)` | `setting-types`, `setting-type[/{id}]` |
+| `ChangeLog::entries(ChangeLog::PROCESS \| ChangeLog::SETTING_TYPE, string $id)` | `…/log` |
+| `StepService::assignStation(string $stepId, string $stationId, int $expectedRevision, ?string $reason, Context)` | `PUT step/{id}/station` |
+| `MachineChooser` (intern, von RoutingEngine und RoutingSimulator genutzt) | – |
+
+Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `main`. Kern: Migration (Tabellen
+`ld_opus_process`, Einstellungsarten, Spalten an Station und Schritt, Prozess je Station wie oben), Dienste,
+RoutingEngine mit Maschinenwahl, Simulator. Arbeitsplatz danach: Editor für Prozesse, Einstellungsarten und Stationen,
+neue Regel-Aktionen, Anzeige „ohne Maschine“ und Maschine wählen.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

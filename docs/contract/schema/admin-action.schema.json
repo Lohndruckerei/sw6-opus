@@ -44,6 +44,17 @@
         "note": { "type": ["string", "null"], "maxLength": 1000, "description": "optional, z. B. „Material ist da“; ins Protokoll" }
       }
     },
+    "stepAssignStation": {
+      "type": "object",
+      "required": ["stationId", "expectedRevision"],
+      "additionalProperties": false,
+      "description": "0.7: Maschine eines wartenden Schritts wählen oder ändern (ld_opus.planner). Station muss aktiv sein und zum Prozess des Schritts gehören (sonst 422 path stationId); Fähigkeiten werden nicht erzwungen (der Planer entscheidet). Protokoll step.station_assigned. Einstellungen bleiben, fehlende Vorgaben der neuen Station kommen dazu.",
+      "properties": {
+        "stationId": { "$ref": "admin-job.schema.json#/$defs/id" },
+        "expectedRevision": { "type": "integer", "minimum": 0 },
+        "reason": { "type": ["string", "null"], "maxLength": 1000, "description": "optional, z. B. „Mimaki B in Wartung“; ins Protokoll" }
+      }
+    },
     "stepSkip": {
       "type": "object",
       "required": ["expectedStatus", "reason"],
@@ -95,7 +106,8 @@
                   "OPUS__STEP_STATUS_CHANGED", "OPUS__STEP_NOT_READY", "OPUS__STEP_NOT_FOUND", "OPUS__JOB_NOT_FOUND", "OPUS__STATION_NOT_FOUND", "OPUS__JOB_CANCELLED",
                   "OPUS__VALIDATION_FAILED", "OPUS__RULE_NOT_FOUND", "OPUS__RULE_CHANGED", "OPUS__STATION_IN_USE",
                   "OPUS__STEP_BLOCKED_BY_EXCHANGE", "OPUS__JOB_CHANGED",
-                  "OPUS__STATION_NOT_ASSIGNED", "OPUS__USER_NOT_FOUND", "OPUS__ASSIGNMENT_CHANGED"
+                  "OPUS__STATION_NOT_ASSIGNED", "OPUS__USER_NOT_FOUND", "OPUS__ASSIGNMENT_CHANGED",
+                  "OPUS__PROCESS_NOT_FOUND", "OPUS__PROCESS_IN_USE", "OPUS__SETTING_TYPE_NOT_FOUND", "OPUS__SETTING_TYPE_IN_USE", "OPUS__STEP_STATION_MISSING"
                 ],
                 "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision). 0.5 neu: STATION_NOT_ASSIGNED (403, Station dem Benutzer nicht zugeordnet; meta.stationId), USER_NOT_FOUND (404, meta.userId), ASSIGNMENT_CHANGED (409, Zuordnung inzwischen geändert; meta.assignment)"
               },
@@ -124,7 +136,10 @@
                   "userId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "0.5, USER_NOT_FOUND" },
                   "assignment": { "$ref": "admin-assignment.schema.json#/$defs/assignmentUser", "description": "0.5, ASSIGNMENT_CHANGED: aktueller Stand" },
                   "ruleId": { "$ref": "admin-job.schema.json#/$defs/id" },
-                  "stepCount": { "type": "integer", "minimum": 0, "description": "0.2, STATION_IN_USE: Anzahl Arbeitsschritte an der Station" },
+                  "stepCount": { "type": "integer", "minimum": 0, "description": "0.2, STATION_IN_USE: Anzahl Arbeitsschritte an der Station; 0.7 auch PROCESS_IN_USE (Schritte des Prozesses)" },
+                  "processId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "0.7, PROCESS_NOT_FOUND / PROCESS_IN_USE" },
+                  "settingTypeId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "0.7, SETTING_TYPE_NOT_FOUND / SETTING_TYPE_IN_USE" },
+                  "stationCount": { "type": "integer", "minimum": 0, "description": "0.7, PROCESS_IN_USE / SETTING_TYPE_IN_USE: Stationen, die ihn nennen" },
                   "expectedRevision": { "type": "integer", "description": "0.3, JOB_CHANGED: gesendeter Stand" },
                   "currentRevision": { "type": "integer", "description": "0.3, JOB_CHANGED: aktueller Stand" },
                   "rules": {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -24,6 +24,13 @@ info:
     `statusOnStart`/`statusOnFinish` an der Station (lesen, anlegen, ändern) und `blockReasonCode job_cancelled`; die
     Ereignisse `opus.*` und `JobStatusProvider` stehen in `schema/events.schema.json` und `schema/job-status.schema.json`
     (README 0.6). Nur erweitert.
+    **0.7 (Entwurf 03.12.2026 vom Kern, Stations-Editor Stufe 1, KONZEPT-STATIONEN §0, §3–§5):** Prozesse
+    (`processes`, `process`), Einstellungsarten (`setting-types`, `setting-type`), an der Station `processId`,
+    `capabilities`, `defaults`, `presets`; neue Regel-Aktionen addProcess/removeProcess, setSetting,
+    preferStation/excludeStation; automatische Maschinenwahl je Prozess; am Schritt `process`, `settings`, `machine`
+    und Maschine wählen (`step/{stepId}/station`). **Einzige nicht nur erweiternde Änderung:** `step.station` (Akte,
+    Simulator) darf `null` sein – Schritt ohne passende Maschine („Bitte in RIP wählen“). Regeln mit addStation usw.
+    bleiben gültig (README 0.7).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -60,7 +67,9 @@ info:
     `ld_opus.admin` Stationen und Routing-Regeln pflegen (0.2). Regeln lesen, Bedingungstypen und Simulator gehen mit
     `ld_opus.viewer`, damit auch die Produktionsleitung ohne Pflegerecht nachsehen kann, warum ein Job eine Station hat ·
     `ld_opus.planner` seit 0.5 auch die Zuordnung Mitarbeiter ↔ Station pflegen ·
-    `ld_opus.metrics` Kennzahlen lesen (0.5, setzt viewer voraus; statt viewer in 0.4).
+    `ld_opus.metrics` Kennzahlen lesen (0.5, setzt viewer voraus; statt viewer in 0.4) ·
+    0.7: Prozesse und Einstellungsarten lesen mit `ld_opus.viewer`, pflegen mit `ld_opus.admin`; Maschine eines
+    Schritts wählen mit `ld_opus.planner`.
     **Zuordnung (0.5, entschieden vom Benutzer am 03.12.2026):** Wer `ld_opus.planner` oder `ld_opus.admin` hat
     (oder Shopware-Administrator ist), sieht alle Stationen. Alle anderen sehen in `GET stations` nur ihre zugeordneten
     und arbeiten nur dort: Liste einer fremden Station und Schritt-Aktionen an fremden Stationen → 403
@@ -751,6 +760,239 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Invalid' }
 
+  # ---------------------------------------------------------------- 0.7: Prozesse
+  /_action/ld-opus/processes:
+    get:
+      summary: Prozesse (0.7), nach position; mit `?inactive=1` auch inaktive
+      operationId: opusProcesses
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: inactive, in: query, required: false, schema: { type: integer, enum: [0, 1] } }
+      responses:
+        '200':
+          description: Prozesse mit ihren Stationen
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-process.schema.json#/$defs/processesResponse' }
+              examples:
+                beispiel: { externalValue: 'fixtures/admin/v07/processes.json' }
+
+  /_action/ld-opus/process:
+    post:
+      summary: Prozess anlegen (0.7)
+      description: Prüfung – Name de-DE Pflicht und eindeutig, `defaultStationId` nur eine Station dieses Prozesses (beim Anlegen also null) → sonst 422. Protokoll.
+      operationId: opusProcessCreate
+      x-acl: ld_opus.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-process.schema.json#/$defs/processWrite' }
+            examples:
+              laminieren: { externalValue: 'fixtures/admin/v07/process-create-request.json' }
+      responses:
+        '201':
+          description: neuer Prozess
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-process.schema.json#/$defs/process' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /_action/ld-opus/process/{processId}:
+    patch:
+      summary: Prozess ändern (0.7), nur geänderte Felder; wirkt nur auf neue Jobs
+      operationId: opusProcessUpdate
+      x-acl: ld_opus.admin
+      parameters:
+        - { name: processId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-process.schema.json#/$defs/processPatch' }
+      responses:
+        '200':
+          description: geänderter Prozess
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-process.schema.json#/$defs/process' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      summary: Prozess löschen (0.7) – nur ohne Stationen, Arbeitsschritte und Regeln
+      description: |
+        `inUse` → 409 `OPUS__PROCESS_IN_USE` mit `meta.stationCount`, `meta.stepCount` und `meta.rules` ({id, name}).
+        Dann Stationen in einen anderen Prozess verschieben bzw. den Prozess deaktivieren.
+      operationId: opusProcessDelete
+      x-acl: ld_opus.admin
+      parameters:
+        - { name: processId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '204': { description: gelöscht }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Prozess wird benutzt
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                inBenutzung: { externalValue: 'fixtures/admin/v07/process-in-use.json' }
+
+  /_action/ld-opus/process/{processId}/log:
+    get:
+      summary: Änderungsprotokoll eines Prozesses (0.7), neueste zuerst
+      operationId: opusProcessLog
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: processId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Einträge
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/changeLogResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /_action/ld-opus/processes/order:
+    post:
+      summary: Reihenfolge der Prozesse setzen (0.7) – bestimmt die Reihenfolge der Schritte neuer Jobs
+      description: Alle Prozesse (auch inaktive); fehlende oder unbekannte IDs → 422. Antwort wie `GET processes?inactive=1`.
+      operationId: opusProcessOrder
+      x-acl: ld_opus.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-process.schema.json#/$defs/processOrder' }
+      responses:
+        '200':
+          description: alle Prozesse in neuer Reihenfolge
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-process.schema.json#/$defs/processesResponse' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  # ---------------------------------------------------------------- 0.7: Einstellungsarten
+  /_action/ld-opus/setting-types:
+    get:
+      summary: Einstellungsarten (0.7), nach position; mit `?inactive=1` auch inaktive
+      operationId: opusSettingTypes
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: inactive, in: query, required: false, schema: { type: integer, enum: [0, 1] } }
+      responses:
+        '200':
+          description: Einstellungsarten
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-setting.schema.json#/$defs/settingTypesResponse' }
+              examples:
+                startliste: { externalValue: 'fixtures/admin/v07/setting-types.json' }
+
+  /_action/ld-opus/setting-type:
+    post:
+      summary: Einstellungsart anlegen (0.7)
+      description: Prüfung – `key` eindeutig, Name de-DE Pflicht, `select` mit mindestens einem Auswahlwert (Schlüssel eindeutig), `unit` nur bei `number` → sonst 422. Protokoll.
+      operationId: opusSettingTypeCreate
+      x-acl: ld_opus.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-setting.schema.json#/$defs/settingTypeWrite' }
+            examples:
+              druckmodus: { externalValue: 'fixtures/admin/v07/setting-type-create-request.json' }
+      responses:
+        '201':
+          description: neue Einstellungsart
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-setting.schema.json#/$defs/settingType' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /_action/ld-opus/setting-type/{settingTypeId}:
+    patch:
+      summary: Einstellungsart ändern (0.7); `key` und `kind` sind fest
+      description: Ein Auswahlwert, den eine Station, Regel oder offene Route noch nutzt, darf in `options` nicht fehlen (422 mit Pfad `options`); stattdessen `active false`.
+      operationId: opusSettingTypeUpdate
+      x-acl: ld_opus.admin
+      parameters:
+        - { name: settingTypeId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-setting.schema.json#/$defs/settingTypePatch' }
+      responses:
+        '200':
+          description: geänderte Einstellungsart
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-setting.schema.json#/$defs/settingType' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      summary: Einstellungsart löschen (0.7) – nur, wenn nichts sie nennt
+      description: '`inUse` → 409 `OPUS__SETTING_TYPE_IN_USE` mit `meta.stationCount`, `meta.stepCount`, `meta.rules`; dann deaktivieren.'
+      operationId: opusSettingTypeDelete
+      x-acl: ld_opus.admin
+      parameters:
+        - { name: settingTypeId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '204': { description: gelöscht }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Einstellungsart wird benutzt
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+
+  /_action/ld-opus/setting-type/{settingTypeId}/log:
+    get:
+      summary: Änderungsprotokoll einer Einstellungsart (0.7), neueste zuerst
+      operationId: opusSettingTypeLog
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: settingTypeId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Einträge
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-routing.schema.json#/$defs/changeLogResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- 0.7: Maschine eines Schritts wählen
+  /_action/ld-opus/step/{stepId}/station:
+    put:
+      summary: Maschine eines wartenden Schritts wählen oder ändern (0.7)
+      description: |
+        Für Schritte ohne Maschine („Bitte in RIP wählen“) und zum Umplanen innerhalb des Prozesses (z. B. Mimaki B statt
+        Mimaki D). Nur Schritte mit `status` waiting; Station aktiv und im Prozess des Schritts, sonst 422.
+        Ein Schritt ohne Maschine kann nicht gestartet, fertig gemeldet oder angehalten werden (409
+        `OPUS__STEP_STATION_MISSING`), bis eine gewählt ist. Protokoll `step.station_assigned`. Stufe 2 (RIP-Ansicht)
+        erweitert das.
+      operationId: opusStepAssignStation
+      x-acl: ld_opus.planner
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/stepAssignStation' }
+            examples:
+              mimakiD: { externalValue: 'fixtures/admin/v07/step-assign-station-request.json' }
+      responses:
+        '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-job.schema.json' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Job inzwischen geändert (`OPUS__JOB_CHANGED`) bzw. Schritt läuft schon (`OPUS__STEP_STATUS_CHANGED`)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
 components:
   schemas:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }
@@ -765,7 +1007,7 @@ components:
           examples:
             nichtZugeordnet: { externalValue: 'fixtures/admin/v05/station-not-assigned.json' }
     NotFound:
-      description: Station, Job, Schritt, Regel oder Benutzer unbekannt (`OPUS__STATION_NOT_FOUND`, `OPUS__JOB_NOT_FOUND`, `OPUS__STEP_NOT_FOUND`, `OPUS__RULE_NOT_FOUND`, 0.5 `OPUS__USER_NOT_FOUND`)
+      description: Station, Job, Schritt, Regel oder Benutzer unbekannt (`OPUS__STATION_NOT_FOUND`, `OPUS__JOB_NOT_FOUND`, `OPUS__STEP_NOT_FOUND`, `OPUS__RULE_NOT_FOUND`, 0.5 `OPUS__USER_NOT_FOUND`, 0.7 `OPUS__PROCESS_NOT_FOUND`, `OPUS__SETTING_TYPE_NOT_FOUND`)
       content:
         application/json:
           schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
@@ -785,6 +1027,7 @@ components:
         `OPUS__JOB_CANCELLED`: Bestellung/Position storniert.
         0.3: `OPUS__STEP_BLOCKED_BY_EXCHANGE` (Halt durch Datentausch, nur Proba gibt frei), `OPUS__JOB_CHANGED`
         (`expectedRevision` veraltet, dazu `meta.expectedRevision`/`meta.currentRevision`).
+        0.7: `OPUS__STEP_STATION_MISSING` (Schritt hat noch keine Maschine, erst `step/{stepId}/station`).
         `meta.job` enthält immer die aktuelle Akte.
       content:
         application/json:
