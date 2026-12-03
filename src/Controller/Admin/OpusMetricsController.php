@@ -19,7 +19,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * (from nach to, mehr als 366 Tage, nicht existierendes Datum → 422 OPUS__VALIDATION_FAILED) und die Werte liefert
  * MetricsService des Kerns.
  *
- * Recht: ld_opus.viewer (Annahme des Vertrags 0.4, Entscheidung des Benutzers offen).
+ * Recht: ld_opus.metrics (Vertrag 0.5, Entscheidung des Benutzers vom 03.12.2026); setzt ld_opus.viewer voraus.
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class OpusMetricsController extends AbstractController
@@ -30,7 +30,7 @@ class OpusMetricsController extends AbstractController
     {
     }
 
-    #[Route(path: self::PREFIX . '/metrics', name: 'api.action.ld-opus.metrics', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/metrics', name: 'api.action.ld-opus.metrics', defaults: ['_acl' => ['ld_opus.metrics']], methods: ['GET'])]
     public function metrics(Request $request, Context $context): JsonResponse
     {
         return new JsonResponse($this->metricsService->summary(

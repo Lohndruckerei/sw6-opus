@@ -5,7 +5,8 @@
  *
  * viewer  Stationen, Listen, Akten lesen
  * worker  Schritte starten und fertig melden, Problem melden/freigeben, Laufzettel (0.3)
- * planner Schritte hinzufügen, überspringen, umordnen (0.3)
+ * planner Schritte hinzufügen, überspringen, umordnen (0.3), Mitarbeiter den Stationen zuordnen (0.5)
+ * metrics Kennzahlen sehen (0.5), alle Stationen
  * admin   Stationen und Routing-Regeln pflegen (0.2)
  */
 const DESIGN_CHOICE = ['user_config:read', 'user_config:create', 'user_config:update'];
@@ -28,5 +29,6 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         worker: { privileges: ['document:read'], dependencies: ['ld_opus.viewer'] },
         planner: { privileges: [], dependencies: ['ld_opus.viewer', 'ld_opus.worker'] },
         admin: { privileges: [], dependencies: ['ld_opus.viewer'] },
+        metrics: { privileges: [], dependencies: ['ld_opus.viewer'] },
     },
 });
