@@ -28,7 +28,8 @@ Sichtbarkeit vom Benutzer bestätigt), inaktive Flow-Vorlage „Problem melden�
 
 **0.6 (Entwurf 03.12.2026 vom Kern)**: Stand je Position für Ordo (KONZEPT E25) – Zeit und Akteur in allen Ereignissen,
 Stand bei Start/Fertig an der Station, `customerActionRequired`, Abbruch bei Umleitung/Storno (`opus.job.cancelled`),
-`JobStatusProvider` erweitert, neue Ereignisse `opus.step.ready` und `opus.step.skipped`. Nur erweitert.
+`JobStatusProvider` erweitert, neue Ereignisse `opus.step.ready`, `opus.step.skipped` und `opus.step.problem_reported`
+(Flow-Vorlage „Problem melden“ hängt daran). Nur erweitert.
 
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
@@ -319,8 +320,8 @@ Der Kern liefert per Migration einen **inaktiven** Flow „Opus: Problem gemelde
 Ereignis `opus.step.blocked` mit, dazu einen eigenen Mail-Template-Typ `ld_opus_problem_reported` mit Vorlage (de-DE,
 en-GB). Aktion „E-Mail versenden“ an die Shop-E-Mail aus den Grundeinstellungen (Empfänger `admin`); vor dem Aktivieren
 im Flow Builder auf die Adresse des Kundenservice ändern. Inhalt: Jobnummer, Position, Station, Grund
-(`opus.blockReason`), Hinweis, Bestellnummer. **Korrigiert in 0.6:** `opus.step.blocked` kommt auch beim Datentausch
-mit Proba (`blockReasonCode exchange`); die Vorlage würde dann ebenfalls mailen (Vorschlag siehe 0.6, offene Punkte). Keine Admin-API, nichts für den Arbeitsplatz.
+(`opus.blockReason`), Hinweis, Bestellnummer. **Korrigiert in 0.6 (entschieden 03.12.2026):** `opus.step.blocked` kommt auch beim Datentausch
+mit Proba (`blockReasonCode exchange`). Die Vorlage hängt deshalb ab 0.6 an `opus.step.problem_reported` (nur „Problem melden“), siehe 0.6 Punkt 1. Keine Admin-API, nichts für den Arbeitsplatz.
 
 ### Beispielfälle (`fixtures/admin/v05/`)
 | Datei | Fall |
@@ -414,11 +415,12 @@ so wie er im Ereignis stand – Opus speichert ihn dazu am Schritt), `blocked` `
 blockReason, customerActionRequired, blockedAt}` oder null, `cancelled` `{cancelReasonCode, cancelReason, cancelledAt}`
 oder null, `finishedAt` und `updatedAt` (jüngster Protokolleintrag). `currentStation` bleibt `{id, name, shortName}`.
 
-### (f) Neue Ereignisse `opus.step.ready` und `opus.step.skipped`
+### (f) Neue Ereignisse `opus.step.ready`, `opus.step.skipped` und `opus.step.problem_reported`
 - `opus.step.ready`: Ein wartender Schritt ist dran (alle früheren `done`/`skipped`). Kommt beim Anlegen für den ersten
   Schritt, nach Fertig/Überspringen für den nächsten und nach Hinzufügen/Verschieben, wenn dadurch ein anderer Schritt
   dran ist – je Schritt nur beim Wechsel von „nicht dran“ zu „dran“.
 - `opus.step.skipped`: Der Planer hat einen Schritt übersprungen (`skipReason`).
+- `opus.step.problem_reported`: nur „Problem melden“ am Arbeitsplatz, Werte wie `opus.step.blocked` (siehe Punkt 1 unten).
 
 Reihenfolge innerhalb einer Aktion (gleiche `occurredAt`):
 
@@ -429,17 +431,24 @@ Reihenfolge innerhalb einer Aktion (gleiche `occurredAt`):
 | Fertig (auch Datenprüfung durch Proba) | `opus.step.finished`, dann `opus.step.ready` (nächster) oder `opus.job.finished` |
 | Überspringen | `opus.step.skipped`, dann `opus.step.ready` oder `opus.job.finished` |
 | Fertig ohne Start | `opus.step.started`, ggf. `opus.job.started`, `opus.step.finished`, … wie Fertig |
-| Anhalten / Freigeben | `opus.step.blocked` / `opus.step.unblocked` |
+| Problem melden | `opus.step.blocked`, dann `opus.step.problem_reported` |
+| Anhalten durch Proba (Datentausch) | nur `opus.step.blocked` |
+| Freigeben | `opus.step.unblocked` |
 | Abbrechen (d) | nur `opus.job.cancelled` |
 
 Alle Ereignisse sind im Flow Builder wählbar (Daten `order` und `opus`).
 
-### Korrektur zu 0.5 und offene Punkte (zum Gegenlesen)
-1. **Korrektur:** 0.5 sagt, der Datentausch feuere kein Ereignis. Das stimmt nicht: Auch das Anhalten durch Proba feuert
-   `opus.step.blocked` (`blockReasonCode exchange`), und Ordo braucht genau das. Die mitgelieferte (inaktive)
-   Flow-Vorlage „Problem gemeldet → Kundenservice“ würde deshalb auch beim Datentausch mailen. Vorschlag des Kerns:
-   eigenes Ereignis `opus.step.problem_reported` (nur „Problem melden“), die Vorlage hängt die Migration dorthin um,
-   solange sie inaktiv und unverändert ist. **Braucht die Entscheidung des Benutzers.**
+### Korrektur zu 0.5 und geklärte Punkte
+1. **Korrektur, vom Benutzer entschieden am 03.12.2026 („Ja, beides“):** 0.5 sagt, der Datentausch feuere kein Ereignis.
+   Das stimmt nicht: Auch das Anhalten durch Proba feuert `opus.step.blocked` (`blockReasonCode exchange`), und Ordo
+   braucht genau das. Damit die Flow-Vorlage nicht beim Datentausch mailt, kommt das eigene Ereignis
+   `opus.step.problem_reported` – nur bei „Problem melden“ am Arbeitsplatz (Codes `data_error`, `material_missing`,
+   `misprint`, `machine_defect`, `other`), direkt nach dem zugehörigen `opus.step.blocked`, mit denselben Werten. Nicht beim
+   Datentausch, nicht beim Abbruch (d). Eine neue Migration hängt den mitgelieferten Flow
+   (`Migration1796001000OpusProblemFlow::flowId()`) auf `opus.step.problem_reported` um, aber nur, solange er inaktiv
+   und unverändert ist (`active` = 0, `event_name` = `opus.step.blocked`, Flow und Sequenz ohne `updated_at`). Ein schon
+   angepasster oder aktivierter Flow bleibt, wie er ist; Neuinstallationen bekommen die Vorlage gleich auf dem neuen
+   Ereignis.
 2. ~~Grundwechsel beim Datentausch ohne Ereignis~~ – mit Ordo geklärt (03.12.2026): reicht, siehe (c).
 3. ~~Storno über Ordos Tabelle~~ – mit Ordo geklärt (03.12.2026): eigenes Ereignis `ordo.position.state_changed`, siehe (d).
    Offen ist nur der Commit von Ordos Vertrag `contract/statuskatalog`.
@@ -453,12 +462,13 @@ Alle Ereignisse sind im Flow Builder wählbar (Daten `order` und `opus`).
 | `events/v06/step-ready-plotter.json` | danach ist der Plotter dran |
 | `events/v06/step-skipped-plotter.json` | Petra Planer überspringt den Plotter mit Grund |
 | `events/v06/step-blocked-data-error.json` / `step-blocked-material.json` | Datenfehler (Kunde muss handeln) bzw. Material fehlt (nicht) |
+| `events/v06/step-problem-reported-data-error.json` | dasselbe Problem als `opus.step.problem_reported` (für die Flow-Vorlage) |
 | `events/v06/step-unblocked-exchange.json` | Proba gibt nach dem Datentausch frei (`customerActionRequired` false) |
 | `events/v06/job-cancelled-target-changed.json` | Ordo leitet an Comdatek um, laufendes Laminieren angehalten |
 | `status/v06/for-order-10061.json` | `forOrder`: Position 1 angehalten (Datenfehler), 2 fertig, 3 storniert |
 
 Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `main`. Kern: Migration (zwei JSON-Spalten
-an der Station, gemeldeter Stand am Schritt, Abbruchgrund am Job), Ereignisse, zwei Hörer, `JobStatusProvider`. Arbeitsplatz:
+an der Station, gemeldeter Stand am Schritt, Abbruchgrund am Job, Flow-Vorlage umhängen), Ereignisse, zwei Hörer, `JobStatusProvider`. Arbeitsplatz:
 zwei Felder in der Stationspflege, Text für `job_cancelled`.
 
 ## Abgestimmte Punkte (0.1)
