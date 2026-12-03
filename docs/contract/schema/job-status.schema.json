@@ -58,7 +58,7 @@
       "additionalProperties": false,
       "properties": {
         "stepId": { "$ref": "#/$defs/id" },
-        "stationId": { "$ref": "#/$defs/id" },
+        "stationId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "0.7.1: null, wenn der angehaltene Schritt noch keine Maschine hat (Prozess ohne passende Station, angehalten durch Proba); dann steht der Prozess in currentProcess" },
         "blockReasonCode": { "$ref": "admin-job.schema.json#/$defs/blockReasonCode" },
         "blockReason": { "type": "string" },
         "customerActionRequired": { "type": "boolean", "description": "wie im Ereignis opus.step.blocked (events.schema.json#/$defs/customerActionByReason)" },
