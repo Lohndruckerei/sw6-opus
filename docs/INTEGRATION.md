@@ -25,26 +25,29 @@ ruft Dienste nur, wenn das andere Plugin aktiv ist; ohne Proba bzw. Ordo bleibt 
 Umsetzung: Bereich Kern (docs/ENTWICKLUNG.md), nach dem Datenmodell. Ändert sich etwas, zuerst hier und in
 Probas Vertrag abstimmen, dann umsetzen.
 
-## Opus → Vectura: Paketschein an der Station „Versand“ (Entwurf 03.12.2026, nicht gebaut)
+## Opus → Vectura: Paketschein an der Station „Versand“ (Entwurf 03.12.2026, mit Vectura abgestimmt, nicht gebaut)
 
 Entscheidung des Benutzers vom 03.12.2026: **Vectura stellt den Dienst** (Packvorschlag, Label, Carrier-Anbindung),
 **Opus löst ihn aus** – am Arbeitsplatz an der Station „Versand“. Gegenstück: `sw6-vectura` `docs/KONZEPT.md` §9
-Punkt 10. Entwurf von Vectura, hier aus Opus-Sicht ergänzt; **verbindlich erst mit einem Opus-Vertrag** (eigener
+Punkt 10 (Vectura `main` 4ef7f84). Entwurf von Vectura, aus Opus-Sicht ergänzt und von Vectura am 03.12.2026
+bestätigt; **verbindlich erst mit einem Opus-Vertrag** (eigener
 Branch `contract/paketschein`, nach Freigabe durch den Benutzer). Bis dahin baut keine Seite etwas.
 
 | Thema | Regel (Vorschlag Opus Kern) |
 |---|---|
-| Aufruf | Opus ruft Vecturas **PHP-Dienst** auf, nicht die HTTP-Route (gleicher Shop, kein zweites Login, gleiche Transaktion des Benutzers). Vectura liefert dafür einen öffentlichen Dienst (Name folgt im Vertrag, z. B. `Lohndruckerei\Vectura\Service\LabelService`) mit `packaging(string $orderId, Context): array` und `createLabel(array $request, Context): array` in genau der Form der Routen `GET packaging` / `POST label`. Die Routen bleiben für die Android-App und Vecturas eigene Oberfläche |
+| Aufruf | Opus ruft Vecturas **PHP-Dienst** auf, nicht die HTTP-Route (gleicher Shop, kein zweites Login). Dienst `Lohndruckerei\Vectura\Service\LabelService` (öffentlich, Dienst-ID = Klassenname) mit `packaging(string $orderId, Context): array`, `createLabel(array $request, Context): array` und `cancelLabel(string $reference, Context): array`, in denselben Formen wie Vecturas Admin-API (`GET packaging`, `POST label`). Die Routen bleiben für Vecturas Administration |
 | Lose Kopplung | Opus prüft `$container->has(<Dienst>)` (wie bei Proba). Ohne Vectura fehlt die Aktion `label` in `allowedActions`; Opus bleibt lauffähig, „Fertig“ an „Versand“ geht immer |
 | Station „Versand“ | Opus erkennt sie über einen festen `code` (`shipping`, neu in `StationCode`, wie `data_check`), nicht über den Namen |
-| Wann | Je Bestellung bzw. Lieferung (`orderDeliveryId`), sobald **alle Opus-Jobs** dieser Sendung an „Versand“ dran oder in Arbeit sind (Sammelauftrag). Positionen beim Lieferanten (LieferLotse) zählen nicht mit; welche Positionen eine Sendung bilden, sagt Vecturas Packvorschlag (Sendungsgruppen 9.1) |
-| Vorbelegen | Opus holt `packaging(orderId)` beim Öffnen der Versand-Ansicht und zeigt Pakete, Gewichte, Maße und Carrier als Vorschlag; der Mitarbeiter korrigiert und löst aus. Opus speichert den Vorschlag nicht |
-| Idempotenz | `reference` erzeugt Opus je Sendung: `opus:<orderDeliveryId bzw. orderId>:<n>`; `n` = 1, erst „Neues Label“ (Storno/Nachdruck, eigene Aktion) zählt hoch. So liefert ein zweiter Klick – auch von einem anderen Versand-Schritt derselben Sendung – dasselbe Label. Vorschlag statt der Schritt-ID im Vectura-Entwurf, weil ein Sammelauftrag mehrere Versand-Schritte hat |
+| Sendung | **Eine Sendung je Sendungsgruppe** (Vectura 9.1). `packaging(orderId)` liefert je Lieferung Gruppen `{ groupKey, orderDeliveryId, carrierKey, packages[] }`; `createLabel` bekommt den `groupKey`. Mehrere Gruppen = mehrere Aufrufe, je Gruppe ein Label |
+| Wann | Je Sendungsgruppe, sobald **alle Opus-Jobs** dieser Gruppe an „Versand“ dran oder in Arbeit sind (Sammelauftrag). Positionen beim Lieferanten (LieferLotse) zählen nicht mit; welche Positionen eine Gruppe bilden, sagt Vecturas Packvorschlag |
+| Vorbelegen | Opus holt `packaging(orderId)` beim Öffnen der Versand-Ansicht und zeigt Gruppen, Pakete, Gewichte, Maße und Carrier als Vorschlag; der Mitarbeiter korrigiert und löst aus. Opus speichert den Vorschlag nicht |
+| Idempotenz | `reference` erzeugt Opus je Sendungsgruppe: `opus:<orderDeliveryId bzw. orderId>:<groupKey>:<n>`; `n` = 1, erst „Neues Label“ zählt hoch: Opus ruft dann zuerst `cancelLabel(<alte reference>)` auf, danach `createLabel` mit `n + 1`. Ein zweiter Klick – auch von einem anderen Versand-Schritt derselben Gruppe – liefert dasselbe Label |
 | Erfolg | Antwort `{ shipmentId, trackingCodes[], labelMediaId }`: Opus speichert nur Verweise am Job (alle Jobs der Sendung) und protokolliert `shipment.label_created` (Akteur = Mitarbeiter). Das Label öffnet die Oberfläche über die Media-ID; Opus druckt nichts selbst. Der Versand-Schritt bleibt offen, „Fertig“ meldet der Mitarbeiter nach der Übergabe |
-| Fehler | `errors[].detail` von Vectura → Opus hält den Versand-Schritt an mit neuem Grund-Code `label_error` (Text = Vecturas Satz), protokolliert; Freigeben wie bei „Problem melden“ durch den Mitarbeiter, danach erneut auslösen. Neuer Code = Vertragserweiterung |
-| Label von anderswo | Opus hört auf `ld_vectura.label.created`: entsteht ein Label außerhalb von Opus (z. B. in Vectura), übernimmt Opus die Verweise und protokolliert, ohne Schritte zu ändern |
+| Fehler | Vectura antwortet mit `errors[{ code, detail }]`, `code` aus `address_invalid`, `sender_missing`, `credentials_missing`, `carrier_unavailable`, `carrier_rejected`, `weight_exceeded`, `dimensions_exceeded`, `already_cancelled`. Opus hält die Versand-Schritte der Gruppe an mit neuem Grund-Code `label_error` (Text = Vecturas `detail`, Vecturas `code` im Protokoll), protokolliert; Freigeben wie bei „Problem melden“ durch den Mitarbeiter, danach erneut auslösen. `already_cancelled` bei `cancelLabel` ist kein Halt (Label war schon storniert). Neuer Code = Vertragserweiterung |
+| Ereignisse | Opus hört auf `ld_vectura.label.created` und `ld_vectura.label.cancelled`: entsteht oder entfällt ein Label außerhalb von Opus (z. B. in Vectura), übernimmt bzw. markiert Opus die Verweise und protokolliert, ohne Schritte zu ändern |
 | Rechte | Opus prüft `ld_opus.worker` und die Zuordnung zur Station „Versand“ (Vertrag 0.5); Vecturas Dienst prüft beim internen Aufruf keine eigenen Rechte. Keine Preise oder Versandkosten in Opus-Antworten |
 
-Offen (mit Vectura klären, dann in den Vertrag): genauer Dienstname, ob `createLabel` je `orderDeliveryId` mehrere
-Sendungsgruppen auf einmal erzeugt, Storno-Aufruf für „Neues Label“, Form der Fehler (Code-Liste). Umsetzung:
-Opus Kern (Dienst-Aufruf, Protokoll, Grund-Code), Opus Arbeitsplatz (Versand-Ansicht, Route), nach Freigabe.
+Mit Vectura abgestimmt (03.12.2026): Dienstname, eine Sendung je Sendungsgruppe, `cancelLabel`, Fehler-Codes,
+beide Ereignisse. Noch offen für den Opus-Vertrag: Routen und Schemas des Arbeitsplatzes (Versand-Ansicht,
+„Label erzeugen“, „Neues Label“), Grund-Code `label_error`, `code` `shipping` der Station. Umsetzung: Opus Kern
+(Dienst-Aufruf, Protokoll, Grund-Code), Opus Arbeitsplatz (Versand-Ansicht, Route), erst nach Freigabe.
