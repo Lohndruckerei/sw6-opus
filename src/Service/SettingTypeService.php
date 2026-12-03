@@ -404,7 +404,7 @@ class SettingTypeService
     private static function columns(array $values): array
     {
         return [
-            'key' => $values['key'],
+            '`key`' => $values['key'],
             'name' => $values['name']['de-DE'],
             'name_en' => $values['name']['en-GB'],
             'kind' => $values['kind'],

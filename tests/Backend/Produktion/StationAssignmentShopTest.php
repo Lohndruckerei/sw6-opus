@@ -142,7 +142,7 @@ try {
 
     // Flow-Vorlage
     $flow = $conn->fetchAssociative('SELECT name, event_name, active FROM flow WHERE id = UNHEX(?)', [Migration1796001000OpusProblemFlow::flowId()]);
-    $check($flow !== false && $flow['event_name'] === 'opus.step.blocked' && (int) $flow['active'] === 0, 'Flow „Problem gemeldet“ inaktiv auf opus.step.blocked', $flow);
+    $check($flow !== false && $flow['event_name'] === 'opus.step.problem_reported' && (int) $flow['active'] === 0, 'Flow „Problem gemeldet“ inaktiv auf opus.step.problem_reported (seit 0.6)', $flow);
     $seq = $conn->fetchAssociative('SELECT action_name, config FROM flow_sequence WHERE flow_id = UNHEX(?)', [Migration1796001000OpusProblemFlow::flowId()]);
     $cfg = $seq ? json_decode($seq['config'], true) : [];
     $tpl = $conn->fetchOne('SELECT LOWER(HEX(t.id)) FROM mail_template t JOIN mail_template_type y ON y.id = t.mail_template_type_id WHERE y.technical_name = ? AND t.id = UNHEX(?)', [Migration1796001000OpusProblemFlow::TYPE, $cfg['mailTemplateId'] ?? '00']);
