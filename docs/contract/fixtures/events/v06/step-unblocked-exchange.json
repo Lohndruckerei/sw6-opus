@@ -19,7 +19,7 @@
   "statusLabel": null,
   "blockReason": "Neue Daten in Prüfung",
   "blockReasonCode": "exchange",
-  "customerActionRequired": true,
+  "customerActionRequired": false,
   "note": null,
   "skipReason": null,
   "cancelReason": null,

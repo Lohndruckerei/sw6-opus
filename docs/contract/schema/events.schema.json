@@ -16,7 +16,7 @@
     },
     "cancelReasonCode": {
       "enum": ["target_changed", "position_cancelled"],
-      "description": "0.6: target_changed = Ordo hat die Position von INTERN weg umgeleitet (ordo.position.target_changed, internal false); position_cancelled = Position in Ordo storniert (state_enter.ld_ordo_position.state.cancelled)"
+      "description": "0.6: target_changed = Ordo hat die Position von INTERN weg umgeleitet (ordo.position.target_changed mit internal false und previousTarget internal); position_cancelled = Position in Ordo storniert (ordo.position.state_changed mit to cancelled)"
     },
     "event": {
       "type": "object",
@@ -45,10 +45,10 @@
         "statusLabel": { "type": ["string", "null"], "maxLength": 255, "description": "0.6: Text zum statusKey (statusMark.label); null genau dann, wenn statusKey null ist" },
         "blockReason": { "type": ["string", "null"], "description": "Text des Grundes; bei opus.step.blocked der neue, bei opus.step.unblocked der aufgehobene" },
         "blockReasonCode": { "$ref": "admin-job.schema.json#/$defs/blockReasonCode", "description": "bei opus.step.blocked und opus.step.unblocked gesetzt (wie blockReason), sonst null" },
-        "customerActionRequired": { "type": ["boolean", "null"], "description": "0.6: muss der Kunde etwas tun (Daten liefern, bestätigen)? Nur bei opus.step.blocked und opus.step.unblocked, sonst null; fest aus blockReasonCode abgeleitet (Tabelle $defs/customerActionByReason). Bei unblocked der Wert des aufgehobenen Halts, damit Ordo die passende Aufgabe schließt" },
+        "customerActionRequired": { "type": ["boolean", "null"], "description": "0.6: muss der Kunde etwas tun (Daten liefern, bestätigen)? Nur bei opus.step.blocked und opus.step.unblocked, sonst null. Bei blocked fest aus blockReasonCode abgeleitet (Tabelle $defs/customerActionByReason); bei unblocked immer false (der Halt ist aufgehoben, auch nach dem Datentausch) – daran erledigt Ordo die Aufgabe production_blocked" },
         "note": { "type": ["string", "null"], "description": "Hinweis des Mitarbeiters (Fertig: an die nächste Station; Anhalten/Freigeben: Erläuterung)" },
         "skipReason": { "type": ["string", "null"], "description": "0.6: nur bei opus.step.skipped (Pflichtgrund des Planers)" },
-        "cancelReason": { "type": ["string", "null"], "description": "0.6: nur bei opus.job.cancelled: Grund als Satz, z. B. „Umgeleitet an Lieferant Comdatek: Kapazität“ bzw. „Position storniert“" },
+        "cancelReason": { "type": ["string", "null"], "description": "0.6: nur bei opus.job.cancelled: Grund als Satz, z. B. „Umgeleitet an Comdatek: Kapazität“ bzw. „Position storniert“" },
         "cancelReasonCode": { "oneOf": [{ "$ref": "#/$defs/cancelReasonCode" }, { "type": "null" }], "description": "0.6: nur bei opus.job.cancelled" },
         "haltedStepId": { "$ref": "#/$defs/nullableId", "description": "0.6: nur bei opus.job.cancelled: Schritt, der beim Abbruch lief und angehalten wurde (blockReasonCode job_cancelled); null = keiner lief" }
       },
@@ -77,12 +77,13 @@
           "then": { "properties": { "stepId": { "type": "null" }, "stationId": { "type": "null" }, "stationName": { "type": "null" } } },
           "else": { "properties": { "stepId": { "$ref": "#/$defs/id" }, "stationId": { "$ref": "#/$defs/id" }, "stationName": { "type": "string" } } }
         },
-        { "if": { "properties": { "blockReasonCode": { "enum": ["data_error", "exchange"] } }, "required": ["blockReasonCode"] }, "then": { "properties": { "customerActionRequired": { "const": true } } } },
-        { "if": { "properties": { "blockReasonCode": { "enum": ["material_missing", "misprint", "machine_defect", "other", "job_cancelled"] } }, "required": ["blockReasonCode"] }, "then": { "properties": { "customerActionRequired": { "const": false } } } }
+        { "if": { "properties": { "name": { "const": "opus.step.unblocked" } } }, "then": { "properties": { "customerActionRequired": { "const": false } } } },
+        { "if": { "properties": { "name": { "const": "opus.step.blocked" }, "blockReasonCode": { "enum": ["data_error", "exchange"] } } }, "then": { "properties": { "customerActionRequired": { "const": true } } } },
+        { "if": { "properties": { "name": { "const": "opus.step.blocked" }, "blockReasonCode": { "enum": ["material_missing", "misprint", "machine_defect", "other", "job_cancelled"] } } }, "then": { "properties": { "customerActionRequired": { "const": false } } } }
       ]
     },
     "customerActionByReason": {
-      "description": "0.6: Festlegung customerActionRequired je blockReasonCode (Opus leitet nur daraus ab, nie aus dem Text). true: data_error (Datenfehler – Kunde liefert neue Daten bzw. bestätigt), exchange (Klärung Datentausch, auch solange „Neue Daten in Prüfung“ – erst die Freigabe hebt den Halt). false: material_missing, misprint, machine_defect, other, job_cancelled (intern zu lösen). Neue Codes kommen nur mit Vertragsänderung und stehen dann hier.",
+      "description": "0.6: Festlegung customerActionRequired in opus.step.blocked je blockReasonCode (Opus leitet nur daraus ab, nie aus dem Text; opus.step.unblocked trägt immer false). true: data_error (Datenfehler – Kunde liefert neue Daten bzw. bestätigt), exchange (Klärung Datentausch, auch solange „Neue Daten in Prüfung“ – erst die Freigabe hebt den Halt). false: material_missing, misprint, machine_defect, other, job_cancelled (intern zu lösen). Neue Codes kommen nur mit Vertragsänderung und stehen dann hier.",
       "const": {
         "data_error": true, "exchange": true,
         "material_missing": false, "misprint": false, "machine_defect": false, "other": false, "job_cancelled": false

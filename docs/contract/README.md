@@ -337,7 +337,7 @@ Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `m
 (Tabelle, Flow, Mail-Vorlage); der Arbeitsplatz baut Recht `metrics` in `acl/index.js`, die Route-Prüfung in
 `OpusMetricsController`, die drei neuen Routen und die Pflegeoberfläche.
 
-## 0.6 (Entwurf 03.12.2026 vom Kern): Stand je Position für Ordo
+## 0.6 (Entwurf 03.12.2026 vom Kern, von Ordo gegengelesen 03.12.2026): Stand je Position für Ordo
 
 Grundlage: Ordo KONZEPT E25 (Statusmodell je Position, vom Benutzer bestätigt „Ja, beide a)“, Ordo `main` 983fd63).
 Ordo bildet so ab: `opus.job.started` → `in_production`, `opus.job.finished` → `ready_to_ship`, `opus.step.blocked` →
@@ -367,8 +367,10 @@ Stand des Schritts, der ihn ausgelöst hat; alle anderen Ereignisse `statusKey`/
 Station beim Ereignis; spätere Änderungen an der Station ändern keine alten Ereignisse.
 
 ### (c) Muss der Kunde etwas tun?
-`opus.step.blocked` und `opus.step.unblocked` tragen `customerActionRequired`, fest abgeleitet aus `blockReasonCode`
-(nie aus dem Text; bei `unblocked` der Wert des aufgehobenen Halts, damit Ordo die passende Aufgabe schließt):
+`opus.step.blocked` trägt `customerActionRequired`, fest abgeleitet aus `blockReasonCode` (nie aus dem Text).
+`opus.step.unblocked` trägt immer `false` – auch nach dem Datentausch, sobald der Schritt weiterläuft; daran erledigt
+Ordo die Aufgabe `production_blocked` (mit Ordo abgestimmt 03.12.2026). Den Stand während des Datentauschs („In Klärung“,
+„Neue Daten in Prüfung“) setzt Ordo aus `proba.artwork.status_changed`, nicht aus Opus.
 
 | `blockReasonCode` | Bedeutung | `customerActionRequired` |
 |---|---|---|
@@ -387,8 +389,15 @@ Neues Ereignis `opus.job.cancelled` mit `cancelReasonCode` und `cancelReason`. O
 
 | Ordo | Bedingung | `cancelReasonCode` / `cancelReason` |
 |---|---|---|
-| `ordo.position.target_changed` | `getValues()['target']['internal']` = false und die Position hat einen nicht abgebrochenen Job | `target_changed`, „Umgeleitet an <supplierName>: <reason>“ |
-| `state_enter.ld_ordo_position.state.cancelled` | Position (Ordos `ld_ordo_position.id` → `order_line_item_id`, lesend) hat einen nicht abgebrochenen Job | `position_cancelled`, „Position storniert“ |
+| `ordo.position.target_changed` | `getValues()['target']`: `internal` = false und `previousTarget` = `internal`; die Position (`lineItemId`) hat einen nicht abgebrochenen Job | `target_changed`, „Umgeleitet an <Lieferant>: <reason>“ |
+| `ordo.position.state_changed` (kommt mit Ordos Vertrag `contract/statuskatalog`) | `getValues()['position']`: `to` = `cancelled`; die Position (`lineItemId`) hat einen nicht abgebrochenen Job | `position_cancelled`, „Position storniert“ (+ „: <reason>“, wenn gesetzt) |
+
+Werte laut Ordo (03.12.2026): `target` = `{lineItemId, orderId, previousSupplierId, supplierId, internal, reason, actor,
+target, previousTarget, source}`; `position` = `{positionId, lineItemId, orderId, from, to, reason, actor}`, ausgelöst
+nach dem gespeicherten und protokollierten Wechsel. `actor` ist bei Ordo ein Text (Benutzername oder `system`): Opus
+schreibt ihn ins Protokoll, Akteur von Job und Ereignis ist `integration` „Ordo“. Ein `supplierName` fehlt: Den Namen
+liest Opus über die `supplierId` aus dem LieferLotse, wenn er aktiv ist, sonst „anderen Lieferanten“. Opus kennt keine
+Ordo-Tabellen.
 
 Ablauf in einer Transaktion: Läuft ein Schritt (`in_progress`), wird er angehalten (`blocked`, `blockReasonCode`
 `job_cancelled`, Grund „Auftrag abgebrochen“, kein `opus.step.blocked`, nicht freizugeben); der Job wird `cancelled`;
@@ -431,10 +440,9 @@ Alle Ereignisse sind im Flow Builder wählbar (Daten `order` und `opus`).
    Flow-Vorlage „Problem gemeldet → Kundenservice“ würde deshalb auch beim Datentausch mailen. Vorschlag des Kerns:
    eigenes Ereignis `opus.step.problem_reported` (nur „Problem melden“), die Vorlage hängt die Migration dorthin um,
    solange sie inaktiv und unverändert ist. **Braucht die Entscheidung des Benutzers.**
-2. Wechselt der Grund beim Datentausch von „Klärung Datentausch“ zu „Neue Daten in Prüfung“, kommt kein Ereignis;
-   `customerActionRequired` bleibt true, bis Proba freigibt. Reicht das Ordo?
-3. Ordo: Ist `ld_ordo_position.order_line_item_id` lesend für die Zuordnung der Stornierung in Ordnung, oder trägt Ordo
-   die `lineItemId` lieber in einem eigenen Ereignis?
+2. ~~Grundwechsel beim Datentausch ohne Ereignis~~ – mit Ordo geklärt (03.12.2026): reicht, siehe (c).
+3. ~~Storno über Ordos Tabelle~~ – mit Ordo geklärt (03.12.2026): eigenes Ereignis `ordo.position.state_changed`, siehe (d).
+   Offen ist nur der Commit von Ordos Vertrag `contract/statuskatalog`.
 
 ### Beispielfälle (`fixtures/admin/v06/`, `fixtures/events/v06/`, `fixtures/status/v06/`)
 | Datei | Fall |
@@ -445,7 +453,7 @@ Alle Ereignisse sind im Flow Builder wählbar (Daten `order` und `opus`).
 | `events/v06/step-ready-plotter.json` | danach ist der Plotter dran |
 | `events/v06/step-skipped-plotter.json` | Petra Planer überspringt den Plotter mit Grund |
 | `events/v06/step-blocked-data-error.json` / `step-blocked-material.json` | Datenfehler (Kunde muss handeln) bzw. Material fehlt (nicht) |
-| `events/v06/step-unblocked-exchange.json` | Proba gibt nach dem Datentausch frei |
+| `events/v06/step-unblocked-exchange.json` | Proba gibt nach dem Datentausch frei (`customerActionRequired` false) |
 | `events/v06/job-cancelled-target-changed.json` | Ordo leitet an Comdatek um, laufendes Laminieren angehalten |
 | `status/v06/for-order-10061.json` | `forOrder`: Position 1 angehalten (Datenfehler), 2 fertig, 3 storniert |
 

@@ -22,7 +22,7 @@
   "customerActionRequired": null,
   "note": null,
   "skipReason": null,
-  "cancelReason": "Umgeleitet an Lieferant Comdatek: Laminator ausgefallen",
+  "cancelReason": "Umgeleitet an Comdatek: Laminator ausgefallen",
   "cancelReasonCode": "target_changed",
   "haltedStepId": "0196000000007000800000000000b104"
 }
