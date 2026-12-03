@@ -23,6 +23,8 @@ Shopware.Component.register('lu-condition-node', () => import('./component/lu-co
 Shopware.Component.register('lu-action-row', () => import('./component/lu-action-row'));
 Shopware.Component.register('lu-simulator', () => import('./component/lu-simulator'));
 Shopware.Component.register('lu-change-log', () => import('./component/lu-change-log'));
+Shopware.Component.register('lu-assignment-list', () => import('./component/lu-assignment-list'));
+Shopware.Component.register('lu-assignment-modal', () => import('./component/lu-assignment-modal'));
 // Kennzahlen (Admin-API 0.4)
 Shopware.Component.register('lu-metrics', () => import('./component/lu-metrics'));
 
@@ -50,7 +52,7 @@ Shopware.Module.register('ld-opus', {
         // feste Pfade vor /opus/:stationId (vue-router bevorzugt statische Abschnitte ohnehin)
         setup: {
             component: 'lu-workspace',
-            path: '/opus/einrichtung/:tab(stationen|regeln|simulator)?',
+            path: '/opus/einrichtung/:tab(stationen|regeln|simulator|mitarbeiter)?',
             coreRoute: true,
             props: { default: (route) => ({ setupTab: route.params.tab || 'stationen' }) },
             meta: { privilege: 'ld_opus.viewer' },
@@ -67,7 +69,7 @@ Shopware.Module.register('ld-opus', {
             path: '/opus/kennzahlen',
             coreRoute: true,
             props: { default: () => ({ metrics: true }) },
-            meta: { privilege: 'ld_opus.viewer' },
+            meta: { privilege: 'ld_opus.metrics' },
         },
         workspace: {
             component: 'lu-workspace',

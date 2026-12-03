@@ -18,7 +18,8 @@
             "noStationsTitle": "Noch keine Station",
             "noStationsText": "Stationen wie Druck, Laminieren oder Schneiden legt die Produktionsleitung an. Danach erscheinen sie hier.",
             "demoTitle": "Testdaten",
-            "demoText": "Die Produktionsdaten sind noch nicht angebunden. Sie sehen die Beispielfälle aus dem Vertrag (docs/contract). „Start“ und „Fertig“ funktionieren, werden aber nicht gespeichert – nach dem Neuladen ist alles wieder wie vorher."
+            "demoText": "Die Produktionsdaten sind noch nicht angebunden. Sie sehen die Beispielfälle aus dem Vertrag (docs/contract). „Start“ und „Fertig“ funktionieren, werden aber nicht gespeichert – nach dem Neuladen ist alles wieder wie vorher.",
+            "unassignedTitle": "Noch keiner Station zugeordnet"
         },
         "station": {
             "infoTitle": "Stationsansicht",
@@ -179,7 +180,8 @@
             "tabs": {
                 "stations": "Stationen",
                 "rules": "Routing-Regeln",
-                "simulator": "Simulator"
+                "simulator": "Simulator",
+                "assignments": "Mitarbeiter"
             },
             "noPermission": "Keine Berechtigung: Stationen und Regeln pflegt, wer das Recht „Opus – Stationen und Routing-Regeln pflegen“ hat.",
             "columnActions": "Aktionen",
@@ -212,7 +214,8 @@
                 "priority": "Priorität",
                 "description": "Beschreibung",
                 "conditions": "Bedingungen",
-                "actions": "Aktionen"
+                "actions": "Aktionen",
+                "stations": "Stationen"
             },
             "stations": {
                 "infoTitle": "Stationen",
@@ -412,6 +415,34 @@
                     "setPriority": "Priorität gesetzt",
                     "unknown": "unbekannte Aktion"
                 }
+            },
+            "assign": {
+                "infoTitle": "Mitarbeiter den Stationen zuordnen",
+                "infoText": "Hier legt der Planer fest, an welchen Stationen jemand arbeitet. Jeder sieht im Arbeitsplatz nur seine Stationen und kann nur dort starten und fertig melden; Planer, Admins und Administratoren sehen alle. Beispiel: Jana arbeitet an Laminieren und Schneiden (Plotter) – dann sieht sie genau diese zwei Reiter. Wer neu ist und noch keine Station hat, sieht einen Hinweis, sich an den Planer zu wenden.",
+                "filterLabel": "Mitarbeiter filtern",
+                "filterAll": "Alle",
+                "filterEmpty": "Keine Mitarbeiter in diesem Filter.",
+                "columnUser": "Mitarbeiter",
+                "columnStations": "Stationen",
+                "inactiveStation": "{name} (inaktiv)",
+                "none": "keine Station",
+                "seesAll": "sieht alle Stationen",
+                "noStation": "ohne Station",
+                "assigned": "zugeordnet",
+                "edit": "Stationen zuordnen",
+                "emptyTitle": "Noch keine Mitarbeiter mit Opus-Recht",
+                "emptyText": "Hier erscheinen alle Benutzer, die über eine Rolle Opus sehen dürfen. Lege die Rolle unter Einstellungen → Benutzer & Rechte an und weise sie den Mitarbeitern zu.",
+                "modalTitle": "Stationen von {name}",
+                "seesAllHint": "Dieser Mitarbeiter sieht ohnehin alle Stationen (Planer, Admin oder Administrator). Die Zuordnung wählt nur seine eigenen Stationen vor.",
+                "inactiveHint": "Dieser Benutzer ist inaktiv und kann sich nicht anmelden. Die Zuordnung bleibt gespeichert, falls er wieder aktiviert wird.",
+                "conflictTitle": "Inzwischen geändert",
+                "conflictText": "Jemand anderes hat die Stationen inzwischen geändert. Bitte die Auswahl prüfen und erneut speichern.",
+                "noStations": "Es gibt noch keine Stationen. Lege sie zuerst im Reiter „Stationen“ an.",
+                "stationHelp": "Angehakt: Der Mitarbeiter sieht {name} im Arbeitsplatz und darf dort starten und fertig melden. Beispiel: Laminieren für alle, die an der Laminiermaschine stehen.",
+                "emptySelection": "Ohne Station sieht der Mitarbeiter im Arbeitsplatz nur den Hinweis, sich an den Planer zu wenden.",
+                "saved": "Stationen von {name} gespeichert.",
+                "noPermissionTitle": "Nur für Planer",
+                "noPermissionText": "Die Zuordnung der Mitarbeiter pflegt der Planer (Recht „Schritte planen, Mitarbeiter zuordnen“)."
             }
         },
         "metrics": {
@@ -466,7 +497,9 @@
                 "hoursMinutes": "{h} h {m} min",
                 "days": "{d} T",
                 "daysHours": "{d} T {h} h"
-            }
+            },
+            "noPermissionTitle": "Keine Berechtigung für Kennzahlen",
+            "noPermissionText": "Die Kennzahlen brauchen das Recht „Kennzahlen sehen“. Bitte an die Produktionsleitung oder den Administrator wenden."
         },
         "problem": {
             "title": "Problem bei {number} an {station}",
@@ -541,8 +574,9 @@
             "ld_opus": {
                 "label": "Opus – Produktion",
                 "worker": "Schritte starten und fertig melden",
-                "planner": "Schritte hinzufügen, überspringen, umordnen (folgt)",
-                "admin": "Stationen und Routing-Regeln pflegen"
+                "planner": "Schritte planen, Mitarbeiter zuordnen",
+                "admin": "Stationen und Routing-Regeln pflegen",
+                "metrics": "Kennzahlen sehen"
             }
         }
     },

@@ -2,7 +2,8 @@ import setupApi from '../../service/setup-api';
 
 /**
  * Einrichtung (Admin-API 0.2, KONZEPT 2): Stationen, Routing-Regeln, Simulator. Lesen mit ld_opus.viewer, Ändern mit
- * ld_opus.admin – ohne Recht sind die Knöpfe deaktiviert und sagen, warum (DESIGN.md Grundsatz 7).
+ * ld_opus.admin – ohne Recht sind die Knöpfe deaktiviert und sagen, warum (DESIGN.md Grundsatz 7). Reiter „Mitarbeiter“
+ * (Zuordnung zu Stationen, 0.5) nur mit ld_opus.planner, weil schon das Lesen dieses Recht braucht.
  */
 export default {
     template: `
@@ -28,6 +29,13 @@ export default {
     <lu-rule-editor v-else-if="tab === 'regeln' && ruleId" :rule-id="ruleId" :can-admin="canAdmin" />
     <lu-rule-list v-else-if="tab === 'regeln'" :can-admin="canAdmin" />
     <lu-simulator v-else-if="tab === 'simulator'" />
+    <lu-assignment-list v-else-if="tab === 'mitarbeiter' && canPlan" />
+    <mt-empty-state
+        v-else-if="tab === 'mitarbeiter'"
+        :headline="$tc('ld-opus.setup.assign.noPermissionTitle')"
+        :description="$tc('ld-opus.setup.assign.noPermissionText')"
+        icon="regular-lock"
+    />
 </section>`,
 
     inject: ['acl'],
@@ -47,11 +55,15 @@ export default {
         canAdmin() {
             return this.acl.can('ld_opus.admin');
         },
+        canPlan() {
+            return this.acl.can('ld_opus.planner');
+        },
         tabItems() {
             return [
                 { name: 'stationen', label: this.$tc('ld-opus.setup.tabs.stations'), icon: 'regular-layer-group' },
                 { name: 'regeln', label: this.$tc('ld-opus.setup.tabs.rules'), icon: 'regular-sliders-v' },
                 { name: 'simulator', label: this.$tc('ld-opus.setup.tabs.simulator'), icon: 'regular-play' },
+                ...(this.canPlan ? [{ name: 'mitarbeiter', label: this.$tc('ld-opus.setup.tabs.assignments'), icon: 'regular-users' }] : []),
             ];
         },
     },

@@ -7,6 +7,7 @@
  * zusammenpassen. Die Stationsansicht ist davon unabhängig (opus-api.js).
  */
 import { apiError } from './opus-api';
+import assignmentsFixture from '../../../../../../../../docs/contract/fixtures/admin/v05/station-assignments.json';
 
 const BASE = '/_action/ld-opus';
 
@@ -28,6 +29,32 @@ async function demoData() {
         demo = createSetupDemo(currentActor());
     }
     return demo;
+}
+
+/** Testdaten der Zuordnung (Beispielfall v05), nur im Speicher; Änderungen kommen ins Protokoll dieser Sitzung. */
+function demoAssignments(d) {
+    if (!d.assignments) {
+        const users = JSON.parse(JSON.stringify(assignmentsFixture.users));
+        const logs = {};
+        d.assignments = {
+            list: () => ({ users: JSON.parse(JSON.stringify(users)) }),
+            set(userId, stationIds) {
+                const user = users.find((u) => u.userId === userId);
+                const names = (ids) => ids.map((id) => d.stations(true).stations.find((st) => st.id === id)?.name || id);
+                (logs[userId] = logs[userId] || []).unshift({
+                    action: 'updated',
+                    actor: currentActor(),
+                    oldValue: { stationIds: user.stationIds, stations: names(user.stationIds) },
+                    newValue: { stationIds: [...stationIds], stations: names(stationIds) },
+                    createdAt: new Date().toISOString(),
+                });
+                user.stationIds = [...stationIds];
+                return JSON.parse(JSON.stringify(user));
+            },
+            log: (userId) => ({ entries: logs[userId] || [] }),
+        };
+    }
+    return d.assignments;
 }
 
 async function detectMode() {
@@ -101,6 +128,20 @@ export default {
     },
     ruleLog(id) {
         return call((d) => d.ruleLog(id), (h, o) => h.get(`${BASE}/routing-rule/${id}/log`, o));
+    },
+
+    // 0.5: Zuordnung Mitarbeiter ↔ Station (ld_opus.planner)
+    assignments() {
+        return call((d) => demoAssignments(d).list(), (h, o) => h.get(`${BASE}/station-assignments`, o));
+    },
+    setUserStations(userId, stationIds, expectedStationIds) {
+        return call(
+            (d) => demoAssignments(d).set(userId, stationIds),
+            (h, o) => h.put(`${BASE}/user/${userId}/stations`, { stationIds, expectedStationIds }, o),
+        );
+    },
+    userStationsLog(userId) {
+        return call((d) => demoAssignments(d).log(userId), (h, o) => h.get(`${BASE}/user/${userId}/stations/log`, o));
     },
 
     conditions() {

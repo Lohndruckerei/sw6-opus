@@ -2,7 +2,7 @@ import setupApi from '../../service/setup-api';
 import { apiError } from '../../service/opus-api';
 import { formatTime } from '../../format';
 
-/** Änderungsprotokoll einer Station oder Regel (0.2: station/{id}/log, routing-rule/{id}/log). */
+/** Änderungsprotokoll einer Station, Regel oder Zuordnung (station/{id}/log, routing-rule/{id}/log, 0.5 user/{id}/stations/log). */
 export default {
     template: `
 <div class="lu-change-log">
@@ -19,7 +19,7 @@ export default {
 </div>`,
 
     props: {
-        kind: { type: String, required: true, validator: (v) => ['station', 'rule'].includes(v) },
+        kind: { type: String, required: true, validator: (v) => ['station', 'rule', 'user'].includes(v) },
         itemId: { type: String, required: true },
     },
 
@@ -37,7 +37,8 @@ export default {
         async load() {
             this.isLoading = true;
             try {
-                const result = this.kind === 'station' ? await setupApi.stationLog(this.itemId) : await setupApi.ruleLog(this.itemId);
+                const load = { station: setupApi.stationLog, rule: setupApi.ruleLog, user: setupApi.userStationsLog }[this.kind];
+                const result = await load(this.itemId);
                 this.entries = result.entries;
             } catch (error) {
                 this.error = apiError(error).detail || this.$tc('ld-opus.errors.load');
@@ -48,8 +49,14 @@ export default {
 
         /** Kurzfassung der geänderten Felder, z. B. „priority: 0 → 10“ (Bedingungen/Aktionen nur als „geändert“). */
         fields(entry) {
-            const keys = Object.keys({ ...(entry.oldValue || {}), ...(entry.newValue || {}) });
-            const show = (v) => (v === null || v === undefined ? '–' : typeof v === 'object' ? '…' : String(v));
+            // IDs neben den Namen (Zuordnung: stationIds + stations) nicht doppelt zeigen
+            const keys = Object.keys({ ...(entry.oldValue || {}), ...(entry.newValue || {}) }).filter((k) => k !== 'stationIds');
+            const show = (v) => {
+                if (Array.isArray(v) && v.every((x) => typeof x === 'string')) {
+                    return v.length ? v.join(', ') : '–';
+                }
+                return v === null || v === undefined ? '–' : typeof v === 'object' ? '…' : String(v);
+            };
             const label = (k) => {
                 const key = `ld-opus.setup.fields.${k}`;
                 const text = this.$tc(key);

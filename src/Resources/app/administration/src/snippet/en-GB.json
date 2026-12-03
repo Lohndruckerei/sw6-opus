@@ -18,7 +18,8 @@
             "noStationsTitle": "No stations yet",
             "noStationsText": "Stations such as printing, laminating or cutting are created by production management. They appear here afterwards.",
             "demoTitle": "Test data",
-            "demoText": "Production data is not connected yet. You see the sample cases from the contract (docs/contract). “Start” and “Done” work but are not saved – after reloading everything is back as before."
+            "demoText": "Production data is not connected yet. You see the sample cases from the contract (docs/contract). “Start” and “Done” work but are not saved – after reloading everything is back as before.",
+            "unassignedTitle": "Not assigned to a station yet"
         },
         "station": {
             "infoTitle": "Station view",
@@ -179,7 +180,8 @@
             "tabs": {
                 "stations": "Stations",
                 "rules": "Routing rules",
-                "simulator": "Simulator"
+                "simulator": "Simulator",
+                "assignments": "Staff"
             },
             "noPermission": "No permission: stations and rules are maintained by users with the right “Opus – maintain stations and routing rules”.",
             "columnActions": "Actions",
@@ -212,7 +214,8 @@
                 "priority": "Priority",
                 "description": "Description",
                 "conditions": "Conditions",
-                "actions": "Actions"
+                "actions": "Actions",
+                "stations": "Stations"
             },
             "stations": {
                 "infoTitle": "Stations",
@@ -412,6 +415,34 @@
                     "setPriority": "Priority set",
                     "unknown": "unknown action"
                 }
+            },
+            "assign": {
+                "infoTitle": "Assign staff to stations",
+                "infoText": "Here the planner decides at which stations someone works. Everyone sees only their stations in the workspace and can start and finish only there; planners, admins and administrators see all. Example: Jana works at Laminating and Cutting (plotter) – then she sees exactly these two tabs. Someone new without a station sees a note to contact the planner.",
+                "filterLabel": "Filter staff",
+                "filterAll": "All",
+                "filterEmpty": "No staff in this filter.",
+                "columnUser": "Staff member",
+                "columnStations": "Stations",
+                "inactiveStation": "{name} (inactive)",
+                "none": "no station",
+                "seesAll": "sees all stations",
+                "noStation": "without station",
+                "assigned": "assigned",
+                "edit": "Assign stations",
+                "emptyTitle": "No staff with Opus permission yet",
+                "emptyText": "All users who may see Opus through a role appear here. Create the role under Settings → Users & permissions and assign it to your staff.",
+                "modalTitle": "Stations of {name}",
+                "seesAllHint": "This staff member sees all stations anyway (planner, admin or administrator). The assignment only preselects their own stations.",
+                "inactiveHint": "This user is inactive and cannot log in. The assignment stays saved in case they are activated again.",
+                "conflictTitle": "Changed in the meantime",
+                "conflictText": "Someone else has changed the stations in the meantime. Please check the selection and save again.",
+                "noStations": "There are no stations yet. Create them in the “Stations” tab first.",
+                "stationHelp": "Ticked: the staff member sees {name} in the workspace and may start and finish there. Example: Laminating for everyone working at the laminating machine.",
+                "emptySelection": "Without a station the staff member only sees a note in the workspace to contact the planner.",
+                "saved": "Stations of {name} saved.",
+                "noPermissionTitle": "Planners only",
+                "noPermissionText": "Staff assignment is maintained by the planner (permission “Plan steps, assign staff”)."
             }
         },
         "metrics": {
@@ -466,7 +497,9 @@
                 "hoursMinutes": "{h} h {m} min",
                 "days": "{d} d",
                 "daysHours": "{d} d {h} h"
-            }
+            },
+            "noPermissionTitle": "No permission for metrics",
+            "noPermissionText": "Metrics need the permission “View metrics”. Please contact the production manager or the administrator."
         },
         "problem": {
             "title": "Problem with {number} at {station}",
@@ -541,8 +574,9 @@
             "ld_opus": {
                 "label": "Opus – production",
                 "worker": "Start steps and report them done",
-                "planner": "Add, skip and reorder steps (coming)",
-                "admin": "Maintain stations and routing rules"
+                "planner": "Plan steps, assign staff",
+                "admin": "Maintain stations and routing rules",
+                "metrics": "View metrics"
             }
         }
     },

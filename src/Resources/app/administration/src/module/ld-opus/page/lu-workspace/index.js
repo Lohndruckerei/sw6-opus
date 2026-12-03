@@ -7,7 +7,7 @@ const { Mixin } = Shopware;
 /**
  * Arbeitsoberfläche von Opus (KONZEPT 3): Vollbild ohne Shopware-Menü, große Knöpfe, am PC/Laptop.
  * Kopfleiste mit Stationen als Reiter (Zähler „offen“, Warnung bei Überfälligem), Suche, Design-Schalter.
- * Ohne Station: Auswahl als Kacheln. Mit Station: Stationsansicht. Mit Job: Job-Akte.
+ * Ohne Station: Auswahl als Liste; ohne Zuordnung (0.5) der Hinweis aus visibility.hint als leerer Zustand. Mit Station: Stationsansicht. Mit Job: Job-Akte.
  */
 export default {
     template: `
@@ -28,6 +28,7 @@ export default {
         <span class="lu-workspace__spacer"></span>
         <lu-job-search @open-job="openJob($event.id, $event.currentStation?.id)" />
         <mt-button
+            v-if="canMetrics"
             :variant="metrics ? 'primary' : 'secondary'"
             size="small"
             :aria-pressed="metrics ? 'true' : 'false'"
@@ -58,7 +59,14 @@ export default {
             {{ $tc('ld-opus.workspace.demoText') }}
         </mt-banner>
 
-        <lu-metrics v-if="metrics" />
+        <lu-metrics v-if="metrics && canMetrics" />
+
+        <mt-empty-state
+            v-else-if="metrics"
+            :headline="$tc('ld-opus.metrics.noPermissionTitle')"
+            :description="$tc('ld-opus.metrics.noPermissionText')"
+            icon="regular-lock"
+        />
 
         <lu-setup v-else-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="loadStations" />
 
@@ -144,6 +152,14 @@ export default {
             </table>
 
             <mt-empty-state
+                v-else-if="!isLoading && visibility && visibility.hint"
+                class="lu-workspace__unassigned"
+                :headline="$tc('ld-opus.workspace.unassignedTitle')"
+                :description="visibility.hint"
+                icon="regular-user"
+            />
+
+            <mt-empty-state
                 v-else-if="!isLoading"
                 :headline="$tc('ld-opus.workspace.noStationsTitle')"
                 :description="$tc('ld-opus.workspace.noStationsText')"
@@ -170,7 +186,8 @@ export default {
     },
 
     data() {
-        return { stations: [], isLoading: false, isDemo: false };
+        // visibility (0.5): welche Stationen der Benutzer sieht; hint = „Noch keiner Station zugeordnet …“
+        return { stations: [], visibility: null, isLoading: false, isDemo: false };
     },
 
     computed: {
@@ -195,6 +212,9 @@ export default {
         },
         canPlan() {
             return this.acl.can('ld_opus.planner');
+        },
+        canMetrics() {
+            return this.acl.can('ld_opus.metrics');
         },
         opusOnly() {
             return isOpusOnly();
@@ -241,8 +261,9 @@ export default {
             this.isLoading = true;
             try {
                 this.isDemo = await opusApi.isDemo();
-                const { stations } = await opusApi.stations();
+                const { stations, visibility } = await opusApi.stations();
                 this.stations = stations;
+                this.visibility = visibility || null;
                 if (!this.stationId && !this.jobId && !this.setupTab && !this.metrics) {
                     this.openLastStation();
                 }

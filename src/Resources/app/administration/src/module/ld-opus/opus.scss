@@ -1014,3 +1014,23 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         white-space: nowrap;
     }
 }
+
+// ---------- Zuordnung Mitarbeiter ↔ Station (0.5) ----------
+.lu-assignment-list {
+    .lu-filters {
+        margin-bottom: 12px;
+    }
+}
+
+.lu-assignment-modal {
+    &__stations {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 0 16px;
+        margin-top: 8px;
+    }
+
+    &__hint {
+        margin: 8px 0 0;
+    }
+}
