@@ -22,6 +22,9 @@ Druck Ø 12–15 h, Plott Ø 16 h Liegezeit (Details: `sw6-ordo/docs/SOM-AUSWERT
 
 ## 2. Regelbasiertes Routing
 
+> Ausbau zu Prozessen, Maschinen mit Fähigkeiten, Einstellungen und Vorbelegung in RIP: Entwurf in
+> `KONZEPT-STATIONEN.md` (Stand 2026-12-03, noch nicht entschieden).
+
 Grundidee: Eine **Standard-Route** (alle Stationen in Reihenfolge) wird durch Regeln verändert. Regeln sind
 in der Administration pflegbar, erweiterbar und mit einem **Simulator** testbar („Diese Konfiguration
 durchläuft: …“).
