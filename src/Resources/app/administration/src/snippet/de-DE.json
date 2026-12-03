@@ -441,6 +441,7 @@
             },
             "stationsTitle": "Durchlaufzeit je Station",
             "stationsHint": "Median: Die Hälfte der Schritte war schneller. 90 %: So lange dauerten neun von zehn Schritten höchstens. Ein Strich heißt: keine Werte im Zeitraum.",
+            "leadTimeHelp": "Gemessen wird beim Job die Zeit von „angelegt“ bis „fertig“, an der Station die Zeit von „ist dran“ bis „Fertig“. Median: Die Hälfte war in höchstens dieser Zeit fertig. 90 %: Neun von zehn waren in höchstens dieser Zeit fertig. Beispiel: Median 2 T, 90 %: 4 T heißt, die Hälfte der Jobs war nach spätestens 2 Tagen fertig, neun von zehn nach spätestens 4 Tagen.",
             "col": {
                 "station": "Station",
                 "finished": "fertig",
