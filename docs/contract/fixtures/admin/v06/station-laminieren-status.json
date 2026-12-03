@@ -1,0 +1,29 @@
+{
+  "id": "01960000000070008000000000005104",
+  "name": "Laminieren",
+  "shortName": "LA",
+  "position": 40,
+  "color": "c3",
+  "icon": "regular-layer-group",
+  "active": true,
+  "capacity": 2,
+  "counts": {
+    "waiting": 2,
+    "inProgress": 1,
+    "blocked": 0,
+    "doneToday": 1,
+    "upcoming": 7,
+    "overdue": 1
+  },
+  "inDefaultRoute": false,
+  "inUse": true,
+  "dataCheck": false,
+  "statusOnStart": {
+    "key": "lamination_started",
+    "label": "Wird laminiert"
+  },
+  "statusOnFinish": {
+    "key": "lamination_done",
+    "label": "Laminiert"
+  }
+}

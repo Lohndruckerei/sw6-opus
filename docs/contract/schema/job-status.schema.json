@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/job-status.schema.json",
+  "title": "0.6: Stand der Produktion je Position (JobStatusProvider, lesend für Ordo und Proba)",
+  "description": "`Lohndruckerei\\Opus\\Service\\JobStatusProvider` (public, Service-ID = Klassenname): forLineItem(string $lineItemId, Context): ?entry · forOrder(string $orderId, Context): list<entry> (nach Position der Bestellung) · forLineItems(list<string> $ids, Context): array<lineItemId, entry>. Je Position zählt der neueste nicht abgebrochene Job, gibt es nur abgebrochene, der neueste davon. Keine Preise. Felder vor 0.6 (lineItemId, jobId, jobNumber, status, started, currentStation, startedAt) bleiben unverändert.",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "nullableDateTime": { "type": ["string", "null"], "format": "date-time" },
+    "entry": {
+      "type": "object",
+      "required": [
+        "lineItemId", "jobId", "jobNumber", "status", "started", "currentStation", "startedAt",
+        "statusKey", "statusLabel", "blocked", "cancelled", "finishedAt", "updatedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "lineItemId": { "$ref": "#/$defs/id" },
+        "jobId": { "$ref": "#/$defs/id" },
+        "jobNumber": { "type": "string" },
+        "status": { "$ref": "admin-job.schema.json#/$defs/jobStatus", "description": "waiting, in_progress, blocked, done, cancelled" },
+        "started": { "type": "boolean", "description": "erster Schritt nach der Datenprüfung begonnen (wie opus.job.started)" },
+        "currentStation": {
+          "oneOf": [{ "$ref": "#/$defs/station" }, { "type": "null" }],
+          "description": "wo der Job gerade liegt (laufender, angehaltener bzw. nächster Schritt); null, wenn fertig oder abgebrochen"
+        },
+        "startedAt": { "$ref": "#/$defs/nullableDateTime", "description": "wann opus.job.started kam" },
+        "statusKey": {
+          "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
+          "description": "0.6: zuletzt gemeldeter Stand – der statusKey des jüngsten opus.step.started bzw. opus.step.finished dieses Jobs, der einen trug (so, wie er im Ereignis stand). null = noch keiner. Damit kann Ordo nachlesen, ohne Ereignisse zu speichern"
+        },
+        "statusLabel": { "type": ["string", "null"], "maxLength": 255, "description": "0.6: Text zum statusKey; null genau dann, wenn statusKey null ist" },
+        "blocked": {
+          "oneOf": [{ "$ref": "#/$defs/blocked" }, { "type": "null" }],
+          "description": "0.6: gesetzt, solange ein Schritt angehalten ist (status blocked), sonst null"
+        },
+        "cancelled": {
+          "oneOf": [{ "$ref": "#/$defs/cancelled" }, { "type": "null" }],
+          "description": "0.6: gesetzt, wenn der Job abgebrochen ist (status cancelled), sonst null"
+        },
+        "finishedAt": { "$ref": "#/$defs/nullableDateTime", "description": "0.6: wann opus.job.finished kam (status done); sonst null" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "0.6: letzte Änderung an Job oder Schritten (jüngster Protokolleintrag), zum Vergleich mit dem eigenen Stand" }
+      }
+    },
+    "station": {
+      "type": "object",
+      "required": ["id", "name", "shortName"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "shortName": { "type": "string" }
+      }
+    },
+    "blocked": {
+      "type": "object",
+      "required": ["stepId", "stationId", "blockReasonCode", "blockReason", "customerActionRequired", "blockedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "stepId": { "$ref": "#/$defs/id" },
+        "stationId": { "$ref": "#/$defs/id" },
+        "blockReasonCode": { "$ref": "admin-job.schema.json#/$defs/blockReasonCode" },
+        "blockReason": { "type": "string" },
+        "customerActionRequired": { "type": "boolean", "description": "wie im Ereignis opus.step.blocked (events.schema.json#/$defs/customerActionByReason)" },
+        "blockedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "cancelled": {
+      "type": "object",
+      "required": ["cancelReasonCode", "cancelReason", "cancelledAt"],
+      "additionalProperties": false,
+      "properties": {
+        "cancelReasonCode": { "oneOf": [{ "$ref": "events.schema.json#/$defs/cancelReasonCode" }, { "type": "null" }], "description": "null = vor 0.6 bzw. von Hand abgebrochen" },
+        "cancelReason": { "type": ["string", "null"] },
+        "cancelledAt": { "$ref": "#/$defs/nullableDateTime" }
+      }
+    },
+    "forOrderResult": { "type": "array", "items": { "$ref": "#/$defs/entry" } },
+    "forLineItemsResult": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[0-9a-f]{32}$" },
+      "additionalProperties": { "$ref": "#/$defs/entry" }
+    }
+  }
+}

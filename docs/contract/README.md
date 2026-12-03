@@ -26,6 +26,11 @@ Termintreue, Halte nach Grund, Tageswerte) über eine neue lesende Route. Nur er
 **0.5 (Entwurf 03.12.2026 vom Kern)**: Recht `ld_opus.metrics`, Zuordnung Mitarbeiter ↔ Station (Planer pflegt,
 Sichtbarkeit vom Benutzer bestätigt), inaktive Flow-Vorlage „Problem melden“. Nur erweitert.
 
+**0.6 (Entwurf 03.12.2026 vom Kern)**: Stand je Position für Ordo (KONZEPT E25) – Zeit und Akteur in allen Ereignissen,
+Stand bei Start/Fertig an der Station, `customerActionRequired`, Abbruch bei Umleitung/Storno (`opus.job.cancelled`),
+`JobStatusProvider` erweitert, neue Ereignisse `opus.step.ready`, `opus.step.skipped` und `opus.step.problem_reported`
+(Flow-Vorlage „Problem melden“ hängt daran). Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -46,6 +51,8 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*` |
 | `schema/admin-metrics.schema.json` | 0.4 (Entwurf): Kennzahlen – Durchlaufzeit je Station, Termintreue, Halte nach Grund, Tageswerte |
 | `schema/admin-assignment.schema.json` | 0.5: Zuordnung Mitarbeiter ↔ Station (Liste, Body, `visibility` für `GET stations`) |
+| `schema/events.schema.json` | 0.6: Werte der Ereignisse `opus.*` (für Ordo, Proba, Flow Builder) |
+| `schema/job-status.schema.json` | 0.6: Stand je Position aus `JobStatusProvider` |
 | `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
 
@@ -313,8 +320,8 @@ Der Kern liefert per Migration einen **inaktiven** Flow „Opus: Problem gemelde
 Ereignis `opus.step.blocked` mit, dazu einen eigenen Mail-Template-Typ `ld_opus_problem_reported` mit Vorlage (de-DE,
 en-GB). Aktion „E-Mail versenden“ an die Shop-E-Mail aus den Grundeinstellungen (Empfänger `admin`); vor dem Aktivieren
 im Flow Builder auf die Adresse des Kundenservice ändern. Inhalt: Jobnummer, Position, Station, Grund
-(`opus.blockReason`), Hinweis, Bestellnummer. `opus.step.blocked` kommt nur von „Problem melden“ (der Datentausch mit
-Proba feuert kein Ereignis), also keine Mail beim Datentausch. Keine Admin-API, nichts für den Arbeitsplatz.
+(`opus.blockReason`), Hinweis, Bestellnummer. **Korrigiert in 0.6 (entschieden 03.12.2026):** `opus.step.blocked` kommt auch beim Datentausch
+mit Proba (`blockReasonCode exchange`). Die Vorlage hängt deshalb ab 0.6 an `opus.step.problem_reported` (nur „Problem melden“), siehe 0.6 Punkt 1. Keine Admin-API, nichts für den Arbeitsplatz.
 
 ### Beispielfälle (`fixtures/admin/v05/`)
 | Datei | Fall |
@@ -330,6 +337,139 @@ Proba feuert kein Ereignis), also keine Mail beim Datentausch. Keine Admin-API, 
 Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `main`. Der Kern braucht eine Migration
 (Tabelle, Flow, Mail-Vorlage); der Arbeitsplatz baut Recht `metrics` in `acl/index.js`, die Route-Prüfung in
 `OpusMetricsController`, die drei neuen Routen und die Pflegeoberfläche.
+
+## 0.6 (Entwurf 03.12.2026 vom Kern, von Ordo gegengelesen 03.12.2026): Stand je Position für Ordo
+
+Grundlage: Ordo KONZEPT E25 (Statusmodell je Position, vom Benutzer bestätigt „Ja, beide a)“, Ordo `main` 983fd63).
+Ordo bildet so ab: `opus.job.started` → `in_production`, `opus.job.finished` → `ready_to_ship`, `opus.step.blocked` →
+Aufgabe `production_blocked`, die Stände aus dem Statuskatalog über `statusKey` (unbekannter Schlüssel → „In
+Produktion“). Opus kennt Ordos Katalog nicht und wertet `statusKey` nicht aus. Nur erweitert; der Stations-Editor
+(docs/KONZEPT-STATIONEN.md) ist **nicht** Teil von 0.6: an der Station kommen nur die zwei Stände dazu.
+
+| Datei | Inhalt |
+|---|---|
+| `schema/events.schema.json` | Werte jedes Ereignisses `opus.*` (`getValues()['opus']`), mit den Regeln je Name |
+| `schema/job-status.schema.json` | Eintrag von `JobStatusProvider` (`forLineItem`, `forOrder`, `forLineItems`) |
+| `schema/admin-station.schema.json` | `statusMark`; `statusOnStart` und `statusOnFinish` an Station, Anlegen, Ändern |
+
+### (a) Zeit und Akteur in allen Ereignissen
+Jedes `opus.*` trägt `occurredAt` (ISO 8601 mit Versatz, Europe/Berlin, gleich dem Protokolleintrag) und `actor`
+`{type: user|integration|system, name, userId}` wie im Protokoll der Akte (`admin-job.schema.json#/$defs/actor`):
+`user` mit `userId`, `integration` mit dem Namen des Plugins („Proba“, „Ordo“), `system` = „Automatik“. Getter
+`getOccurredAt(): \DateTimeImmutable` und `getActor(): array`.
+
+### (b) Stand an der Station
+Je Station zwei optionale Stände `statusOnStart` und `statusOnFinish`, je `{key, label}` (freier Text; `key` klein mit
+`_ . -`, höchstens 64 Zeichen; `label` bis 255 Zeichen), z. B. Laminieren: `lamination_started` „Wird laminiert“ und
+`lamination_done` „Laminiert“. Gepflegt über die vorhandenen Routen `POST station` und `PATCH station/{id}` (Recht
+`ld_opus.admin`, Änderungsprotokoll der Station wie die übrigen Felder), gelesen in `GET stations`.
+`opus.step.started` trägt `statusOnStart` der Station, `opus.step.finished` `statusOnFinish`, `opus.job.started` den
+Stand des Schritts, der ihn ausgelöst hat; alle anderen Ereignisse `statusKey`/`statusLabel` = null. Maßgeblich ist die
+Station beim Ereignis; spätere Änderungen an der Station ändern keine alten Ereignisse.
+
+### (c) Muss der Kunde etwas tun?
+`opus.step.blocked` trägt `customerActionRequired`, fest abgeleitet aus `blockReasonCode` (nie aus dem Text).
+`opus.step.unblocked` trägt immer `false` – auch nach dem Datentausch, sobald der Schritt weiterläuft; daran erledigt
+Ordo die Aufgabe `production_blocked` (mit Ordo abgestimmt 03.12.2026). Den Stand während des Datentauschs („In Klärung“,
+„Neue Daten in Prüfung“) setzt Ordo aus `proba.artwork.status_changed`, nicht aus Opus.
+
+| `blockReasonCode` | Bedeutung | `customerActionRequired` |
+|---|---|---|
+| `exchange` | Klärung Datentausch, danach „Neue Daten in Prüfung“ (Proba) | **true** |
+| `data_error` | Datenfehler (Problem melden) | **true** |
+| `material_missing` | Material fehlt | false |
+| `misprint` | Fehldruck | false |
+| `machine_defect` | Maschine defekt | false |
+| `other` | Sonstiges | false |
+| `job_cancelled` | 0.6 neu: lief beim Abbruch (siehe d) | false |
+
+Die Tabelle steht maschinenlesbar in `events.schema.json#/$defs/customerActionByReason`; das Schema prüft sie.
+
+### (d) Job abbrechen, wenn die Position nicht mehr intern ist
+Neues Ereignis `opus.job.cancelled` mit `cancelReasonCode` und `cancelReason`. Opus hört (lose, nur wenn Ordo aktiv ist):
+
+| Ordo | Bedingung | `cancelReasonCode` / `cancelReason` |
+|---|---|---|
+| `ordo.position.target_changed` | `getValues()['target']`: `internal` = false und `previousTarget` = `internal`; die Position (`lineItemId`) hat einen nicht abgebrochenen Job | `target_changed`, „Umgeleitet an <Lieferant>: <reason>“ |
+| `ordo.position.state_changed` (kommt mit Ordos Vertrag `contract/statuskatalog`) | `getValues()['position']`: `to` = `cancelled`; die Position (`lineItemId`) hat einen nicht abgebrochenen Job | `position_cancelled`, „Position storniert“ (+ „: <reason>“, wenn gesetzt) |
+
+Werte laut Ordo (03.12.2026): `target` = `{lineItemId, orderId, previousSupplierId, supplierId, internal, reason, actor,
+target, previousTarget, source}`; `position` = `{positionId, lineItemId, orderId, from, to, reason, actor}`, ausgelöst
+nach dem gespeicherten und protokollierten Wechsel. `actor` ist bei Ordo ein Text (Benutzername oder `system`): Opus
+schreibt ihn ins Protokoll, Akteur von Job und Ereignis ist `integration` „Ordo“. Ein `supplierName` fehlt: Den Namen
+liest Opus über die `supplierId` aus dem LieferLotse, wenn er aktiv ist, sonst „anderen Lieferanten“. Opus kennt keine
+Ordo-Tabellen.
+
+Ablauf in einer Transaktion: Läuft ein Schritt (`in_progress`), wird er angehalten (`blocked`, `blockReasonCode`
+`job_cancelled`, Grund „Auftrag abgebrochen“, kein `opus.step.blocked`, nicht freizugeben); der Job wird `cancelled`;
+Protokoll `job.cancelled` mit Akteur `integration` „Ordo“ und Grund; dann `opus.job.cancelled` mit `haltedStepId`.
+Ein schon fertiger Job (`done`) bleibt fertig (nur Protokolleintrag „Abbruch übergangen: Job schon fertig“), ein
+abgebrochener bleibt unverändert (idempotent). Kommt die Position später wieder nach INTERN, legt Ordo bzw. Proba wie
+bisher einen neuen Job an (`createForLineItem`, Nummer mit Zähler, z. B. `10061-1-2`). Die Akte zeigt den abgebrochenen
+Job wie bisher (`status cancelled`, keine Aktionen); der Arbeitsplatz braucht nur den Text für `job_cancelled`.
+
+### (e) Stand je Position lesen
+`JobStatusProvider` (`forLineItem`, `forOrder`, `forLineItems`) liefert zusätzlich zu den Feldern vor 0.6:
+`statusKey`/`statusLabel` (zuletzt gemeldeter Stand: der jüngste `opus.step.started`/`finished` dieses Jobs mit Stand,
+so wie er im Ereignis stand – Opus speichert ihn dazu am Schritt), `blocked` `{stepId, stationId, blockReasonCode,
+blockReason, customerActionRequired, blockedAt}` oder null, `cancelled` `{cancelReasonCode, cancelReason, cancelledAt}`
+oder null, `finishedAt` und `updatedAt` (jüngster Protokolleintrag). `currentStation` bleibt `{id, name, shortName}`.
+
+### (f) Neue Ereignisse `opus.step.ready`, `opus.step.skipped` und `opus.step.problem_reported`
+- `opus.step.ready`: Ein wartender Schritt ist dran (alle früheren `done`/`skipped`). Kommt beim Anlegen für den ersten
+  Schritt, nach Fertig/Überspringen für den nächsten und nach Hinzufügen/Verschieben, wenn dadurch ein anderer Schritt
+  dran ist – je Schritt nur beim Wechsel von „nicht dran“ zu „dran“.
+- `opus.step.skipped`: Der Planer hat einen Schritt übersprungen (`skipReason`).
+- `opus.step.problem_reported`: nur „Problem melden“ am Arbeitsplatz, Werte wie `opus.step.blocked` (siehe Punkt 1 unten).
+
+Reihenfolge innerhalb einer Aktion (gleiche `occurredAt`):
+
+| Aktion | Ereignisse |
+|---|---|
+| Job anlegen | `opus.job.created`, `opus.step.ready` (erster Schritt) |
+| Start | `opus.step.started`, ggf. `opus.job.started` |
+| Fertig (auch Datenprüfung durch Proba) | `opus.step.finished`, dann `opus.step.ready` (nächster) oder `opus.job.finished` |
+| Überspringen | `opus.step.skipped`, dann `opus.step.ready` oder `opus.job.finished` |
+| Fertig ohne Start | `opus.step.started`, ggf. `opus.job.started`, `opus.step.finished`, … wie Fertig |
+| Problem melden | `opus.step.blocked`, dann `opus.step.problem_reported` |
+| Anhalten durch Proba (Datentausch) | nur `opus.step.blocked` |
+| Freigeben | `opus.step.unblocked` |
+| Abbrechen (d) | nur `opus.job.cancelled` |
+
+Alle Ereignisse sind im Flow Builder wählbar (Daten `order` und `opus`).
+
+### Korrektur zu 0.5 und geklärte Punkte
+1. **Korrektur, vom Benutzer entschieden am 03.12.2026 („Ja, beides“):** 0.5 sagt, der Datentausch feuere kein Ereignis.
+   Das stimmt nicht: Auch das Anhalten durch Proba feuert `opus.step.blocked` (`blockReasonCode exchange`), und Ordo
+   braucht genau das. Damit die Flow-Vorlage nicht beim Datentausch mailt, kommt das eigene Ereignis
+   `opus.step.problem_reported` – nur bei „Problem melden“ am Arbeitsplatz (Codes `data_error`, `material_missing`,
+   `misprint`, `machine_defect`, `other`), direkt nach dem zugehörigen `opus.step.blocked`, mit denselben Werten. Nicht beim
+   Datentausch, nicht beim Abbruch (d). Eine neue Migration hängt den mitgelieferten Flow
+   (`Migration1796001000OpusProblemFlow::flowId()`) auf `opus.step.problem_reported` um, aber nur, solange er inaktiv
+   und unverändert ist (`active` = 0, `event_name` = `opus.step.blocked`, Flow und Sequenz ohne `updated_at`). Ein schon
+   angepasster oder aktivierter Flow bleibt, wie er ist; Neuinstallationen bekommen die Vorlage gleich auf dem neuen
+   Ereignis.
+2. ~~Grundwechsel beim Datentausch ohne Ereignis~~ – mit Ordo geklärt (03.12.2026): reicht, siehe (c).
+3. ~~Storno über Ordos Tabelle~~ – mit Ordo geklärt (03.12.2026): eigenes Ereignis `ordo.position.state_changed`, siehe (d).
+   Offen ist nur der Commit von Ordos Vertrag `contract/statuskatalog`.
+
+### Beispielfälle (`fixtures/admin/v06/`, `fixtures/events/v06/`, `fixtures/status/v06/`)
+| Datei | Fall |
+|---|---|
+| `admin/v06/station-laminieren-status.json` / `station-patch-status.json` | Laminieren mit „Wird laminiert“ / „Laminiert“ |
+| `events/v06/job-created.json` | Ordo legt 10061-1 an (integration) |
+| `events/v06/step-started-laminieren.json` / `step-finished-laminieren.json` | Max Muster startet bzw. meldet fertig, mit Stand |
+| `events/v06/step-ready-plotter.json` | danach ist der Plotter dran |
+| `events/v06/step-skipped-plotter.json` | Petra Planer überspringt den Plotter mit Grund |
+| `events/v06/step-blocked-data-error.json` / `step-blocked-material.json` | Datenfehler (Kunde muss handeln) bzw. Material fehlt (nicht) |
+| `events/v06/step-problem-reported-data-error.json` | dasselbe Problem als `opus.step.problem_reported` (für die Flow-Vorlage) |
+| `events/v06/step-unblocked-exchange.json` | Proba gibt nach dem Datentausch frei (`customerActionRequired` false) |
+| `events/v06/job-cancelled-target-changed.json` | Ordo leitet an Comdatek um, laufendes Laminieren angehalten |
+| `status/v06/for-order-10061.json` | `forOrder`: Position 1 angehalten (Datenfehler), 2 fertig, 3 storniert |
+
+Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `main`. Kern: Migration (zwei JSON-Spalten
+an der Station, gemeldeter Stand am Schritt, Abbruchgrund am Job, Flow-Vorlage umhängen), Ereignisse, zwei Hörer, `JobStatusProvider`. Arbeitsplatz:
+zwei Felder in der Stationspflege, Text für `job_cancelled`.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

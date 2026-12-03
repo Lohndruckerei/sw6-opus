@@ -4,6 +4,16 @@
   "title": "Arbeitsplatz: Stationen mit Zählern",
   "$defs": {
     "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "statusMark": {
+      "type": "object",
+      "required": ["key", "label"],
+      "additionalProperties": false,
+      "description": "0.6: Stand, den die Station an Ordo meldet (Ordo KONZEPT E25, Statuskatalog). key = Schlüssel, auf den ein Eintrag in Ordos Katalog hört; label = Text, den Ordo zeigt, wenn es den Schlüssel nicht kennt. Opus wertet beides nicht aus, es reicht sie nur in den Ereignissen weiter.",
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$", "description": "frei, Kleinbuchstaben, Ziffern und _ . -, höchstens 64 Zeichen, z. B. „lamination_started“" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 255, "description": "frei, z. B. „Wird laminiert“" }
+      }
+    },
     "stationsResponse": {
       "type": "object",
       "required": ["stations"],
@@ -29,6 +39,8 @@
         "inDefaultRoute": { "type": "boolean", "description": "0.2: true = gehört zur Standard-Route; false = kommt nur über eine Routing-Regel in die Route (z. B. Laminieren, Plotter)" },
         "inUse": { "type": "boolean", "description": "0.2: true = es gibt Arbeitsschritte an dieser Station oder eine Routing-Regel nennt sie; dann nur deaktivieren, nicht löschen" },
         "dataCheck": { "type": "boolean", "description": "0.2: true = Station der Datenprüfung; diesen Schritt erledigt Proba bei der Übergabe automatisch. Höchstens eine Station." },
+        "statusOnStart": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: Stand bei „Start“ an dieser Station (steht in opus.step.started); null = kein Stand. Fehlt in Antworten vor 0.6" },
+        "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: Stand bei „Fertig“ an dieser Station (steht in opus.step.finished); null = kein Stand. Fehlt in Antworten vor 0.6" },
         "counts": { "$ref": "#/$defs/stationCounts" }
       }
     },
@@ -46,7 +58,9 @@
         "active": { "type": "boolean", "default": true },
         "inDefaultRoute": { "type": "boolean", "default": true },
         "capacity": { "type": ["integer", "null"], "minimum": 1 },
-        "dataCheck": { "type": "boolean", "default": false, "description": "Station der Datenprüfung; hat schon eine andere Station dataCheck → 422" }
+        "dataCheck": { "type": "boolean", "default": false, "description": "Station der Datenprüfung; hat schon eine andere Station dataCheck → 422" },
+        "statusOnStart": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "default": null, "description": "0.6: Stand bei „Start“" },
+        "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "default": null, "description": "0.6: Stand bei „Fertig“" }
       }
     },
     "stationPatch": {
@@ -63,7 +77,9 @@
         "active": { "type": "boolean" },
         "inDefaultRoute": { "type": "boolean" },
         "capacity": { "type": ["integer", "null"], "minimum": 1 },
-        "dataCheck": { "type": "boolean" }
+        "dataCheck": { "type": "boolean" },
+        "statusOnStart": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: null = Stand entfernen" },
+        "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: null = Stand entfernen" }
       }
     },
     "stationOrder": {

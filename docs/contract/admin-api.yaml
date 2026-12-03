@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -20,6 +20,10 @@ info:
     (`station-assignments`, `user/{userId}/stations`), und danach gefilterte Stationen (`visibility` in `GET stations`,
     403 `OPUS__STATION_NOT_ASSIGNED`). Wer ohne Zuordnung was sieht, hat der Benutzer am 03.12.2026 entschieden
     (Fragenkatalog Nr. 3, Option c). Dazu die inaktive Flow-Vorlage „Problem melden“ (README 0.5). Nur erweitert.
+    **0.6 (Entwurf 03.12.2026 vom Kern, Ordo KONZEPT E25):** Stand je Position für Ordo. In dieser API nur
+    `statusOnStart`/`statusOnFinish` an der Station (lesen, anlegen, ändern) und `blockReasonCode job_cancelled`; die
+    Ereignisse `opus.*` und `JobStatusProvider` stehen in `schema/events.schema.json` und `schema/job-status.schema.json`
+    (README 0.6). Nur erweitert.
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in

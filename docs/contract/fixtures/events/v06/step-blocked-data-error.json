@@ -1,0 +1,28 @@
+{
+  "name": "opus.step.blocked",
+  "occurredAt": "2026-11-30T10:50:00+01:00",
+  "actor": {
+    "type": "user",
+    "name": "Max Muster",
+    "userId": "0196000000007000800000000000e001"
+  },
+  "jobId": "0196000000007000800000000000a001",
+  "jobNumber": "10061-1",
+  "orderId": "0196000000007000800000000000c061",
+  "lineItemId": "0196000000007000800000000000d061",
+  "lineItemLabel": "Folie 500 × 300 mm, 50 Stück, glänzend laminiert, Freiformschnitt",
+  "jobStatus": "blocked",
+  "stepId": "0196000000007000800000000000b104",
+  "stationId": "01960000000070008000000000005104",
+  "stationName": "Laminieren",
+  "statusKey": null,
+  "statusLabel": null,
+  "blockReason": "Datenfehler: Schnittkontur fehlt",
+  "blockReasonCode": "data_error",
+  "customerActionRequired": true,
+  "note": "Kontur im PDF nicht vorhanden",
+  "skipReason": null,
+  "cancelReason": null,
+  "cancelReasonCode": null,
+  "haltedStepId": null
+}

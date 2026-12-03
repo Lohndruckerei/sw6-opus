@@ -98,6 +98,10 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
   Ereignisklasse `OpusStepEvent` (`getJobId`, `getJobNumber`, `getOrderId`, `getOrderLineItemId`, `getStepId`,
   `getStationId`).
 - Laufzettel: Opus druckt für interne Aufträge seinen eigenen; Probas Auftragsblatt hängt als Anhang dran.
+- Ab Vertrag 0.6 (Entwurf, Ordo KONZEPT E25): Zeit und Akteur in allen Ereignissen, Stand bei Start/Fertig je Station,
+  `customerActionRequired`, `opus.job.cancelled` bei Umleitung/Storno in Ordo, `opus.step.ready`, `opus.step.skipped`,
+  `JobStatusProvider` erweitert. Verbindlich ist `docs/contract/README.md` (0.6) mit `schema/events.schema.json` und
+  `schema/job-status.schema.json`.
 
 ## 6. Fahrplan
 
