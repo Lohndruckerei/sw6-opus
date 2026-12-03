@@ -21,6 +21,10 @@ class OpusStationEntity extends Entity
     protected bool $active = true;
     protected bool $inDefaultRoute = true;
     protected ?int $capacity = null;
+    /** @var array{key: string, label: string}|null */
+    protected ?array $statusOnStart = null;
+    /** @var array{key: string, label: string}|null */
+    protected ?array $statusOnFinish = null;
     protected ?OpusJobStepCollection $steps = null;
 
     public function getName(): string { return $this->name; }
@@ -41,6 +45,14 @@ class OpusStationEntity extends Entity
     public function setInDefaultRoute(bool $inDefaultRoute): void { $this->inDefaultRoute = $inDefaultRoute; }
     public function getCapacity(): ?int { return $this->capacity; }
     public function setCapacity(?int $capacity): void { $this->capacity = $capacity; }
+    /** @return array{key: string, label: string}|null */
+    public function getStatusOnStart(): ?array { return $this->statusOnStart; }
+    /** @param array{key: string, label: string}|null $statusOnStart */
+    public function setStatusOnStart(?array $statusOnStart): void { $this->statusOnStart = $statusOnStart; }
+    /** @return array{key: string, label: string}|null */
+    public function getStatusOnFinish(): ?array { return $this->statusOnFinish; }
+    /** @param array{key: string, label: string}|null $statusOnFinish */
+    public function setStatusOnFinish(?array $statusOnFinish): void { $this->statusOnFinish = $statusOnFinish; }
     public function getSteps(): ?OpusJobStepCollection { return $this->steps; }
     public function setSteps(OpusJobStepCollection $steps): void { $this->steps = $steps; }
 }

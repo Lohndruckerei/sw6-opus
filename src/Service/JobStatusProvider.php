@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Service;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
+use Lohndruckerei\Opus\Core\Content\JobStep\BlockReason;
+use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
+use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -21,21 +26,27 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * Je Position zählt der neueste nicht abgebrochene Job; gibt es nur abgebrochene, der neueste davon.
  *
- * Eintrag: {lineItemId, jobId, jobNumber, status, started, currentStation: ?{id, name, shortName}, startedAt}
- * - started/startedAt: erster Schritt nach der Datenprüfung begonnen (wie opus.job.started); startedAt ISO 8601
+ * Eintrag (Vertrag 0.6, schema/job-status.schema.json#/$defs/entry): {lineItemId, jobId, jobNumber, status, started,
+ * currentStation: ?{id, name, shortName}, startedAt, statusKey, statusLabel, blocked, cancelled, finishedAt, updatedAt}
+ * - started/startedAt: erster Schritt nach der Datenprüfung begonnen (wie opus.job.started); Zeiten ISO 8601
  * - currentStation: wo der Job gerade liegt, null wenn fertig oder abgebrochen
+ * - statusKey/statusLabel: zuletzt gemeldeter Stand (jüngstes opus.step.started/finished mit Stand)
+ * - blocked: angehaltener Schritt mit Grund und customerActionRequired; cancelled: Abbruchgrund
+ * - updatedAt: jüngster Protokolleintrag des Jobs
  */
 class JobStatusProvider
 {
     /**
      * @param EntityRepository<OpusJobCollection> $ldOpusJobRepository
      */
-    public function __construct(private readonly EntityRepository $ldOpusJobRepository)
-    {
+    public function __construct(
+        private readonly EntityRepository $ldOpusJobRepository,
+        private readonly Connection $connection,
+    ) {
     }
 
     /**
-     * @return array{lineItemId: string, jobId: string, jobNumber: string, status: string, started: bool, currentStation: ?array{id: string, name: string, shortName: string}, startedAt: ?string}|null
+     * @return array<string, mixed>|null
      */
     public function forLineItem(string $orderLineItemId, Context $context): ?array
     {
@@ -47,7 +58,7 @@ class JobStatusProvider
     }
 
     /**
-     * @return list<array{lineItemId: string, jobId: string, jobNumber: string, status: string, started: bool, currentStation: ?array{id: string, name: string, shortName: string}, startedAt: ?string}>
+     * @return list<array<string, mixed>>
      */
     public function forOrder(string $orderId, Context $context): array
     {
@@ -55,7 +66,11 @@ class JobStatusProvider
             return [];
         }
 
-        return array_values($this->load(new EqualsFilter('orderId', $orderId), $context));
+        $entries = array_values($this->load(new EqualsFilter('orderId', $orderId), $context));
+        // nach Position der Bestellung (Jobnummer {Bestellnummer}-{Position}[-Zähler])
+        usort($entries, static fn (array $a, array $b) => strnatcmp((string) $a['jobNumber'], (string) $b['jobNumber']));
+
+        return $entries;
     }
 
     /**
@@ -84,24 +99,25 @@ class JobStatusProvider
         /** @var OpusJobCollection $jobs */
         $jobs = $context->scope(Context::SYSTEM_SCOPE, fn (Context $ctx) => $this->ldOpusJobRepository->search($criteria, $ctx)->getEntities());
 
-        $result = [];
+        $winners = [];
         foreach ($jobs as $job) {
             $key = strtolower($job->getOrderLineItemId());
-            $existing = $result[$key] ?? null;
+            $existing = $winners[$key] ?? null;
             // neuester nicht abgebrochener Job gewinnt; abgebrochene nur, wenn es nichts anderes gibt
-            if ($existing !== null && ($existing['status'] !== JobStatus::CANCELLED || $job->getStatus() === JobStatus::CANCELLED)) {
+            if ($existing !== null && ($existing->getStatus() !== JobStatus::CANCELLED || $job->getStatus() === JobStatus::CANCELLED)) {
                 continue;
             }
-            $result[$key] = $this->entry($job);
+            $winners[$key] = $job;
         }
+        $updated = $this->lastLog(array_values(array_map(static fn (OpusJobEntity $j) => $j->getId(), $winners)));
 
-        return $result;
+        return array_map(fn (OpusJobEntity $job) => $this->entry($job, $updated[$job->getId()] ?? null), $winners);
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function entry(OpusJobEntity $job): array
+    private function entry(OpusJobEntity $job, ?string $lastLog): array
     {
         $sorted = StepFlow::sorted($job->getSteps() ?? []);
         $startedAt = StepFlow::productionStartedAt($sorted);
@@ -116,6 +132,75 @@ class JobStatusProvider
             'started' => $startedAt !== null,
             'currentStation' => $current !== null ? ['id' => $current->getId(), 'name' => $current->getName(), 'shortName' => $current->getShortName()] : null,
             'startedAt' => OpusTime::dateTime($startedAt),
+            ...self::reported($sorted),
+            'blocked' => self::blocked($sorted),
+            'cancelled' => $job->getStatus() === JobStatus::CANCELLED ? [
+                'cancelReasonCode' => $job->getCancelReasonCode(),
+                'cancelReason' => $job->getCancelReason(),
+                'cancelledAt' => OpusTime::dateTime($job->getCancelledAt()),
+            ] : null,
+            'finishedAt' => $job->getStatus() === JobStatus::DONE ? OpusTime::dateTime($job->getFinishedAt()) : null,
+            'updatedAt' => OpusTime::dateTime($lastLog !== null ? new \DateTimeImmutable($lastLog, new \DateTimeZone('UTC')) : ($job->getUpdatedAt() ?? $job->getCreatedAt())),
         ];
+    }
+
+    /**
+     * @param list<OpusJobStepEntity> $sorted
+     *
+     * @return array{statusKey: ?string, statusLabel: ?string}
+     */
+    private static function reported(array $sorted): array
+    {
+        $latest = null;
+        foreach ($sorted as $step) {
+            if ($step->getStatusKey() !== null && $step->getStatusAt() !== null && ($latest === null || $step->getStatusAt() > $latest->getStatusAt())) {
+                $latest = $step;
+            }
+        }
+
+        return ['statusKey' => $latest?->getStatusKey(), 'statusLabel' => $latest !== null ? ($latest->getStatusLabel() ?? $latest->getStatusKey()) : null];
+    }
+
+    /**
+     * @param list<OpusJobStepEntity> $sorted
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function blocked(array $sorted): ?array
+    {
+        foreach ($sorted as $step) {
+            if ($step->getStatus() === StepStatus::BLOCKED) {
+                $code = $step->getBlockReasonCode();
+
+                return [
+                    'stepId' => $step->getId(),
+                    'stationId' => $step->getStationId(),
+                    'blockReasonCode' => $code,
+                    'blockReason' => (string) ($step->getBlockReason() ?? ''),
+                    'customerActionRequired' => BlockReason::customerActionRequired($code),
+                    'blockedAt' => OpusTime::dateTime($step->getBlockedAt() ?? $step->getUpdatedAt() ?? $step->getCreatedAt()),
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<string> $jobIds
+     *
+     * @return array<string, string> jobId → jüngster Protokolleintrag (UTC, Speicherformat)
+     */
+    private function lastLog(array $jobIds): array
+    {
+        if ($jobIds === []) {
+            return [];
+        }
+
+        return array_map('strval', $this->connection->fetchAllKeyValue(
+            'SELECT LOWER(HEX(job_id)), MAX(created_at) FROM ld_opus_log WHERE job_id IN (:ids) GROUP BY job_id',
+            ['ids' => array_map(Uuid::fromHexToBytes(...), $jobIds)],
+            ['ids' => ArrayParameterType::BINARY],
+        ));
     }
 }

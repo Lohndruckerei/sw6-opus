@@ -74,6 +74,9 @@ class OpusJobStepDefinition extends EntityDefinition
             new StringField('blocked_by_name', 'blockedByName', 255),
             new StringField('block_previous_status', 'blockPreviousStatus', 32), // Rückkehr bei unblock
             new StringField('skip_reason', 'skipReason', 1000),
+            new StringField('status_key', 'statusKey', 64), // 0.6: zuletzt gemeldeter Stand (statusOnStart/statusOnFinish der Station)
+            new StringField('status_label', 'statusLabel', 255),
+            new DateTimeField('status_at', 'statusAt'),
             new ManyToOneAssociationField('job', 'job_id', OpusJobDefinition::class, 'id', false),
             new ManyToOneAssociationField('station', 'station_id', OpusStationDefinition::class, 'id', false),
         ]);

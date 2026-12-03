@@ -107,5 +107,8 @@
         <service id="Lohndruckerei\Opus\Subscriber\ProbaHandoverSubscriber">
             <tag name="kernel.event_subscriber"/>
         </service>
+        <service id="Lohndruckerei\Opus\Subscriber\OrdoPositionSubscriber">
+            <tag name="kernel.event_subscriber"/>
+        </service>
     </services>
 </container>

@@ -64,7 +64,8 @@ class JobService
             : $this->actorResolver->resolve($context);
 
         $created = false;
-        $jobId = $this->connection->transactional(function () use ($orderLineItemId, $actor, $reason, $context, &$created): string {
+        $createdAt = null;
+        $jobId = $this->connection->transactional(function () use ($orderLineItemId, $actor, $reason, $context, &$created, &$createdAt): string {
             // Sperre auf die Position: zwei gleichzeitige Aufrufe (Ordo und Proba) legen nicht zwei Jobs an
             $item = $this->connection->fetchAssociative(
                 'SELECT oli.id, oli.order_id, oli.label, oli.quantity, oli.position, oli.payload,
@@ -151,6 +152,7 @@ class JobService
                 ]],
             ]], $context));
             $created = true;
+            $createdAt = $now;
 
             return $jobId;
         });
@@ -165,16 +167,34 @@ class JobService
                  WHERE j.id = :id',
                 ['id' => Uuid::fromHexToBytes($jobId)],
             );
+            $details = [
+                'occurredAt' => $createdAt,
+                'actor' => $actor->toArray(),
+                'lineItemLabel' => $job['label'],
+                'jobStatus' => $job['status'],
+                'salesChannelId' => $job['sales_channel_id'],
+                'customerEmail' => $job['email'],
+                'customerName' => trim(($job['first_name'] ?? '') . ' ' . ($job['last_name'] ?? '')),
+            ];
             $this->eventDispatcher->dispatch(
-                OpusStepEvent::create(OpusStepEvent::JOB_CREATED, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, null, null, $context, [
-                    'lineItemLabel' => $job['label'],
-                    'jobStatus' => $job['status'],
-                    'salesChannelId' => $job['sales_channel_id'],
-                    'customerEmail' => $job['email'],
-                    'customerName' => trim(($job['first_name'] ?? '') . ' ' . ($job['last_name'] ?? '')),
-                ]),
+                OpusStepEvent::create(OpusStepEvent::JOB_CREATED, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, null, null, $context, $details),
                 OpusStepEvent::JOB_CREATED,
             );
+            // 0.6: der erste Schritt ist dran
+            $first = $this->connection->fetchAssociative(
+                'SELECT LOWER(HEX(s.id)) AS id, LOWER(HEX(s.station_id)) AS station_id, st.name, s.note
+                 FROM ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id
+                 WHERE s.job_id = :id ORDER BY s.position LIMIT 1',
+                ['id' => Uuid::fromHexToBytes($jobId)],
+            );
+            if ($first !== false) {
+                $this->eventDispatcher->dispatch(
+                    OpusStepEvent::create(OpusStepEvent::STEP_READY, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, (string) $first['id'], (string) $first['station_id'], $context, [
+                        'stationName' => (string) $first['name'], 'note' => $first['note'],
+                    ] + $details),
+                    OpusStepEvent::STEP_READY,
+                );
+            }
         }
 
         return $jobId;

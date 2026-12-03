@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
+use Lohndruckerei\Opus\Core\Content\Station\StatusMark;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -24,7 +25,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 class StationReader
 {
     public const COLORS = ['c1', 'c2', 'c3', 'c4'];
-    private const COLUMNS = 'LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, capacity';
+    private const COLUMNS = 'LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, capacity, status_on_start, status_on_finish';
 
     public function __construct(
         private readonly Connection $connection,
@@ -158,6 +159,8 @@ class StationReader
             'inDefaultRoute' => (bool) $row['in_default_route'],
             'inUse' => $usage['stepCount'] > 0 || $usage['rules'] !== [],
             'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
+            'statusOnStart' => StatusMark::normalize($row['status_on_start'] ?? null),
+            'statusOnFinish' => StatusMark::normalize($row['status_on_finish'] ?? null),
             'counts' => [
                 'waiting' => (int) ($counts['waiting'] ?? 0),
                 'inProgress' => (int) ($counts['in_progress'] ?? 0),
