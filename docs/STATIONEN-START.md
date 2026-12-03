@@ -20,21 +20,21 @@ du änderst oder bestätigst. Einträge in *kursiv* stammen aus SOM.
 
 ## 2. Stationen
 
-Die Spalten „Status bei Start“ und „Status bei Fertig“ sind der Statusschlüssel für Ordo. Den Kundentext stellst du in Ordo ein.
+Die Spalten „Status bei Start“ und „Status bei Fertig“ sind der Statusschlüssel für Ordo. Die Schlüssel sind die, die Ordo im Statuskatalog schon vorbelegt hat (Ordo main 6251498). Kundentext und Sichtbarkeit stellst du in Ordo ein. Ein „Problem melden“ mit Grund Datenfehler kommt in Ordo als `data_error` an.
 
 | Station | Prozess | Fähigkeiten (Vorschlag) | Wer arbeitet dort? | Status bei Start | Status bei Fertig | Was läuft dorthin? |
 |---|---|---|---|---|---|---|
-| RIP | Vorstufe | – | ? | `vorstufe` „Druckvorbereitung“ ? | – | alles |
-| Mimaki A | Druck | Druckmodi: 4C · max. Breite ? mm · Materialien ? | ? | `im_druck` „Im Druck“ | – | ? |
-| Mimaki B | Druck | Druckmodi: 4C · Breite ? · Materialien ? | ? | `im_druck` | – | ? |
-| Mimaki C | Druck | Druckmodi: 4C · Breite ? · Materialien ? | ? | `im_druck` | – | ? |
-| Mimaki D | Druck | Druckmodi: 4C, 4C+WS, WS+4C, Lack · Breite ? · Materialien ? | ? | `im_druck` | – | Weiß, Lack, transparente Folien ? |
-| Laminieren | Laminieren | Laminate: ? (glänzend, matt, …) | ? | `laminieren` „Wird laminiert“ | – | Option Laminat ≠ ohne |
-| Plot CG | Schneiden | Schnittarten: Kontur, Kiss-Cut ? | ? | `zuschnitt` „Zuschnitt“ | – | ? |
-| Plot Summa | Schneiden | Schnittarten: Kontur, Kiss-Cut, Durchschnitt ? | ? | `zuschnitt` | – | ? |
-| Plot Wild | Schneiden | Schnittarten: Durchschnitt, Fräsen ? (Wild = Zünd-Vorläufer) | ? | `zuschnitt` | – | Platten ? |
-| Schneiden von Hand | Schneiden | Schnittarten: gerade ? | ? | `zuschnitt` | – | Rechteck ohne Kontur ? |
-| Verpacken | Verpacken | – | ? | `verpackung` „Wird verpackt“ (nur intern) | `uebergabe_versand` „Übergabe an Versand“ | alles |
+| RIP | Vorstufe | – | ? | `rip_started` | – | alles |
+| Mimaki A | Druck | Druckmodi: 4C · max. Breite ? mm · Materialien ? | ? | `print_started` | – | ? |
+| Mimaki B | Druck | Druckmodi: 4C · Breite ? · Materialien ? | ? | `print_started` | – | ? |
+| Mimaki C | Druck | Druckmodi: 4C · Breite ? · Materialien ? | ? | `print_started` | – | ? |
+| Mimaki D | Druck | Druckmodi: 4C, 4C+WS, WS+4C, Lack · Breite ? · Materialien ? | ? | `print_started` | – | Weiß, Lack, transparente Folien ? |
+| Laminieren | Laminieren | Laminate: ? (glänzend, matt, …) | ? | `lamination_started` | – | Option Laminat ≠ ohne |
+| Plot CG | Schneiden | Schnittarten: Kontur, Kiss-Cut ? | ? | `cutting_started` | – | ? |
+| Plot Summa | Schneiden | Schnittarten: Kontur, Kiss-Cut, Durchschnitt ? | ? | `cutting_started` | – | ? |
+| Plot Wild | Schneiden | Schnittarten: Durchschnitt, Fräsen ? (Wild = Zünd-Vorläufer) | ? | `cutting_started` | – | Platten ? |
+| Schneiden von Hand | Schneiden | Schnittarten: gerade ? | ? | `cutting_started` | – | Rechteck ohne Kontur ? |
+| Verpacken | Verpacken | – | ? | `packing_started` (nur intern) | `shipping_ready` | alles |
 | Versand | Versand | – | ? | – | (Versendet + Sendungsnummer kommt von Vectura) | alles |
 
 Weitere Veredelungen („etc.“): bitte nennen, z. B. Kaschieren, Ösen, Säumen.
