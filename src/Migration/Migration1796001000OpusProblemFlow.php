@@ -16,7 +16,8 @@ use Shopware\Core\Migration\Traits\Translations;
  * per E-Mail informiert, dazu der Mail-Template-Typ ld_opus_problem_reported mit Vorlage (de-DE, en-GB).
  *
  * Empfänger ist zunächst die Shop-E-Mail aus den Grundeinstellungen (Typ admin); vor dem Aktivieren im Flow Builder
- * auf die Adresse des Kundenservice ändern. opus.step.blocked kommt nur von „Problem melden“, nicht vom Datentausch.
+ * auf die Adresse des Kundenservice ändern. Achtung: opus.step.blocked kommt auch beim Datentausch mit Proba; deshalb hängt
+ * Migration1796001100OpusPositionStatus den Flow (inaktiv, unverändert) auf opus.step.problem_reported um (Vertrag 0.6).
  * Vorhandenes (Typ, Vorlage, Flow) bleibt unverändert, damit Anpassungen erhalten bleiben.
  */
 class Migration1796001000OpusProblemFlow extends MigrationStep

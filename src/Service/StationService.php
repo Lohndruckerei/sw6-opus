@@ -7,6 +7,7 @@ namespace Lohndruckerei\Opus\Service;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Station\OpusStationCollection;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
+use Lohndruckerei\Opus\Core\Content\Station\StatusMark;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -22,7 +23,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class StationService
 {
-    private const FIELDS = ['name', 'shortName', 'position', 'color', 'icon', 'active', 'inDefaultRoute', 'capacity', 'dataCheck'];
+    private const FIELDS = ['name', 'shortName', 'position', 'color', 'icon', 'active', 'inDefaultRoute', 'capacity', 'dataCheck', 'statusOnStart', 'statusOnFinish'];
 
     /**
      * @param EntityRepository<OpusStationCollection> $ldOpusStationRepository
@@ -44,7 +45,7 @@ class StationService
     public function create(array $data, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'color' => null, 'icon' => null, 'capacity' => null];
+        $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'color' => null, 'icon' => null, 'capacity' => null, 'statusOnStart' => null, 'statusOnFinish' => null];
         $errors = $this->validate($data, null, true, $actor->german);
         if ($errors !== []) {
             throw OpusException::validationFailed($errors, $actor->german);
@@ -56,6 +57,7 @@ class StationService
             'name' => trim($data['name']), 'shortName' => trim($data['shortName']), 'position' => $position,
             'color' => $data['color'], 'icon' => $data['icon'], 'active' => (bool) $data['active'],
             'inDefaultRoute' => (bool) $data['inDefaultRoute'], 'capacity' => $data['capacity'], 'dataCheck' => (bool) $data['dataCheck'],
+            'statusOnStart' => StatusMark::normalize($data['statusOnStart']), 'statusOnFinish' => StatusMark::normalize($data['statusOnFinish']),
         ];
 
         $this->connection->transactional(function () use ($id, $values, $actor, $context): void {
@@ -82,7 +84,11 @@ class StationService
         $after = $current['values'];
         foreach (self::FIELDS as $field) {
             if (\array_key_exists($field, $data)) {
-                $after[$field] = \is_string($data[$field]) && \in_array($field, ['name', 'shortName'], true) ? trim($data[$field]) : $data[$field];
+                $after[$field] = match (true) {
+                    \in_array($field, ['statusOnStart', 'statusOnFinish'], true) => StatusMark::normalize($data[$field]),
+                    \is_string($data[$field]) && \in_array($field, ['name', 'shortName'], true) => trim($data[$field]),
+                    default => $data[$field],
+                };
             }
         }
         [$old, $new] = ChangeLog::diff($current['values'], $after);
@@ -217,6 +223,11 @@ class StationService
         if (\array_key_exists('capacity', $data) && $data['capacity'] !== null && (!\is_int($data['capacity']) || $data['capacity'] < 1)) {
             $add('capacity', 'Kapazität: leer oder ganze Zahl ab 1.', 'Capacity: empty or whole number from 1.');
         }
+        foreach (['statusOnStart' => ['Start', 'start'], 'statusOnFinish' => ['Fertig', 'finish']] as $field => [$de, $en]) {
+            if (\array_key_exists($field, $data) && !StatusMark::isValid($data[$field])) {
+                $add($field, \sprintf('Stand bei „%s“: leer oder Schlüssel (klein, Ziffern, _ . -, bis 64 Zeichen) und Text (bis 255 Zeichen), z. B. lamination_started „Wird laminiert“.', $de), \sprintf('Status on %s: empty or key (lower case, digits, _ . -, up to 64 characters) and text (up to 255 characters), e.g. lamination_started “Being laminated”.', $en));
+            }
+        }
         if (($data['dataCheck'] ?? false) === true) {
             $other = $this->connection->fetchOne(
                 'SELECT name FROM ld_opus_station WHERE code = :code' . ($ownId !== null ? ' AND id <> :id' : ''),
@@ -236,7 +247,7 @@ class StationService
     private function current(string $stationId, Actor $actor): array
     {
         $row = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, capacity FROM ld_opus_station WHERE id = :id',
+            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, capacity, status_on_start, status_on_finish FROM ld_opus_station WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($stationId)],
         ) : false;
         if ($row === false) {
@@ -248,6 +259,7 @@ class StationService
             'color' => $row['color'], 'icon' => $row['icon'], 'active' => (bool) $row['active'],
             'inDefaultRoute' => (bool) $row['in_default_route'], 'capacity' => $row['capacity'] !== null ? (int) $row['capacity'] : null,
             'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
+            'statusOnStart' => StatusMark::normalize($row['status_on_start']), 'statusOnFinish' => StatusMark::normalize($row['status_on_finish']),
         ]];
     }
 

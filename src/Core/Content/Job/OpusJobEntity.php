@@ -33,6 +33,9 @@ class OpusJobEntity extends Entity
     protected ?array $ticket = null;
     protected ?array $exchange = null;
     protected ?\DateTimeInterface $finishedAt = null;
+    protected ?string $cancelReasonCode = null;
+    protected ?string $cancelReason = null;
+    protected ?\DateTimeInterface $cancelledAt = null;
     protected ?OrderEntity $order = null;
     protected ?OrderLineItemEntity $orderLineItem = null;
     protected ?OpusJobStepCollection $steps = null;
@@ -73,6 +76,12 @@ class OpusJobEntity extends Entity
     public function setExchange(?array $exchange): void { $this->exchange = $exchange; }
     public function getFinishedAt(): ?\DateTimeInterface { return $this->finishedAt; }
     public function setFinishedAt(?\DateTimeInterface $finishedAt): void { $this->finishedAt = $finishedAt; }
+    public function getCancelReasonCode(): ?string { return $this->cancelReasonCode; }
+    public function setCancelReasonCode(?string $cancelReasonCode): void { $this->cancelReasonCode = $cancelReasonCode; }
+    public function getCancelReason(): ?string { return $this->cancelReason; }
+    public function setCancelReason(?string $cancelReason): void { $this->cancelReason = $cancelReason; }
+    public function getCancelledAt(): ?\DateTimeInterface { return $this->cancelledAt; }
+    public function setCancelledAt(?\DateTimeInterface $cancelledAt): void { $this->cancelledAt = $cancelledAt; }
     public function getOrder(): ?OrderEntity { return $this->order; }
     public function setOrder(?OrderEntity $order): void { $this->order = $order; }
     public function getOrderLineItem(): ?OrderLineItemEntity { return $this->orderLineItem; }

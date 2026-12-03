@@ -16,6 +16,22 @@ final class BlockReason
     public const MACHINE_DEFECT = 'machine_defect';
     public const OTHER = 'other';
     public const EXCHANGE = 'exchange';
+    /** 0.6: lief, als der Job abgebrochen wurde (nur Opus, nicht freizugeben) */
+    public const JOB_CANCELLED = 'job_cancelled';
+
+    /**
+     * 0.6: muss der Kunde etwas tun? Festlegung je Code (events.schema.json#/$defs/customerActionByReason).
+     * Gilt für opus.step.blocked und opus.step.problem_reported; opus.step.unblocked trägt immer false.
+     */
+    public const CUSTOMER_ACTION = [
+        self::DATA_ERROR => true,
+        self::EXCHANGE => true,
+        self::MATERIAL_MISSING => false,
+        self::MISPRINT => false,
+        self::MACHINE_DEFECT => false,
+        self::OTHER => false,
+        self::JOB_CANCELLED => false,
+    ];
 
     /** von Hand meldbar */
     public const MANUAL = [self::DATA_ERROR, self::MATERIAL_MISSING, self::MISPRINT, self::MACHINE_DEFECT, self::OTHER];
@@ -27,10 +43,16 @@ final class BlockReason
         self::MACHINE_DEFECT => ['Maschine defekt', 'Machine defect'],
         self::OTHER => ['Sonstiges', 'Other'],
         self::EXCHANGE => ['Datentausch', 'Artwork exchange'],
+        self::JOB_CANCELLED => ['Auftrag abgebrochen', 'Job cancelled'],
     ];
 
     private function __construct()
     {
+    }
+
+    public static function customerActionRequired(?string $code): bool
+    {
+        return $code !== null && (self::CUSTOMER_ACTION[$code] ?? false);
     }
 
     public static function label(string $code, bool $german): string

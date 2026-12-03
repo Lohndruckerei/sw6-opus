@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Event;
 
+use Lohndruckerei\Opus\Service\OpusTime;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Content\Flow\Dispatching\Aware\ScalarValuesAware;
 use Shopware\Core\Framework\Context;
@@ -18,13 +19,15 @@ use Shopware\Core\Framework\Event\ShopwareEvent;
 use Symfony\Contracts\EventDispatcher\Event;
 
 /**
- * Ereignis der Produktion (KONZEPT 5): opus.job.created, opus.job.started, opus.job.finished, opus.step.started,
- * opus.step.finished, opus.step.blocked, opus.step.unblocked.
+ * Ereignis der Produktion (KONZEPT 5, Vertrag 0.6 schema/events.schema.json): opus.job.created, opus.job.started,
+ * opus.job.finished, opus.job.cancelled, opus.step.ready, opus.step.started, opus.step.finished, opus.step.skipped,
+ * opus.step.blocked, opus.step.unblocked, opus.step.problem_reported.
  *
- * - Andere Plugins (Ordo) hören auf den Namen und lesen die Getter (IDs und Nummern, keine Preise).
+ * - Andere Plugins (Ordo) hören auf den Namen und lesen getValues()['opus'] bzw. die Getter (IDs und Nummern, keine Preise).
  * - Im Flow Builder auswählbar (FlowEventCollectorSubscriber): Daten `order` (Bestellung) und `opus`
- *   (jobId, jobNumber, lineItemId, lineItemLabel, jobStatus, stepId, stationId, stationName, blockReason,
- *   blockReasonCode, note);
+ *   (Felder wie events.schema.json: occurredAt, actor, jobId, jobNumber, orderId, lineItemId, lineItemLabel, jobStatus,
+ *   stepId, stationId, stationName, statusKey, statusLabel, blockReason, blockReasonCode, customerActionRequired, note,
+ *   skipReason, cancelReason, cancelReasonCode, haltedStepId);
  *   „E-Mail versenden“ geht standardmäßig an den Kunden der Bestellung, eigene Empfänger (z. B. Kundenservice) im Flow.
  *
  * Erzeugen über create(); je Name gibt es eine eigene Klasse (Shopware liest den Namen aus der Klasse).
@@ -36,11 +39,19 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
     public const JOB_STARTED = 'opus.job.started';
     public const STEP_STARTED = 'opus.step.started';
     public const STEP_FINISHED = 'opus.step.finished';
-    /** Schritt angehalten (Datentausch, später „Problem melden“) */
+    /** Schritt angehalten (Problem melden, Datentausch mit Proba, Abbruch nicht) */
     public const STEP_BLOCKED = 'opus.step.blocked';
     /** Schritt wieder freigegeben */
     public const STEP_UNBLOCKED = 'opus.step.unblocked';
     public const JOB_FINISHED = 'opus.job.finished';
+    /** 0.6: Job abgebrochen (Ordo: Umleitung weg von INTERN bzw. Storno) */
+    public const JOB_CANCELLED = 'opus.job.cancelled';
+    /** 0.6: ein wartender Schritt ist dran */
+    public const STEP_READY = 'opus.step.ready';
+    /** 0.6: Schritt übersprungen (Planer) */
+    public const STEP_SKIPPED = 'opus.step.skipped';
+    /** 0.6: nur „Problem melden“ am Arbeitsplatz, direkt nach opus.step.blocked (Flow-Vorlage Kundenservice) */
+    public const STEP_PROBLEM_REPORTED = 'opus.step.problem_reported';
 
     public const CLASSES = [
         self::JOB_CREATED => JobCreatedEvent::class,
@@ -50,10 +61,20 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         self::STEP_FINISHED => StepFinishedEvent::class,
         self::STEP_BLOCKED => StepBlockedEvent::class,
         self::STEP_UNBLOCKED => StepUnblockedEvent::class,
+        self::JOB_CANCELLED => JobCancelledEvent::class,
+        self::STEP_READY => StepReadyEvent::class,
+        self::STEP_SKIPPED => StepSkippedEvent::class,
+        self::STEP_PROBLEM_REPORTED => StepProblemReportedEvent::class,
+    ];
+
+    /** Felder aus $details, die getValues() weitergibt (events.schema.json) */
+    private const VALUE_FIELDS = [
+        'lineItemLabel', 'jobStatus', 'stationName', 'statusKey', 'statusLabel', 'blockReason', 'blockReasonCode',
+        'customerActionRequired', 'note', 'skipReason', 'cancelReason', 'cancelReasonCode', 'haltedStepId',
     ];
 
     /**
-     * @param array<string, mixed> $details lineItemLabel, jobStatus, stationName, blockReason, note,
+     * @param array<string, mixed> $details occurredAt (\DateTimeInterface), actor ({type, name, userId}), VALUE_FIELDS,
      *                                      salesChannelId, customerEmail, customerName
      */
     public function __construct(
@@ -95,6 +116,30 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
     public function getStationId(): ?string { return $this->stationId; }
     public function getContext(): Context { return $this->context; }
 
+    /**
+     * 0.6: Zeitpunkt der Änderung (gleich dem Protokolleintrag).
+     */
+    public function getOccurredAt(): \DateTimeImmutable
+    {
+        $at = $this->details['occurredAt'] ?? null;
+
+        return $at instanceof \DateTimeInterface ? \DateTimeImmutable::createFromInterface($at) : new \DateTimeImmutable();
+    }
+
+    /**
+     * 0.6: wer ausgelöst hat.
+     *
+     * @return array{type: string, name: string, userId: ?string}
+     */
+    public function getActor(): array
+    {
+        $actor = $this->details['actor'] ?? null;
+
+        return \is_array($actor) && isset($actor['type'], $actor['name'])
+            ? ['type' => (string) $actor['type'], 'name' => (string) $actor['name'], 'userId' => $actor['userId'] ?? null]
+            : ['type' => 'system', 'name' => 'Automatik', 'userId' => null];
+    }
+
     public function getSalesChannelId(): ?string
     {
         return \is_string($this->details['salesChannelId'] ?? null) ? $this->details['salesChannelId'] : null;
@@ -114,18 +159,21 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
      */
     public function getValues(): array
     {
-        return ['opus' => [
+        $values = [
+            'name' => $this->name,
+            'occurredAt' => OpusTime::dateTime($this->getOccurredAt()),
+            'actor' => $this->getActor(),
             'jobId' => $this->jobId,
             'jobNumber' => $this->jobNumber,
+            'orderId' => $this->orderId,
             'lineItemId' => $this->orderLineItemId,
-            'lineItemLabel' => $this->details['lineItemLabel'] ?? null,
-            'jobStatus' => $this->details['jobStatus'] ?? null,
             'stepId' => $this->stepId,
             'stationId' => $this->stationId,
-            'stationName' => $this->details['stationName'] ?? null,
-            'blockReason' => $this->details['blockReason'] ?? null,
-            'blockReasonCode' => $this->details['blockReasonCode'] ?? null,
-            'note' => $this->details['note'] ?? null,
-        ]];
+        ];
+        foreach (self::VALUE_FIELDS as $field) {
+            $values[$field] = $this->details[$field] ?? null;
+        }
+
+        return ['opus' => $values];
     }
 }

@@ -38,6 +38,9 @@ class OpusJobStepEntity extends Entity
     protected ?string $blockedByName = null;
     protected ?string $blockPreviousStatus = null;
     protected ?string $skipReason = null;
+    protected ?string $statusKey = null;
+    protected ?string $statusLabel = null;
+    protected ?\DateTimeInterface $statusAt = null;
     protected ?OpusJobEntity $job = null;
     protected ?OpusStationEntity $station = null;
 
@@ -91,6 +94,12 @@ class OpusJobStepEntity extends Entity
     public function setBlockPreviousStatus(?string $blockPreviousStatus): void { $this->blockPreviousStatus = $blockPreviousStatus; }
     public function getSkipReason(): ?string { return $this->skipReason; }
     public function setSkipReason(?string $skipReason): void { $this->skipReason = $skipReason; }
+    public function getStatusKey(): ?string { return $this->statusKey; }
+    public function setStatusKey(?string $statusKey): void { $this->statusKey = $statusKey; }
+    public function getStatusLabel(): ?string { return $this->statusLabel; }
+    public function setStatusLabel(?string $statusLabel): void { $this->statusLabel = $statusLabel; }
+    public function getStatusAt(): ?\DateTimeInterface { return $this->statusAt; }
+    public function setStatusAt(?\DateTimeInterface $statusAt): void { $this->statusAt = $statusAt; }
     public function getJob(): ?OpusJobEntity { return $this->job; }
     public function setJob(?OpusJobEntity $job): void { $this->job = $job; }
     public function getStation(): ?OpusStationEntity { return $this->station; }

@@ -79,6 +79,9 @@ class OpusJobDefinition extends EntityDefinition
             new JsonField('ticket', 'ticket'), // zuletzt gedruckter Laufzettel {documentId, documentNumber, deepLinkCode, printedAt}
             new JsonField('exchange', 'exchange'), // offener Datentausch mit Proba {state, versionId, versionNumber, stepId, stepPreviousStatus, …}
             new DateTimeField('finished_at', 'finishedAt'),
+            new StringField('cancel_reason_code', 'cancelReasonCode', 32), // 0.6: CancelReason (target_changed, position_cancelled)
+            new StringField('cancel_reason', 'cancelReason', 1000),
+            new DateTimeField('cancelled_at', 'cancelledAt'),
             new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('orderLineItem', 'order_line_item_id', OrderLineItemDefinition::class, 'id', false),
             (new OneToManyAssociationField('steps', OpusJobStepDefinition::class, 'job_id'))->addFlags(new CascadeDelete()),
