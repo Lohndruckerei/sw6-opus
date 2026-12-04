@@ -1,4 +1,4 @@
-import{s as u,f as p}from"./setup-api-D0cZE360.js";import{a as n,o as c}from"./opus-api-CdP5Sgfx.js";import"./ld-opus-q0zi_PNg.js";const{Mixin:m}=Shopware,b={template:`
+import{s as u,f as p}from"./setup-api-czY1no4v.js";import{a as n,o as c}from"./opus-api-D3XEwcPU.js";import"./ld-opus-BCRVdUGn.js";const{Mixin:m}=Shopware,b={template:`
 <section class="lu-simulator" :class="{ 'is--compact': compact }">
     <lu-info-card v-if="!compact" name="setup-simulator" :title="$tc('ld-opus.setup.sim.infoTitle')">
         {{ $tc('ld-opus.setup.sim.infoText') }}
