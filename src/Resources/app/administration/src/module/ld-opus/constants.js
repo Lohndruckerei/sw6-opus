@@ -51,3 +51,5 @@ export const REFRESH_MS = 30000;
 
 /** Zuletzt gewählte Station je Browser (Komfort, keine Berechtigung). */
 export const LAST_STATION_KEY = 'ld-opus.last-station';
+/** Zuletzt gewählte Stationen für den Wechsler (DESIGN 7.14), JSON-Liste mit höchstens 3 IDs. */
+export const RECENT_STATIONS_KEY = 'ld-opus.stations.recent';

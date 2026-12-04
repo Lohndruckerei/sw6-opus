@@ -38,9 +38,8 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         text-decoration: none;
     }
 
-    &__tabs {
-        margin: 0;
-        border-bottom: 0;
+    &__picker {
+        min-width: 0;
     }
 
     &__spacer {
@@ -75,29 +74,12 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         margin-bottom: 16px;
     }
 
-    // Stationsauswahl als Liste (DESIGN.md 7.7, ersetzt die C-Kacheln lu-tiles)
-    &__stations {
-        tbody tr {
-            cursor: pointer;
-
-            &:hover td {
-                background: $lu-sunken;
-            }
-        }
-
-        .is--num {
-            text-align: right;
-            font-variant-numeric: tabular-nums;
-        }
-
-        td.is--num {
-            font-size: 16px;
-            font-weight: 600;
-        }
-
-        td.is--err {
-            color: var(--lu-err);
-        }
+    // Stationsauswahl als Kachelübersicht (DESIGN.md 7.13); Regel „Engpass“ als Hilfetext darüber
+    &__board-help {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 12px;
     }
 
     @media (max-width: 1000px) {

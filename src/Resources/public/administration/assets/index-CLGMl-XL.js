@@ -1,4 +1,4 @@
-import{s as i}from"./setup-api-DOpKjRxs.js";import{a}from"./opus-api-Cae6PrlV.js";import"./ld-opus-k8Kcd7KU.js";const{Mixin:l}=Shopware,d={template:`
+import{s as i}from"./setup-api-D87nvyfQ.js";import{a}from"./opus-api-cBK8lUEK.js";import"./ld-opus-CI3d0fMn.js";const{Mixin:l}=Shopware,d={template:`
 <section class="lu-process-list">
     <lu-info-card name="setup-processes" :title="$tc('ld-opus.setup.processes.infoTitle')">
         {{ $tc('ld-opus.setup.processes.infoText') }}
