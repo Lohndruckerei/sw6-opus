@@ -124,7 +124,8 @@ class StepService
     /**
      * „Fertig“ durch eine Integration (z. B. Proba erledigt die Datenprüfung, Q32): ohne erwarteten Status und ohne
      * „dran“-Prüfung, der Grund steht nur im Protokoll (kein Hinweis an den nächsten Schritt).
-     * Schon erledigte oder übersprungene Schritte bleiben unverändert.
+     * Schon erledigte oder übersprungene Schritte bleiben unverändert. Liegt der Schritt hinter einem offenen Schritt
+     * (z. B. Datenprüfung hinter RIP), wird er trotzdem erledigt; der Grund im Protokoll bekommt eine Warnung.
      *
      * @return bool true, wenn der Schritt dadurch erledigt wurde
      */
@@ -1145,6 +1146,10 @@ class StepService
             $note = $handoverNote;
             $events = [];
             $before = StepFlow::readiness($sorted);
+            if ($expectedStatus === null && !($before[$step->getId()] ?? false)) {
+                // Integration (Proba-Freigabe) erledigt trotzdem, aber mit Warnung im Protokoll: davor ist noch etwas offen
+                $reason = mb_substr(($reason !== null ? $reason . ' – ' : '') . self::outOfOrderWarning($sorted, $step, $actor->german), 0, self::NOTE_LENGTH);
+            }
             $now = $this->jobNow($job);
             $finishedAt = $now->modify('+1 millisecond');
             $update = ['id' => $step->getId(), 'status' => StepStatus::DONE, 'finishedAt' => $now, ...$this->actorFields('finishedBy', $actor)];
@@ -1199,6 +1204,27 @@ class StepService
         $this->dispatch($events);
 
         return $job->getId();
+    }
+
+    /**
+     * Warnung, wenn eine Integration einen Schritt erledigt, vor dem noch Schritte offen sind (z. B. Datenprüfung hinter
+     * RIP, weil ihr Prozess in der Reihenfolge weiter hinten steht).
+     *
+     * @param list<OpusJobStepEntity> $sorted
+     */
+    private static function outOfOrderWarning(array $sorted, OpusJobStepEntity $step, bool $german): string
+    {
+        $open = [];
+        foreach ($sorted as $s) {
+            if ($s === $step) {
+                break;
+            }
+            if (!\in_array($s->getStatus(), StepStatus::COMPLETED, true)) {
+                $open[] = $s->getStation()?->getName() ?? $s->getProcess()?->label($german) ?? '?';
+            }
+        }
+
+        return ($german ? 'Achtung: außerhalb der Reihenfolge erledigt, davor noch offen: ' : 'Warning: finished out of order, still open before: ') . implode(', ', $open);
     }
 
     /**
