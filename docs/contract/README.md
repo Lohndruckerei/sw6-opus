@@ -43,6 +43,10 @@ Grund-Code, Vorschau und Vorschlag für die nötigen Folgeschritte; Kennzeichen 
 **0.8.1 (Nachtrag 04.12.2026 vom Kern, Wunsch Arbeitsplatz)**: Ziele für das Umleiten (`GET stations/targets`, alle
 aktiven Stationen auch für Mitarbeiter mit Zuordnung) und `stationCounts.offRoute` („x umgeleitet“). Nur erweitert.
 
+**0.9 (Entwurf 04.12.2026 vom Kern)**: „Einstellungen wie eine frühere Bestellung“ (N3) – Opus liest Mensuras
+`repeatOf`, sucht den Job des Vorauftrags, übernimmt markierte Einstellungen (Druckmodus, RIP-Profil) und bevorzugt
+dessen Maschine; `job.repeatOf` in der Akte, Kennzeichen in der Liste, Herkunft `repeat`. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -58,8 +62,8 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `admin-api.yaml` | Routen: Stationen, Liste einer Station, Job-Akte, Suche, Schritt starten, Schritt fertig melden; 0.2: Station anlegen/ändern/löschen/sortieren, Routing-Regeln, Bedingungstypen, Simulator; Rechte |
 | `schema/admin-station.schema.json` | Station mit Zählern (wartet, in Arbeit, blockiert, heute fertig, kommt noch, überfällig); 0.2: `inDefaultRoute`, `inUse`, Bodies zum Anlegen, Ändern, Sortieren; 0.8.1: `stationTargetsResponse`, `stationCounts.offRoute` |
 | `schema/admin-routing.schema.json` | 0.2: Regel (Bedingungen, Aktionen, lesbare Kurzform), Bodies, Bedingungstypen mit Auswahlhilfe, Simulator (Anfrage mit Entwurf, Route, Ablauf je Regel) |
-| `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag; 0.8: `offRoute` am Eintrag |
-| `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis; 0.8: `offRoute`, `reroute` am Schritt, Herkunft `reroute`, Vorschau `reroutePlan` |
+| `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag; 0.8: `offRoute` am Eintrag; 0.9: `repeatOf` am Eintrag |
+| `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis; 0.8: `offRoute`, `reroute` am Schritt, Herkunft `reroute`, Vorschau `reroutePlan`; 0.9: `repeatOf` |
 | `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*`; 0.8: `stepReroute`, `stepReroutePreview` |
 | `schema/admin-metrics.schema.json` | 0.4 (Entwurf): Kennzahlen – Durchlaufzeit je Station, Termintreue, Halte nach Grund, Tageswerte |
 | `schema/admin-assignment.schema.json` | 0.5: Zuordnung Mitarbeiter ↔ Station (Liste, Body, `visibility` für `GET stations`) |
@@ -826,6 +830,90 @@ Station (0.8 Regel 2). Dafür gibt es eine eigene Liste ohne Zähler:
 |---|---|
 | `admin/v081/stations-targets.json` | Ziele für das Umleiten (alle aktiven Stationen) |
 | `admin/v081/stations-offroute.json` | `GET stations` als Jana Folie mit `counts.offRoute` |
+
+## 0.9 (Entwurf 04.12.2026 vom Kern): Einstellungen wie eine frühere Bestellung (N3)
+
+Wunsch des Benutzers (9. Runde): Bestellt ein Kunde „wie Best.-Nr. …“, soll die Produktion mit denselben Einstellungen
+und möglichst an derselben Maschine drucken, damit die Farbe gleich wird – auch bei neuem Motiv oder anderer Menge.
+Job-Ticket und Akte zeigen, was vom Vorauftrag kommt. Nur erweitert; nichts aus 0.1–0.8.1 ändert sich.
+
+### Eingang (Mensura, `sw6-mensura/docs/INTEGRATION.md` Abschnitt 1)
+`order_line_item.payload.ldMensura.repeatOf` = {`lineItemId` (Pflicht), `orderNumber`, `source` (`configurator` |
+`reorder`, unbekannte Werte wie `configurator`), `filesReused`}. Mensura hat geprüft: gleicher Kunde, Mensura-Position;
+sonst fehlt das Feld. Opus liest nur; ohne Feld kein Bezug (wie bisher).
+
+### Vorauftrag finden
+1. Beim Anlegen des Jobs (`JobService::createForLineItem`, wie bisher idempotent je Position) sucht Opus den Job zur
+   Position `repeatOf.lineItemId`: den neuesten nicht abgebrochenen; gibt es nur abgebrochene, den neuesten davon.
+2. **Kein Job** (z. B. beim Lieferanten gefertigt, oder vor Opus): `found false`, Hinweis „Vorauftrag Best.-Nr. …
+   Pos. … nicht intern gefertigt – normales Routing“. Der Job entsteht ganz normal.
+3. Vom Vorauftrag zählt je Prozess der **letzte erledigte** Schritt (sonst der letzte nicht übersprungene): seine
+   Station und seine Einstellungen. Nach einem Umleiten (0.8) ist das der neue Schritt, nicht der übersprungene.
+4. Die Route selbst (welche Prozesse) kommt **nur aus der neuen Konfiguration**: Der Vorauftrag fügt keine Prozesse
+   hinzu und nimmt keine heraus (Motiv, Material, Optionen können anders sein).
+
+### Was übernommen wird und mit welchem Vorrang
+- **Einstellungen:** nur Einstellungsarten mit `repeat: true` (neu an der Einstellungsart, Admin pflegt das; Vorschlag
+  für die Startdaten: `print_mode`, `rip_profile`). Je Prozess, der in beiden Jobs vorkommt:
+  1. Eine Regel `setSetting` aus der **neuen** Konfiguration gewinnt (`result rule`) – sie beschreibt, was die neue
+     Bestellung braucht (z. B. anderes Material).
+  2. Sonst gilt der Wert des Vorauftrags (Herkunft `repeat`, `repeatJobNumber`), wenn die gewählte Station ihn kann
+     (Fähigkeit wie 0.7; sonst `result capability`, die Vorgabe der Station bleibt).
+  3. Danach Vorgaben der Station wie bisher (`default`) für alle übrigen Schlüssel.
+  Die Kalkulation (Mensura) wirkt nur über die Regeln; einen Preis- oder Mengenbezug hat `repeatOf` nicht.
+- **Maschine:** Die Station des Vorauftrags wirkt wie ein `preferStation` mit eigener Herkunft, in die Maschinenwahl
+  0.7 (§5) eingereiht:
+  1. Stationsaktionen (`pinned`) wie vor 0.7 gewinnen (`result pinned`).
+  2. Inaktiv (`inactive`), gelöscht (`deleted`), inzwischen in einem anderen Prozess (`other_process`) → keine
+     Bevorzugung.
+  3. Fähigkeit (`capability`) und `excludeStation` aus Regeln (`excluded`) streichen sie wie jede Station.
+  4. Bevorzugt eine **Regel** eine andere Station desselben Prozesses, gewinnt die Regel (`rule_preferred`).
+  5. Sonst wird sie gewählt: `machine.reason repeat`, die anderen Kandidaten `not_preferred` ohne Regel,
+     `info` „Wie Vorauftrag 10042-1: Mimaki D (gleiche Farbe)“.
+  Fällt die Bevorzugung weg, wählt Opus wie immer (Standardstation, erste nach Reihenfolge).
+- **Datei/Motiv:** nur als Verweis (Dateien des Vorauftrags, aktuelle Version: Name, Version, Seiten); geöffnet wird die
+  Akte des Vorauftrags. `filesReused` (Mensura) zeigt Opus an; die Druckdaten selbst kommen wie immer von Proba.
+
+### Sichtbar für den Arbeitsplatz
+- Akte (`admin-job.schema.json`): `repeatOf` (Schnappschuss beim Anlegen, ändert sich danach nicht) mit Vorauftrag
+  (`jobId`, `jobNumber`, `orderNumber`, `position`, `lineItemLabel`, `jobStatus`), `source`, `filesReused`, `found`,
+  `settings[]` (je Einstellung `result`), `machines[]` (je Prozess `result`), `files[]`, `info`.
+- Am Schritt: Einstellungen mit Herkunft `repeat` (`settingOrigin.repeatJobNumber`), Maschinenwahl `reason repeat`.
+- Liste der Station (`queueItem.repeatOf`): Kennzeichen „wie Best.-Nr. 10042 Pos. 1“ (`orderNumber`, `position`,
+  `jobNumber`, `found`).
+- Laufzettel (Dokument, kein Schema): Zeile „Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1)“ und die übernommenen
+  Einstellungen am Schritt (wie die übrigen Einstellungen, mit Kennzeichen „wie Vorauftrag“).
+- Einstellungsarten (`settingType`, Bodies `settingTypeWrite`/`settingTypePatch`): `repeat` (bool, Vorgabe false,
+  Recht wie die übrigen Felder, Änderungsprotokoll).
+
+### Protokoll
+Neue Aktion `job.repeat_of` direkt nach `job.created`, Akteur wie `job.created`. Grund „Einstellungen wie Best.-Nr.
+10042 Pos. 1 (Job 10042-1)“ bzw. „Vorauftrag Best.-Nr. 10043 Pos. 2 nicht intern gefertigt – normales Routing“;
+`newValue` {`found`, `jobNumber`, `orderNumber`, `position`, `applied` (Schlüssel), `preferredStation` (Name oder null)}.
+Unbekannte Aktionen zeigt die Oberfläche schon heute mit ihrem Namen.
+
+### Ereignisse
+Keine Änderung. Ordo und Proba lesen `repeatOf` selbst aus dem Payload der Position (Mensura); `opus.job.created`
+bleibt, wie es ist. Braucht später jemand die Opus-Sicht (z. B. `found`), kommt sie als optionales Feld dazu.
+
+### Umsetzung im Kern (nach Freigabe)
+Spalte `repeat_of` (JSON) am Job, `repeat` an der Einstellungsart (Migration), `RoutingInput` mit Vorauftrag, Wahl in
+`MachineChooser` (Herkunft repeat nach den Regel-Bevorzugungen), `JobReader` (Akte, Liste), Laufzettel. Simulator:
+später optional `repeatOfLineItemId` im Simulator-Body (nicht in 0.9).
+
+### Zum Abstimmen
+1. Vorrang Regel vor Vorauftrag bei Einstellungen und bei der Maschine (Vorschlag oben). Alternative: Vorauftrag vor
+   Regel-Bevorzugung, nur `excludeStation` und Fähigkeit gewinnen.
+2. Welche Einstellungsarten in den Startdaten `repeat: true` bekommen (Vorschlag `print_mode`, `rip_profile`).
+
+### Beispielfälle (`fixtures/admin/v09/`, nur Beispiele)
+| Datei | Fall |
+|---|---|
+| `admin/v09/job-repeat-found.json` | Akte: Vorauftrag 10042-1 gefunden, Druckmodus und RIP-Profil übernommen, Mimaki D wieder gewählt, Laminat aus Regel |
+| `admin/v09/repeat-of-not-found.json` | `repeatOf` ohne Opus-Job (Lieferant), `reorder` mit `filesReused` |
+| `admin/v09/repeat-of-machine-inactive.json` | Maschine des Vorauftrags inaktiv, Einstellungen trotzdem übernommen |
+| `admin/v09/setting-type-print-mode-repeat.json` | Einstellungsart Druckmodus mit `repeat: true` |
+| `admin/v09/queue-item-repeat.json` | Listeneintrag mit Kennzeichen `repeatOf` |
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

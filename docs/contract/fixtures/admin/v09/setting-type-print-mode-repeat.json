@@ -1,0 +1,58 @@
+{
+  "id": "01960000000070008000000000007102",
+  "key": "print_mode",
+  "name": {
+    "de-DE": "Druckmodus",
+    "en-GB": "Print mode"
+  },
+  "label": "Druckmodus",
+  "kind": "select",
+  "options": [
+    {
+      "key": "4c",
+      "name": {
+        "de-DE": "4C",
+        "en-GB": "4C"
+      },
+      "label": "4C",
+      "active": true
+    },
+    {
+      "key": "4c_ws",
+      "name": {
+        "de-DE": "4C+WS",
+        "en-GB": "4C+W"
+      },
+      "label": "4C+WS",
+      "active": true
+    },
+    {
+      "key": "ws_4c",
+      "name": {
+        "de-DE": "WS+4C",
+        "en-GB": "W+4C"
+      },
+      "label": "WS+4C",
+      "active": true
+    },
+    {
+      "key": "varnish",
+      "name": {
+        "de-DE": "Lack",
+        "en-GB": "Varnish"
+      },
+      "label": "Lack",
+      "active": true
+    }
+  ],
+  "unit": null,
+  "help": {
+    "de-DE": "Farbaufbau im RIP. Beispiel: WS+4C = erst Weiß, dann Farbe – für transparente Folie hinter Glas.",
+    "en-GB": null
+  },
+  "helpText": "Farbaufbau im RIP. Beispiel: WS+4C = erst Weiß, dann Farbe – für transparente Folie hinter Glas.",
+  "position": 20,
+  "active": true,
+  "inUse": true,
+  "repeat": true
+}

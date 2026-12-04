@@ -52,7 +52,24 @@
         "previousStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "woher der Job kommt (letzter Schritt done)" },
         "nextStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wohin er nach „Fertig“ geht; null = letzter Schritt" },
         "allowedActions": { "type": "array", "items": { "$ref": "admin-job.schema.json#/$defs/allowedAction" }, "uniqueItems": true },
-        "offRoute": { "type": "boolean", "description": "0.8: Job verlässt den geplanten Weg (Kennzeichen an der Station); fehlt vor 0.8" }
+        "offRoute": { "type": "boolean", "description": "0.8: Job verlässt den geplanten Weg (Kennzeichen an der Station); fehlt vor 0.8" },
+        "repeatOf": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["orderNumber", "position", "jobNumber", "found"],
+              "additionalProperties": false,
+              "properties": {
+                "orderNumber": { "type": ["string", "null"] },
+                "position": { "type": ["integer", "null"], "minimum": 1 },
+                "jobNumber": { "type": ["string", "null"], "description": "Job des Vorauftrags; null = nicht intern gefertigt" },
+                "found": { "type": "boolean" }
+              }
+            },
+            { "type": "null" }
+          ],
+          "description": "0.9: Kennzeichen „wie Best.-Nr. … Pos. …“ an der Station; null = kein Bezug; fehlt vor 0.9"
+        }
       }
     }
   }
