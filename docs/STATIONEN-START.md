@@ -12,7 +12,7 @@ Opus fragt Station für Station, in dieser Reihenfolge:
 1. **RIP:** Wer arbeitet dort? Welche RIP-Einstellungen stehen als Vorgabe?
 2. **Mimaki A–D:** je Maschine die fest bestückten Materialien (Rollen), die maximale Druckbreite und die Druckmodi. Wer druckt? Welche Maschine ist Standard, wenn kein Material passt?
 3. **Laminieren:** Welche Laminate gibt es? Wer laminiert?
-4. **Schneiden:** Mimaki CG, Summa T160, Wild und Hand. Breiten und Schnittarten bestätigen („1300 cm“ bei der CG = 1.300 mm?). Welche Maschine ist Standard?
+4. **Schneiden:** Mimaki CG, Summa T160, Wild und Hand. Schnittarten bestätigen (CG-Breite 1.300 mm ist bestätigt). Welche Maschine ist Standard?
 5. **Verpacken und Versand:** Wer arbeitet dort?
 6. **Weitere Veredelungen:** z. B. Kaschieren, Ösen, Säumen.
 7. **Regeln S1–S13:** einzeln übernehmen, ändern oder streichen.
@@ -24,7 +24,7 @@ Danach legt Opus die Stationen, Prozesse, Einstellungsarten und Regeln im Entwic
 - **Mimaki-Wahl:** Die Maschinen sind fest mit bestimmten Rollen bestückt. Jede Mimaki trägt ihre Materialien als Fähigkeit, Opus wählt automatisch, RIP bestätigt. S2–S5 werden damit zu Fähigkeiten statt Regeln.
 - **Schneiden:** Opus schlägt die Standardmaschine vor, RIP entscheidet. Die Grenzen der Maschinen werden Fähigkeiten der Stationen (Tabelle in §2):
   - Wild: bis ca. 1.000 × 1.000 mm, nur Durchschnitt, kein Anschnitt.
-  - Mimaki CG: bis 1.300 mm Breite (beim Durchgehen bestätigen), An- und Durchschnitt.
+  - Mimaki CG: bis 1.300 mm Breite (bestätigt 04.12.), An- und Durchschnitt.
   - Summa T160: bis 1.600 mm Breite, An- und Durchschnitt.
   - Hand: nur Durchschnitt auf Endformat, ohne Kontur und ohne Anschnitt. Rückfall, wenn die Breite für die Maschinen zu groß ist (z. B. Canvas, Papier, Folie über der Plotterbreite).
   - Ein Kriterium nach Format oder Material (Option a) ist eine gute Idee für später.
@@ -53,7 +53,7 @@ Die Spalten „Status bei Start“ und „Status bei Fertig“ sind der Statussc
 | Mimaki C | Druck | Druckmodi: 4C · Breite ? · Materialien ? | ? | `print_started` | – | ? |
 | Mimaki D | Druck | Druckmodi: 4C, 4C+WS, WS+4C, Lack · Breite ? · Materialien ? | ? | `print_started` | – | Weiß, Lack, transparente Folien ? |
 | Laminieren | Laminieren | Laminate: ? (glänzend, matt, …) | ? | `lamination_started` | – | Option Laminat ≠ ohne |
-| Mimaki CG | Schneiden | Schnittarten: Kontur (Anschnitt), Durchschnitt · max. Breite 1.300 mm (bestätigen) | ? | `cutting_started` | – | Konturschnitt auf Rolle ? |
+| Mimaki CG | Schneiden | Schnittarten: Kontur (Anschnitt), Durchschnitt · max. Breite 1.300 mm | ? | `cutting_started` | – | Konturschnitt auf Rolle ? |
 | Summa T160 | Schneiden | Schnittarten: Kontur (Anschnitt), Durchschnitt · max. Breite 1.600 mm | ? | `cutting_started` | – | Konturschnitt auf Rolle ? |
 | Wild | Schneiden | Schnittarten: nur Durchschnitt, kein Anschnitt · max. Format ca. 1.000 × 1.000 mm (Wild = Zünd-Vorläufer) | ? | `cutting_started` | – | Platten ? |
 | Schneiden von Hand | Schneiden | Schnittarten: nur Durchschnitt auf Endformat, keine Kontur, kein Anschnitt · ohne Breitengrenze | ? | `cutting_started` | – | gerades Endformat, Rückfall bei Überbreite |
@@ -132,7 +132,7 @@ Termine aus SOM (Ripdatum = Versand − 5 Werktage, Plottdatum = Versand − 1 W
 | `rip_white` | Weiß | Auswahl | Fläche, aus Datei, wo Farbe, wo keine Farbe (aus SOM) |
 
 ## 5. Offene Punkte zum gemeinsamen Durchgehen
-1. Die echten Breiten und Materialien je Mimaki; Breite der CG bestätigen.
+1. Die echten Breiten und Materialien je Mimaki (CG 1.300 mm bestätigt).
 2. Wer an welcher Station arbeitet. Daraus wird die Zuordnung, gepflegt vom Planer.
 3. Welche Standarddrucker und -plotter gelten, wenn keine Regel greift.
 4. Die Regeln aus §3 einzeln: übernehmen, ändern oder streichen.
