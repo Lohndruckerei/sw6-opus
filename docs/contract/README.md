@@ -543,6 +543,15 @@ Schnappschuss am Schritt, damit „warum Mimaki D?“ auch später nachvollziehb
 - `inDefaultRoute` an der Station wird abgeleitet (Prozess required **und** Station ist seine Standardstation); wer es
   noch schreibt (Aufrufer vor 0.7), setzt damit `mode` des eigenen Prozesses der Station. Beim Anlegen ohne
   `processId` legt der Kern einen eigenen Prozess mit dem Namen der Station an.
+  Präzisiert (04.12.2026): „eigener Prozess“ heißt, die Station wird ohne `processId` angelegt bzw. ist die einzige
+  Station ihres Prozesses und der Patch enthält kein `processId`. Mit `processId` oder bei einem Prozess mit weiteren
+  Stationen wird `inDefaultRoute` ignoriert (kein Fehler); Pflicht und Standardstation setzt man dann am Prozess
+  (`mode`, `defaultStationId`).
+  Anzeige: Bei einem gemeinsamen Prozess ist `inDefaultRoute` nur bei der Standardstation eines Pflichtprozesses
+  true. Im Prozess Druck (Pflicht, Standard Mimaki A) sind Mimaki B–D also `false`, obwohl sie zur Standard-Route
+  gehören können – die Maschinenwahl kann sie wählen. Der Arbeitsplatz zeigt ab 0.7 deshalb nicht `inDefaultRoute`,
+  sondern den Prozess (`mode`) und „Standard“ an der Station mit `defaultStationId`; `inDefaultRoute` bleibt nur
+  für Aufrufer vor 0.7.
 - `POST job/{id}/steps` (0.3) bleibt: der neue Schritt bekommt den Prozess der Station.
 - Ereignisse (`events.schema.json`): neu optional `processId`/`processName`; bei einem Schritt ohne Maschine sind
   `stationId`/`stationName` null (nur bei `opus.step.ready`, `opus.step.blocked`/`unblocked` durch Proba,
