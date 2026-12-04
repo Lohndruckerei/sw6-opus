@@ -158,7 +158,12 @@ try {
     // --- 2. Fehler
     $e = $fails(fn () => $steps->reroute($a3, 'waiting', 0, $st['LA'], 'other', null, 'recommended', $admin));
     $paths = array_column($e['meta']['errors'] ?? [], 'path');
-    $check(($e['code'] ?? null) === 'OPUS__VALIDATION_FAILED' && $paths === ['note'], '422 Sonstiges ohne Hinweis', $e);
+    $check(($e['code'] ?? null) === 'OPUS__VALIDATION_FAILED' && $paths === ['toStationId', 'note'] && str_contains($e['meta']['errors'][0]['message'] ?? '', 'schon an ZR Laminator'),
+        '422 gleiche Station und Sonstiges ohne Hinweis: beide Feldfehler gesammelt (wie reroute-invalid.json)', $e);
+    $e = $fails(fn () => $steps->reroute($a3, 'waiting', 0, $st['DB'], 'other', null, 'recommended', $admin));
+    $check(array_column($e['meta']['errors'] ?? [], 'path') === ['note'], '422 Sonstiges ohne Hinweis bei gültigem Ziel: nur note', $e);
+    $e = $fails(fn () => $steps->reroute($a3, 'waiting', 0, $hex('00ffff'), 'gibtsnicht', null, 'maybe', $admin));
+    $check(array_column($e['meta']['errors'] ?? [], 'path') === ['toStationId', 'reasonCode', 'followUp'], '422 Ziel unbekannt, Grund und Vorschlag ungültig: alle drei gemeldet', $e);
     $e = $fails(fn () => $steps->reroute($a3, 'waiting', 0, $st['LA'], 'reprint', null, 'recommended', $admin));
     $check(($e['code'] ?? null) === 'OPUS__VALIDATION_FAILED' && ($e['meta']['errors'][0]['path'] ?? null) === 'toStationId' && str_contains($e['meta']['errors'][0]['message'] ?? '', 'schon an ZR Laminator'), '422 Ziel gleich Ausgangsstation', $e);
     $e = $fails(fn () => $steps->reroute($a3, 'waiting', 7, $st['DB'], 'reprint', null, 'recommended', $admin));
