@@ -78,8 +78,20 @@ export default {
                     <span v-else class="lu-muted">–</span>
                 </td>
                 <td>
-                    <lu-chip v-if="station.inDefaultRoute !== false" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.stations.defaultRoute')" />
-                    <lu-chip v-else color="c3" icon="regular-sliders-v" :label="$tc('ld-opus.setup.stations.byRule')" />
+                    <!-- ab 0.7 aus dem Prozess (mode, defaultStationId); inDefaultRoute ist dort abgeleitet und nur bei der
+                         Standardstation eines Pflichtprozesses true, Vertrag README 0.7 -->
+                    <template v-if="hasProcesses && processOf(station)">
+                        <lu-chip v-if="processOf(station).mode === 'required'" color="c1" icon="regular-list"
+                            :label="$tc('ld-opus.setup.processes.modes.required')" :title="$tc('ld-opus.setup.stations.requiredTitle')" />
+                        <lu-chip v-else color="c3" icon="regular-sliders-v"
+                            :label="$tc('ld-opus.setup.processes.modes.rule')" :title="$tc('ld-opus.setup.stations.ruleTitle')" />
+                        <lu-chip v-if="processOf(station).defaultStationId === station.id" color="c1" icon="regular-star"
+                            :label="$tc('ld-opus.setup.stations.isDefault')" :title="$tc('ld-opus.setup.stations.isDefaultTitle')" />
+                    </template>
+                    <template v-else>
+                        <lu-chip v-if="station.inDefaultRoute !== false" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.stations.defaultRoute')" />
+                        <lu-chip v-else color="c3" icon="regular-sliders-v" :label="$tc('ld-opus.setup.stations.byRule')" />
+                    </template>
                     <lu-chip v-if="station.dataCheck" color="c2" icon="regular-search" :label="$tc('ld-opus.setup.stations.dataCheck')" />
                 </td>
                 <td class="lu-num-inline">{{ station.capacity || '–' }}</td>

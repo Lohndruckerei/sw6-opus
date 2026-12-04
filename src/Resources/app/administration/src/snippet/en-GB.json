@@ -333,7 +333,11 @@
                 "warnMoveDefault": "The station is the default station of “{process}”. After moving, “{process}” has no default station – please choose a new one there.",
                 "warnPresetName": "Every preset needs a name (Presets tab).",
                 "warnPresetEmpty": "A preset without values has no effect (Presets tab).",
-                "warnDefaultCapability": "The default does not match the station's own capability: {names}. Please adjust default or capability (Capabilities and defaults tab)."
+                "warnDefaultCapability": "The default does not match the station's own capability: {names}. Please adjust default or capability (Capabilities and defaults tab).",
+                "isDefault": "Default",
+                "isDefaultTitle": "Default station of the process: chosen automatically unless a rule or setting requires another machine.",
+                "requiredTitle": "Required process: every new job goes through it. The machine is chosen automatically from the active stations of the process.",
+                "ruleTitle": "Rule only: the process is added to a job only when a rule adds it, e.g. laminating."
             },
             "rules": {
                 "infoTitle": "Routing rules",
