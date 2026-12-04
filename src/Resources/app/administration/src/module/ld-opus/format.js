@@ -34,3 +34,15 @@ export function since(value, tc) {
     const days = Math.round(hours / 24);
     return tc('ld-opus.time.days', days, { n: days });
 }
+
+/** 0.9: Kennzeichen „wie Best.-Nr. 10042 Pos. 1“ für job.repeatOf und queueItem.repeatOf. */
+export function repeatLabel(repeatOf, tc) {
+    if (!repeatOf) {
+        return '';
+    }
+    const { orderNumber, position } = repeatOf;
+    if (orderNumber && position) {
+        return tc('ld-opus.repeat.like', 0, { order: orderNumber, position });
+    }
+    return orderNumber ? tc('ld-opus.repeat.likeOrder', 0, { order: orderNumber }) : tc('ld-opus.repeat.likeUnknown');
+}

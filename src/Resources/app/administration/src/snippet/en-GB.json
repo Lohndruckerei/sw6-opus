@@ -159,7 +159,8 @@
             "job": {
                 "created": "Job created",
                 "finished": "Job done",
-                "ticket": "Job ticket created"
+                "ticket": "Job ticket created",
+                "repeat_of": "Previous order checked"
             },
             "step": {
                 "started": "Started",
@@ -660,7 +661,10 @@
                 "warnNoHelp": "Without a help text the planner does not know what is meant at station and rule. Please add one sentence with an example.",
                 "warnNoOptions": "A selection needs at least one option.",
                 "warnRemoved": "Removed: {values}. If a station, rule or open route still uses one of them, Opus refuses to save – then deactivate the value instead.",
-                "warnDeactivate": "After saving, the setting type can no longer be chosen in new rules, capabilities and defaults."
+                "warnDeactivate": "After saving, the setting type can no longer be chosen in new rules, capabilities and defaults.",
+                "fieldRepeat": "Take over from previous order",
+                "helpRepeat": "If a customer orders \"like order no. …\", Opus takes this value from the previous order – even against a rule, if the station can do it. For everything that determines the colour. Example: print mode W+4C and RIP preset yes, media width no.",
+                "repeatChip": "from previous order"
             },
             "settingValue": {
                 "none": "not specified",
@@ -792,7 +796,10 @@
             "origin": {
                 "rule": "from rule",
                 "default": "station default",
-                "manual": "manual"
+                "manual": "manual",
+                "repeat": "like previous order",
+                "repeatJob": "like previous {number}",
+                "repeatHelp": "Value taken from the previous order so the colour matches; wins over rules if the station can do it."
             },
             "autoWould": "Automatic choice would have been: {station}",
             "reasons": {
@@ -801,7 +808,8 @@
                 "default": "default station of the process",
                 "preferred": "preferred by a rule",
                 "first": "first matching by order",
-                "none": "no matching station"
+                "none": "no matching station",
+                "repeat": "machine of the previous order"
             },
             "candidates": "{n} station checked | {n} stations checked",
             "results": {
@@ -902,6 +910,39 @@
             "originFollowUp": "Suggestion",
             "originFollowUpHelp": "Follow-up step suggested by Opus when rerouting, e.g. laminating again after the reprint.",
             "stepRerouted": "Rerouted to {station}: {reason}"
+        },
+        "repeat": {
+            "title": "Like previous order",
+            "like": "like order {order} item {position}",
+            "likeOrder": "like order {order}",
+            "likeUnknown": "like an earlier order",
+            "chipHelp": "The customer ordered \"like an earlier order\". Opus takes over the colour settings and, where possible, the same machine.",
+            "chipHelpJob": "Like the earlier order (job {number}): colour settings and, where possible, the same machine taken over.",
+            "chipHelpNotFound": "Like an earlier order that was not produced in-house – normal routing.",
+            "sourceReorder": "Reorder",
+            "sourceReorderHelp": "The customer reordered the earlier order from their account.",
+            "openJob": "Open file of previous job {number}",
+            "notFound": "Previous order not produced in-house – normal routing.",
+            "settingsTitle": "Settings",
+            "machinesTitle": "Machine",
+            "filesTitle": "Print files of the previous order",
+            "filesReused": "The customer reused the print files of the earlier order unchanged.",
+            "fileVersion": "version {version}",
+            "filePages": "{n} page | {n} pages",
+            "settingResults": {
+                "applied": "taken over",
+                "capability": "station cannot do it",
+                "not_in_route": "process missing"
+            },
+            "machineResults": {
+                "chosen": "chosen again",
+                "inactive": "inactive",
+                "deleted": "deleted",
+                "other_process": "other process",
+                "capability": "cannot do it",
+                "excluded": "excluded by rule",
+                "pinned": "station pinned by rule"
+            }
         }
     },
     "sw-privileges": {

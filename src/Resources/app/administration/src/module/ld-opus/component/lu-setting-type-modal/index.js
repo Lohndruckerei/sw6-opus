@@ -63,6 +63,7 @@ export default {
         <mt-textarea v-model="form.helpEn" :label="$tc('ld-opus.setup.settingTypes.fieldHelpEn')" :help-text="$tc('ld-opus.setup.settingTypes.helpHelpEn')"
             :error="err('help/en-GB')" :disabled="!canAdmin" :maxlength="1000" />
         <mt-switch v-model="form.active" :label="$tc('ld-opus.setup.settingTypes.fieldActive')" :help-text="$tc('ld-opus.setup.settingTypes.helpActive')" :disabled="!canAdmin" />
+        <mt-switch v-model="form.repeat" :label="$tc('ld-opus.setup.settingTypes.fieldRepeat')" :help-text="$tc('ld-opus.setup.settingTypes.helpRepeat')" :disabled="!canAdmin" />
 
         <mt-banner v-for="warning in warnings" :key="warning" variant="attention">{{ warning }}</mt-banner>
     </div>
@@ -96,6 +97,7 @@ export default {
                 helpDe: t.help?.['de-DE'] || '',
                 helpEn: t.help?.['en-GB'] || '',
                 active: t.active ?? true,
+                repeat: t.repeat === true,
                 options: (t.options || []).map((o) => ({
                     key: o.key, nameDe: o.name?.['de-DE'] || '', nameEn: o.name?.['en-GB'] || '', active: o.active !== false, saved: true,
                 })),
@@ -123,6 +125,7 @@ export default {
                 unit: f.kind === 'number' ? (f.unit.trim() || null) : null,
                 help: translated(f.helpDe, f.helpEn),
                 active: f.active,
+                repeat: f.repeat,
             };
             return this.isNew ? { key: f.key.trim(), kind: f.kind, ...payload } : payload;
         },
@@ -137,6 +140,7 @@ export default {
                 unit: t.unit ?? null,
                 help: t.help ? { 'de-DE': t.help['de-DE'], 'en-GB': t.help['en-GB'] || null } : null,
                 active: t.active,
+                repeat: t.repeat === true,
             };
             return Object.fromEntries(Object.entries(this.payload).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])));
         },

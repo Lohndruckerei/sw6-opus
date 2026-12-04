@@ -1,4 +1,4 @@
-import{p as a,U as i}from"./constants-DRDmYo6g.js";import{f as s,a as o,s as l}from"./format-BYUQwuya.js";const c={template:`
+import{p as a,U as i}from"./constants-DRDmYo6g.js";import{f as o,a as s,s as l,r}from"./format-rggefMwl.js";const u={template:`
 <article
     class="lu-job-card"
     :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done', 'is--blocked': item.status === 'blocked' }"
@@ -15,6 +15,13 @@ import{p as a,U as i}from"./constants-DRDmYo6g.js";import{f as s,a as o,s as l}f
             color="c2"
             icon="regular-exclamation-triangle"
             :label="$tc('ld-opus.job.express')"
+        />
+        <lu-chip
+            v-if="item.repeatOf"
+            color="c2"
+            icon="regular-repeat"
+            :label="repeatChip"
+            :title="item.repeatOf.found ? $tc('ld-opus.repeat.chipHelpJob', 0, { number: item.repeatOf.jobNumber }) : $tc('ld-opus.repeat.chipHelpNotFound')"
         />
         <lu-chip
             v-if="item.offRoute"
@@ -119,4 +126,4 @@ import{p as a,U as i}from"./constants-DRDmYo6g.js";import{f as s,a as o,s as l}f
             {{ $tc('ld-opus.actions.reroute') }}
         </mt-button>
     </footer>
-</article>`,emits:["start","finish","open","block","unblock","reroute"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{job(){return this.item.job},urgencyState(){return i[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return a(this.item.allowedActions,{canWork:this.canWork}).filter(t=>["start","finish","block","unblock","reroute"].includes(t))}},methods:{formatDate:o,formatTime:s,since(t){return l(t,(...e)=>this.$tc(...e))}}};export{c as default};
+</article>`,emits:["start","finish","open","block","unblock","reroute"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{repeatChip(){return r(this.item.repeatOf,this.$tc.bind(this))},job(){return this.item.job},urgencyState(){return i[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return a(this.item.allowedActions,{canWork:this.canWork}).filter(t=>["start","finish","block","unblock","reroute"].includes(t))}},methods:{formatDate:s,formatTime:o,since(t){return l(t,(...e)=>this.$tc(...e))}}};export{u as default};

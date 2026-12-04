@@ -1,5 +1,5 @@
 import { URGENCY_DESIGN, permittedActions } from '../../constants';
-import { formatDate, formatTime, since } from '../../format';
+import { formatDate, formatTime, repeatLabel, since } from '../../format';
 
 /**
  * Karte eines Arbeitsschritts in der Stationsansicht (queueItem aus dem Vertrag). Große Knöpfe (KONZEPT 3, E10):
@@ -24,6 +24,13 @@ export default {
             color="c2"
             icon="regular-exclamation-triangle"
             :label="$tc('ld-opus.job.express')"
+        />
+        <lu-chip
+            v-if="item.repeatOf"
+            color="c2"
+            icon="regular-repeat"
+            :label="repeatChip"
+            :title="item.repeatOf.found ? $tc('ld-opus.repeat.chipHelpJob', 0, { number: item.repeatOf.jobNumber }) : $tc('ld-opus.repeat.chipHelpNotFound')"
         />
         <lu-chip
             v-if="item.offRoute"
@@ -139,6 +146,11 @@ export default {
     },
 
     computed: {
+        /** 0.9: Kennzeichen „wie Best.-Nr. … Pos. …“ (queueItem.repeatOf) */
+        repeatChip() {
+            return repeatLabel(this.item.repeatOf, this.$tc.bind(this));
+        },
+
         job() {
             return this.item.job;
         },

@@ -32,6 +32,7 @@ Shopware.Component.register('lu-setting-type-list', () => import('./component/lu
 Shopware.Component.register('lu-setting-type-modal', () => import('./component/lu-setting-type-modal'));
 Shopware.Component.register('lu-setting-value', () => import('./component/lu-setting-value'));
 Shopware.Component.register('lu-machine-choice', () => import('./component/lu-machine-choice'));
+Shopware.Component.register('lu-repeat-of', () => import('./component/lu-repeat-of'));
 Shopware.Component.register('lu-assign-station-modal', () => import('./component/lu-assign-station-modal'));
 Shopware.Component.register('lu-reroute-modal', () => import('./component/lu-reroute-modal'));
 // Kennzahlen (Admin-API 0.4)

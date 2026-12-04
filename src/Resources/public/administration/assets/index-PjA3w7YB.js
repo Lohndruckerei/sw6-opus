@@ -11,6 +11,13 @@ const s={chosen:"ok",candidate:"off",inactive:"off",capability:"warn",excluded:"
                 :label="setting.origin.ruleName || $tc('ld-opus.machine.origin.rule')"
                 :title="$tc('ld-opus.machine.origin.rule')"
             />
+            <lu-chip
+                v-else-if="setting.origin.type === 'repeat'"
+                color="c2"
+                icon="regular-repeat"
+                :label="setting.origin.repeatJobNumber ? $tc('ld-opus.machine.origin.repeatJob', 0, { number: setting.origin.repeatJobNumber }) : $tc('ld-opus.machine.origin.repeat')"
+                :title="$tc('ld-opus.machine.origin.repeatHelp')"
+            />
             <lu-chip v-else-if="setting.origin.type === 'default'" color="c3" icon="regular-cog" :label="$tc('ld-opus.machine.origin.default')" />
             <lu-chip v-else color="c4" icon="regular-user" :label="$tc('ld-opus.machine.origin.manual')" />
         </li>
@@ -18,7 +25,7 @@ const s={chosen:"ok",candidate:"off",inactive:"off",capability:"warn",excluded:"
 
     <template v-if="machine">
         <p class="lu-machine-choice__reason" :class="{ 'is--none': machine.reason === 'none' }">
-            <mt-icon :name="machine.reason === 'none' ? 'regular-exclamation-triangle' : 'regular-cog'" size="12px" />
+            <mt-icon :name="machine.reason === 'none' ? 'regular-exclamation-triangle' : (machine.reason === 'repeat' ? 'regular-repeat' : 'regular-cog')" size="12px" />
             <span v-if="manual">{{ $tc('ld-opus.machine.autoWould', 0, { station: chosenName }) }}</span>
             <span v-else>{{ $tc('ld-opus.machine.reasons.' + machine.reason) }}</span>
             <template v-if="machine.info"> – {{ machine.info }}</template>
@@ -34,4 +41,4 @@ const s={chosen:"ok",candidate:"off",inactive:"off",capability:"warn",excluded:"
             </ul>
         </details>
     </template>
-</div>`,props:{settings:{type:Array,default:()=>[]},machine:{type:Object,default:null},manual:{type:Boolean,default:!1},settingTypes:{type:Array,default:()=>[]}},computed:{chosenName(){var n;const e=(n=this.machine)==null?void 0:n.candidates.find(t=>t.result==="chosen");return e?e.station.name:this.$tc("ld-opus.machine.noneShort")}},methods:{design(e){return s[e.result]||"off"},candidateNote(e){if(e.result==="capability"&&e.settingKey){const n=this.settings.find(a=>a.key===e.settingKey),t=this.settingTypes.find(a=>a.key===e.settingKey),i=(n==null?void 0:n.label)||(t==null?void 0:t.label)||e.settingKey;return n?this.$tc("ld-opus.machine.cannotValue",0,{name:i,value:n.valueLabel}):this.$tc("ld-opus.machine.cannot",0,{name:i})}return e.ruleName?this.$tc("ld-opus.machine.byRule",0,{rule:e.ruleName}):null}}};export{l as default};
+</div>`,props:{settings:{type:Array,default:()=>[]},machine:{type:Object,default:null},manual:{type:Boolean,default:!1},settingTypes:{type:Array,default:()=>[]}},computed:{chosenName(){var t;const e=(t=this.machine)==null?void 0:t.candidates.find(n=>n.result==="chosen");return e?e.station.name:this.$tc("ld-opus.machine.noneShort")}},methods:{design(e){return s[e.result]||"off"},candidateNote(e){if(e.result==="capability"&&e.settingKey){const t=this.settings.find(a=>a.key===e.settingKey),n=this.settingTypes.find(a=>a.key===e.settingKey),i=(t==null?void 0:t.label)||(n==null?void 0:n.label)||e.settingKey;return t?this.$tc("ld-opus.machine.cannotValue",0,{name:i,value:t.valueLabel}):this.$tc("ld-opus.machine.cannot",0,{name:i})}return e.ruleName?this.$tc("ld-opus.machine.byRule",0,{rule:e.ruleName}):null}}};export{l as default};

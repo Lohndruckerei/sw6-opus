@@ -1,6 +1,6 @@
 import opusApi, { apiError } from '../../service/opus-api';
 import { JOB_DESIGN, STEP_DESIGN, URGENCY_DESIGN, permittedActions } from '../../constants';
-import { formatDate, formatTime } from '../../format';
+import { formatDate, formatTime, repeatLabel } from '../../format';
 
 const { Mixin } = Shopware;
 
@@ -12,6 +12,7 @@ const { Mixin } = Shopware;
  * zeigt die Akte, was die Automatik gewählt hätte.
  * 0.8: Umleiten vom Schritt, an dem der Job ist (lu-reroute-modal); Kennzeichen „verlässt den geplanten Weg“ im Kopf,
  * „umgeleitet von …“ und „Vorschlag“ an den neuen Schritten, Ziel und Grund am Ausgangsschritt.
+ * 0.9: Kennzeichen „wie Best.-Nr. …“ im Kopf und Karte „Wie Vorauftrag“ (lu-repeat-of) mit Link zur Akte des Vorauftrags.
  */
 export default {
     template: `
@@ -28,6 +29,7 @@ export default {
                     <lu-status v-if="urgencyState" :state="urgencyState" :label="$tc('ld-opus.urgency.' + job.urgency)" />
                     <lu-chip v-if="job.express" color="c2" icon="regular-exclamation-triangle" :label="$tc('ld-opus.job.express')" />
                     <lu-chip v-if="job.offRoute" color="c3" icon="regular-shuffle" :label="$tc('ld-opus.reroute.offRoute')" :title="$tc('ld-opus.reroute.offRouteHelp')" />
+                    <lu-chip v-if="job.repeatOf" color="c2" icon="regular-repeat" :label="repeatChip" :title="$tc('ld-opus.repeat.chipHelp')" />
                 </h1>
                 <p class="lu-job-file__label">
                     {{ job.lineItem.label }}
@@ -203,6 +205,10 @@ export default {
                     </div>
                 </mt-card>
 
+                <mt-card v-if="job.repeatOf" :title="$tc('ld-opus.repeat.title')" position-identifier="lu-job-file-repeat">
+                    <lu-repeat-of :repeat-of="job.repeatOf" @open-job="openRepeatJob" />
+                </mt-card>
+
                 <mt-card :title="$tc('ld-opus.job.configurationTitle')" position-identifier="lu-job-file-config">
                     <dl class="lu-job-file__facts">
                         <template v-if="job.lineItem.calculation">
@@ -358,6 +364,9 @@ export default {
     },
 
     computed: {
+        repeatChip() {
+            return repeatLabel(this.job.repeatOf, this.$tc.bind(this));
+        },
         jobDesign() {
             return JOB_DESIGN[this.job.status] || 'off';
         },
@@ -602,6 +611,11 @@ export default {
                 return this.$tc(step.ready ? 'ld-opus.stepStatus.ready' : 'ld-opus.stepStatus.waiting');
             }
             return this.$tc(`ld-opus.stepStatus.${step.status}`);
+        },
+
+        /** 0.9: Akte des Vorauftrags öffnen (gleiche Station im Pfad, sonst „-“ wie bei der Suche). */
+        openRepeatJob(jobId) {
+            this.$router.push({ name: 'ld.opus.job', params: { stationId: this.$route.params.stationId || '-', jobId } });
         },
 
         logLabel(entry) {

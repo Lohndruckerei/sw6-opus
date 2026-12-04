@@ -52,6 +52,7 @@ export default {
                 </td>
                 <td>
                     <lu-chip color="c2" :icon="kindIcon(type.kind)" :label="$tc('ld-opus.setup.settingTypes.kinds.' + type.kind)" />
+                    <lu-chip v-if="type.repeat" color="c4" icon="regular-repeat" :label="$tc('ld-opus.setup.settingTypes.repeatChip')" :title="$tc('ld-opus.setup.settingTypes.helpRepeat')" />
                 </td>
                 <td>
                     <template v-if="type.kind === 'select'">
