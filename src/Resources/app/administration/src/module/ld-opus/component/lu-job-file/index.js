@@ -247,87 +247,95 @@ export default {
         icon="regular-search"
     />
 
-    <!-- sw-modal hängt sich an body an; der Behälter bleibt als fester Anker hier, sonst scheitert Vue beim Umbau
-         der Geschwister (insertBefore), z. B. wenn die Liste nach dem Umleiten leer wird -->
+    <!-- sw-modal hängt sein Element an body an. Darum sitzt v-if je Dialog auf einem eigenen div: Vue entfernt beim
+         Schließen das div (sw-modal räumt sich selbst weg) und setzt den Platzhalter nicht neben das verschobene
+         Element in body – sonst stimmen die Anker nicht mehr (insertBefore-Fehler, doppelte Karten). -->
     <div class="lu-job-file__modals">
-    <lu-finish-modal
-        v-if="finishing"
-        :job-number="job.jobNumber"
-        :station-name="stepName(finishing)"
-        :next-station="nextOf(finishing)"
-        :busy="busy"
-        @close="finishing = null"
-        @confirm="finish"
-    />
+    <div v-if="finishing">
+        <lu-finish-modal
+            :job-number="job.jobNumber"
+            :station-name="stepName(finishing)"
+            :next-station="nextOf(finishing)"
+            :busy="busy"
+            @close="finishing = null"
+            @confirm="finish"
+        />
+    </div>
 
-    <lu-problem-modal
-        v-if="blocking"
-        :job-number="job.jobNumber"
-        :station-name="stepName(blocking)"
-        :busy="busy"
-        :error="modalError"
-        @close="blocking = null; modalError = null"
-        @confirm="block"
-    />
+    <div v-if="blocking">
+        <lu-problem-modal
+            :job-number="job.jobNumber"
+            :station-name="stepName(blocking)"
+            :busy="busy"
+            :error="modalError"
+            @close="blocking = null; modalError = null"
+            @confirm="block"
+        />
+    </div>
 
-    <lu-note-modal
-        v-if="unblocking"
-        :title="$tc('ld-opus.unblock.title', 0, { number: job.jobNumber, station: stepName(unblocking) })"
-        :text="unblocking.blockReason ? $tc('ld-opus.unblock.textReason', 0, { reason: unblocking.blockReason }) : $tc('ld-opus.unblock.text')"
-        :label="$tc('ld-opus.unblock.note')"
-        :help="$tc('ld-opus.unblock.noteHelp')"
-        :placeholder="$tc('ld-opus.unblock.notePlaceholder')"
-        :button="$tc('ld-opus.unblock.button')"
-        :busy="busy"
-        @close="unblocking = null"
-        @confirm="unblock"
-    />
+    <div v-if="unblocking">
+        <lu-note-modal
+            :title="$tc('ld-opus.unblock.title', 0, { number: job.jobNumber, station: stepName(unblocking) })"
+            :text="unblocking.blockReason ? $tc('ld-opus.unblock.textReason', 0, { reason: unblocking.blockReason }) : $tc('ld-opus.unblock.text')"
+            :label="$tc('ld-opus.unblock.note')"
+            :help="$tc('ld-opus.unblock.noteHelp')"
+            :placeholder="$tc('ld-opus.unblock.notePlaceholder')"
+            :button="$tc('ld-opus.unblock.button')"
+            :busy="busy"
+            @close="unblocking = null"
+            @confirm="unblock"
+        />
+    </div>
 
-    <lu-note-modal
-        v-if="skipping"
-        :title="$tc('ld-opus.skip.title', 0, { number: job.jobNumber, station: stepName(skipping) })"
-        :text="$tc('ld-opus.skip.text')"
-        :label="$tc('ld-opus.skip.reason')"
-        :help="$tc('ld-opus.skip.reasonHelp')"
-        :placeholder="$tc('ld-opus.skip.reasonPlaceholder')"
-        :button="$tc('ld-opus.skip.button')"
-        variant="critical"
-        required
-        :busy="busy"
-        @close="skipping = null"
-        @confirm="skip"
-    />
+    <div v-if="skipping">
+        <lu-note-modal
+            :title="$tc('ld-opus.skip.title', 0, { number: job.jobNumber, station: stepName(skipping) })"
+            :text="$tc('ld-opus.skip.text')"
+            :label="$tc('ld-opus.skip.reason')"
+            :help="$tc('ld-opus.skip.reasonHelp')"
+            :placeholder="$tc('ld-opus.skip.reasonPlaceholder')"
+            :button="$tc('ld-opus.skip.button')"
+            variant="critical"
+            required
+            :busy="busy"
+            @close="skipping = null"
+            @confirm="skip"
+        />
+    </div>
 
-    <lu-assign-station-modal
-        v-if="assigning"
-        :job-number="job.jobNumber"
-        :step="assigning"
-        :stations="stations"
-        :busy="busy"
-        :error="modalError"
-        @close="assigning = null; modalError = null"
-        @confirm="assignStation"
-    />
+    <div v-if="assigning">
+        <lu-assign-station-modal
+            :job-number="job.jobNumber"
+            :step="assigning"
+            :stations="stations"
+            :busy="busy"
+            :error="modalError"
+            @close="assigning = null; modalError = null"
+            @confirm="assignStation"
+        />
+    </div>
 
-    <lu-reroute-modal
-        v-if="rerouting"
-        :job-id="job.id"
-        :step-id="rerouting.id"
-        :job-number="job.jobNumber"
-        @close="rerouting = null"
-        @done="rerouted"
-        @conflict="rerouteConflict"
-    />
+    <div v-if="rerouting">
+        <lu-reroute-modal
+            :job-id="job.id"
+            :step-id="rerouting.id"
+            :job-number="job.jobNumber"
+            @close="rerouting = null"
+            @done="rerouted"
+            @conflict="rerouteConflict"
+        />
+    </div>
 
-    <lu-add-step-modal
-        v-if="adding"
-        :job="job"
-        :stations="stations"
-        :busy="busy"
-        :errors="addErrors"
-        @close="adding = false; addErrors = {}"
-        @confirm="addStep"
-    />
+    <div v-if="adding">
+        <lu-add-step-modal
+            :job="job"
+            :stations="stations"
+            :busy="busy"
+            :errors="addErrors"
+            @close="adding = false; addErrors = {}"
+            @confirm="addStep"
+        />
+    </div>
     </div>
 </section>`,
 

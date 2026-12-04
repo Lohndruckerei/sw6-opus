@@ -82,21 +82,24 @@ export default {
         icon="regular-user"
     />
 
-    <lu-assignment-modal
-        v-if="editing"
-        :user="editing"
-        :stations="stations"
-        @close="editing = null"
-        @saved="onSaved"
-        @reload="load"
-    />
+    <div v-if="editing">
+        <lu-assignment-modal
+            :user="editing"
+            :stations="stations"
+            @close="editing = null"
+            @saved="onSaved"
+            @reload="load"
+        />
+    </div>
 
-    <sw-modal v-if="logFor" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.name })" @modal-close="logFor = null">
-        <lu-change-log kind="user" :item-id="logFor.userId" />
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="logFor">
+        <sw-modal :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.name })" @modal-close="logFor = null">
+            <lu-change-log kind="user" :item-id="logFor.userId" />
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 </section>`,
 
     mixins: [Mixin.getByName('notification')],

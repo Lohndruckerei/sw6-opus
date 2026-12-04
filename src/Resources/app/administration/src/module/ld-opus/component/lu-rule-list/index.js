@@ -73,13 +73,15 @@ export default {
         @button-click="open('neu')"
     />
 
-    <sw-modal v-if="deleting" :title="$tc('ld-opus.setup.rules.deleteTitle', 0, { name: deleting.name })" variant="small" @modal-close="deleting = null">
-        <p>{{ $tc('ld-opus.setup.rules.deleteText') }}</p>
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
-            <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.rules.deleteButton') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="deleting">
+        <sw-modal :title="$tc('ld-opus.setup.rules.deleteTitle', 0, { name: deleting.name })" variant="small" @modal-close="deleting = null">
+            <p>{{ $tc('ld-opus.setup.rules.deleteText') }}</p>
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
+                <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.rules.deleteButton') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 </section>`,
 
     mixins: [Mixin.getByName('notification')],
