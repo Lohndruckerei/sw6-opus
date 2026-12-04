@@ -24,7 +24,8 @@
       "process": {
         "id": "01960000000070008000000000007002",
         "label": "Druck"
-      }
+      },
+      "machine": null
     },
     {
       "kind": "new_follow_up",
@@ -40,8 +41,27 @@
       "process": {
         "id": "01960000000070008000000000007003",
         "label": "Laminieren"
+      },
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005104",
+              "name": "Laminieren",
+              "shortName": "LA",
+              "color": "c3",
+              "icon": "regular-layer-group"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": "Einzige passende Station im Prozess Laminieren"
       }
     }
   ],
-  "info": "Druck neu, danach neu Laminieren; dann weiter wie geplant (Schneiden (Plotter), Verpacken, Versand). Laminieren wird übersprungen."
+  "info": "Druck neu, danach neu Laminieren (Maschine nach den Regeln: Laminieren); dann weiter wie geplant (Schneiden (Plotter), Verpacken, Versand). Laminieren wird übersprungen."
 }

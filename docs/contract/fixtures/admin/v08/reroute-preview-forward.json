@@ -24,7 +24,8 @@
       "process": {
         "id": "01960000000070008000000000007004",
         "label": "Schneiden"
-      }
+      },
+      "machine": null
     },
     {
       "kind": "reused_target",
@@ -40,7 +41,8 @@
       "process": {
         "id": "01960000000070008000000000007005",
         "label": "Verpacken"
-      }
+      },
+      "machine": null
     }
   ],
   "info": "Weiter direkt mit Verpacken; Laminieren und Schneiden (Plotter) werden übersprungen."

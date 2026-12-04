@@ -664,8 +664,12 @@ N5 (STATIONEN-START, 04.12.). Nur erweitert; nichts aus 0.1–0.7 ändert sich.
    Ziel direkt hinter dem Ausgangsschritt (`origin.type reroute`, `origin.fromStepId`). Einstellungen übernimmt er vom
    letzten Schritt desselben Prozesses im Job (sonst Vorgaben der Station). **Vorschlag** (`followUp recommended`,
    Vorgabe): dahinter je ein neuer Schritt für die Prozesse, die im Job zwischen dem Ziel und dem Ausgangsschritt lagen,
-   bis einschließlich des Prozesses des Ausgangsschritts, an derselben Station wie zuvor (ist sie inaktiv: Maschinenwahl
-   0.7) und mit denselben Einstellungen. Danach folgen die noch offenen Schritte der geplanten Route unverändert.
+   bis einschließlich des Prozesses des Ausgangsschritts. Die Station wählt Opus **neu nach den Regeln** (Maschinenwahl
+   0.7: Einstellungen und Fähigkeiten, `preferStation`/`excludeStation`, Standardstation); die bisherige Station ist
+   nur dann wieder dabei, wenn die Regeln sie liefern. Einstellungen kommen wie beim Anlegen aus den Regeln (mit der
+   Konfiguration der Position) und den Vorgaben der gewählten Station; `machine` am Schritt zeigt die Wahl. Findet die
+   Wahl keine Station, entsteht der Schritt ohne Maschine („bitte in RIP wählen“, wie 0.7). Die Station am Ziel selbst
+   wählt der Mitarbeiter (`toStationId`). Danach folgen die noch offenen Schritte der geplanten Route unverändert.
    `followUp none` = nur der Schritt am Ziel.
 5. **Andere Maschine** (Ziel im selben Prozess wie der Ausgangsschritt): neuer Schritt an der Zielstation direkt
    dahinter, Einstellungen vom Ausgangsschritt, kein Vorschlag.
@@ -728,8 +732,8 @@ Wie die anderen `opus.step.*` (Schritt = Ausgangsschritt, `stationId`/`stationNa
   `opus.step.skipped` (das Umleiten sagt es schon).
 - `opus.step.started` an der Zielstation trägt wie immer deren `statusKey`; Ordo setzt den Stand weiter daraus, auch
   rückwärts. Den sichtbaren Stand bei „zurück zur Prüfung“ setzt Proba, nicht Opus.
-- `eventId` (UUID, je Ereignis eindeutig): bei `opus.step.rerouted` Pflicht. Vorschlag: ab 0.8 bei allen `opus.*`
-  mitliefern (Schema: optional, fehlt vor 0.8), damit Ordo überall doppelte Zustellung erkennt.
+- `eventId` (UUID, je Ereignis eindeutig): ab 0.8 bei allen `opus.*` (Schema optional, fehlt vor 0.8), bei
+  `opus.step.rerouted` Pflicht – damit Ordo überall doppelte Zustellung erkennt.
 
 ### Zurück zur Prüfung (Proba, lose gekoppelt)
 - Opus erkennt die Datenprüfung über die Station mit `dataCheck` (code `data_check`, wie 0.2).
@@ -755,12 +759,14 @@ Wie die anderen `opus.step.*` (Schritt = Ausgangsschritt, `stationId`/`stationNa
 | `events/v08/step-rerouted-data-check.json` | Ereignis „zurück zur Prüfung“ (`toDataCheck`) |
 | `status/v08/for-order-rerouted.json` | Stand je Position mit `offRoute` |
 
-### Offene Punkte (zum Abstimmen)
-1. **Rechte:** worker an zugeordneten Stationen darf umleiten (Wunsch des Benutzers) – oder nur planner?
-2. **Status des Ausgangsschritts:** `skipped` mit `reroute` (Vorschlag, keine neue Statusart) oder ein neuer Status
-   `rerouted` (deutlicher, aber nicht nur erweiternd für Arbeitsplatz und Kennzahlen).
-3. **Vorschlag:** gleiche Station wie zuvor (Vorschlag, „geplante Route“) oder neue Maschinenwahl nach Regeln.
-4. **`eventId`** auch in allen übrigen `opus.*`-Ereignissen (bei `opus.step.rerouted` schon Pflicht, E28).
+### Geklärt (Opus-Entwicklung nach dem Wunsch des Benutzers, 04.12.2026; Freigabe nach Gegenlesen durch Ordo und Proba)
+1. **Rechte:** `ld_opus.worker` an seiner zugeordneten Station darf umleiten („auf jeden Arbeitsplatz“, vom
+   Mitarbeiter aus), `ld_opus.planner` überall.
+2. **Status des Ausgangsschritts:** `skipped` mit `reroute`, kein neuer Status – der Vertrag bleibt rein erweiternd.
+3. **Vorschlag:** Maschine der Folgeschritte neu nach den Regeln (Regel 4), nicht fest die bisherige Station.
+4. **`eventId`:** ab 0.8 bei allen `opus.*`-Ereignissen (Schema optional, bei `opus.step.rerouted` Pflicht).
+
+### Offen
 5. **Proba:** reicht das Ereignis `opus.step.rerouted` mit `toDataCheck`, oder will Proba einen Dienst
    (`ArtworkService::reopen(lineItemId, reason)`)? Vorschlag: Ereignis, lose gekoppelt.
 

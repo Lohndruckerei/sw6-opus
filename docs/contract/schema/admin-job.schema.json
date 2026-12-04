@@ -309,7 +309,8 @@
         "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "bei skipped/reused_target der vorhandene Schritt, sonst null" },
         "position": { "type": "integer", "minimum": 1, "description": "Position nach dem Umleiten" },
         "station": { "oneOf": [{ "$ref": "#/$defs/stationBrief" }, { "type": "null" }] },
-        "process": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/processBrief" }, { "type": "null" }] }
+        "process": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/processBrief" }, { "type": "null" }] },
+        "machine": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/machineChoice" }, { "type": "null" }], "description": "bei new_follow_up: Maschinenwahl nach den Regeln (warum diese Station); sonst null" }
       }
     },
     "reroutePlan": {
