@@ -292,3 +292,9 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
   - a) „Nachbestellen“ im Partnerportal setzt `repeatOf`.
   - b) Im Konfigurator gibt es „gleiche Einstellungen wie Best.-Nr. …“, auch bei geändertem Motiv oder Material.
   - Opus übernimmt bei `repeatOf` vor allem das Druck- bzw. Farbprofil (`rip_preset`, Maschine) des Vorauftrags, für eine möglichst exakte Farbe.
+
+### Angelegt 04.12. (nach der Mensura-Option)
+- **S14 Entgittern:** `entgittern = ja` → Prozess Entgittern. Mensura erlaubt `ja` nur zusammen mit `schnitt = kontur`.
+- **S15 Plottfolie ohne Druck:** Kalkulation `folie-plott` → kein Druckschritt. RIP bereitet die Plotdaten vor.
+- **Simulator:** Plottfolie mit Kontur und Entgittern läuft RIP → Summa (Anschnitt) → Entgittern → Verpacken → Versand.
+- **Offen:** Soll Plottfolie auch automatisch Übertragungspapier bekommen?
