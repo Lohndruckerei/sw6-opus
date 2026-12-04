@@ -10,7 +10,7 @@ const s={template:`
     >
         <mt-icon :name="current ? (current.icon || 'regular-cog') : 'regular-view-grid'" size="14px" />
         <span>{{ current ? current.label : overviewLabel }}</span>
-        <b v-if="current && current.count" :class="{ 'is--warn': current.warn }">{{ current.count }}</b>
+        <b v-if="current && hasCount(current)" :class="{ 'is--warn': current.warn }">{{ current.count }}</b>
         <mt-icon name="regular-chevron-down-xs" size="12px" />
     </button>
 
@@ -23,7 +23,7 @@ const s={template:`
             class="lu-filter lu-picker__recent"
             @click="$emit('select', item.name)"
         >
-            {{ item.label }} <b>{{ item.count || 0 }}</b>
+            {{ item.label }} <b v-if="hasCount(item)">{{ item.count }}</b>
         </button>
     </template>
 
@@ -50,7 +50,7 @@ const s={template:`
                     <button
                         type="button"
                         class="lu-picker__option"
-                        :class="{ 'is--active': item.name === active, 'is--idle': !item.count && !item.warn }"
+                        :class="{ 'is--active': item.name === active, 'is--idle': item.count === 0 && !item.warn }"
                         role="option"
                         :aria-selected="item.name === active ? 'true' : 'false'"
                         :title="item.warn ? item.warnText : null"
@@ -59,11 +59,11 @@ const s={template:`
                         <mt-icon :name="item.icon || 'regular-cog'" size="14px" />
                         <span class="lu-picker__text">{{ item.label }}</span>
                         <mt-icon v-if="item.warn" class="lu-picker__warn" name="regular-exclamation-triangle" size="12px" />
-                        <b>{{ item.count || 0 }}</b>
+                        <b v-if="hasCount(item)">{{ item.count }}</b>
                     </button>
                 </li>
             </template>
             <li v-if="!grouped.length" class="lu-picker__none">{{ $tc('lu-design.picker.none') }}</li>
         </ul>
     </div>
-</div>`,emits:["select"],props:{items:{type:Array,required:!0},active:{type:String,default:null},recent:{type:Array,default:()=>[]},overviewLabel:{type:String,default:""}},data(){return{open:!1,term:""}},computed:{current(){return this.items.find(e=>e.name===this.active)||null},recentItems(){return this.recent.filter(e=>e!==this.active).map(e=>this.items.find(t=>t.name===e)).filter(Boolean).slice(0,3)},grouped(){const e=this.term.trim().toLowerCase(),t=new Map;return this.items.filter(i=>!e||i.label.toLowerCase().includes(e)).forEach(i=>{const r=i.group||"";t.has(r)||t.set(r,{key:r,label:i.groupLabel||"",items:[]}),t.get(r).items.push(i)}),[...t.values()]}},beforeUnmount(){document.removeEventListener("mousedown",this.onOutside)},methods:{toggle(){if(this.open){this.close();return}this.open=!0,this.term="",document.addEventListener("mousedown",this.onOutside),this.$nextTick(()=>{var e;return(e=this.$refs.search)==null?void 0:e.focus()})},close(){this.open=!1,document.removeEventListener("mousedown",this.onOutside)},onOutside(e){this.$el.contains(e.target)||this.close()},pick(e){var t;this.close(),(t=this.$refs.trigger)==null||t.focus(),this.$emit("select",e)},pickFirst(){var t;const e=(t=this.grouped[0])==null?void 0:t.items[0];e&&this.pick(e.name)}}};export{s as default};
+</div>`,emits:["select"],props:{items:{type:Array,required:!0},active:{type:String,default:null},recent:{type:Array,default:()=>[]},overviewLabel:{type:String,default:""}},data(){return{open:!1,term:""}},computed:{current(){return this.items.find(e=>e.name===this.active)||null},recentItems(){return this.recent.filter(e=>e!==this.active).map(e=>this.items.find(t=>t.name===e)).filter(Boolean).slice(0,3)},grouped(){const e=this.term.trim().toLowerCase(),t=new Map;return this.items.filter(i=>!e||i.label.toLowerCase().includes(e)).forEach(i=>{const r=i.group||"";t.has(r)||t.set(r,{key:r,label:i.groupLabel||"",items:[]}),t.get(r).items.push(i)}),[...t.values()]}},beforeUnmount(){document.removeEventListener("mousedown",this.onOutside)},methods:{hasCount(e){return e.count!==void 0&&e.count!==null},toggle(){if(this.open){this.close();return}this.open=!0,this.term="",document.addEventListener("mousedown",this.onOutside),this.$nextTick(()=>{var e;return(e=this.$refs.search)==null?void 0:e.focus()})},close(){this.open=!1,document.removeEventListener("mousedown",this.onOutside)},onOutside(e){this.$el.contains(e.target)||this.close()},pick(e){var t;this.close(),(t=this.$refs.trigger)==null||t.focus(),this.$emit("select",e)},pickFirst(){var t;const e=(t=this.grouped[0])==null?void 0:t.items[0];e&&this.pick(e.name)}}};export{s as default};
