@@ -712,8 +712,14 @@ Body `stepReroute`: `expectedStatus`, `expectedRevision`, `toStationId`, `reason
 - `JobStatusProvider` (`job-status.schema.json`): `offRoute` (bool) je Position.
 
 ### Ereignis `opus.step.rerouted` (für Ordo)
-Wie die anderen `opus.step.*` (Schritt = Ausgangsschritt, `stationId`/`stationName` = von wo), dazu `reroute`:
-`toStepId`, `toStationId`, `toStationName`, `toProcessId`, `toProcessName`, `fromStatusKey`, `toStatusKey`,
+Entschieden vom Benutzer bei Ordo (E28, 04.12.2026): Beim Umleiten, auch zurück zur Datenprüfung, bleibt der
+technische Ordo-Status „In Produktion“; Job und Bestellung bleiben bestehen. Opus bricht den Job **nicht** ab und legt
+keinen neuen an, sondern leitet innerhalb des Jobs um (kein `opus.job.cancelled`, kein `opus.job.created`).
+Ordo braucht genau: `lineItemId`, `orderId`, `jobId`, `fromStepId`, `fromStatusKey`, `toStepId`, `toStatusKey`,
+`reasonCode`, `reason`, `actor`, `occurredAt`, `eventId` – alle enthalten (die `reroute.*`-Felder im Objekt `reroute`).
+
+Wie die anderen `opus.step.*` (Schritt = Ausgangsschritt, `stationId`/`stationName` = von wo), dazu `eventId` und
+`reroute`: `fromStepId`, `toStepId`, `toStationId`, `toStationName`, `toProcessId`, `toProcessName`, `fromStatusKey`, `toStatusKey`,
 `reasonCode`, `reason`, `toDataCheck` (bool), `newStepIds`, `skippedStepIds`.
 - `fromStatusKey`/`toStatusKey` = `statusOnStart.key` der Stationen (null, wenn keiner gepflegt ist); für die
   Datenprüfung der von Proba gesetzte Schlüssel, z. B. `prepress_check`.
@@ -722,8 +728,8 @@ Wie die anderen `opus.step.*` (Schritt = Ausgangsschritt, `stationId`/`stationNa
   `opus.step.skipped` (das Umleiten sagt es schon).
 - `opus.step.started` an der Zielstation trägt wie immer deren `statusKey`; Ordo setzt den Stand weiter daraus, auch
   rückwärts. Den sichtbaren Stand bei „zurück zur Prüfung“ setzt Proba, nicht Opus.
-- Ordos Wunsch `eventId`: die `opus.*`-Ereignisse haben bisher keine eigene ID. Vorschlag: neu bei allen `opus.*`
-  `eventId` (UUID, je Ereignis eindeutig) – zum Abstimmen mit Ordo, gehört dann in alle Ereignisse, nicht nur hier.
+- `eventId` (UUID, je Ereignis eindeutig): bei `opus.step.rerouted` Pflicht. Vorschlag: ab 0.8 bei allen `opus.*`
+  mitliefern (Schema: optional, fehlt vor 0.8), damit Ordo überall doppelte Zustellung erkennt.
 
 ### Zurück zur Prüfung (Proba, lose gekoppelt)
 - Opus erkennt die Datenprüfung über die Station mit `dataCheck` (code `data_check`, wie 0.2).
@@ -754,7 +760,7 @@ Wie die anderen `opus.step.*` (Schritt = Ausgangsschritt, `stationId`/`stationNa
 2. **Status des Ausgangsschritts:** `skipped` mit `reroute` (Vorschlag, keine neue Statusart) oder ein neuer Status
    `rerouted` (deutlicher, aber nicht nur erweiternd für Arbeitsplatz und Kennzahlen).
 3. **Vorschlag:** gleiche Station wie zuvor (Vorschlag, „geplante Route“) oder neue Maschinenwahl nach Regeln.
-4. **`eventId`** in allen `opus.*`-Ereignissen (Ordo).
+4. **`eventId`** auch in allen übrigen `opus.*`-Ereignissen (bei `opus.step.rerouted` schon Pflicht, E28).
 5. **Proba:** reicht das Ereignis `opus.step.rerouted` mit `toDataCheck`, oder will Proba einen Dienst
    (`ArtworkService::reopen(lineItemId, reason)`)? Vorschlag: Ereignis, lose gekoppelt.
 

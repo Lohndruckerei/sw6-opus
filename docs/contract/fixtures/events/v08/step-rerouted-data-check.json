@@ -1,5 +1,6 @@
 {
   "name": "opus.step.rerouted",
+  "eventId": "01960000000070008000000000009802",
   "occurredAt": "2026-11-30T11:20:00+01:00",
   "actor": {
     "type": "user",
@@ -26,6 +27,7 @@
   "cancelReasonCode": null,
   "haltedStepId": null,
   "reroute": {
+    "fromStepId": "0196000000007000800000000000b104",
     "toStepId": "0196000000007000800000000000b110",
     "toStationId": "01960000000070008000000000005101",
     "toStationName": "Datenprüfung",
