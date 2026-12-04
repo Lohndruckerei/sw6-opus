@@ -1,4 +1,4 @@
-import{p as a,U as i}from"./constants-Bt6isPP2.js";import{f as s,a as o,s as n}from"./format-BYUQwuya.js";const r={template:`
+import{p as a,U as i}from"./constants-DRDmYo6g.js";import{f as s,a as o,s as l}from"./format-BYUQwuya.js";const c={template:`
 <article
     class="lu-job-card"
     :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done', 'is--blocked': item.status === 'blocked' }"
@@ -15,6 +15,13 @@ import{p as a,U as i}from"./constants-Bt6isPP2.js";import{f as s,a as o,s as n}f
             color="c2"
             icon="regular-exclamation-triangle"
             :label="$tc('ld-opus.job.express')"
+        />
+        <lu-chip
+            v-if="item.offRoute"
+            color="c3"
+            icon="regular-shuffle"
+            :label="$tc('ld-opus.reroute.offRoute')"
+            :title="$tc('ld-opus.reroute.offRouteHelp')"
         />
         <span class="lu-job-card__due" :title="$tc('ld-opus.job.dueDate')">
             <mt-icon name="regular-calendar" size="12px" />
@@ -100,5 +107,16 @@ import{p as a,U as i}from"./constants-Bt6isPP2.js";import{f as s,a as o,s as n}f
             <mt-icon name="regular-exclamation-triangle" size="14px" />
             {{ $tc('ld-opus.actions.block') }}
         </mt-button>
+        <mt-button
+            v-if="actions.includes('reroute')"
+            class="lu-job-card__reroute"
+            variant="secondary"
+            size="small"
+            :disabled="busy"
+            @click="$emit('reroute', item)"
+        >
+            <mt-icon name="regular-shuffle" size="14px" />
+            {{ $tc('ld-opus.actions.reroute') }}
+        </mt-button>
     </footer>
-</article>`,emits:["start","finish","open","block","unblock"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{job(){return this.item.job},urgencyState(){return i[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return a(this.item.allowedActions,{canWork:this.canWork}).filter(t=>["start","finish","block","unblock"].includes(t))}},methods:{formatDate:o,formatTime:s,since(t){return n(t,(...e)=>this.$tc(...e))}}};export{r as default};
+</article>`,emits:["start","finish","open","block","unblock","reroute"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{job(){return this.item.job},urgencyState(){return i[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return a(this.item.allowedActions,{canWork:this.canWork}).filter(t=>["start","finish","block","unblock","reroute"].includes(t))}},methods:{formatDate:o,formatTime:s,since(t){return l(t,(...e)=>this.$tc(...e))}}};export{c as default};

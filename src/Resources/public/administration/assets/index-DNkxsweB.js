@@ -1,4 +1,4 @@
-import{a as l,o}from"./opus-api-cBK8lUEK.js";import{S as p,p as c,U as m,J as b}from"./constants-Bt6isPP2.js";import{f as h,a as f}from"./format-BYUQwuya.js";import"./ld-opus-CI3d0fMn.js";const{Mixin:g}=Shopware,$={template:`
+import{a as l,o}from"./opus-api-DBmYFa8y.js";import{S as d,p as c,U as m,J as b}from"./constants-DRDmYo6g.js";import{f,a as h}from"./format-BYUQwuya.js";import"./ld-opus-DDKTmnFX.js";const{Mixin:g}=Shopware,$={template:`
 <section class="lu-job-file">
     <mt-loader v-if="!job && isLoading" />
 
@@ -11,6 +11,7 @@ import{a as l,o}from"./opus-api-cBK8lUEK.js";import{S as p,p as c,U as m,J as b}
                     <lu-status :state="jobDesign" :label="$tc('ld-opus.jobStatus.' + job.status)" />
                     <lu-status v-if="urgencyState" :state="urgencyState" :label="$tc('ld-opus.urgency.' + job.urgency)" />
                     <lu-chip v-if="job.express" color="c2" icon="regular-exclamation-triangle" :label="$tc('ld-opus.job.express')" />
+                    <lu-chip v-if="job.offRoute" color="c3" icon="regular-shuffle" :label="$tc('ld-opus.reroute.offRoute')" :title="$tc('ld-opus.reroute.offRouteHelp')" />
                 </h1>
                 <p class="lu-job-file__label">
                     {{ job.lineItem.label }}
@@ -21,6 +22,18 @@ import{a as l,o}from"./opus-api-cBK8lUEK.js";import{S as p,p as c,U as m,J as b}
                     · {{ customerName }}
                     · {{ $tc('ld-opus.job.dueDate') }} {{ formatDate(job.dueDate) }}
                     <template v-if="job.currentStation"> · {{ $tc('ld-opus.station.nowAt', 0, { station: job.currentStation.name }) }}</template>
+                </p>
+                <p v-if="job.offRoute" class="lu-job-file__offroute">
+                    <mt-icon name="regular-shuffle" size="12px" />
+                    <span>
+                        {{ $tc('ld-opus.reroute.offRouteLast', job.offRoute.count, {
+                            n: job.offRoute.count,
+                            from: job.offRoute.lastFromStationName,
+                            to: job.offRoute.lastToStationName,
+                            reason: job.offRoute.lastReason,
+                        }) }}
+                        · {{ job.offRoute.lastBy?.name || '–' }}, {{ formatTime(job.offRoute.lastAt) }}
+                    </span>
                 </p>
             </div>
         </header>
@@ -43,7 +56,21 @@ import{a as l,o}from"./opus-api-cBK8lUEK.js";import{S as p,p as c,U as m,J as b}
                                 <lu-status :state="stepDesign(step)" :label="stepLabel(step)" />
                                 <lu-chip v-if="isManualMachine(step)" color="c4" icon="regular-user" :label="$tc('ld-opus.machine.manualChip')" />
                                 <lu-chip
-                                    v-if="step.origin.type !== 'route'"
+                                    v-if="step.origin.type === 'reroute'"
+                                    color="c3"
+                                    icon="regular-shuffle"
+                                    :label="$tc('ld-opus.reroute.originFrom', 0, { station: rerouteFromName(step) })"
+                                    :title="$tc('ld-opus.job.origin.reroute')"
+                                />
+                                <lu-chip
+                                    v-if="step.origin.type === 'reroute' && step.origin.followUp"
+                                    color="c4"
+                                    icon="regular-lightbulb"
+                                    :label="$tc('ld-opus.reroute.originFollowUp')"
+                                    :title="$tc('ld-opus.reroute.originFollowUpHelp')"
+                                />
+                                <lu-chip
+                                    v-else-if="step.origin.type !== 'route' && step.origin.type !== 'reroute'"
                                     color="c1"
                                     :icon="step.origin.type === 'rule' ? 'regular-sliders-v' : 'regular-user'"
                                     :label="step.origin.type === 'rule' ? step.origin.ruleName : $tc('ld-opus.job.originManual')"
@@ -63,7 +90,14 @@ import{a as l,o}from"./opus-api-cBK8lUEK.js";import{S as p,p as c,U as m,J as b}
                                     <template v-if="step.blockReasonCode === 'exchange'"><br>{{ $tc('ld-opus.problem.exchangeHint') }}</template>
                                 </span>
                             </p>
-                            <p v-if="step.status === 'skipped' && step.skipReason" class="lu-job-file__note">
+                            <p v-if="step.reroute" class="lu-job-file__rerouted">
+                                <mt-icon name="regular-shuffle" size="12px" />
+                                <span>
+                                    {{ $tc('ld-opus.reroute.stepRerouted', 0, { station: step.reroute.toStation.name, reason: step.reroute.reason }) }}
+                                    · {{ step.reroute.by?.name || '–' }}, {{ formatTime(step.reroute.at) }}
+                                </span>
+                            </p>
+                            <p v-else-if="step.status === 'skipped' && step.skipReason" class="lu-job-file__note">
                                 {{ $tc('ld-opus.job.skipReason', 0, { reason: step.skipReason }) }}
                             </p>
                             <p v-if="step.note" class="lu-job-file__note">{{ step.note }}</p>
@@ -99,6 +133,9 @@ import{a as l,o}from"./opus-api-cBK8lUEK.js";import{S as p,p as c,U as m,J as b}
                                 </mt-button>
                                 <mt-button v-if="actions(step).includes('block')" variant="secondary" size="small" :disabled="busy" @click="blocking = step">
                                     <mt-icon name="regular-exclamation-triangle" size="14px" /> {{ $tc('ld-opus.actions.block') }}
+                                </mt-button>
+                                <mt-button v-if="actions(step).includes('reroute')" variant="secondary" size="small" :disabled="busy" @click="rerouting = step">
+                                    <mt-icon name="regular-shuffle" size="14px" /> {{ $tc('ld-opus.actions.reroute') }}
                                 </mt-button>
                                 <mt-button v-if="actions(step).includes('skip')" variant="secondary" size="small" :disabled="busy" @click="skipping = step">
                                     {{ $tc('ld-opus.actions.skip') }}
@@ -253,6 +290,16 @@ import{a as l,o}from"./opus-api-cBK8lUEK.js";import{S as p,p as c,U as m,J as b}
         @confirm="assignStation"
     />
 
+    <lu-reroute-modal
+        v-if="rerouting"
+        :job-id="job.id"
+        :step-id="rerouting.id"
+        :job-number="job.jobNumber"
+        @close="rerouting = null"
+        @done="rerouted"
+        @conflict="rerouteConflict"
+    />
+
     <lu-add-step-modal
         v-if="adding"
         :job="job"
@@ -262,4 +309,4 @@ import{a as l,o}from"./opus-api-cBK8lUEK.js";import{S as p,p as c,U as m,J as b}
         @close="adding = false; addErrors = {}"
         @confirm="addStep"
     />
-</section>`,mixins:[g.getByName("notification")],emits:["loaded"],props:{jobId:{type:String,required:!0},canWork:{type:Boolean,default:!1},canPlan:{type:Boolean,default:!1}},data(){return{job:null,isLoading:!1,busy:!1,finishing:null,blocking:null,unblocking:null,skipping:null,adding:!1,modalError:null,addErrors:{},stations:[],assigning:null}},computed:{jobDesign(){return b[this.job.status]||"off"},urgencyState(){return m[this.job.urgency]||null},customerName(){return this.job.customer.company?`${this.job.customer.company} (${this.job.customer.name})`:this.job.customer.name},rights(){return{canWork:this.canWork,canPlan:this.canPlan}},jobActions(){var t;return c((t=this.job)==null?void 0:t.allowedActions,this.rights)}},watch:{jobId(){this.load()}},created(){this.load()},methods:{formatDate:f,formatTime:h,async load(){this.isLoading=!0;try{this.setJob(await o.job(this.jobId))}catch(t){this.job=null;const{status:e,detail:s}=l(t);e!==404&&this.createNotificationError({message:s||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},setJob(t){this.job=t,this.$emit("loaded",t)},actions(t){return c(t.allowedActions,this.rights)},stepName(t){var e,s;return((e=t.station)==null?void 0:e.name)||((s=t.process)==null?void 0:s.label)||this.$tc("ld-opus.machine.noneShort")},isManualMachine(t){if(!t.machine||!t.station)return!1;const e=t.machine.candidates.find(s=>s.result==="chosen");return(e==null?void 0:e.station.id)!==t.station.id},async loadStations(){if(!this.stations.length)try{this.stations=(await o.stations()).stations}catch(t){return this.createNotificationError({message:l(t).detail||this.$tc("ld-opus.errors.load")}),!1}return!0},async openAssign(t){await this.loadStations()&&(this.modalError=null,this.assigning=t)},async assignStation({stationId:t,reason:e}){var a;const s=this.assigning,i=await this.run(()=>o.assignStation(s.id,t,this.job.revision??0,e));if(i===!0){this.assigning=null;const n=((a=this.stations.find(r=>r.id===t))==null?void 0:a.name)||"";this.createNotificationSuccess({message:this.$tc("ld-opus.notify.stationAssigned",0,{number:this.job.jobNumber,station:n})})}else if(i){const{meta:n,detail:r,code:u}=l(i);this.modalError=u==="DEMO"?this.$tc("ld-opus.machine.demo"):((n==null?void 0:n.errors)||[]).map(d=>d.message).join(" ")||r}else this.assigning=null},canMove(t,e){const s=this.job.steps.find(i=>i.position===t.position+e);return!!s&&s.status==="waiting"},async run(t,e){this.busy=!0;try{return this.setJob(await t()),e&&e(),!0}catch(s){const{status:i}=l(s);return i===422?s:(this.handleError(s),!1)}finally{this.busy=!1}},async block({reasonCode:t,note:e}){const s=this.blocking,i=await this.run(()=>o.block(s.id,s.status,t,e));if(i===!0)this.blocking=null,this.createNotificationWarning({message:this.$tc("ld-opus.notify.blocked",0,{number:this.job.jobNumber,station:this.stepName(s)})});else if(i){const{meta:a,detail:n}=l(i);this.modalError=((a==null?void 0:a.errors)||[]).map(r=>r.message).join(" ")||n}else this.blocking=null},async unblock(t){const e=this.unblocking;this.unblocking=null,await this.run(()=>o.unblock(e.id,t))===!0&&this.createNotificationSuccess({message:this.$tc("ld-opus.notify.unblocked",0,{number:this.job.jobNumber,station:this.stepName(e)})})},async skip(t){const e=this.skipping;this.skipping=null;const s=await this.run(()=>o.skip(e.id,t));s===!0?this.createNotificationSuccess({message:this.$tc("ld-opus.notify.skipped",0,{number:this.job.jobNumber,station:this.stepName(e)})}):s&&this.createNotificationError({message:l(s).detail||this.$tc("ld-opus.errors.action")})},async move(t,e){var i;const s=await this.run(()=>o.move(t.id,t.position+e,this.job.revision??0));s&&s!==!0&&this.createNotificationError({message:(((i=l(s).meta)==null?void 0:i.errors)||[]).map(a=>a.message).join(" ")||this.$tc("ld-opus.errors.action")})},async openAddStep(){await this.loadStations()&&(this.addErrors={},this.adding=!0)},async addStep({stationId:t,position:e,note:s}){var a;const i=await this.run(()=>o.addStep(this.job.id,t,e,s,this.job.revision??0));i===!0?(this.adding=!1,this.createNotificationSuccess({message:this.$tc("ld-opus.notify.stepAdded",0,{number:this.job.jobNumber})})):i?this.addErrors=Object.fromEntries((((a=l(i).meta)==null?void 0:a.errors)||[]).map(n=>[n.path,n.message])):this.adding=!1},async createTicket(){this.busy=!0;try{const t=await o.ticket(this.job.id);this.job={...this.job,ticket:t},this.createNotificationSuccess({message:this.$tc("ld-opus.notify.ticket",0,{number:t.documentNumber||this.job.jobNumber})}),await this.openDocument(t)}catch(t){this.handleError(t)}finally{this.busy=!1}},async openDocument(t){try{await o.openDocument(t.documentId,t.deepLinkCode)||this.createNotificationInfo({message:this.$tc("ld-opus.ticket.demo")})}catch(e){this.createNotificationError({message:l(e).detail||this.$tc("ld-opus.ticket.openFailed")})}},stepDesign(t){return t.status==="waiting"&&t.ready?"warn":p[t.status]||"off"},stepLabel(t){return t.status==="waiting"?this.$tc(t.ready?"ld-opus.stepStatus.ready":"ld-opus.stepStatus.waiting"):this.$tc(`ld-opus.stepStatus.${t.status}`)},logLabel(t){const e=`ld-opus.log.${t.action}`,s=this.$tc(e);return s===e?t.action:s},nextOf(t){var s;const e=this.job.steps.indexOf(t);return((s=this.job.steps.slice(e+1).find(i=>i.status!=="skipped"))==null?void 0:s.station)||null},async start(t){this.busy=!0;try{this.setJob(await o.start(t.id,t.status))}catch(e){this.handleError(e)}finally{this.busy=!1}},async finish(t){const e=this.finishing;this.busy=!0;try{this.setJob(await o.finish(e.id,e.status,t)),this.finishing=null}catch(s){this.finishing=null,this.handleError(s)}finally{this.busy=!1}},handleError(t){const{status:e,detail:s,meta:i}=l(t);if(e===409){if(this.createNotificationWarning({message:s||this.$tc("ld-opus.errors.conflict")}),i!=null&&i.job){this.setJob(i.job);return}this.load();return}this.createNotificationError({message:s||this.$tc("ld-opus.errors.action")})}}};export{$ as default};
+</section>`,mixins:[g.getByName("notification")],emits:["loaded"],props:{jobId:{type:String,required:!0},canWork:{type:Boolean,default:!1},canPlan:{type:Boolean,default:!1}},data(){return{job:null,isLoading:!1,busy:!1,finishing:null,blocking:null,unblocking:null,skipping:null,adding:!1,modalError:null,addErrors:{},stations:[],assigning:null,rerouting:null}},computed:{jobDesign(){return b[this.job.status]||"off"},urgencyState(){return m[this.job.urgency]||null},customerName(){return this.job.customer.company?`${this.job.customer.company} (${this.job.customer.name})`:this.job.customer.name},rights(){return{canWork:this.canWork,canPlan:this.canPlan}},jobActions(){var t;return c((t=this.job)==null?void 0:t.allowedActions,this.rights)}},watch:{jobId(){this.load()}},created(){this.load()},methods:{formatDate:h,formatTime:f,async load(){this.isLoading=!0;try{this.setJob(await o.job(this.jobId))}catch(t){this.job=null;const{status:e,detail:s}=l(t);e!==404&&this.createNotificationError({message:s||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},setJob(t){this.job=t,this.$emit("loaded",t)},actions(t){return c(t.allowedActions,this.rights)},stepName(t){var e,s;return((e=t.station)==null?void 0:e.name)||((s=t.process)==null?void 0:s.label)||this.$tc("ld-opus.machine.noneShort")},isManualMachine(t){if(!t.machine||!t.station)return!1;const e=t.machine.candidates.find(s=>s.result==="chosen");return(e==null?void 0:e.station.id)!==t.station.id},async loadStations(){if(!this.stations.length)try{this.stations=(await o.stations()).stations}catch(t){return this.createNotificationError({message:l(t).detail||this.$tc("ld-opus.errors.load")}),!1}return!0},async openAssign(t){await this.loadStations()&&(this.modalError=null,this.assigning=t)},async assignStation({stationId:t,reason:e}){var a;const s=this.assigning,i=await this.run(()=>o.assignStation(s.id,t,this.job.revision??0,e));if(i===!0){this.assigning=null;const n=((a=this.stations.find(r=>r.id===t))==null?void 0:a.name)||"";this.createNotificationSuccess({message:this.$tc("ld-opus.notify.stationAssigned",0,{number:this.job.jobNumber,station:n})})}else if(i){const{meta:n,detail:r,code:u}=l(i);this.modalError=u==="DEMO"?this.$tc("ld-opus.machine.demo"):((n==null?void 0:n.errors)||[]).map(p=>p.message).join(" ")||r}else this.assigning=null},rerouteFromName(t){const e=this.job.steps.find(s=>s.id===t.origin.fromStepId);return e?this.stepName(e):"–"},rerouted({job:t,toStation:e}){this.rerouting=null,this.setJob(t),this.createNotificationSuccess({message:this.$tc("ld-opus.notify.rerouted",0,{number:t.jobNumber,station:(e==null?void 0:e.name)||"–"})})},rerouteConflict(t){this.rerouting=null,this.handleError(t)},canMove(t,e){const s=this.job.steps.find(i=>i.position===t.position+e);return!!s&&s.status==="waiting"},async run(t,e){this.busy=!0;try{return this.setJob(await t()),e&&e(),!0}catch(s){const{status:i}=l(s);return i===422?s:(this.handleError(s),!1)}finally{this.busy=!1}},async block({reasonCode:t,note:e}){const s=this.blocking,i=await this.run(()=>o.block(s.id,s.status,t,e));if(i===!0)this.blocking=null,this.createNotificationWarning({message:this.$tc("ld-opus.notify.blocked",0,{number:this.job.jobNumber,station:this.stepName(s)})});else if(i){const{meta:a,detail:n}=l(i);this.modalError=((a==null?void 0:a.errors)||[]).map(r=>r.message).join(" ")||n}else this.blocking=null},async unblock(t){const e=this.unblocking;this.unblocking=null,await this.run(()=>o.unblock(e.id,t))===!0&&this.createNotificationSuccess({message:this.$tc("ld-opus.notify.unblocked",0,{number:this.job.jobNumber,station:this.stepName(e)})})},async skip(t){const e=this.skipping;this.skipping=null;const s=await this.run(()=>o.skip(e.id,t));s===!0?this.createNotificationSuccess({message:this.$tc("ld-opus.notify.skipped",0,{number:this.job.jobNumber,station:this.stepName(e)})}):s&&this.createNotificationError({message:l(s).detail||this.$tc("ld-opus.errors.action")})},async move(t,e){var i;const s=await this.run(()=>o.move(t.id,t.position+e,this.job.revision??0));s&&s!==!0&&this.createNotificationError({message:(((i=l(s).meta)==null?void 0:i.errors)||[]).map(a=>a.message).join(" ")||this.$tc("ld-opus.errors.action")})},async openAddStep(){await this.loadStations()&&(this.addErrors={},this.adding=!0)},async addStep({stationId:t,position:e,note:s}){var a;const i=await this.run(()=>o.addStep(this.job.id,t,e,s,this.job.revision??0));i===!0?(this.adding=!1,this.createNotificationSuccess({message:this.$tc("ld-opus.notify.stepAdded",0,{number:this.job.jobNumber})})):i?this.addErrors=Object.fromEntries((((a=l(i).meta)==null?void 0:a.errors)||[]).map(n=>[n.path,n.message])):this.adding=!1},async createTicket(){this.busy=!0;try{const t=await o.ticket(this.job.id);this.job={...this.job,ticket:t},this.createNotificationSuccess({message:this.$tc("ld-opus.notify.ticket",0,{number:t.documentNumber||this.job.jobNumber})}),await this.openDocument(t)}catch(t){this.handleError(t)}finally{this.busy=!1}},async openDocument(t){try{await o.openDocument(t.documentId,t.deepLinkCode)||this.createNotificationInfo({message:this.$tc("ld-opus.ticket.demo")})}catch(e){this.createNotificationError({message:l(e).detail||this.$tc("ld-opus.ticket.openFailed")})}},stepDesign(t){return t.status==="waiting"&&t.ready?"warn":d[t.status]||"off"},stepLabel(t){return t.status==="waiting"?this.$tc(t.ready?"ld-opus.stepStatus.ready":"ld-opus.stepStatus.waiting"):this.$tc(`ld-opus.stepStatus.${t.status}`)},logLabel(t){const e=`ld-opus.log.${t.action}`,s=this.$tc(e);return s===e?t.action:s},nextOf(t){var s;const e=this.job.steps.indexOf(t);return((s=this.job.steps.slice(e+1).find(i=>i.status!=="skipped"))==null?void 0:s.station)||null},async start(t){this.busy=!0;try{this.setJob(await o.start(t.id,t.status))}catch(e){this.handleError(e)}finally{this.busy=!1}},async finish(t){const e=this.finishing;this.busy=!0;try{this.setJob(await o.finish(e.id,e.status,t)),this.finishing=null}catch(s){this.finishing=null,this.handleError(s)}finally{this.busy=!1}},handleError(t){const{status:e,detail:s,meta:i}=l(t);if(e===409){if(this.createNotificationWarning({message:s||this.$tc("ld-opus.errors.conflict")}),i!=null&&i.job){this.setJob(i.job);return}this.load();return}this.createNotificationError({message:s||this.$tc("ld-opus.errors.action")})}}};export{$ as default};
