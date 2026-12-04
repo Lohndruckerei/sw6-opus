@@ -276,3 +276,12 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
     - Externe Lieferanten dürfen Positionen zeitversetzt in eigenen Sendungen schicken.
     - Bei Mischbestellungen gehen die internen Positionen als eine oder mehrere eigene Sendungen raus, externe je Position.
 - **Testbenutzer:** test-versand reicht, bis echte Mitarbeiter kommen.
+
+### Antwort Mensura zu Entgittern und N3 (04.12., noch nicht entschieden)
+- **Entgittern:**
+  - Mensura schlägt eine eigene Optionsgruppe `entgittern` mit den Werten `nein`/`ja` vor; später ggf. `positiv`/`negativ`.
+  - Die Opus-Regel wäre dann: `option entgittern in [ja]` → Prozess Entgittern.
+  - Die Entscheidung liegt beim Benutzer (Mensura-Katalog). Danach kommt die Option über Sortiment und Import in den Shop.
+- **N3:**
+  - Feld `payload.ldMensura.repeatOf = { orderNumber, lineItemId }`, optional. Mensura prüft dabei, dass es derselbe Kunde ist.
+  - Die Auswahlliste sieht Mensura beim Partnerportal (Bestellhistorie, „Nachbestellen“).
