@@ -22,7 +22,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * - Löschen nur ohne Arbeitsschritte und ohne Regel, die die Station nennt (409 OPUS__STATION_IN_USE).
  * - 0.7: Prozess, Fähigkeiten, Vorgaben, Vorlagen (README 0.7). Ohne processId (Aufrufer vor 0.7) bekommt die Station
  *   einen eigenen Prozess. Solange der Prozess nur diese Station hat, folgen ihm Name, Reihenfolge, aktiv und
- *   inDefaultRoute der Station – so laufen Routen und Pflege von vor 0.7 weiter. Wird der Prozess durch Löschen oder
+ *   inDefaultRoute der Station – so laufen Routen und Pflege von vor 0.7 weiter. Mit processId oder bei einem
+ *   gemeinsamen Prozess wird inDefaultRoute ignoriert (abgeleitet: Prozess Pflicht und Station seine Standardstation). Wird der Prozess durch Löschen oder
  *   Verschieben leer, wird er gelöscht (unbenutzt) bzw. deaktiviert.
  * Rechte (ld_opus.admin) prüft der Controller.
  */
@@ -52,7 +53,6 @@ class StationService
     public function create(array $data, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $legacyRoute = \array_key_exists('inDefaultRoute', $data) || !\array_key_exists('processId', $data);
         $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'color' => null, 'icon' => null, 'capacity' => null, 'statusOnStart' => null, 'statusOnFinish' => null,
             'capabilities' => [], 'defaults' => [], 'presets' => []];
         $errors = $this->validate($data, null, true, $actor->german);
@@ -71,7 +71,9 @@ class StationService
             'capabilities' => $data['capabilities'], 'defaults' => $data['defaults'], 'presets' => self::presets($data['presets'], []),
         ];
 
-        $this->connection->transactional(function () use ($id, $values, $legacyRoute, $actor, $context): void {
+        // inDefaultRoute wirkt nur ohne processId (Aufrufer vor 0.7, eigener Prozess); mit processId wird es ignoriert,
+        // Pflicht und Standardstation stehen dann am Prozess
+        $this->connection->transactional(function () use ($id, $values, $actor, $context): void {
             $own = $values['processId'] === null;
             if ($own) {
                 $values['processId'] = $this->processService->createOwn($values['name'], $values['position'], (bool) $values['inDefaultRoute'], (bool) $values['active'], $actor);
@@ -80,8 +82,6 @@ class StationService
             $this->changeLog->record(ChangeLog::STATION, $id, 'created', null, $values, $actor);
             if ($own) {
                 $this->processService->apply($values['processId'], ['defaultStationId' => $id], $actor);
-            } elseif ($legacyRoute) {
-                $this->legacyRoute($id, $values['processId'], (bool) $values['inDefaultRoute'], $actor);
             }
         });
 
@@ -123,7 +123,10 @@ class StationService
                     $this->leaveProcess($current['id'], $before, $actor);
                 }
                 $this->followOwnProcess($current['id'], $current['values'], $after, $actor);
-                if (\array_key_exists('inDefaultRoute', $data) && $after['processId'] !== null) {
+                // inDefaultRoute nur für den eigenen Prozess der Station (nur sie darin, processId nicht im Patch);
+                // bei einem gemeinsamen Prozess ohne Wirkung – dort gelten mode und defaultStationId des Prozesses
+                if (\array_key_exists('inDefaultRoute', $data) && !\array_key_exists('processId', $data)
+                    && $after['processId'] !== null && $this->ownProcess($current['id']) === $after['processId']) {
                     $this->legacyRoute($current['id'], $after['processId'], (bool) $after['inDefaultRoute'], $actor);
                 }
             });
@@ -447,8 +450,8 @@ class StationService
     }
 
     /**
-     * inDefaultRoute wie vor 0.7 geschrieben: true → Prozess Pflicht, Station Standardstation; false → war sie
-     * Standardstation, ist der Prozess mit nur ihr „nur per Regel“, mit weiteren Stationen ohne Standardstation.
+     * inDefaultRoute wie vor 0.7 geschrieben, nur am eigenen Prozess der Station: true → Prozess Pflicht, Station
+     * Standardstation; false → war sie Standardstation, ist der Prozess „nur per Regel“.
      */
     private function legacyRoute(string $stationId, string $processId, bool $inDefaultRoute, Actor $actor): void
     {
@@ -465,7 +468,7 @@ class StationService
             return;
         }
         if ($process['default_station_id'] === $stationId) {
-            $this->processService->apply($processId, $this->ownProcess($stationId) === $processId ? ['mode' => 'rule'] : ['defaultStationId' => null], $actor);
+            $this->processService->apply($processId, ['mode' => 'rule'], $actor);
         }
     }
 
