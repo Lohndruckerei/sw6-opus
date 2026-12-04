@@ -322,18 +322,21 @@ export default {
         },
 
         /** 0.8: nach dem Umleiten ist der Job an der Zielstation dran; die Liste hier lädt neu. */
-        rerouted({ toStation }) {
+        /** Erst den Dialog schließen (nächster Tick), dann die Liste neu laden – sonst stoßen beide Umbauten zusammen. */
+        async rerouted({ toStation }) {
             const item = this.rerouting;
             this.rerouting = null;
             this.createNotificationSuccess({
                 message: this.$tc('ld-opus.notify.rerouted', 0, { number: item.job.jobNumber, station: toStation?.name || '–' }),
             });
+            await this.$nextTick();
             this.load();
         },
 
-        rerouteConflict(error) {
+        async rerouteConflict(error) {
             this.rerouting = null;
             this.showError(error, 'ld-opus.errors.action');
+            await this.$nextTick();
             this.load();
         },
 

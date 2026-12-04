@@ -96,7 +96,7 @@ export default {
                             <div class="lu-muted lu-job-file__step-times">
                                 <template v-if="step.startedAt">{{ $tc('ld-opus.station.startedBy', 0, { name: step.startedBy?.name || '–', time: formatTime(step.startedAt) }) }}</template>
                                 <template v-if="step.finishedAt"> · {{ $tc('ld-opus.station.finishedBy', 0, { name: step.finishedBy?.name || '–', time: formatTime(step.finishedAt) }) }}</template>
-                                <template v-if="!step.startedAt && step.waitingSince">{{ $tc('ld-opus.job.readySince', 0, { time: formatTime(step.waitingSince) }) }}</template>
+                                <template v-if="!step.startedAt && step.waitingSince && ['waiting', 'blocked'].includes(step.status)">{{ $tc('ld-opus.job.readySince', 0, { time: formatTime(step.waitingSince) }) }}</template>
                             </div>
                             <p v-if="step.status === 'blocked'" class="lu-job-file__blocked">
                                 <mt-icon name="regular-ban" size="12px" />
@@ -455,14 +455,16 @@ export default {
             return from ? this.stepName(from) : '–';
         },
 
-        rerouted({ job, toStation }) {
+        async rerouted({ job, toStation }) {
             this.rerouting = null;
+            await this.$nextTick();
             this.setJob(job);
             this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.rerouted', 0, { number: job.jobNumber, station: toStation?.name || '–' }) });
         },
 
-        rerouteConflict(error) {
+        async rerouteConflict(error) {
             this.rerouting = null;
+            await this.$nextTick();
             this.handleError(error);
         },
 
