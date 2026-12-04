@@ -51,7 +51,8 @@
         "blockedAt": { "$ref": "admin-job.schema.json#/$defs/nullableDateTime" },
         "previousStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "woher der Job kommt (letzter Schritt done)" },
         "nextStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wohin er nach „Fertig“ geht; null = letzter Schritt" },
-        "allowedActions": { "type": "array", "items": { "$ref": "admin-job.schema.json#/$defs/allowedAction" }, "uniqueItems": true }
+        "allowedActions": { "type": "array", "items": { "$ref": "admin-job.schema.json#/$defs/allowedAction" }, "uniqueItems": true },
+        "offRoute": { "type": "boolean", "description": "0.8: Job verlässt den geplanten Weg (Kennzeichen an der Station); fehlt vor 0.8" }
       }
     }
   }

@@ -39,7 +39,8 @@
           "description": "0.6: gesetzt, wenn der Job abgebrochen ist (status cancelled), sonst null"
         },
         "finishedAt": { "$ref": "#/$defs/nullableDateTime", "description": "0.6: wann opus.job.finished kam (status done); sonst null" },
-        "updatedAt": { "type": "string", "format": "date-time", "description": "0.6: letzte Änderung an Job oder Schritten (jüngster Protokolleintrag), zum Vergleich mit dem eigenen Stand" }
+        "updatedAt": { "type": "string", "format": "date-time", "description": "0.6: letzte Änderung an Job oder Schritten (jüngster Protokolleintrag), zum Vergleich mit dem eigenen Stand" },
+        "offRoute": { "type": "boolean", "description": "0.8: true = mindestens einmal umgeleitet („verlässt den geplanten Weg“); fehlt vor 0.8" }
       }
     },
     "station": {

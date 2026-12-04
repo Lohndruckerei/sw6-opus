@@ -1,0 +1,47 @@
+{
+  "fromStepId": "0196000000007000800000000000b104",
+  "toStation": {
+    "id": "01960000000070008000000000005107",
+    "name": "Verpacken",
+    "shortName": "VP",
+    "color": null,
+    "icon": "regular-archive"
+  },
+  "case": "forward",
+  "followUp": "recommended",
+  "steps": [
+    {
+      "kind": "skipped",
+      "stepId": "0196000000007000800000000000b105",
+      "position": 5,
+      "station": {
+        "id": "01960000000070008000000000005105",
+        "name": "Schneiden (Plotter)",
+        "shortName": "SP",
+        "color": "c4",
+        "icon": "regular-crop"
+      },
+      "process": {
+        "id": "01960000000070008000000000007004",
+        "label": "Schneiden"
+      }
+    },
+    {
+      "kind": "reused_target",
+      "stepId": "0196000000007000800000000000b106",
+      "position": 6,
+      "station": {
+        "id": "01960000000070008000000000005107",
+        "name": "Verpacken",
+        "shortName": "VP",
+        "color": null,
+        "icon": "regular-archive"
+      },
+      "process": {
+        "id": "01960000000070008000000000007005",
+        "label": "Verpacken"
+      }
+    }
+  ],
+  "info": "Weiter direkt mit Verpacken; Laminieren und Schneiden (Plotter) werden übersprungen."
+}

@@ -36,6 +36,10 @@ Fähigkeiten/Vorgaben/Vorlagen an der Station, neue Regel-Aktionen, automatische
 Hand wählen. Regeln mit `addStation` usw. bleiben gültig. Einzige nicht nur erweiternde Änderung: `step.station` darf
 `null` sein (Schritt ohne Maschine).
 
+**0.8 (Entwurf 04.12.2026 vom Kern)**: Umleiten und Verschieben (N5) – vom aktuellen Schritt auf jede Station, mit
+Grund-Code, Vorschau und Vorschlag für die nötigen Folgeschritte; Kennzeichen „verlässt den geplanten Weg“
+(`offRoute`), Ereignis `opus.step.rerouted` für Ordo, „zurück zur Prüfung“ lose gekoppelt an Proba. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -51,13 +55,13 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `admin-api.yaml` | Routen: Stationen, Liste einer Station, Job-Akte, Suche, Schritt starten, Schritt fertig melden; 0.2: Station anlegen/ändern/löschen/sortieren, Routing-Regeln, Bedingungstypen, Simulator; Rechte |
 | `schema/admin-station.schema.json` | Station mit Zählern (wartet, in Arbeit, blockiert, heute fertig, kommt noch, überfällig); 0.2: `inDefaultRoute`, `inUse`, Bodies zum Anlegen, Ändern, Sortieren |
 | `schema/admin-routing.schema.json` | 0.2: Regel (Bedingungen, Aktionen, lesbare Kurzform), Bodies, Bedingungstypen mit Auswahlhilfe, Simulator (Anfrage mit Entwurf, Route, Ablauf je Regel) |
-| `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag |
-| `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis |
-| `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*` |
+| `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag; 0.8: `offRoute` am Eintrag |
+| `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis; 0.8: `offRoute`, `reroute` am Schritt, Herkunft `reroute`, Vorschau `reroutePlan` |
+| `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*`; 0.8: `stepReroute`, `stepReroutePreview` |
 | `schema/admin-metrics.schema.json` | 0.4 (Entwurf): Kennzahlen – Durchlaufzeit je Station, Termintreue, Halte nach Grund, Tageswerte |
 | `schema/admin-assignment.schema.json` | 0.5: Zuordnung Mitarbeiter ↔ Station (Liste, Body, `visibility` für `GET stations`) |
-| `schema/events.schema.json` | 0.6: Werte der Ereignisse `opus.*` (für Ordo, Proba, Flow Builder) |
-| `schema/job-status.schema.json` | 0.6: Stand je Position aus `JobStatusProvider`; 0.7: `currentProcess`; 0.7.1: `blocked.stationId` nullable |
+| `schema/events.schema.json` | 0.6: Werte der Ereignisse `opus.*` (für Ordo, Proba, Flow Builder); 0.8: `opus.step.rerouted` |
+| `schema/job-status.schema.json` | 0.6: Stand je Position aus `JobStatusProvider`; 0.7: `currentProcess`; 0.7.1: `blocked.stationId` nullable; 0.8: `offRoute` |
 | `schema/admin-process.schema.json` | 0.7: Prozesse, Bodies, Maschinenwahl (Gründe, Kandidaten) |
 | `schema/admin-setting.schema.json` | 0.7: Einstellungsarten, Werte, Fähigkeiten, Vorgaben, Vorlagen, Einstellung am Schritt mit Herkunft |
 | `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
@@ -626,6 +630,138 @@ Beispielfall: `fixtures/status/v071/blocked-without-machine.json` – Druck fert
 speichert der Kern im JSON-Feld `machine` des Schritts beide Texte; Leser (`JobReader`, Simulator) geben `info` wie
 im Vertrag in der Sprache des Benutzers aus. Keine Migration, keine Schemaänderung: das Feld bleibt
 `info: string|null`. Schritte, die vor 0.7.1 angelegt wurden, behalten den deutschen Text.
+
+## 0.8 (Entwurf 04.12.2026 vom Kern): Umleiten und Verschieben (N5)
+
+Wunsch des Benutzers (STATIONEN-START, 8. und 9. Runde): Von der Station, an der ein Job gerade ist, kann ein
+Mitarbeiter auf jede Station umleiten oder verschieben, mit Häkchen und Bestätigung, Grund-Code und Grund. Die Position
+ist danach sichtbar als „verlässt den geplanten Weg“ markiert. Weiter geht es auf der geplanten Route; was nach dem
+Umleiten nötig ist (z. B. nach dem Neudruck wieder laminieren), schlägt Opus vor. Grundlage für Ordo: Vorschlag Ordo zu
+N5 (STATIONEN-START, 04.12.). Nur erweitert; nichts aus 0.1–0.7 ändert sich.
+
+### Fälle
+| Fall | Grund-Code | Ziel | Was Opus tut |
+|---|---|---|---|
+| Laminieren oder Plotten schlägt fehl → neu drucken | `reprint` | Druck (früherer Prozess) | Rücksprung: neuer Schritt Druck, danach neu Laminieren (Vorschlag), dann weiter wie geplant |
+| Daten fehlerhaft → zurück zur Prüfung | `data_error` | Station der Datenprüfung | Rücksprung zur Datenprüfung; Proba prüft neu (siehe unten), danach RIP, Druck … bis zur Station, von der umgeleitet wurde (Vorschlag) |
+| Andere Maschine nötig | `other_machine` | andere Station desselben Prozesses | neuer Schritt an der anderen Maschine mit denselben Einstellungen, kein Vorschlag |
+| Fehler beim Verpacken | `packing_error` | z. B. Schneiden oder Druck | Rücksprung wie oben |
+| Sonstiges | `other` (Hinweis Pflicht) | jede Station | je nach Ziel wie oben |
+
+„Umleiten“ (zurück oder auf eine Station außerhalb der Route) und „Verschieben“ (nach vorn) sind dieselbe Aktion
+`reroute`; welcher Fall vorliegt, ergibt sich aus dem Ziel.
+
+### Regeln
+1. **Von wo:** nur vom Schritt, an dem der Job gerade ist (`ready`): `waiting`, `in_progress` oder `blocked`, nicht bei
+   Datentausch (`blockReasonCode exchange`, 409 `OPUS__STEP_BLOCKED_BY_EXCHANGE`) und nicht ohne Maschine (erst Maschine
+   wählen). Job `done`/`cancelled` → 409 `OPUS__STEP_STATUS_CHANGED`.
+2. **Wohin:** jede aktive Station (`toStationId`), auch eine, die nicht in der Route ist (z. B. Entgittern). Gleiche
+   Station wie der Ausgangsschritt → 422 (path `toStationId`).
+3. **Der Ausgangsschritt** wird `skipped`; `skipReason` = Grund als Satz („Umgeleitet nach Druck: Neu drucken – Laminat
+   wellt“), neu `reroute` am Schritt (wohin, Grund, wer, wann). Erledigte Schritte bleiben, wie sie sind (Zeiten und
+   Kennzahlen stimmen weiter); ein Rücksprung öffnet nie einen alten Schritt, sondern legt neue an.
+4. **Rücksprung** (der Prozess des Ziels kam im Job schon vor, oder das Ziel ist die Datenprüfung): neuer Schritt am
+   Ziel direkt hinter dem Ausgangsschritt (`origin.type reroute`, `origin.fromStepId`). Einstellungen übernimmt er vom
+   letzten Schritt desselben Prozesses im Job (sonst Vorgaben der Station). **Vorschlag** (`followUp recommended`,
+   Vorgabe): dahinter je ein neuer Schritt für die Prozesse, die im Job zwischen dem Ziel und dem Ausgangsschritt lagen,
+   bis einschließlich des Prozesses des Ausgangsschritts, an derselben Station wie zuvor (ist sie inaktiv: Maschinenwahl
+   0.7) und mit denselben Einstellungen. Danach folgen die noch offenen Schritte der geplanten Route unverändert.
+   `followUp none` = nur der Schritt am Ziel.
+5. **Andere Maschine** (Ziel im selben Prozess wie der Ausgangsschritt): neuer Schritt an der Zielstation direkt
+   dahinter, Einstellungen vom Ausgangsschritt, kein Vorschlag.
+6. **Nach vorn** (der Prozess des Ziels hat hinter dem Ausgangsschritt noch einen wartenden Schritt): kein neuer
+   Schritt. Die wartenden Schritte dazwischen werden `skipped` (Grund „Übersprungen beim Umleiten nach …“), der Schritt
+   des Ziels ist dran; hatte er eine andere Station, bekommt er die Zielstation (wie `assignStation`).
+7. **Station außerhalb der Route** (Prozess kommt im Job nicht vor und liegt nicht vorn): neuer Schritt direkt
+   dahinter, kein Vorschlag; danach geht es auf der geplanten Route weiter.
+8. Alles in einer Transaktion mit `expectedRevision` (409 `OPUS__JOB_CHANGED`) und `expectedStatus` des
+   Ausgangsschritts (409 `OPUS__STEP_STATUS_CHANGED`). Der Schritt dahinter wird `ready` (`opus.step.ready`).
+9. **Markierung:** `offRoute` am Job (Akte, Warteschlange, `JobStatusProvider`) ab dem ersten Umleiten bis zum Ende des
+   Jobs, mit Anzahl und letztem Umleiten. Sie geht nicht wieder weg, auch wenn der Job danach auf der Route bleibt.
+10. **Häkchen und Bestätigung** zeigt der Arbeitsplatz: erst `reroute-preview` (was passiert: neue, übersprungene
+    Schritte, Vorschlag), dann Bestätigen mit `reroute`. Ohne Bestätigung keine Änderung; der Dienst selbst hat kein
+    `confirmed`-Feld.
+
+### Rechte
+`ld_opus.worker` an einer Station, die ihm zugeordnet ist (Sichtbarkeit wie 0.5, sonst 403
+`OPUS__STATION_NOT_ASSIGNED`), und `ld_opus.planner` an jeder Station. Wunsch des Benutzers: der Mitarbeiter an der
+Station leitet selbst um (Vorschlag des Kerns, zum Abstimmen). `allowedActions` am Schritt: neu `reroute` (Rechte
+filtert der Controller wie bisher: worker mit Zuordnung bzw. planner).
+
+### Route und Dienst
+| Route | Recht | Dienst | Ergebnis |
+|---|---|---|---|
+| `POST step/{id}/reroute-preview` | worker (zugeordnet) / planner | `StepService::reroutePreview(string $stepId, string $toStationId, string $followUp, Context)` | `reroutePlan`; ändert nichts |
+| `POST step/{id}/reroute` | worker (zugeordnet) / planner | `StepService::reroute(string $stepId, string $expectedStatus, int $expectedRevision, string $toStationId, string $reasonCode, ?string $note, string $followUp, Context)` | `job`; 409/422 wie oben |
+
+Body `stepReroute`: `expectedStatus`, `expectedRevision`, `toStationId`, `reasonCode` (`reprint`, `data_error`,
+`other_machine`, `packing_error`, `other`), `note` (bei `other` Pflicht, sonst optional), `followUp`
+(`recommended` | `none`, Vorgabe `recommended`). Grund als Satz in der Sprache dessen, der umleitet: „<Grund>“ bzw.
+„<Grund>: <Hinweis>“, z. B. „Neu drucken: Laminat wellt“.
+
+### Akte und Protokoll
+- Job: `offRoute` {`count`, `lastAt`, `lastBy`, `lastReasonCode`, `lastReason`, `lastFromStationName`,
+  `lastToStationName`} oder null.
+- Ausgangsschritt: `status skipped`, `skipReason`, neu `reroute` {`toStepId`, `toStation`, `reasonCode`, `reason`,
+  `at`, `by`}.
+- Neue Schritte: `origin.type reroute`, `origin.fromStepId`; der Schritt am Ziel und die vorgeschlagenen Schritte
+  sind gleich gekennzeichnet; `origin.followUp` = true bei den vorgeschlagenen.
+- Protokoll: `step.rerouted` am Ausgangsschritt (old {status}, new {status skipped, toStation, newSteps, skipped},
+  reason), dazu `step.added` je neuem Schritt und `step.skipped` je beim Verschieben übersprungenem Schritt.
+- Warteschlange (`queueItem`): `offRoute` (bool), damit die Station das Kennzeichen zeigt.
+- `JobStatusProvider` (`job-status.schema.json`): `offRoute` (bool) je Position.
+
+### Ereignis `opus.step.rerouted` (für Ordo)
+Wie die anderen `opus.step.*` (Schritt = Ausgangsschritt, `stationId`/`stationName` = von wo), dazu `reroute`:
+`toStepId`, `toStationId`, `toStationName`, `toProcessId`, `toProcessName`, `fromStatusKey`, `toStatusKey`,
+`reasonCode`, `reason`, `toDataCheck` (bool), `newStepIds`, `skippedStepIds`.
+- `fromStatusKey`/`toStatusKey` = `statusOnStart.key` der Stationen (null, wenn keiner gepflegt ist); für die
+  Datenprüfung der von Proba gesetzte Schlüssel, z. B. `prepress_check`.
+- Reihenfolge in einer Aktion: `opus.step.rerouted`, dann `opus.step.skipped` für beim Verschieben übersprungene
+  Schritte, dann `opus.step.ready` für den Schritt am Ziel. Der Ausgangsschritt bekommt **kein** eigenes
+  `opus.step.skipped` (das Umleiten sagt es schon).
+- `opus.step.started` an der Zielstation trägt wie immer deren `statusKey`; Ordo setzt den Stand weiter daraus, auch
+  rückwärts. Den sichtbaren Stand bei „zurück zur Prüfung“ setzt Proba, nicht Opus.
+- Ordos Wunsch `eventId`: die `opus.*`-Ereignisse haben bisher keine eigene ID. Vorschlag: neu bei allen `opus.*`
+  `eventId` (UUID, je Ereignis eindeutig) – zum Abstimmen mit Ordo, gehört dann in alle Ereignisse, nicht nur hier.
+
+### Zurück zur Prüfung (Proba, lose gekoppelt)
+- Opus erkennt die Datenprüfung über die Station mit `dataCheck` (code `data_check`, wie 0.2).
+- Opus legt den neuen Schritt „Datenprüfung“ an (wartend, dran) und sendet `opus.step.rerouted` mit
+  `toDataCheck: true`. Opus ruft keinen Proba-Dienst; Proba hört auf das Ereignis (wenn installiert) und setzt die
+  Druckdaten der Position wieder in Prüfung (`proba.artwork.status_changed`).
+- Gibt Proba danach frei (`proba.artwork.released`, `target opus`), setzt Opus den **offenen** Schritt
+  „Datenprüfung“ auf `done` (wie beim ersten Mal, Herkunft integration „Proba“) und übernimmt eine neue Version wie
+  beim Datentausch. Dann ist RIP dran usw.
+- Ohne Proba schließt der Mitarbeiter an der Datenprüfung den Schritt wie jeden anderen ab.
+
+### Beispielfälle (`fixtures/admin/v08/`, `fixtures/events/v08/`, `fixtures/status/v08/`, nur Beispiele)
+| Datei | Fall |
+|---|---|
+| `admin/v08/step-reroute-reprint-request.json` | Laminieren wellt → zurück zu Druck, `reprint`, mit Vorschlag |
+| `admin/v08/reroute-preview-reprint.json` | Vorschau dazu: neuer Schritt Druck, danach neu Laminieren |
+| `admin/v08/job-rerouted-reprint.json` | Akte danach: Laminieren übersprungen mit `reroute`, Druck und Laminieren neu, `offRoute` |
+| `admin/v08/step-reroute-data-check-request.json` | Daten fehlerhaft → zurück zur Prüfung, `data_error` |
+| `admin/v08/step-reroute-other-machine-request.json` | Mimaki B defekt → Mimaki A, `other_machine`, ohne Vorschlag |
+| `admin/v08/reroute-preview-forward.json` | Verschieben nach vorn: Plotten entfällt, direkt Verpacken |
+| `admin/v08/reroute-invalid.json` | 422 `other` ohne Hinweis und Ziel gleich Ausgangsstation |
+| `events/v08/step-rerouted-reprint.json` | Ereignis zum Neudruck |
+| `events/v08/step-rerouted-data-check.json` | Ereignis „zurück zur Prüfung“ (`toDataCheck`) |
+| `status/v08/for-order-rerouted.json` | Stand je Position mit `offRoute` |
+
+### Offene Punkte (zum Abstimmen)
+1. **Rechte:** worker an zugeordneten Stationen darf umleiten (Wunsch des Benutzers) – oder nur planner?
+2. **Status des Ausgangsschritts:** `skipped` mit `reroute` (Vorschlag, keine neue Statusart) oder ein neuer Status
+   `rerouted` (deutlicher, aber nicht nur erweiternd für Arbeitsplatz und Kennzahlen).
+3. **Vorschlag:** gleiche Station wie zuvor (Vorschlag, „geplante Route“) oder neue Maschinenwahl nach Regeln.
+4. **`eventId`** in allen `opus.*`-Ereignissen (Ordo).
+5. **Proba:** reicht das Ereignis `opus.step.rerouted` mit `toDataCheck`, oder will Proba einen Dienst
+   (`ArtworkService::reopen(lineItemId, reason)`)? Vorschlag: Ereignis, lose gekoppelt.
+
+Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `main`. Kern: kleine Migration (Spalte
+`reroute` JSON am Schritt, `off_route` JSON am Job), Dienste, Ereignis, Übernahme der Proba-Freigabe am offenen
+Schritt „Datenprüfung“. Arbeitsplatz: Dialog „Umleiten“ mit Ziel, Grund, Vorschau und Häkchen, Kennzeichen
+„verlässt den geplanten Weg“ in Akte und Warteschlange.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

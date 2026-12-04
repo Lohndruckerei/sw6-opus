@@ -1,0 +1,8 @@
+{
+  "expectedStatus": "blocked",
+  "expectedRevision": 2,
+  "toStationId": "01960000000070008000000000005111",
+  "reasonCode": "other_machine",
+  "note": "Mimaki B defekt",
+  "followUp": "none"
+}

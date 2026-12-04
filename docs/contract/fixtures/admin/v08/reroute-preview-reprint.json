@@ -1,0 +1,47 @@
+{
+  "fromStepId": "0196000000007000800000000000b104",
+  "toStation": {
+    "id": "01960000000070008000000000005103",
+    "name": "Druck",
+    "shortName": "DR",
+    "color": "c2",
+    "icon": "regular-printer"
+  },
+  "case": "back",
+  "followUp": "recommended",
+  "steps": [
+    {
+      "kind": "new_target",
+      "stepId": null,
+      "position": 5,
+      "station": {
+        "id": "01960000000070008000000000005103",
+        "name": "Druck",
+        "shortName": "DR",
+        "color": "c2",
+        "icon": "regular-printer"
+      },
+      "process": {
+        "id": "01960000000070008000000000007002",
+        "label": "Druck"
+      }
+    },
+    {
+      "kind": "new_follow_up",
+      "stepId": null,
+      "position": 6,
+      "station": {
+        "id": "01960000000070008000000000005104",
+        "name": "Laminieren",
+        "shortName": "LA",
+        "color": "c3",
+        "icon": "regular-layer-group"
+      },
+      "process": {
+        "id": "01960000000070008000000000007003",
+        "label": "Laminieren"
+      }
+    }
+  ],
+  "info": "Druck neu, danach neu Laminieren; dann weiter wie geplant (Schneiden (Plotter), Verpacken, Versand). Laminieren wird übersprungen."
+}

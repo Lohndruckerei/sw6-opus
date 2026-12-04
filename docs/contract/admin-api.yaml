@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.7.1
+  version: 0.8.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -31,6 +31,9 @@ info:
     und Maschine wählen (`step/{stepId}/station`). **Einzige nicht nur erweiternde Änderung:** `step.station` (Akte,
     Simulator) darf `null` sein – Schritt ohne passende Maschine („Bitte in RIP wählen“). Regeln mit addStation usw.
     bleiben gültig (README 0.7).
+    **0.8 (Entwurf 04.12.2026 vom Kern, N5):** Umleiten und Verschieben vom Schritt, an dem der Job ist, auf jede Station
+    (`step/{stepId}/reroute-preview`, `step/{stepId}/reroute`), Grund-Code, Vorschlag für die Folgeschritte, Kennzeichen
+    `offRoute` in Akte und Warteschlange, Aktion `reroute` in `allowedActions`. Nur erweitert (README 0.8).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -992,6 +995,81 @@ paths:
             application/json:
               schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
         '422': { $ref: '#/components/responses/Invalid' }
+
+  /_action/ld-opus/step/{stepId}/reroute-preview:
+    post:
+      summary: Vorschau des Umleitens (0.8)
+      description: |
+        Zeigt, was `reroute` täte: Fall (zurück, Datenprüfung, andere Maschine, nach vorn, außerhalb der Route), neue,
+        vorgeschlagene, wiederverwendete und übersprungene Schritte mit Position. Ändert nichts. Gleiche Prüfungen wie
+        `reroute` (Schritt dran, Station aktiv, nicht dieselbe), aber ohne `expectedStatus`/`expectedRevision`.
+      operationId: opusStepReroutePreview
+      x-acl: ld_opus.worker (zugeordnete Station) oder ld_opus.planner
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/stepReroutePreview' }
+      responses:
+        '200':
+          description: Vorschau
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json#/$defs/reroutePlan' }
+              examples:
+                neuDrucken: { externalValue: 'fixtures/admin/v08/reroute-preview-reprint.json' }
+                nachVorn: { externalValue: 'fixtures/admin/v08/reroute-preview-forward.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /_action/ld-opus/step/{stepId}/reroute:
+    post:
+      summary: Umleiten bzw. Verschieben auf eine andere Station (0.8)
+      description: |
+        Vom Schritt, an dem der Job ist (`ready`; waiting, in_progress oder blocked, nicht bei Datentausch und nicht
+        ohne Maschine). Der Ausgangsschritt wird `skipped` mit `reroute`; je nach Ziel legt Opus neue Schritte an
+        (Rücksprung mit Vorschlag, andere Maschine, Station außerhalb der Route) oder überspringt beim Verschieben nach
+        vorn die wartenden Schritte dazwischen. Job bekommt `offRoute`. Protokoll `step.rerouted`, Ereignisse
+        `opus.step.rerouted` und `opus.step.ready` (README 0.8). Der Arbeitsplatz bestätigt vorher mit Häkchen.
+      operationId: opusStepReroute
+      x-acl: ld_opus.worker (zugeordnete Station) oder ld_opus.planner
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/stepReroute' }
+            examples:
+              neuDrucken: { externalValue: 'fixtures/admin/v08/step-reroute-reprint-request.json' }
+              zurueckZurPruefung: { externalValue: 'fixtures/admin/v08/step-reroute-data-check-request.json' }
+              andereMaschine: { externalValue: 'fixtures/admin/v08/step-reroute-other-machine-request.json' }
+      responses:
+        '200':
+          description: neue Akte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json' }
+              examples:
+                neuDrucken: { externalValue: 'fixtures/admin/v08/job-rerouted-reprint.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Job geändert (`OPUS__JOB_CHANGED`), Schritt nicht mehr im erwarteten Status (`OPUS__STEP_STATUS_CHANGED`), Datentausch (`OPUS__STEP_BLOCKED_BY_EXCHANGE`), nicht dran (`OPUS__STEP_NOT_READY`) bzw. ohne Maschine (`OPUS__STEP_STATION_MISSING`)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+        '422':
+          description: Ziel ungültig (inaktiv, gleiche Station) bzw. Hinweis fehlt bei `other`
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                ungueltig: { externalValue: 'fixtures/admin/v08/reroute-invalid.json' }
 
 components:
   schemas:
