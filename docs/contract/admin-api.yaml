@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.8.1
+  version: 0.9.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -36,6 +36,9 @@ info:
     `offRoute` in Akte und Warteschlange, Aktion `reroute` in `allowedActions`. Nur erweitert (README 0.8).
     **0.8.1 (Nachtrag 04.12.2026 vom Kern):** Ziele für das Umleiten (`stations/targets`, alle aktiven Stationen auch
     für Mitarbeiter mit Zuordnung) und `stationCounts.offRoute` („x umgeleitet“ an der Kachel). Nur erweitert (README 0.8.1).
+    **0.9 (Entwurf 04.12.2026 vom Kern, N3, vom Benutzer entschieden):** „Einstellungen wie eine frühere Bestellung“ – `repeatOf` in der Akte
+    und am Listeneintrag, Herkunft `repeat` an Einstellungen, Maschinenwahl `reason repeat`, `repeat` an der
+    Einstellungsart, Protokoll `job.repeat_of`. Nur erweitert (README 0.9).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -167,6 +170,7 @@ paths:
               schema: { $ref: 'schema/admin-job.schema.json' }
               examples:
                 wartetAufLaminieren: { externalValue: 'fixtures/admin/job-folie-laminat-freiform.json' }
+                wieVorauftrag: { externalValue: 'fixtures/admin/v09/job-repeat-found.json' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /_action/ld-opus/job/search:

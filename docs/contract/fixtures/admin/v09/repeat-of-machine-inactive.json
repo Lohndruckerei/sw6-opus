@@ -1,0 +1,54 @@
+{
+  "lineItemId": "0196000000007000800000000000d042",
+  "orderNumber": "10042",
+  "position": 1,
+  "source": "configurator",
+  "filesReused": false,
+  "found": true,
+  "jobId": "0196000000007000800000000000a042",
+  "jobNumber": "10042-1",
+  "jobStatus": "done",
+  "lineItemLabel": "Folie 500 × 300 mm, 20 Stück, glänzend laminiert, Freiformschnitt",
+  "settings": [
+    {
+      "processId": "01960000000070008000000000007002",
+      "processLabel": "Druck",
+      "key": "print_mode",
+      "label": "Druckmodus",
+      "value": "4c",
+      "valueLabel": "4C",
+      "result": "applied"
+    },
+    {
+      "processId": "01960000000070008000000000007002",
+      "processLabel": "Druck",
+      "key": "rip_preset",
+      "label": "RIP-Vorlage",
+      "value": "Mimaki C – Orajet 3551",
+      "valueLabel": "Mimaki C – Orajet 3551",
+      "result": "applied"
+    }
+  ],
+  "machines": [
+    {
+      "processId": "01960000000070008000000000007002",
+      "processLabel": "Druck",
+      "station": {
+        "id": "01960000000070008000000000005113",
+        "name": "Mimaki C",
+        "shortName": "MC",
+        "color": "c2",
+        "icon": "regular-printer"
+      },
+      "result": "inactive"
+    }
+  ],
+  "files": [
+    {
+      "name": "10042_1_motiv.pdf",
+      "versionNumber": 2,
+      "pageCount": 1
+    }
+  ],
+  "info": "Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1): Druckmodus und RIP-Vorlage übernommen; Mimaki C ist inaktiv, Maschine nach den Regeln (Mimaki A)."
+}

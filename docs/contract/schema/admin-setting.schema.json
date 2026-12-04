@@ -57,7 +57,8 @@
         "helpText": { "type": ["string", "null"], "description": "help in der Sprache des Benutzers" },
         "position": { "type": "integer", "minimum": 0 },
         "active": { "type": "boolean", "description": "false = in neuen Regeln, Fähigkeiten und Vorgaben nicht wählbar; Werte an Jobs bleiben" },
-        "inUse": { "type": "boolean", "description": "true = eine Station, Regel oder Route nennt den Schlüssel; dann nur deaktivieren, nicht löschen" }
+        "inUse": { "type": "boolean", "description": "true = eine Station, Regel oder Route nennt den Schlüssel; dann nur deaktivieren, nicht löschen" },
+        "repeat": { "type": "boolean", "description": "0.9: true = bei „Einstellungen wie eine frühere Bestellung“ vom Vorauftrag übernehmen, für alles, was die Farbe bestimmt (z. B. print_mode, rip_preset); fehlt vor 0.9 (= false)" }
       }
     },
     "settingTypeWrite": {
@@ -73,7 +74,8 @@
         "unit": { "type": ["string", "null"], "maxLength": 16 },
         "help": { "oneOf": [{ "$ref": "#/$defs/translatedLong" }, { "type": "null" }] },
         "position": { "type": "integer", "minimum": 0 },
-        "active": { "type": "boolean", "default": true }
+        "active": { "type": "boolean", "default": true },
+        "repeat": { "type": "boolean", "default": false, "description": "0.9: vom Vorauftrag übernehmen" }
       }
     },
     "settingTypePatch": {
@@ -87,7 +89,8 @@
         "unit": { "type": ["string", "null"], "maxLength": 16 },
         "help": { "oneOf": [{ "$ref": "#/$defs/translatedLong" }, { "type": "null" }] },
         "position": { "type": "integer", "minimum": 0 },
-        "active": { "type": "boolean" }
+        "active": { "type": "boolean" },
+        "repeat": { "type": "boolean", "description": "0.9: vom Vorauftrag übernehmen" }
       }
     },
     "settingOptionWrite": {
@@ -175,9 +178,10 @@
       "type": "object",
       "required": ["type", "ruleId", "ruleName"],
       "additionalProperties": false,
-      "description": "Woher eine Einstellung am Schritt kommt: rule = Regel „Einstellung setzen“, default = Vorgabe der gewählten Station, manual = von Hand (ab Stufe 2)",
+      "description": "Woher eine Einstellung am Schritt kommt: rule = Regel „Einstellung setzen“, default = Vorgabe der gewählten Station, manual = von Hand (ab Stufe 2); 0.9: repeat = vom Vorauftrag übernommen (repeatJobNumber)",
       "properties": {
-        "type": { "enum": ["rule", "default", "manual"] },
+        "type": { "enum": ["rule", "default", "manual", "repeat"] },
+        "repeatJobNumber": { "type": ["string", "null"], "description": "0.9: nur bei repeat – Job des Vorauftrags, z. B. „10042-1“" },
         "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
         "ruleName": { "type": ["string", "null"], "description": "Name zum Zeitpunkt der Anlage (Schnappschuss)" },
         "draft": { "type": "boolean", "description": "nur im Simulator: aus draftRule" }

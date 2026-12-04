@@ -72,5 +72,10 @@
     "events/v08/step-rerouted-data-check.json": "events.schema.json",
     "status/v08/for-order-rerouted.json": "job-status.schema.json#/$defs/forOrderResult",
     "admin/v081/stations-targets.json": "admin-station.schema.json#/$defs/stationTargetsResponse",
-    "admin/v081/stations-offroute.json": "admin-station.schema.json#/$defs/stationsResponse"
+    "admin/v081/stations-offroute.json": "admin-station.schema.json#/$defs/stationsResponse",
+    "admin/v09/job-repeat-found.json": "admin-job.schema.json",
+    "admin/v09/repeat-of-not-found.json": "admin-job.schema.json#/$defs/repeatOf",
+    "admin/v09/repeat-of-machine-inactive.json": "admin-job.schema.json#/$defs/repeatOf",
+    "admin/v09/setting-type-print-mode-repeat.json": "admin-setting.schema.json#/$defs/settingType",
+    "admin/v09/queue-item-repeat.json": "admin-queue.schema.json#/$defs/queueItem"
 }
