@@ -1,4 +1,4 @@
-import{s}from"./setup-api-DAOBGSHL.js";import{a as i}from"./opus-api-CF2r4WKP.js";import"./ld-opus-9L983mAK.js";const{Mixin:u}=Shopware,d={template:`
+import{s}from"./setup-api-QRPAMoXf.js";import{a as i}from"./opus-api-DtDC__Un.js";import"./ld-opus-Cu5BWoJA.js";const{Mixin:u}=Shopware,d={template:`
 <section class="lu-rule-list">
     <lu-info-card name="setup-rules" :title="$tc('ld-opus.setup.rules.infoTitle')">
         {{ $tc('ld-opus.setup.rules.infoText') }}
