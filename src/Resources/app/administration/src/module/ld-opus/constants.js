@@ -36,7 +36,7 @@ export const COLUMNS = [
 ];
 
 /** Aktionen je Recht (Vertrag 0.3, 0.7 assignStation); der Server filtert ebenso, die Oberfläche blendet zusätzlich aus. */
-export const WORKER_ACTIONS = ['start', 'finish', 'block', 'unblock', 'ticket'];
+export const WORKER_ACTIONS = ['start', 'finish', 'block', 'unblock', 'ticket', 'reroute'];
 export const PLANNER_ACTIONS = ['skip', 'move', 'addStep', 'assignStation'];
 
 export function permittedActions(list, { canWork = false, canPlan = false } = {}) {

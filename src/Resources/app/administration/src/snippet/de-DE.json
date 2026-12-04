@@ -24,11 +24,12 @@
             "bottleneck": "Engpass",
             "bottleneckHelp": "„Engpass“ steht an einem Prozess, wenn eine seiner Stationen Überfälliges oder Angehaltenes hat oder mehr offen als ihre Kapazität, z. B. 7 offene Jobs bei Kapazität 5. Die Zahl je Kachel ist alles Offene: wartet, in Arbeit und angehalten.",
             "overCapacity": "über Kapazität {n}",
-            "tileMeta": "{active} in Arbeit · {done} fertig"
+            "tileMeta": "{active} in Arbeit · {done} fertig",
+            "tileOffRoute": "keiner umgeleitet | 1 umgeleitet | {n} umgeleitet"
         },
         "station": {
             "infoTitle": "Stationsansicht",
-            "infoText": "Oben in „Wartet“ steht, was als Nächstes dran ist: zuerst Überfälliges, dann heute Fälliges und Express. „Start“ zeigt den Kollegen, dass Sie den Job übernommen haben. „Fertig“ gibt ihn an die nächste Station weiter; ein Hinweis, z. B. „Rolle 2 m Rest“, geht mit. Die Liste lädt alle 30 Sekunden neu.",
+            "infoText": "Oben in „Wartet“ steht, was als Nächstes dran ist: zuerst Überfälliges, dann heute Fälliges und Express. „Start“ zeigt den Kollegen, dass Sie den Job übernommen haben. „Fertig“ gibt ihn an die nächste Station weiter; ein Hinweis, z. B. „Rolle 2 m Rest“, geht mit. Die Liste lädt alle 30 Sekunden neu. „Umleiten“ schickt einen Job auf eine andere Station, z. B. zurück zum Druck, wenn das Laminat wellt.",
             "filterLabel": "Liste filtern",
             "filterHelp": "Zeigt nur Jobs, deren Nummer, Kunde oder Material den Text enthält, z. B. „10061“, „Beispiel GmbH“ oder „monomer“.",
             "filterPlaceholder": "Nummer, Kunde, Material …",
@@ -81,7 +82,8 @@
             "origin": {
                 "route": "aus der Standard-Route",
                 "rule": "durch eine Routing-Regel hinzugefügt",
-                "manual": "von Hand hinzugefügt"
+                "manual": "von Hand hinzugefügt",
+                "reroute": "beim Umleiten angelegt"
             },
             "notFoundTitle": "Job nicht gefunden",
             "notFoundText": "Den Job gibt es nicht oder nicht mehr. Suche oben nach der Bestell- oder Jobnummer, z. B. 10061-1.",
@@ -115,7 +117,8 @@
             "unblock": "Freigeben",
             "skip": "Überspringen",
             "moveUp": "{station} nach vorn",
-            "moveDown": "{station} nach hinten"
+            "moveDown": "{station} nach hinten",
+            "reroute": "Umleiten"
         },
         "finish": {
             "title": "{number} an {station} fertig",
@@ -144,7 +147,8 @@
             "skipped": "{station} für {number} übersprungen.",
             "stepAdded": "Schritt zu {number} hinzugefügt.",
             "ticket": "Laufzettel {number} erzeugt.",
-            "stationAssigned": "{number}: Maschine {station} gewählt."
+            "stationAssigned": "{number}: Maschine {station} gewählt.",
+            "rerouted": "{number} ist umgeleitet nach {station}."
         },
         "errors": {
             "load": "Die Daten konnten nicht geladen werden. Bitte neu laden; hilft das nicht, die Produktionsleitung informieren.",
@@ -166,7 +170,8 @@
                 "skipped": "Übersprungen",
                 "added": "Schritt hinzugefügt",
                 "moved": "Reihenfolge geändert",
-                "station_assigned": "Maschine gewählt"
+                "station_assigned": "Maschine gewählt",
+                "rerouted": "Umgeleitet"
             },
             "exchange": {
                 "requested": "Datentausch angefragt",
@@ -829,6 +834,75 @@
             "change": "Maschine ändern",
             "choose": "Maschine wählen",
             "demo": "In den Testdaten lässt sich keine Maschine wählen."
+        },
+        "reroute": {
+            "title": "{number} von {station} umleiten",
+            "text": "Leitet den Job von hier auf eine andere Station um, z. B. zurück zum Druck, wenn das Laminat wellt, oder nach vorn, wenn ein Schritt entfällt. Dieser Schritt wird übersprungen, erledigte Schritte bleiben, wie sie sind. Erst sehen Sie die Vorschau, dann bestätigen Sie mit dem Häkchen.",
+            "target": "Ziel",
+            "targetHelp": "Station, an der es weitergeht. Jede aktive Station ist möglich, auch eine außerhalb der Route, z. B. Entgittern. Gegliedert nach Prozess; die Suche findet z. B. „Mimaki“.",
+            "noTargets": "Keine andere aktive Station verfügbar.",
+            "targetsLimited": "Sie sehen nur Ihre zugeordneten Stationen. Für andere Ziele bitte an den Planer wenden.",
+            "reason": "Grund",
+            "reasonHelp": "Warum der Job den geplanten Weg verlässt; steht danach in der Akte und geht an Ordo, z. B. „Neu drucken“.",
+            "reasons": {
+                "reprint": "Neu drucken",
+                "data_error": "Daten fehlerhaft",
+                "other_machine": "Andere Maschine nötig",
+                "packing_error": "Fehler beim Verpacken",
+                "other": "Sonstiges"
+            },
+            "reasonHints": {
+                "reprint": "Z. B. Laminat wellt oder der Plotter hat verschnitten: Ziel Druck, danach schlägt Opus neu Laminieren vor.",
+                "data_error": "Z. B. Kontur fehlt in der Druckdatei: Ziel Datenprüfung. Proba prüft neu, danach geht es über RIP und Druck wieder hierher.",
+                "other_machine": "Z. B. Mimaki B defekt: Ziel Mimaki A im selben Prozess, mit denselben Einstellungen, ohne Vorschlag.",
+                "packing_error": "Z. B. beim Verpacken beschädigt: Ziel Schneiden oder Druck, danach weiter wie geplant.",
+                "other": "Alles andere – bitte im Hinweis kurz beschreiben, z. B. „Kunde will matt statt glänzend“."
+            },
+            "note": "Hinweis (optional)",
+            "noteRequired": "Hinweis",
+            "noteHelp": "Kurz, was los ist; steht mit dem Grund in der Akte, z. B. „Laminat wellt an der Kante“. Bei „Sonstiges“ Pflicht.",
+            "notePlaceholder": "z. B. Laminat wellt",
+            "previewTitle": "Vorschau",
+            "cases": {
+                "back": "Rücksprung",
+                "data_check": "Zurück zur Prüfung",
+                "other_machine": "Andere Maschine",
+                "forward": "Nach vorn",
+                "outside": "Außerhalb der Route"
+            },
+            "caseHelp": {
+                "back": "Der Prozess des Ziels kam schon vor: neuer Schritt am Ziel, auf Wunsch mit den Schritten dazwischen.",
+                "data_check": "Zurück zur Datenprüfung: Proba prüft neu, danach geht es wieder durch die Produktion.",
+                "other_machine": "Gleicher Prozess, andere Maschine: neuer Schritt mit denselben Einstellungen.",
+                "forward": "Nach vorn: die Schritte dazwischen werden übersprungen, kein neuer Schritt.",
+                "outside": "Station außerhalb der Route: neuer Schritt, danach weiter wie geplant."
+            },
+            "kinds": {
+                "from": "wird übersprungen",
+                "new_target": "neu am Ziel",
+                "new_follow_up": "neu (Vorschlag)",
+                "reused_target": "ist dann dran",
+                "skipped": "entfällt"
+            },
+            "fromHint": "hier, Grund steht danach am Schritt",
+            "noSteps": "Keine Änderung an weiteren Schritten.",
+            "followUp": "Folgeschritte",
+            "followUpHelp": "„Vorschlag übernehmen“ legt die Schritte dazwischen neu an, z. B. nach dem Neudruck wieder Laminieren. Die Maschine wählt Opus nach den Regeln. „Keiner“ legt nur den Schritt am Ziel an.",
+            "followUpRecommended": "Vorschlag übernehmen",
+            "followUpNone": "Keiner",
+            "warnInProgress": "Der Job ist hier gerade in Arbeit. Nach dem Umleiten ist er an dieser Station nicht mehr dran.",
+            "infoDataCheck": "Die Prüfung in Proba wird zurückgesetzt, wenn die Version noch aktuell ist. Der Kunde erfährt davon nicht automatisch.",
+            "confirm": "Ich habe die Vorschau geprüft und will umleiten",
+            "confirmHelp": "Erst mit dem Häkchen lässt sich umleiten. Ändern Sie Ziel oder Folgeschritte, muss es neu gesetzt werden.",
+            "button": "Umleiten",
+            "demo": "In den Testdaten kann nicht umgeleitet werden – die Vorschau zeigt nur das Beispiel aus dem Vertrag.",
+            "offRoute": "verlässt den geplanten Weg",
+            "offRouteHelp": "Der Job wurde mindestens einmal umgeleitet. Das Kennzeichen bleibt bis zum Ende des Jobs.",
+            "offRouteLast": "Umgeleitet: von {from} nach {to} – {reason} | Umgeleitet: von {from} nach {to} – {reason} | {n}× umgeleitet, zuletzt von {from} nach {to} – {reason}",
+            "originFrom": "umgeleitet von {station}",
+            "originFollowUp": "Vorschlag",
+            "originFollowUpHelp": "Von Opus beim Umleiten vorgeschlagener Folgeschritt, z. B. neu Laminieren nach dem Neudruck.",
+            "stepRerouted": "Umgeleitet nach {station}: {reason}"
         }
     },
     "sw-privileges": {

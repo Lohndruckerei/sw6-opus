@@ -344,7 +344,9 @@ export default {
                 icon: station.icon || 'regular-cog',
                 count: open,
                 parts: { active: c.inProgress, waiting: c.waiting, blocked: c.blocked },
-                meta: this.$tc('ld-opus.workspace.tileMeta', 0, { active: c.inProgress, done: c.doneToday }),
+                // 0.8: c.offRoute (umgeleitete offene Schritte) nur, wenn die API es liefert (offen beim Vertrag)
+                meta: this.$tc('ld-opus.workspace.tileMeta', 0, { active: c.inProgress, done: c.doneToday })
+                    + (c.offRoute ? ` · ${this.$tc('ld-opus.workspace.tileOffRoute', c.offRoute, { n: c.offRoute })}` : ''),
                 state,
                 stateText: problems.join(' · ') || null,
                 inactive: !station.active,

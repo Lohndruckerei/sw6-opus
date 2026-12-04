@@ -90,6 +90,7 @@ export default {
                 @finish="askFinish"
                 @block="blocking = $event"
                 @unblock="unblocking = $event"
+                @reroute="rerouting = $event"
                 @open="$emit('open-job', $event.job.id)"
             />
             <p v-if="!column.items.length" class="lu-station-view__none lu-muted">{{ column.empty }}</p>
@@ -128,6 +129,16 @@ export default {
         @close="unblocking = null"
         @confirm="unblock"
     />
+
+    <lu-reroute-modal
+        v-if="rerouting"
+        :job-id="rerouting.job.id"
+        :step-id="rerouting.stepId"
+        :job-number="rerouting.job.jobNumber"
+        @close="rerouting = null"
+        @done="rerouted"
+        @conflict="rerouteConflict"
+    />
 </section>`,
 
     mixins: [Mixin.getByName('notification')],
@@ -149,6 +160,7 @@ export default {
             finishing: null,
             blocking: null,
             unblocking: null,
+            rerouting: null,
             modalError: null,
             timer: null,
             termTimer: null,
@@ -196,7 +208,7 @@ export default {
     created() {
         this.load();
         this.timer = window.setInterval(() => {
-            if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.busyStep) {
+            if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.rerouting && !this.busyStep) {
                 this.load();
             }
         }, REFRESH_MS);
@@ -307,6 +319,22 @@ export default {
                 this.unblocking = null;
                 this.load();
             }
+        },
+
+        /** 0.8: nach dem Umleiten ist der Job an der Zielstation dran; die Liste hier lädt neu. */
+        rerouted({ toStation }) {
+            const item = this.rerouting;
+            this.rerouting = null;
+            this.createNotificationSuccess({
+                message: this.$tc('ld-opus.notify.rerouted', 0, { number: item.job.jobNumber, station: toStation?.name || '–' }),
+            });
+            this.load();
+        },
+
+        rerouteConflict(error) {
+            this.rerouting = null;
+            this.showError(error, 'ld-opus.errors.action');
+            this.load();
         },
 
         showError(error, fallback) {

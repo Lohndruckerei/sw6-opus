@@ -1215,3 +1215,108 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         flex-direction: column;
     }
 }
+
+// ---------- 0.8 Umleiten (lu-reroute-modal) und Kennzeichen „verlässt den geplanten Weg“ ----------
+.lu-reroute {
+    &__field {
+        margin-bottom: 16px;
+    }
+
+    &__label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 6px;
+        font-weight: 600;
+    }
+
+    // der Wechsler steht hier im Dialog, nicht in der Kopfleiste: Liste über dem Dialoginhalt
+    &__picker .lu-picker__popover {
+        z-index: 30;
+    }
+
+    &__preview {
+        margin: 16px 0;
+        padding: 12px 16px;
+        border: 1px solid $lu-border;
+        border-radius: 8px;
+        background: $lu-sunken;
+    }
+
+    &__preview-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 8px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    &__info {
+        margin: 0 0 8px;
+    }
+
+    &__steps {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__step {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        padding: 6px 0;
+        border-top: 1px solid $lu-border;
+
+        &:first-child {
+            border-top: 0;
+        }
+
+        &.is--from,
+        &.is--skipped {
+            color: $lu-text2;
+            text-decoration: line-through;
+
+            .lu-status {
+                text-decoration: none;
+            }
+        }
+    }
+
+    &__pos {
+        min-width: 20px;
+        color: $lu-text2;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__machine {
+        flex-basis: 100%;
+        padding-left: 28px;
+    }
+
+    &__followup {
+        align-items: center;
+        margin-top: 12px;
+    }
+
+    &__confirm {
+        margin-top: 16px;
+    }
+}
+
+.lu-job-file__offroute,
+.lu-job-file__rerouted {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 4px 0 0;
+    color: $lu-text2;
+
+    // Gelb (c3) nie als Textfarbe auf Weiß (DESIGN.md 4): nur das Icon trägt die Kategorie-Farbe
+    .mt-icon {
+        color: var(--lu-c3);
+    }
+}

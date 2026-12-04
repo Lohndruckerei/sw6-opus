@@ -6,6 +6,8 @@
  * Oberfläche mit den Beispielfällen des Vertrags (demo-data.js). Die Oberfläche zeigt das mit einem Hinweis an;
  * Aktionen ändern dann nur den Stand im Browser. Sobald die Controller da sind, greift automatisch die echte API.
  */
+import reroutePreviewFixture from '../../../../../../../../docs/contract/fixtures/admin/v08/reroute-preview-reprint.json';
+
 const BASE = '/_action/ld-opus';
 const TICKET_TIMEOUT_MS = 180000;
 
@@ -154,6 +156,27 @@ export default {
         return call(
             () => { throw { status: 400, code: 'DEMO', detail: null }; },
             (h, o) => h.put(`${BASE}/step/${stepId}/station`, { stationId, expectedRevision, reason }, o),
+        );
+    },
+
+    // ---------------- 0.8 ----------------
+
+    /** 0.8: Vorschau des Umleitens (reroutePlan), ändert nichts. Testdaten: Beispiel „neu drucken“ aus dem Vertrag. */
+    reroutePreview(stepId, toStationId, followUp = 'recommended') {
+        return call(
+            () => {
+                const plan = reroutePreviewFixture;
+                return { ...plan, fromStepId: stepId, followUp, steps: followUp === 'none' ? plan.steps.filter((s) => s.kind !== 'new_follow_up') : plan.steps };
+            },
+            (h, o) => h.post(`${BASE}/step/${stepId}/reroute-preview`, { toStationId, followUp }, o),
+        );
+    },
+
+    /** 0.8: Umleiten bzw. Verschieben (stepReroute); Antwort ist die Akte. In den Testdaten nicht möglich. */
+    reroute(stepId, { expectedStatus, expectedRevision, toStationId, reasonCode, note = null, followUp = 'recommended' }) {
+        return call(
+            () => { throw { status: 400, code: 'DEMO', detail: null }; },
+            (h, o) => h.post(`${BASE}/step/${stepId}/reroute`, { expectedStatus, expectedRevision, toStationId, reasonCode, note, followUp }, o),
         );
     },
 
