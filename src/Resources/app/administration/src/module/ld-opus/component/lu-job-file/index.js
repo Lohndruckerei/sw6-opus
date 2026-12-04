@@ -10,6 +10,8 @@ const { Mixin } = Shopware;
  * 0.7: je Schritt Prozess, Maschine (auch „ohne Maschine – bitte in RIP wählen“), Einstellungen mit Herkunft und die
  * automatische Maschinenwahl; der Planer wählt die Maschine eines wartenden Schritts von Hand (assignStation), danach
  * zeigt die Akte, was die Automatik gewählt hätte.
+ * 0.8: Umleiten vom Schritt, an dem der Job ist (lu-reroute-modal); Kennzeichen „verlässt den geplanten Weg“ im Kopf,
+ * „umgeleitet von …“ und „Vorschlag“ an den neuen Schritten, Ziel und Grund am Ausgangsschritt.
  */
 export default {
     template: `
@@ -25,6 +27,7 @@ export default {
                     <lu-status :state="jobDesign" :label="$tc('ld-opus.jobStatus.' + job.status)" />
                     <lu-status v-if="urgencyState" :state="urgencyState" :label="$tc('ld-opus.urgency.' + job.urgency)" />
                     <lu-chip v-if="job.express" color="c2" icon="regular-exclamation-triangle" :label="$tc('ld-opus.job.express')" />
+                    <lu-chip v-if="job.offRoute" color="c3" icon="regular-shuffle" :label="$tc('ld-opus.reroute.offRoute')" :title="$tc('ld-opus.reroute.offRouteHelp')" />
                 </h1>
                 <p class="lu-job-file__label">
                     {{ job.lineItem.label }}
@@ -35,6 +38,18 @@ export default {
                     · {{ customerName }}
                     · {{ $tc('ld-opus.job.dueDate') }} {{ formatDate(job.dueDate) }}
                     <template v-if="job.currentStation"> · {{ $tc('ld-opus.station.nowAt', 0, { station: job.currentStation.name }) }}</template>
+                </p>
+                <p v-if="job.offRoute" class="lu-job-file__offroute">
+                    <mt-icon name="regular-shuffle" size="12px" />
+                    <span>
+                        {{ $tc('ld-opus.reroute.offRouteLast', job.offRoute.count, {
+                            n: job.offRoute.count,
+                            from: job.offRoute.lastFromStationName,
+                            to: job.offRoute.lastToStationName,
+                            reason: job.offRoute.lastReason,
+                        }) }}
+                        · {{ job.offRoute.lastBy?.name || '–' }}, {{ formatTime(job.offRoute.lastAt) }}
+                    </span>
                 </p>
             </div>
         </header>
@@ -57,7 +72,21 @@ export default {
                                 <lu-status :state="stepDesign(step)" :label="stepLabel(step)" />
                                 <lu-chip v-if="isManualMachine(step)" color="c4" icon="regular-user" :label="$tc('ld-opus.machine.manualChip')" />
                                 <lu-chip
-                                    v-if="step.origin.type !== 'route'"
+                                    v-if="step.origin.type === 'reroute'"
+                                    color="c3"
+                                    icon="regular-shuffle"
+                                    :label="$tc('ld-opus.reroute.originFrom', 0, { station: rerouteFromName(step) })"
+                                    :title="$tc('ld-opus.job.origin.reroute')"
+                                />
+                                <lu-chip
+                                    v-if="step.origin.type === 'reroute' && step.origin.followUp"
+                                    color="c4"
+                                    icon="regular-lightbulb"
+                                    :label="$tc('ld-opus.reroute.originFollowUp')"
+                                    :title="$tc('ld-opus.reroute.originFollowUpHelp')"
+                                />
+                                <lu-chip
+                                    v-else-if="step.origin.type !== 'route' && step.origin.type !== 'reroute'"
                                     color="c1"
                                     :icon="step.origin.type === 'rule' ? 'regular-sliders-v' : 'regular-user'"
                                     :label="step.origin.type === 'rule' ? step.origin.ruleName : $tc('ld-opus.job.originManual')"
@@ -77,7 +106,14 @@ export default {
                                     <template v-if="step.blockReasonCode === 'exchange'"><br>{{ $tc('ld-opus.problem.exchangeHint') }}</template>
                                 </span>
                             </p>
-                            <p v-if="step.status === 'skipped' && step.skipReason" class="lu-job-file__note">
+                            <p v-if="step.reroute" class="lu-job-file__rerouted">
+                                <mt-icon name="regular-shuffle" size="12px" />
+                                <span>
+                                    {{ $tc('ld-opus.reroute.stepRerouted', 0, { station: step.reroute.toStation.name, reason: step.reroute.reason }) }}
+                                    · {{ step.reroute.by?.name || '–' }}, {{ formatTime(step.reroute.at) }}
+                                </span>
+                            </p>
+                            <p v-else-if="step.status === 'skipped' && step.skipReason" class="lu-job-file__note">
                                 {{ $tc('ld-opus.job.skipReason', 0, { reason: step.skipReason }) }}
                             </p>
                             <p v-if="step.note" class="lu-job-file__note">{{ step.note }}</p>
@@ -113,6 +149,9 @@ export default {
                                 </mt-button>
                                 <mt-button v-if="actions(step).includes('block')" variant="secondary" size="small" :disabled="busy" @click="blocking = step">
                                     <mt-icon name="regular-exclamation-triangle" size="14px" /> {{ $tc('ld-opus.actions.block') }}
+                                </mt-button>
+                                <mt-button v-if="actions(step).includes('reroute')" variant="secondary" size="small" :disabled="busy" @click="rerouting = step">
+                                    <mt-icon name="regular-shuffle" size="14px" /> {{ $tc('ld-opus.actions.reroute') }}
                                 </mt-button>
                                 <mt-button v-if="actions(step).includes('skip')" variant="secondary" size="small" :disabled="busy" @click="skipping = step">
                                     {{ $tc('ld-opus.actions.skip') }}
@@ -267,6 +306,16 @@ export default {
         @confirm="assignStation"
     />
 
+    <lu-reroute-modal
+        v-if="rerouting"
+        :job-id="job.id"
+        :step-id="rerouting.id"
+        :job-number="job.jobNumber"
+        @close="rerouting = null"
+        @done="rerouted"
+        @conflict="rerouteConflict"
+    />
+
     <lu-add-step-modal
         v-if="adding"
         :job="job"
@@ -292,7 +341,7 @@ export default {
         return {
             job: null, isLoading: false, busy: false, finishing: null,
             blocking: null, unblocking: null, skipping: null, adding: false,
-            modalError: null, addErrors: {}, stations: [], assigning: null,
+            modalError: null, addErrors: {}, stations: [], assigning: null, rerouting: null,
         };
     },
 
@@ -398,6 +447,23 @@ export default {
             } else {
                 this.assigning = null;
             }
+        },
+
+        /** 0.8: Station des Ausgangsschritts eines umgeleiteten Schritts („umgeleitet von Laminieren“). */
+        rerouteFromName(step) {
+            const from = this.job.steps.find((s) => s.id === step.origin.fromStepId);
+            return from ? this.stepName(from) : '–';
+        },
+
+        rerouted({ job, toStation }) {
+            this.rerouting = null;
+            this.setJob(job);
+            this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.rerouted', 0, { number: job.jobNumber, station: toStation?.name || '–' }) });
+        },
+
+        rerouteConflict(error) {
+            this.rerouting = null;
+            this.handleError(error);
         },
 
         /** Verschieben nur zwischen wartenden Schritten hinter allen festen (Vertrag 0.3, Punkt 5). */

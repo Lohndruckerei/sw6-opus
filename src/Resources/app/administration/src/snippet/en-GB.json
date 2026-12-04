@@ -24,11 +24,12 @@
             "bottleneck": "Bottleneck",
             "bottleneckHelp": "A process shows “Bottleneck” when one of its stations has overdue or blocked work or more open than its capacity, e.g. 7 open jobs at capacity 5. The number on each tile is everything open: waiting, in progress and blocked.",
             "overCapacity": "over capacity {n}",
-            "tileMeta": "{active} in progress · {done} done"
+            "tileMeta": "{active} in progress · {done} done",
+            "tileOffRoute": "none rerouted | 1 rerouted | {n} rerouted"
         },
         "station": {
             "infoTitle": "Station view",
-            "infoText": "“Waiting” shows what is next: overdue first, then due today and express. “Start” tells your colleagues that you have taken over the job. “Done” passes it on to the next station; a note such as “2 m left on the roll” goes with it. The list reloads every 30 seconds.",
+            "infoText": "“Waiting” shows what is next: overdue first, then due today and express. “Start” tells your colleagues that you have taken over the job. “Done” passes it on to the next station; a note such as “2 m left on the roll” goes with it. The list reloads every 30 seconds. “Reroute” sends a job to another station, e.g. back to printing when the laminate ripples.",
             "filterLabel": "Filter list",
             "filterHelp": "Shows only jobs whose number, customer or material contains the text, e.g. “10061”, “Beispiel GmbH” or “monomer”.",
             "filterPlaceholder": "Number, customer, material …",
@@ -81,7 +82,8 @@
             "origin": {
                 "route": "from the standard route",
                 "rule": "added by a routing rule",
-                "manual": "added manually"
+                "manual": "added manually",
+                "reroute": "created when rerouting"
             },
             "notFoundTitle": "Job not found",
             "notFoundText": "This job does not exist (any more). Search at the top for the order or job number, e.g. 10061-1.",
@@ -115,7 +117,8 @@
             "unblock": "Release",
             "skip": "Skip",
             "moveUp": "Move {station} forward",
-            "moveDown": "Move {station} back"
+            "moveDown": "Move {station} back",
+            "reroute": "Reroute"
         },
         "finish": {
             "title": "{number} done at {station}",
@@ -144,7 +147,8 @@
             "skipped": "{station} skipped for {number}.",
             "stepAdded": "Step added to {number}.",
             "ticket": "Job ticket {number} created.",
-            "stationAssigned": "{number}: machine {station} chosen."
+            "stationAssigned": "{number}: machine {station} chosen.",
+            "rerouted": "{number} has been rerouted to {station}."
         },
         "errors": {
             "load": "The data could not be loaded. Please reload; if that does not help, inform production management.",
@@ -166,7 +170,8 @@
                 "skipped": "Skipped",
                 "added": "Step added",
                 "moved": "Order changed",
-                "station_assigned": "Machine chosen"
+                "station_assigned": "Machine chosen",
+                "rerouted": "Rerouted"
             },
             "exchange": {
                 "requested": "Artwork exchange requested",
@@ -829,6 +834,74 @@
             "change": "Change machine",
             "choose": "Choose machine",
             "demo": "No machine can be chosen in the test data."
+        },
+        "reroute": {
+            "title": "Reroute {number} from {station}",
+            "text": "Sends the job from here to another station, e.g. back to printing when the laminate ripples, or forward when a step is not needed. This step is skipped; finished steps stay as they are. You see the preview first, then confirm with the checkbox.",
+            "target": "Target",
+            "targetHelp": "Station where work continues. Any active station is possible, even one outside the route, e.g. weeding. Grouped by process; search finds e.g. “Mimaki”.",
+            "noTargets": "No other active station available.",
+            "reason": "Reason",
+            "reasonHelp": "Why the job leaves the planned route; shown in the job file and sent to Ordo, e.g. “Reprint”.",
+            "reasons": {
+                "reprint": "Reprint",
+                "data_error": "Data faulty",
+                "other_machine": "Other machine needed",
+                "packing_error": "Packing error",
+                "other": "Other"
+            },
+            "reasonHints": {
+                "reprint": "E.g. the laminate ripples or the plotter miscut: target printing; afterwards Opus suggests laminating again.",
+                "data_error": "E.g. contour missing in the print file: target data check. Proba checks again, then the job comes back here via RIP and printing.",
+                "other_machine": "E.g. Mimaki B broken: target Mimaki A in the same process, with the same settings, no suggestion.",
+                "packing_error": "E.g. damaged while packing: target cutting or printing, then on as planned.",
+                "other": "Anything else – please describe briefly in the note, e.g. “customer wants matt instead of gloss”."
+            },
+            "note": "Note (optional)",
+            "noteRequired": "Note",
+            "noteHelp": "Briefly what is wrong; stored with the reason in the job file, e.g. “laminate ripples at the edge”. Required for “Other”.",
+            "notePlaceholder": "e.g. laminate ripples",
+            "previewTitle": "Preview",
+            "cases": {
+                "back": "Step back",
+                "data_check": "Back to data check",
+                "other_machine": "Other machine",
+                "forward": "Forward",
+                "outside": "Outside the route"
+            },
+            "caseHelp": {
+                "back": "The target process already came up: new step at the target, optionally with the steps in between.",
+                "data_check": "Back to data check: Proba checks again, then the job goes through production again.",
+                "other_machine": "Same process, other machine: new step with the same settings.",
+                "forward": "Forward: the steps in between are skipped, no new step.",
+                "outside": "Station outside the route: new step, then on as planned."
+            },
+            "kinds": {
+                "from": "will be skipped",
+                "new_target": "new at target",
+                "new_follow_up": "new (suggested)",
+                "reused_target": "is next then",
+                "skipped": "dropped"
+            },
+            "fromHint": "here; the reason is stored at the step",
+            "noSteps": "No change to further steps.",
+            "followUp": "Follow-up steps",
+            "followUpHelp": "“Accept suggestion” recreates the steps in between, e.g. laminating again after the reprint. Opus picks the machine by the rules. “None” only creates the step at the target.",
+            "followUpRecommended": "Accept suggestion",
+            "followUpNone": "None",
+            "warnInProgress": "The job is in progress here. After rerouting it is no longer due at this station.",
+            "infoDataCheck": "The check in Proba is reset if the version is still current. The customer is not informed automatically.",
+            "confirm": "I have checked the preview and want to reroute",
+            "confirmHelp": "Rerouting is only possible with the checkbox. If you change the target or follow-up steps, tick it again.",
+            "button": "Reroute",
+            "demo": "Rerouting is not possible with the test data – the preview only shows the example from the contract.",
+            "offRoute": "leaves the planned route",
+            "offRouteHelp": "The job has been rerouted at least once. The flag stays until the job is finished.",
+            "offRouteLast": "Rerouted: from {from} to {to} – {reason} | Rerouted: from {from} to {to} – {reason} | Rerouted {n} times, last from {from} to {to} – {reason}",
+            "originFrom": "rerouted from {station}",
+            "originFollowUp": "Suggestion",
+            "originFollowUpHelp": "Follow-up step suggested by Opus when rerouting, e.g. laminating again after the reprint.",
+            "stepRerouted": "Rerouted to {station}: {reason}"
         }
     },
     "sw-privileges": {

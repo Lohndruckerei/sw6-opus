@@ -25,6 +25,13 @@ export default {
             icon="regular-exclamation-triangle"
             :label="$tc('ld-opus.job.express')"
         />
+        <lu-chip
+            v-if="item.offRoute"
+            color="c3"
+            icon="regular-shuffle"
+            :label="$tc('ld-opus.reroute.offRoute')"
+            :title="$tc('ld-opus.reroute.offRouteHelp')"
+        />
         <span class="lu-job-card__due" :title="$tc('ld-opus.job.dueDate')">
             <mt-icon name="regular-calendar" size="12px" />
             {{ formatDate(job.dueDate) }}
@@ -109,10 +116,21 @@ export default {
             <mt-icon name="regular-exclamation-triangle" size="14px" />
             {{ $tc('ld-opus.actions.block') }}
         </mt-button>
+        <mt-button
+            v-if="actions.includes('reroute')"
+            class="lu-job-card__reroute"
+            variant="secondary"
+            size="small"
+            :disabled="busy"
+            @click="$emit('reroute', item)"
+        >
+            <mt-icon name="regular-shuffle" size="14px" />
+            {{ $tc('ld-opus.actions.reroute') }}
+        </mt-button>
     </footer>
 </article>`,
 
-    emits: ['start', 'finish', 'open', 'block', 'unblock'],
+    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute'],
 
     props: {
         item: { type: Object, required: true },
@@ -131,9 +149,9 @@ export default {
             return this.job.customer.company || this.job.customer.name;
         },
         actions() {
-            // Stationsansicht: nur Aktionen für Mitarbeiter (start, finish, block, unblock); skip/move nur in der Akte
+            // Stationsansicht: nur Aktionen für Mitarbeiter (start, finish, block, unblock, 0.8 reroute); skip/move nur in der Akte
             return permittedActions(this.item.allowedActions, { canWork: this.canWork })
-                .filter((a) => ['start', 'finish', 'block', 'unblock'].includes(a));
+                .filter((a) => ['start', 'finish', 'block', 'unblock', 'reroute'].includes(a));
         },
     },
 

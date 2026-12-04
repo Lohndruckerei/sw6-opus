@@ -7,6 +7,7 @@ namespace Lohndruckerei\Opus\Controller\Admin;
 use Lohndruckerei\Opus\Document\JobTicketService;
 use Lohndruckerei\Opus\Service\ActorResolver;
 use Lohndruckerei\Opus\Service\OpusException;
+use Lohndruckerei\Opus\Service\StationAccess;
 use Lohndruckerei\Opus\Service\StepService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Routing\RoutingException;
@@ -26,6 +27,8 @@ use Symfony\Component\Routing\Attribute\Route;
  * filtert er wie GET job/{id} nach den Rechten des Benutzers (AllowedActionsFilter).
  *
  * Rechte: ld_opus.worker block, unblock, ticket · ld_opus.planner skip, add, move, 0.7 Maschine wählen (step/{id}/station).
+ * 0.8 Umleiten (reroute-preview, reroute): ld_opus.worker an einer zugeordneten Station, ld_opus.planner überall
+ * (planner setzt worker voraus; die Zuordnung prüft StationAccess, Planer sehen alle Stationen).
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class OpusStepController extends AbstractController
@@ -33,11 +36,15 @@ class OpusStepController extends AbstractController
     private const PREFIX = '/api/_action/ld-opus';
     private const MAX_TEXT = 1000;
     private const REASONS = ['data_error', 'material_missing', 'misprint', 'machine_defect', 'other'];
+    /** 0.8: admin-job.schema.json#/$defs/rerouteReasonCode */
+    private const REROUTE_REASONS = ['reprint', 'data_error', 'other_machine', 'packing_error', 'other'];
+    private const FOLLOW_UP = ['recommended', 'none'];
 
     public function __construct(
         private readonly StepService $stepService,
         private readonly JobTicketService $jobTicketService,
         private readonly ActorResolver $actorResolver,
+        private readonly StationAccess $stationAccess,
     ) {
     }
 
@@ -127,6 +134,45 @@ class OpusStepController extends AbstractController
         ), $context);
     }
 
+    /** 0.8: Vorschau des Umleitens (reroutePlan), ändert nichts. */
+    #[Route(path: self::PREFIX . '/step/{stepId}/reroute-preview', name: 'api.action.ld-opus.step.reroute-preview', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]
+    public function reroutePreview(string $stepId, Request $request, Context $context): JsonResponse
+    {
+        $stepId = $this->stepId($stepId, $context);
+        $this->stationAccess->assertStep($stepId, $context, $this->german($context));
+        $body = $request->request->all();
+
+        return new JsonResponse($this->stepService->reroutePreview(
+            $stepId,
+            $this->uuid($body, 'toStationId'),
+            $this->followUp($body),
+            $context,
+        ));
+    }
+
+    /**
+     * 0.8: Umleiten bzw. Verschieben vom Schritt, an dem der Job ist. Hinweis bei „other“ Pflicht und „gleiche Station“
+     * prüft der Dienst (422 OPUS__VALIDATION_FAILED mit path), damit die Oberfläche die Felder markieren kann.
+     */
+    #[Route(path: self::PREFIX . '/step/{stepId}/reroute', name: 'api.action.ld-opus.step.reroute', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]
+    public function reroute(string $stepId, Request $request, Context $context): JsonResponse
+    {
+        $stepId = $this->stepId($stepId, $context);
+        $this->stationAccess->assertStep($stepId, $context, $this->german($context));
+        $body = $request->request->all();
+
+        return $this->job($this->stepService->reroute(
+            $stepId,
+            $this->choice($body, 'expectedStatus', ['waiting', 'in_progress', 'blocked']),
+            $this->int($body, 'expectedRevision', 0),
+            $this->uuid($body, 'toStationId'),
+            $this->choice($body, 'reasonCode', self::REROUTE_REASONS),
+            $this->text($body, 'note'),
+            $this->followUp($body),
+            $context,
+        ), $context);
+    }
+
     #[Route(path: self::PREFIX . '/job/{jobId}/ticket', name: 'api.action.ld-opus.job.ticket', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]
     public function ticket(string $jobId, Context $context): JsonResponse
     {
@@ -180,6 +226,31 @@ class OpusStepController extends AbstractController
         }
 
         return $value;
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function uuid(array $body, string $field): string
+    {
+        $value = $body[$field] ?? null;
+        if (!\is_string($value) || !Uuid::isValid($value)) {
+            throw RoutingException::invalidRequestParameter($field);
+        }
+
+        return strtolower($value);
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function followUp(array $body): string
+    {
+        if (!\array_key_exists('followUp', $body)) {
+            return 'recommended';
+        }
+
+        return $this->choice($body, 'followUp', self::FOLLOW_UP);
     }
 
     private function stepId(string $stepId, Context $context): string

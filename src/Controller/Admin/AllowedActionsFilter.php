@@ -11,13 +11,14 @@ use Shopware\Core\Framework\Context;
  * Entfernt aus allowedActions (am Schritt, Listeneintrag und Job), was der Benutzer nach seinen Rechten nicht darf.
  * Die Produktion berechnet allowedActions ohne Rechte (docs/contract/README.md, Dienste).
  *
- * worker:  start, finish, block, unblock, ticket · planner: skip, move, addStep, 0.7 assignStation (Maschine wählen)
+ * worker:  start, finish, block, unblock, ticket, 0.8 reroute (Zuordnung prüft der Kern) · planner: skip, move, addStep,
+ * 0.7 assignStation (Maschine wählen)
  */
 final class AllowedActionsFilter
 {
     public const WORKER = 'ld_opus.worker';
     public const PLANNER = 'ld_opus.planner';
-    public const WORKER_ACTIONS = ['start', 'finish', 'block', 'unblock', 'ticket'];
+    public const WORKER_ACTIONS = ['start', 'finish', 'block', 'unblock', 'ticket', 'reroute'];
     public const PLANNER_ACTIONS = ['skip', 'move', 'addStep', 'assignStation'];
 
     private function __construct()
