@@ -259,3 +259,20 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
   - Vectura gruppiert die Sendung (`groupKey`).
   - Opus endet die Route vor dem Verpacken an einer Station „Verwaltung“ mit dem Status-Schlüssel `collect_ready`. Ordo zeigt dazu „Übergabe an Versand“.
 - **Nächster Schritt:** Opus entwirft den Vertrag (`contract/umleiten`), sobald die Reihenfolge der neuen Funktionen feststeht. Ordo liest gegen.
+
+## Entschieden in der 9. Runde (04.12.)
+- **Annahmen beim Anlegen** sind alle richtig: 1.600 mm, Mimaki D mit UV, Weiß und Lack, Wild 1.100 mm, Zuordnung der Schnittwerte, Platten mit Weiß als Weiß + 4C.
+- **Entgittern:** Bei Folienprodukten (Plottfolien/Farbfolien, bedruckte Folie mit Konturschnitt) kommt eine Option „Entgittern“ in den Konfigurator. Die Regel hängt dann an dieser Option. Sortieren und Bündeln sind vorerst nur Ideen.
+- **Reihenfolge der neuen Funktionen:** N5 Umleiten → N3 → N11 → N9 → N6.
+  - **N3, Einstellungen wie eine frühere Bestellung:**
+    - Der Kunde wählt bei der Bestellung die Option „Einstellungen wie Best.-Nr. …“ aus einer Liste seiner früheren Bestellnummern.
+    - Intern zeigen die Job-Tickets dieser Bestellung die früheren Druckprofile, Motive und Einstellungen.
+    - Daraus wird die Maschine bevorzugt.
+    - Betrifft Mensura (Option), ggf. Partnerportal (Nachbestellen), Opus (Vorauftrag finden und anzeigen).
+  - **N11:** Laminat **und Material** werden als Einstellung aus der Bestellung übernommen.
+  - **N9:** Prüfliste beim Verpacken.
+  - **N6, Sammelversand bei interner Produktion:**
+    - Hat der Kunde keine eigenen Lieferzeiten bzw. Adressen je Position gewählt, ist die Produktionsdauer für alle gleich. Dann wird die Bestellung erst zum Versand freigegeben, wenn alle internen Positionen fertig sind.
+    - Externe Lieferanten dürfen Positionen zeitversetzt in eigenen Sendungen schicken.
+    - Bei Mischbestellungen gehen die internen Positionen als eine oder mehrere eigene Sendungen raus, externe je Position.
+- **Testbenutzer:** test-versand reicht, bis echte Mitarbeiter kommen.
