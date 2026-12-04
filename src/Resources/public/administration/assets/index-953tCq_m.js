@@ -1,4 +1,4 @@
-import{s as e}from"./setup-api-C5M2sk3a.js";import{a as s}from"./opus-api-5xjp24IW.js";import"./ld-opus-BAx3Gv1u.js";const{Mixin:a}=Shopware,o={select:"regular-list",number:"regular-hashtag",bool:"regular-check-square",text:"regular-align-left"},u={template:`
+import{s as e}from"./setup-api-DL6kgkqD.js";import{a as s}from"./opus-api-D65w_vmA.js";import"./ld-opus-BTsUanzY.js";const{Mixin:a}=Shopware,o={select:"regular-list",number:"regular-hashtag",bool:"regular-check-square",text:"regular-align-left"},u={template:`
 <section class="lu-setting-type-list">
     <lu-info-card name="setup-setting-types" :title="$tc('ld-opus.setup.settingTypes.infoTitle')">
         {{ $tc('ld-opus.setup.settingTypes.infoText') }}

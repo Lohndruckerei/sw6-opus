@@ -333,7 +333,11 @@
                 "warnMoveDefault": "Die Station ist Standardstation von „{process}“. Nach dem Verschieben hat „{process}“ keine Standardstation mehr – bitte dort neu wählen.",
                 "warnPresetName": "Jede Vorlage braucht einen Namen (Reiter Vorlagen).",
                 "warnPresetEmpty": "Eine Vorlage ohne Werte bewirkt nichts (Reiter Vorlagen).",
-                "warnDefaultCapability": "Die Vorgabe passt nicht zur eigenen Fähigkeit: {names}. Bitte Vorgabe oder Fähigkeit anpassen (Reiter Fähigkeiten und Vorgaben)."
+                "warnDefaultCapability": "Die Vorgabe passt nicht zur eigenen Fähigkeit: {names}. Bitte Vorgabe oder Fähigkeit anpassen (Reiter Fähigkeiten und Vorgaben).",
+                "isDefault": "Standard",
+                "isDefaultTitle": "Standardstation des Prozesses: Die Automatik wählt sie, wenn keine Regel und keine Einstellung eine andere Maschine verlangt.",
+                "requiredTitle": "Pflichtprozess: Jeder neue Job durchläuft ihn. Die Maschine wählt die Automatik aus den aktiven Stationen des Prozesses.",
+                "ruleTitle": "Nur per Regel: Der Prozess kommt nur in einen Job, wenn eine Regel ihn hinzufügt, z. B. Laminieren."
             },
             "rules": {
                 "infoTitle": "Routing-Regeln",

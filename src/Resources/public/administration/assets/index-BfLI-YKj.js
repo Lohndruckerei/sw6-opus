@@ -1,4 +1,4 @@
-import{a as l,o}from"./opus-api-5xjp24IW.js";import{S as p,p as c,U as m,J as b}from"./constants-BAAxM3Ui.js";import{f as h,a as f}from"./format-BYUQwuya.js";import"./ld-opus-BAx3Gv1u.js";const{Mixin:g}=Shopware,$={template:`
+import{a as l,o}from"./opus-api-D65w_vmA.js";import{S as p,p as c,U as m,J as b}from"./constants-BAAxM3Ui.js";import{f as h,a as f}from"./format-BYUQwuya.js";import"./ld-opus-BTsUanzY.js";const{Mixin:g}=Shopware,$={template:`
 <section class="lu-job-file">
     <mt-loader v-if="!job && isLoading" />
 

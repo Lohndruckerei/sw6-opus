@@ -1,4 +1,4 @@
-import{C as l}from"./ld-opus-BAx3Gv1u.js";const i={template:`
+import{C as l}from"./ld-opus-BTsUanzY.js";const i={template:`
 <span
     class="lu-chip"
     :style="{ '--lu-t': 'var(--lu-' + color + ')' }"
