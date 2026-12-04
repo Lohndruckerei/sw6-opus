@@ -1,4 +1,4 @@
-import{s as e}from"./setup-api-C5M2sk3a.js";import{a as l}from"./opus-api-5xjp24IW.js";import"./ld-opus-BAx3Gv1u.js";const{Mixin:a}=Shopware,r={template:`
+import{s as e}from"./setup-api-DL6kgkqD.js";import{a as l}from"./opus-api-D65w_vmA.js";import"./ld-opus-BTsUanzY.js";const{Mixin:a}=Shopware,r={template:`
 <section class="lu-assignment-list">
     <lu-info-card name="setup-assignments" :title="$tc('ld-opus.setup.assign.infoTitle')">
         {{ $tc('ld-opus.setup.assign.infoText') }}
