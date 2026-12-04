@@ -21,8 +21,8 @@
       "description": "Ampel aus dueDate (none = kein Termin). In der Oberfläche immer mit Text, nie nur Farbe."
     },
     "allowedAction": {
-      "enum": ["start", "finish", "block", "unblock", "skip", "move", "assignStation"],
-      "description": "Aktionen am Schritt. 0.1: start, finish (ld_opus.worker). 0.3: block, unblock (ld_opus.worker; unblock nicht bei Datentausch), skip, move (ld_opus.planner). 0.7: assignStation (ld_opus.planner) = Maschine wählen bzw. ändern, nur waiting; ohne Maschine gibt es kein start/finish/block. Berücksichtigt Status, ready und die Rechte des Benutzers – die Oberfläche blendet alles andere aus."
+      "enum": ["start", "finish", "block", "unblock", "skip", "move", "assignStation", "reroute"],
+      "description": "Aktionen am Schritt. 0.1: start, finish (ld_opus.worker). 0.3: block, unblock (ld_opus.worker; unblock nicht bei Datentausch), skip, move (ld_opus.planner). 0.7: assignStation (ld_opus.planner) = Maschine wählen bzw. ändern, nur waiting; ohne Maschine gibt es kein start/finish/block. Berücksichtigt Status, ready und die Rechte des Benutzers – die Oberfläche blendet alles andere aus. 0.8: reroute = Umleiten/Verschieben vom Schritt, an dem der Job ist (ready; waiting, in_progress oder blocked außer Datentausch; nicht ohne Maschine) – ld_opus.worker an zugeordneter Station oder ld_opus.planner."
     },
     "jobAction": {
       "enum": ["addStep", "ticket"],
@@ -190,9 +190,11 @@
           "required": ["type"],
           "additionalProperties": false,
           "properties": {
-            "type": { "enum": ["route", "rule", "manual"], "description": "Standard-Route, Routing-Regel oder von Hand hinzugefügt" },
+            "type": { "enum": ["route", "rule", "manual", "reroute"], "description": "Standard-Route, Routing-Regel oder von Hand hinzugefügt; 0.8: reroute = beim Umleiten angelegt" },
             "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
-            "ruleName": { "type": ["string", "null"], "description": "Name der Regel zum Zeitpunkt der Anlage (Schnappschuss)" }
+            "ruleName": { "type": ["string", "null"], "description": "Name der Regel zum Zeitpunkt der Anlage (Schnappschuss)" },
+            "fromStepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "0.8: nur bei reroute – der Ausgangsschritt" },
+            "followUp": { "type": "boolean", "description": "0.8: nur bei reroute – true = von Opus vorgeschlagener Folgeschritt (z. B. neu Laminieren nach dem Neudruck)" }
           }
         },
         "waitingSince": { "$ref": "#/$defs/nullableDateTime", "description": "seit wann der Schritt dran ist (Vorgänger fertig bzw. Job angelegt); null solange nicht ready" },
@@ -206,6 +208,7 @@
         "blockedAt": { "$ref": "#/$defs/nullableDateTime", "description": "0.3: seit wann angehalten" },
         "blockedBy": { "oneOf": [{ "$ref": "#/$defs/actor" }, { "type": "null" }], "description": "0.3: wer angehalten hat (Benutzer oder integration „Proba“)" },
         "skipReason": { "type": ["string", "null"], "description": "0.3: Grund, warum der Schritt übersprungen wurde (status skipped)" },
+        "reroute": { "oneOf": [{ "$ref": "#/$defs/rerouteInfo" }, { "type": "null" }], "description": "0.8: gesetzt, wenn von diesem Schritt umgeleitet wurde (status skipped); fehlt vor 0.8" },
         "allowedActions": { "type": "array", "items": { "$ref": "#/$defs/allowedAction" }, "uniqueItems": true }
       }
     },
@@ -216,7 +219,7 @@
       "properties": {
         "action": {
           "type": "string",
-          "description": "z. B. job.created, step.started, step.finished, job.finished; Datentausch mit Proba: step.blocked, step.unblocked, step.block_reason, exchange.requested, exchange.declined, exchange.accepted, exchange.completed (Akteur integration „Proba“); später step.skipped, step.added, step.moved. 0.7: step.station_assigned (Maschine gewählt bzw. geändert, alt/neu Station). Unbekannte Aktionen zeigt die Oberfläche mit ihrem Namen an.",
+          "description": "z. B. job.created, step.started, step.finished, job.finished; Datentausch mit Proba: step.blocked, step.unblocked, step.block_reason, exchange.requested, exchange.declined, exchange.accepted, exchange.completed (Akteur integration „Proba“); später step.skipped, step.added, step.moved. 0.7: step.station_assigned (Maschine gewählt bzw. geändert, alt/neu Station). Unbekannte Aktionen zeigt die Oberfläche mit ihrem Namen an. 0.8: step.rerouted (am Ausgangsschritt; newValue mit toStation, newSteps, skipped), dazu step.added je neuem und step.skipped je beim Verschieben übersprungenem Schritt.",
           "examples": ["job.created", "step.started", "step.finished", "job.finished"]
         },
         "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
@@ -247,7 +250,8 @@
         "currentStepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
         "createdAt": { "$ref": "#/$defs/dateTime" },
         "finishedAt": { "$ref": "#/$defs/nullableDateTime" },
-        "revision": { "type": "integer", "minimum": 0, "description": "0.3: Stand der Route; steigt bei jeder Änderung an Schritten (Start, Fertig, Anhalten, Hinzufügen, Verschieben, Überspringen). add/move schicken ihn als expectedRevision mit." },
+        "revision": { "type": "integer", "minimum": 0, "description": "0.3: Stand der Route; steigt bei jeder Änderung an Schritten (Start, Fertig, Anhalten, Hinzufügen, Verschieben, Überspringen). add/move schicken ihn als expectedRevision mit. 0.8: auch reroute schickt ihn mit." },
+        "offRoute": { "oneOf": [{ "$ref": "#/$defs/offRoute" }, { "type": "null" }], "description": "0.8: „verlässt den geplanten Weg“; null = nie umgeleitet; fehlt vor 0.8" },
         "allowedActions": { "type": "array", "items": { "$ref": "#/$defs/jobAction" }, "uniqueItems": true, "description": "0.3: Aktionen am Job, nach Rechten gefiltert" },
         "ticket": { "oneOf": [{ "$ref": "#/$defs/ticket" }, { "type": "null" }], "description": "0.3: zuletzt erzeugter Laufzettel" },
         "steps": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "nach position sortiert" },
@@ -260,6 +264,67 @@
       "additionalProperties": false,
       "properties": {
         "items": { "type": "array", "maxItems": 25, "items": { "$ref": "#/$defs/jobBrief" } }
+      }
+    },
+    "rerouteReasonCode": {
+      "enum": ["reprint", "data_error", "other_machine", "packing_error", "other"],
+      "description": "0.8: Grund des Umleitens. reprint = Laminieren/Plotten fehlgeschlagen, neu drucken; data_error = Daten fehlerhaft, zurück zur Prüfung; other_machine = andere Maschine nötig; packing_error = Fehler beim Verpacken; other = Sonstiges (Hinweis Pflicht)."
+    },
+    "rerouteInfo": {
+      "type": "object",
+      "required": ["toStepId", "toStation", "reasonCode", "reason", "at", "by"],
+      "additionalProperties": false,
+      "description": "0.8: am Ausgangsschritt (status skipped): wohin und warum umgeleitet wurde",
+      "properties": {
+        "toStepId": { "$ref": "#/$defs/id", "description": "Schritt am Ziel (neu angelegt oder beim Verschieben der vorhandene)" },
+        "toStation": { "$ref": "#/$defs/stationBrief" },
+        "reasonCode": { "$ref": "#/$defs/rerouteReasonCode" },
+        "reason": { "type": "string", "description": "Satz in der Sprache dessen, der umgeleitet hat: „<Grund>“ bzw. „<Grund>: <Hinweis>“" },
+        "at": { "$ref": "#/$defs/dateTime" },
+        "by": { "$ref": "#/$defs/actor" }
+      }
+    },
+    "offRoute": {
+      "type": "object",
+      "required": ["count", "lastAt", "lastBy", "lastReasonCode", "lastReason", "lastFromStationName", "lastToStationName"],
+      "additionalProperties": false,
+      "description": "0.8: Job verlässt den geplanten Weg (mindestens einmal umgeleitet); bleibt bis zum Ende des Jobs",
+      "properties": {
+        "count": { "type": "integer", "minimum": 1 },
+        "lastAt": { "$ref": "#/$defs/dateTime" },
+        "lastBy": { "$ref": "#/$defs/actor" },
+        "lastReasonCode": { "$ref": "#/$defs/rerouteReasonCode" },
+        "lastReason": { "type": "string" },
+        "lastFromStationName": { "type": "string" },
+        "lastToStationName": { "type": "string" }
+      }
+    },
+    "plannedStep": {
+      "type": "object",
+      "required": ["kind", "stepId", "position", "station", "process"],
+      "additionalProperties": false,
+      "description": "0.8: ein Schritt in der Vorschau des Umleitens",
+      "properties": {
+        "kind": { "enum": ["new_target", "new_follow_up", "skipped", "reused_target"], "description": "new_target = neuer Schritt am Ziel; new_follow_up = vorgeschlagener Folgeschritt (followUp recommended); skipped = wartender Schritt, der beim Verschieben übersprungen wird; reused_target = vorhandener wartender Schritt am Ziel (Verschieben nach vorn)" },
+        "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "bei skipped/reused_target der vorhandene Schritt, sonst null" },
+        "position": { "type": "integer", "minimum": 1, "description": "Position nach dem Umleiten" },
+        "station": { "oneOf": [{ "$ref": "#/$defs/stationBrief" }, { "type": "null" }] },
+        "process": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/processBrief" }, { "type": "null" }] },
+        "machine": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/machineChoice" }, { "type": "null" }], "description": "bei new_follow_up: Maschinenwahl nach den Regeln (warum diese Station); sonst null" }
+      }
+    },
+    "reroutePlan": {
+      "type": "object",
+      "required": ["fromStepId", "toStation", "case", "followUp", "steps", "info"],
+      "additionalProperties": false,
+      "description": "0.8: Antwort von reroute-preview – was das Umleiten täte (ändert nichts)",
+      "properties": {
+        "fromStepId": { "$ref": "#/$defs/id" },
+        "toStation": { "$ref": "#/$defs/stationBrief" },
+        "case": { "enum": ["back", "data_check", "other_machine", "forward", "outside"], "description": "back = Rücksprung auf einen früheren Prozess; data_check = zurück zur Datenprüfung; other_machine = andere Station im selben Prozess; forward = Verschieben nach vorn; outside = Station, deren Prozess im Job nicht vorkommt" },
+        "followUp": { "enum": ["recommended", "none"] },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/plannedStep" }, "description": "neue, wiederverwendete und übersprungene Schritte in der Reihenfolge nach dem Umleiten" },
+        "info": { "type": "string", "description": "Satz in der Sprache des Benutzers, z. B. „Druck an Mimaki A, danach neu Laminieren; dann weiter wie geplant“" }
       }
     }
   }

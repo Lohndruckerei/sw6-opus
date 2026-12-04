@@ -1,0 +1,8 @@
+{
+  "expectedStatus": "blocked",
+  "expectedRevision": 3,
+  "toStationId": "01960000000070008000000000005101",
+  "reasonCode": "data_error",
+  "note": "Schnittkontur fehlt, Kunde liefert neu",
+  "followUp": "recommended"
+}

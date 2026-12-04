@@ -87,6 +87,30 @@
         "expectedRevision": { "type": "integer", "minimum": 0 }
       }
     },
+    "stepReroutePreview": {
+      "type": "object",
+      "required": ["toStationId"],
+      "additionalProperties": false,
+      "description": "0.8: Vorschau des Umleitens (ändert nichts) → admin-job reroutePlan",
+      "properties": {
+        "toStationId": { "$ref": "admin-job.schema.json#/$defs/id" },
+        "followUp": { "enum": ["recommended", "none"], "default": "recommended" }
+      }
+    },
+    "stepReroute": {
+      "type": "object",
+      "required": ["expectedStatus", "expectedRevision", "toStationId", "reasonCode"],
+      "additionalProperties": false,
+      "description": "0.8: vom Schritt, an dem der Job ist, auf eine andere Station umleiten bzw. verschieben (README 0.8). Der Arbeitsplatz zeigt vorher die Vorschau und lässt mit Häkchen bestätigen.",
+      "properties": {
+        "expectedStatus": { "enum": ["waiting", "in_progress", "blocked"] },
+        "expectedRevision": { "type": "integer", "minimum": 0 },
+        "toStationId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "aktive Station, nicht die des Ausgangsschritts (sonst 422)" },
+        "reasonCode": { "$ref": "admin-job.schema.json#/$defs/rerouteReasonCode" },
+        "note": { "type": ["string", "null"], "maxLength": 1000, "description": "Hinweis; bei other Pflicht (sonst 422 path note)" },
+        "followUp": { "enum": ["recommended", "none"], "default": "recommended", "description": "recommended = die von Opus vorgeschlagenen Folgeschritte mit anlegen (Rücksprung)" }
+      }
+    },
     "errors": {
       "type": "object",
       "required": ["errors"],

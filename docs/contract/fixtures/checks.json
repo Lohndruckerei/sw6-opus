@@ -60,5 +60,15 @@
     "admin/v07/station-mimaki-d.json": "admin-station.schema.json#/$defs/station",
     "admin/v07/rule-set-setting-request.json": "admin-routing.schema.json#/$defs/ruleWrite",
     "admin/v07/simulate-stations.json": "admin-routing.schema.json#/$defs/simulateResponse",
-    "admin/v07/step-assign-station-request.json": "admin-action.schema.json#/$defs/stepAssignStation"
+    "admin/v07/step-assign-station-request.json": "admin-action.schema.json#/$defs/stepAssignStation",
+    "admin/v08/step-reroute-reprint-request.json": "admin-action.schema.json#/$defs/stepReroute",
+    "admin/v08/step-reroute-data-check-request.json": "admin-action.schema.json#/$defs/stepReroute",
+    "admin/v08/step-reroute-other-machine-request.json": "admin-action.schema.json#/$defs/stepReroute",
+    "admin/v08/reroute-preview-reprint.json": "admin-job.schema.json#/$defs/reroutePlan",
+    "admin/v08/reroute-preview-forward.json": "admin-job.schema.json#/$defs/reroutePlan",
+    "admin/v08/reroute-invalid.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v08/job-rerouted-reprint.json": "admin-job.schema.json",
+    "events/v08/step-rerouted-reprint.json": "events.schema.json",
+    "events/v08/step-rerouted-data-check.json": "events.schema.json",
+    "status/v08/for-order-rerouted.json": "job-status.schema.json#/$defs/forOrderResult"
 }

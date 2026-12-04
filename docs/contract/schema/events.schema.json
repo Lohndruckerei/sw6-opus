@@ -11,9 +11,9 @@
       "enum": [
         "opus.job.created", "opus.job.started", "opus.job.finished", "opus.job.cancelled",
         "opus.step.ready", "opus.step.started", "opus.step.finished", "opus.step.skipped", "opus.step.blocked", "opus.step.unblocked",
-        "opus.step.problem_reported"
+        "opus.step.problem_reported", "opus.step.rerouted"
       ],
-      "description": "0.6 neu: opus.job.cancelled, opus.step.ready, opus.step.skipped, opus.step.problem_reported (nur „Problem melden“ am Arbeitsplatz, direkt nach dem zugehörigen opus.step.blocked; nicht beim Datentausch und nicht beim Abbruch – darauf hört die Flow-Vorlage „Problem gemeldet → Kundenservice“, entschieden vom Benutzer 03.12.2026). Reihenfolge innerhalb einer Aktion: siehe README 0.6."
+      "description": "0.6 neu: opus.job.cancelled, opus.step.ready, opus.step.skipped, opus.step.problem_reported (nur „Problem melden“ am Arbeitsplatz, direkt nach dem zugehörigen opus.step.blocked; nicht beim Datentausch und nicht beim Abbruch – darauf hört die Flow-Vorlage „Problem gemeldet → Kundenservice“, entschieden vom Benutzer 03.12.2026). Reihenfolge innerhalb einer Aktion: siehe README 0.6. 0.8 neu: opus.step.rerouted (Umleiten/Verschieben, README 0.8)."
     },
     "cancelReasonCode": {
       "enum": ["target_changed", "position_cancelled"],
@@ -53,7 +53,9 @@
         "skipReason": { "type": ["string", "null"], "description": "0.6: nur bei opus.step.skipped (Pflichtgrund des Planers)" },
         "cancelReason": { "type": ["string", "null"], "description": "0.6: nur bei opus.job.cancelled: Grund als Satz, z. B. „Umgeleitet an Comdatek: Kapazität“ bzw. „Position storniert“" },
         "cancelReasonCode": { "oneOf": [{ "$ref": "#/$defs/cancelReasonCode" }, { "type": "null" }], "description": "0.6: nur bei opus.job.cancelled" },
-        "haltedStepId": { "$ref": "#/$defs/nullableId", "description": "0.6: nur bei opus.job.cancelled: Schritt, der beim Abbruch lief und angehalten wurde (blockReasonCode job_cancelled); null = keiner lief" }
+        "haltedStepId": { "$ref": "#/$defs/nullableId", "description": "0.6: nur bei opus.job.cancelled: Schritt, der beim Abbruch lief und angehalten wurde (blockReasonCode job_cancelled); null = keiner lief" },
+        "eventId": { "$ref": "#/$defs/id", "description": "0.8: eindeutige ID dieses Ereignisses (UUID, 32 Hex-Zeichen klein, ohne Bindestriche; bei erneuter Zustellung dieselbe), damit Empfänger doppelte Zustellung erkennen; ab 0.8 bei allen opus.* mitgeliefert (fehlt vor 0.8), bei opus.step.rerouted Pflicht" },
+        "reroute": { "oneOf": [{ "type": "object", "required": ["fromStepId", "toStepId", "toStationId", "toStationName", "toProcessId", "toProcessName", "fromStatusKey", "toStatusKey", "reasonCode", "reason", "toDataCheck", "versionId", "newStepIds", "skippedStepIds"], "additionalProperties": false, "properties": { "fromStepId": { "$ref": "#/$defs/id", "description": "Ausgangsschritt (gleich stepId)" }, "toStepId": { "$ref": "#/$defs/id" }, "toStationId": { "$ref": "#/$defs/id" }, "toStationName": { "type": "string" }, "toProcessId": { "$ref": "#/$defs/nullableId" }, "toProcessName": { "type": ["string", "null"] }, "fromStatusKey": { "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$", "description": "statusOnStart.key der Ausgangsstation" }, "toStatusKey": { "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$", "description": "statusOnStart.key der Zielstation" }, "reasonCode": { "$ref": "admin-job.schema.json#/$defs/rerouteReasonCode" }, "reason": { "type": "string" }, "toDataCheck": { "type": "boolean", "description": "true = zurück zur Datenprüfung; Proba setzt dann die Druckdaten wieder in Prüfung" }, "versionId": { "$ref": "#/$defs/nullableId", "description": "Proba-Version aus dem letzten proba.artwork.released, mit der Opus gearbeitet hat; null = unbekannt. Proba setzt bei toDataCheck nur zurück, wenn sie noch aktuell ist" }, "newStepIds": { "type": "array", "items": { "$ref": "#/$defs/id" } }, "skippedStepIds": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "beim Verschieben nach vorn übersprungene Schritte (ohne den Ausgangsschritt)" } } }, { "type": "null" }], "description": "0.8: nur bei opus.step.rerouted, sonst null bzw. fehlt; stepId/stationId sind der Ausgangsschritt" }
       },
       "allOf": [
         {
@@ -86,6 +88,7 @@
           "then": { "properties": { "stationName": { "type": "string" } } },
           "else": { "properties": { "stationName": { "type": "null" } } }
         },
+        { "description": "0.8: reroute nur bei opus.step.rerouted", "if": { "properties": { "name": { "const": "opus.step.rerouted" } } }, "then": { "required": ["reroute", "eventId"], "properties": { "reroute": { "type": "object" } } }, "else": { "properties": { "reroute": { "type": "null" } } } },
         { "if": { "properties": { "name": { "const": "opus.step.unblocked" } } }, "then": { "properties": { "customerActionRequired": { "const": false } } } },
         { "if": { "properties": { "name": { "const": "opus.step.problem_reported" } } }, "then": { "properties": { "blockReasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other"] } } } },
         { "if": { "properties": { "name": { "enum": ["opus.step.blocked", "opus.step.problem_reported"] }, "blockReasonCode": { "enum": ["data_error", "exchange"] } } }, "then": { "properties": { "customerActionRequired": { "const": true } } } },

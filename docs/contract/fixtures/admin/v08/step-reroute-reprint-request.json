@@ -1,0 +1,8 @@
+{
+  "expectedStatus": "in_progress",
+  "expectedRevision": 1,
+  "toStationId": "01960000000070008000000000005103",
+  "reasonCode": "reprint",
+  "note": "Laminat wellt",
+  "followUp": "recommended"
+}
