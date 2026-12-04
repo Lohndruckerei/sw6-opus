@@ -97,6 +97,9 @@ export default {
         </section>
     </div>
 
+    <!-- sw-modal hängt sich an body an; der Behälter bleibt als fester Anker hier, sonst scheitert Vue beim Umbau
+         der Geschwister (insertBefore), z. B. wenn die Liste nach dem Umleiten leer wird -->
+    <div class="lu-station-view__modals">
     <lu-finish-modal
         v-if="finishing"
         :job-number="finishing.job.jobNumber"
@@ -139,6 +142,7 @@ export default {
         @done="rerouted"
         @conflict="rerouteConflict"
     />
+    </div>
 </section>`,
 
     mixins: [Mixin.getByName('notification')],

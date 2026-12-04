@@ -247,6 +247,9 @@ export default {
         icon="regular-search"
     />
 
+    <!-- sw-modal hängt sich an body an; der Behälter bleibt als fester Anker hier, sonst scheitert Vue beim Umbau
+         der Geschwister (insertBefore), z. B. wenn die Liste nach dem Umleiten leer wird -->
+    <div class="lu-job-file__modals">
     <lu-finish-modal
         v-if="finishing"
         :job-number="job.jobNumber"
@@ -325,6 +328,7 @@ export default {
         @close="adding = false; addErrors = {}"
         @confirm="addStep"
     />
+    </div>
 </section>`,
 
     mixins: [Mixin.getByName('notification')],
