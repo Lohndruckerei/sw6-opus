@@ -285,3 +285,10 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
 - **N3:**
   - Feld `payload.ldMensura.repeatOf = { orderNumber, lineItemId }`, optional. Mensura prüft dabei, dass es derselbe Kunde ist.
   - Die Auswahlliste sieht Mensura beim Partnerportal (Bestellhistorie, „Nachbestellen“).
+
+### Entschieden bei Mensura (04.12.)
+- **Entgittern:** Gruppe `entgittern`, Werte `nein`/`ja`. Die Opus-Regel `entgittern = ja` → Prozess Entgittern wird angelegt, sobald die Option im Shop steht; Mensura meldet das.
+- **N3:** beides.
+  - a) „Nachbestellen“ im Partnerportal setzt `repeatOf`.
+  - b) Im Konfigurator gibt es „gleiche Einstellungen wie Best.-Nr. …“, auch bei geändertem Motiv oder Material.
+  - Opus übernimmt bei `repeatOf` vor allem das Druck- bzw. Farbprofil (`rip_preset`, Maschine) des Vorauftrags, für eine möglichst exakte Farbe.
