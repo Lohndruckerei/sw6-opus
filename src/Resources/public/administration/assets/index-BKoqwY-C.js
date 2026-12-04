@@ -1,4 +1,4 @@
-import{s as r,f as p}from"./setup-api-C89XkL8N.js";import{a as u}from"./opus-api-C9Uc1z9E.js";import"./ld-opus-jikQUbV4.js";const{Mixin:c}=Shopware,d=["regular-search","regular-file-export","regular-printer","regular-layer-group","regular-crop","regular-archive","regular-truck","regular-cog","regular-sliders-v","regular-view-grid"],n=t=>JSON.parse(JSON.stringify(t??null)),m=/^[a-z0-9][a-z0-9_.-]{0,63}$/,y={template:`
+import{s as r,f as p}from"./setup-api-xjnbzl20.js";import{a as u}from"./opus-api-BCtQou91.js";import"./ld-opus-CkdJA1Ij.js";const{Mixin:c}=Shopware,d=["regular-search","regular-file-export","regular-printer","regular-layer-group","regular-crop","regular-archive","regular-truck","regular-cog","regular-sliders-v","regular-view-grid"],n=t=>JSON.parse(JSON.stringify(t??null)),m=/^[a-z0-9][a-z0-9_.-]{0,63}$/,y={template:`
 <sw-modal :title="title" variant="large" @modal-close="$emit('close')">
     <lu-tabs class="lu-station-modal__tabs" :items="tabItems" :active="tab" :aria-label="title" @select="tab = $event" />
 

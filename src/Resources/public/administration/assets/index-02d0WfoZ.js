@@ -1,4 +1,4 @@
-import{s as e}from"./setup-api-C89XkL8N.js";import{a as s}from"./opus-api-C9Uc1z9E.js";import"./ld-opus-jikQUbV4.js";const{Mixin:a}=Shopware,o={select:"regular-list",number:"regular-hashtag",bool:"regular-check-square",text:"regular-align-left"},u={template:`
+import{s as e}from"./setup-api-xjnbzl20.js";import{a as s}from"./opus-api-BCtQou91.js";import"./ld-opus-CkdJA1Ij.js";const{Mixin:a}=Shopware,o={select:"regular-list",number:"regular-hashtag",bool:"regular-check-square",text:"regular-align-left"},u={template:`
 <section class="lu-setting-type-list">
     <lu-info-card name="setup-setting-types" :title="$tc('ld-opus.setup.settingTypes.infoTitle')">
         {{ $tc('ld-opus.setup.settingTypes.infoText') }}
@@ -39,6 +39,7 @@ import{s as e}from"./setup-api-C89XkL8N.js";import{a as s}from"./opus-api-C9Uc1z
                 </td>
                 <td>
                     <lu-chip color="c2" :icon="kindIcon(type.kind)" :label="$tc('ld-opus.setup.settingTypes.kinds.' + type.kind)" />
+                    <lu-chip v-if="type.repeat" color="c4" icon="regular-repeat" :label="$tc('ld-opus.setup.settingTypes.repeatChip')" :title="$tc('ld-opus.setup.settingTypes.helpRepeat')" />
                 </td>
                 <td>
                     <template v-if="type.kind === 'select'">

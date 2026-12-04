@@ -1,4 +1,4 @@
-import{s as a}from"./setup-api-C89XkL8N.js";import{a as l}from"./opus-api-C9Uc1z9E.js";import"./ld-opus-jikQUbV4.js";const{Mixin:r}=Shopware,g={template:`
+import{s as a}from"./setup-api-xjnbzl20.js";import{a as l}from"./opus-api-BCtQou91.js";import"./ld-opus-CkdJA1Ij.js";const{Mixin:r}=Shopware,g={template:`
 <section class="lu-station-admin">
     <lu-info-card name="setup-stations" :title="$tc('ld-opus.setup.stations.infoTitle')">
         {{ $tc('ld-opus.setup.stations.infoText') }}
