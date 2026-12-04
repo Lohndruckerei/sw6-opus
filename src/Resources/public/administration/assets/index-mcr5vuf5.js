@@ -1,4 +1,4 @@
-import{s,f as d}from"./setup-api-DAOBGSHL.js";import{a}from"./opus-api-CF2r4WKP.js";import{f as c}from"./format-BYUQwuya.js";import"./ld-opus-9L983mAK.js";const{Mixin:u}=Shopware,o=t=>JSON.parse(JSON.stringify(t)),y={template:`
+import{s,f as d}from"./setup-api-QRPAMoXf.js";import{a}from"./opus-api-DtDC__Un.js";import{f as c}from"./format-BYUQwuya.js";import"./ld-opus-Cu5BWoJA.js";const{Mixin:u}=Shopware,o=t=>JSON.parse(JSON.stringify(t)),y={template:`
 <section class="lu-rule-editor">
     <mt-button class="lu-workspace__back" variant="secondary" @click="back">
         <mt-icon name="regular-chevron-left-xs" size="12px" /> {{ $tc('ld-opus.setup.rules.back') }}

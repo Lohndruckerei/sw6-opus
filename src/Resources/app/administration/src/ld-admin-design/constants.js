@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.4.1 (e74b346) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.4.2 (d6cc0ab) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Designrichtung: B · Druckbogen (entschieden am 02.12.2026). A und C entfallen.
  * DESIGNS und DEFAULT_DESIGN bleiben für Plugins, die sie noch abfragen.
