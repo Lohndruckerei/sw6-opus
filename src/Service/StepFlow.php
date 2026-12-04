@@ -181,12 +181,13 @@ final class StepFlow
         }
 
         // 0.7: ohne Maschine weder start, finish noch block; assignStation (Planer) bei wartenden Schritten
+        // 0.8: reroute vom Schritt, an dem der Job gerade ist (nicht ohne Maschine, nicht bei Datentausch)
         return match (true) {
             $step->getStatus() === StepStatus::WAITING && $step->getStationId() === null => ['skip', 'move', 'assignStation'],
-            $step->getStatus() === StepStatus::WAITING && $ready => ['start', 'finish', 'block', 'skip', 'move', 'assignStation'],
+            $step->getStatus() === StepStatus::WAITING && $ready => ['start', 'finish', 'block', 'skip', 'move', 'assignStation', 'reroute'],
             $step->getStatus() === StepStatus::WAITING => ['skip', 'move', 'assignStation'],
-            $step->getStatus() === StepStatus::IN_PROGRESS => ['finish', 'block'],
-            $step->getStatus() === StepStatus::BLOCKED => $step->getBlockReasonCode() === BlockReason::EXCHANGE ? [] : ['unblock'],
+            $step->getStatus() === StepStatus::IN_PROGRESS => ['finish', 'block', 'reroute'],
+            $step->getStatus() === StepStatus::BLOCKED => $step->getBlockReasonCode() === BlockReason::EXCHANGE ? [] : ['unblock', 'reroute'],
             default => [],
         };
     }

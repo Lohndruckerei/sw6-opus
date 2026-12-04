@@ -146,6 +146,8 @@ class JobStatusProvider
             ] : null,
             'finishedAt' => $job->getStatus() === JobStatus::DONE ? OpusTime::dateTime($job->getFinishedAt()) : null,
             'updatedAt' => OpusTime::dateTime($lastLog !== null ? new \DateTimeImmutable($lastLog, new \DateTimeZone('UTC')) : ($job->getUpdatedAt() ?? $job->getCreatedAt())),
+            // 0.8: mindestens einmal umgeleitet („verlässt den geplanten Weg“)
+            'offRoute' => $job->getOffRoute() !== null,
         ];
     }
 

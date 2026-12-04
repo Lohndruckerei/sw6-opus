@@ -11,11 +11,16 @@ use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\BlockReason;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepCollection;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
+use Lohndruckerei\Opus\Core\Content\JobStep\RerouteReason;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogCollection;
+use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 use Lohndruckerei\Opus\Core\Content\Station\StatusMark;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
+use Lohndruckerei\Opus\Routing\MachineChooser;
+use Lohndruckerei\Opus\Routing\RoutingEngine;
+use Lohndruckerei\Opus\Routing\RoutingInput;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -23,7 +28,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Statuswechsel der Arbeitsschritte mit Protokoll (Vertrag 0.1: Start, Fertig, Weiterschalten;
- * 0.3: Problem melden, freigeben, überspringen, hinzufügen, verschieben).
+ * 0.3: Problem melden, freigeben, überspringen, hinzufügen, verschieben; 0.8: umleiten).
  *
  * - Jede Aktion läuft unter einer Sperre auf den Job. start/finish/block/unblock/skip prüfen den erwarteten Status
  *   (sonst 409 mit aktueller Akte), add/move den Stand der Route (revision, sonst 409 OPUS__JOB_CHANGED).
@@ -51,6 +56,8 @@ class StepService
         private readonly Connection $connection,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly StationAccess $stationAccess,
+        private readonly RoutingEngine $routingEngine,
+        private readonly MachineChooser $machineChooser,
     ) {
     }
 
@@ -69,7 +76,7 @@ class StepService
             $this->assertReady($job, $step, $sorted, $actor, $context);
             $this->assertMachine($job, $step, $actor, $context);
 
-            $now = OpusTime::now();
+            $now = $this->jobNow($job);
             $this->ldOpusJobStepRepository->update([[
                 'id' => $step->getId(),
                 'status' => StepStatus::IN_PROGRESS,
@@ -211,7 +218,7 @@ class StepService
         [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $reason, $actor, $context): array {
             $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING], $actor, $context);
             $before = StepFlow::readiness($sorted);
-            $now = OpusTime::now();
+            $now = $this->jobNow($job);
             $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => StepStatus::SKIPPED, 'skipReason' => $reason]], $context);
             $step->setStatus(StepStatus::SKIPPED);
             $step->setSkipReason($reason);
@@ -263,7 +270,7 @@ class StepService
             }
 
             $before = StepFlow::readiness($sorted);
-            $now = OpusTime::now();
+            $now = $this->jobNow($job);
             $newId = Uuid::randomHex();
             $new = new OpusJobStepEntity();
             $new->setId($newId);
@@ -329,7 +336,7 @@ class StepService
                 return [];
             }
             $before = StepFlow::readiness($sorted);
-            $now = OpusTime::now();
+            $now = $this->jobNow($job);
             $settings = array_values(array_filter($step->getSettings(), static fn ($s) => \is_array($s) && (($s['origin']['type'] ?? null) !== 'default')));
             $set = array_column($settings, null, 'key');
             foreach (StationReader::jsonMap($station['defaults']) as $key => $value) {
@@ -398,7 +405,7 @@ class StepService
                 return [];
             }
             $before = StepFlow::readiness($sorted);
-            $now = OpusTime::now();
+            $now = $this->jobNow($job);
             $ordered = array_values(array_filter($sorted, static fn ($s) => $s !== $step));
             array_splice($ordered, $position - 1, 0, [$step]);
             $this->renumber($ordered, [], $context);
@@ -411,6 +418,489 @@ class StepService
         $this->dispatch($events);
 
         return $this->jobReader->job($job->getId(), $context);
+    }
+
+    /**
+     * 0.8: Vorschau des Umleitens (POST step/{id}/reroute-preview): was reroute() täte; ändert nichts.
+     * Prüft wie reroute() den Ausgangsschritt und das Ziel (409/422), ohne erwarteten Status und Stand der Route.
+     *
+     * @return array<string, mixed> reroutePlan (admin-job.schema.json)
+     */
+    public function reroutePreview(string $stepId, string $toStationId, string $followUp, Context $context): array
+    {
+        $actor = $this->actorResolver->resolve($context);
+        $this->stationAccess->assertStep($stepId, $context, $actor->german);
+        $this->assertFollowUp($followUp, $actor);
+
+        $result = [];
+        $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($toStationId, $followUp, $actor, $context, &$result): array {
+            $allowed = [StepStatus::WAITING, StepStatus::IN_PROGRESS, StepStatus::BLOCKED];
+            $this->assertStatus($job, $step, \in_array($step->getStatus(), $allowed, true) ? $step->getStatus() : StepStatus::WAITING, $allowed, $actor, $context);
+            $this->assertRerouteFrom($job, $step, $sorted, $actor, $context);
+            $to = $this->rerouteTarget($toStationId, $step, $actor);
+            $result = $this->formatPlan($this->plan($job, $step, $sorted, $to, $followUp, $actor->german), $step, $followUp, $actor->german);
+
+            return [];
+        });
+
+        return $result;
+    }
+
+    /**
+     * 0.8: Umleiten bzw. Verschieben (POST step/{id}/reroute, README 0.8 Regeln 1–9) vom Schritt, an dem der Job gerade
+     * ist, auf jede aktive Station. Der Ausgangsschritt wird skipped (mit reroute), je nach Fall entstehen neue Schritte
+     * (Rücksprung mit Vorschlag, andere Maschine, Station außerhalb der Route) oder wartende Schritte werden übersprungen
+     * (nach vorn). Job offRoute, Protokoll step.rerouted/step.added/step.skipped, Ereignisse opus.step.rerouted, dann
+     * opus.step.skipped (nur nach vorn), dann opus.step.ready. Kein Abbruch, kein neuer Job (Ordo E28).
+     *
+     * @return array<string, mixed> neue Akte
+     */
+    public function reroute(string $stepId, string $expectedStatus, int $expectedRevision, string $toStationId, string $reasonCode, ?string $note, string $followUp, Context $context): array
+    {
+        $actor = $this->actorResolver->resolve($context);
+        $this->stationAccess->assertStep($stepId, $context, $actor->german);
+        $note = self::clean($note);
+        $german = $actor->german;
+        $errors = [];
+        if (!\in_array($reasonCode, RerouteReason::ALL, true)) {
+            $errors[] = ['path' => 'reasonCode', 'message' => $german ? 'Grund wählen: neu drucken, Daten fehlerhaft, andere Maschine, Fehler beim Verpacken oder Sonstiges.' : 'Choose a reason: reprint, data error, other machine, packing error or other.'];
+        }
+        if ($reasonCode === RerouteReason::OTHER && $note === null) {
+            $errors[] = ['path' => 'note', 'message' => $german ? 'Bei „Sonstiges“ bitte kurz beschreiben, warum umgeleitet wird.' : 'For “other”, please describe briefly why the job is rerouted.'];
+        }
+        if ($note !== null && mb_strlen($note) > self::NOTE_LENGTH) {
+            $errors[] = ['path' => 'note', 'message' => $german ? 'Hinweis: höchstens 1000 Zeichen.' : 'Note: at most 1000 characters.'];
+        }
+        if ($errors !== []) {
+            throw OpusException::validationFailed($errors, $german);
+        }
+        $this->assertFollowUp($followUp, $actor);
+
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $expectedRevision, $toStationId, $reasonCode, $note, $followUp, $actor, $context, $german): array {
+            $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS, StepStatus::BLOCKED], $actor, $context);
+            $this->assertRevision($job, $expectedRevision, $actor, $context);
+            $this->assertRerouteFrom($job, $step, $sorted, $actor, $context);
+            $to = $this->rerouteTarget($toStationId, $step, $actor);
+            $plan = $this->plan($job, $step, $sorted, $to, $followUp, $german);
+
+            $before = StepFlow::readiness($sorted);
+            $now = $this->jobNow($job);
+            $reason = mb_substr(RerouteReason::text($reasonCode, $note, $german), 0, self::NOTE_LENGTH);
+            $toName = (string) $to['name'];
+            $oldStatus = $step->getStatus();
+            $fromStationName = $step->getStation()?->getName() ?? '';
+
+            // neue Schritte (Ziel, Vorschlag) mit Position nach dem Umleiten
+            $new = array_values(array_filter($plan['items'], static fn (array $i) => \in_array($i['kind'], ['new_target', 'new_follow_up'], true)));
+            $newIds = array_column($new, 'id');
+            if ($new !== []) {
+                $this->ldOpusJobStepRepository->create(array_map(static fn (array $i) => [
+                    'id' => $i['id'], 'jobId' => $job->getId(), 'stationId' => $i['stationId'], 'processId' => $i['processId'],
+                    'settings' => $i['settings'], 'machine' => $i['machine'], 'position' => $i['position'], 'status' => StepStatus::WAITING,
+                    'originType' => StepOrigin::REROUTE, 'originFromStepId' => $step->getId(), 'originFollowUp' => $i['kind'] === 'new_follow_up',
+                ], $new), $context);
+            }
+            $this->renumber($plan['ordered'], $newIds, $context);
+
+            // Ausgangsschritt: skipped mit reroute
+            $rerouteInfo = [
+                'toStepId' => $plan['targetId'], 'toStation' => $plan['briefs'][$to['id']], 'reasonCode' => $reasonCode, 'reason' => $reason,
+                'at' => OpusTime::dateTime($now), 'by' => $actor->toArray(),
+            ];
+            $skipReason = mb_substr(($german ? 'Umgeleitet nach ' : 'Rerouted to ') . $toName . ': ' . $reason, 0, self::NOTE_LENGTH);
+            $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => StepStatus::SKIPPED, 'skipReason' => $skipReason, 'reroute' => $rerouteInfo]], $context);
+            $step->setStatus(StepStatus::SKIPPED);
+            $step->setSkipReason($skipReason);
+            $step->setReroute($rerouteInfo);
+
+            // nach vorn: wartende Schritte dazwischen überspringen, der Schritt am Ziel bekommt ggf. die Zielstation
+            $skipped = [];
+            $assigned = null;
+            $forwardReason = mb_substr(($german ? 'Übersprungen beim Umleiten nach ' : 'Skipped when rerouting to ') . $toName, 0, self::NOTE_LENGTH);
+            foreach ($plan['items'] as $item) {
+                if ($item['kind'] === 'skipped') {
+                    $this->ldOpusJobStepRepository->update([['id' => $item['id'], 'status' => StepStatus::SKIPPED, 'skipReason' => $forwardReason]], $context);
+                    $item['step']->setStatus(StepStatus::SKIPPED);
+                    $item['step']->setSkipReason($forwardReason);
+                    $skipped[] = $item['step'];
+                } elseif ($item['kind'] === 'reused_target' && $item['step']->getStationId() !== $to['id']) {
+                    $machine = $item['step']->getMachine();
+                    if (\is_array($machine)) {
+                        $machine['assigned'] = ['stationId' => $to['id'], 'by' => $actor->name, 'at' => OpusTime::dateTime($now)];
+                    }
+                    $this->ldOpusJobStepRepository->update([[
+                        'id' => $item['id'], 'stationId' => $to['id'], 'processId' => $item['processId'],
+                        'settings' => $item['settings'], 'machine' => $machine,
+                    ]], $context);
+                    $assigned = ['step' => $item['step'], 'old' => ['stationId' => $item['step']->getStationId(), 'station' => $item['step']->getStation()?->getName()]];
+                    $item['step']->setStationId($to['id']);
+                }
+            }
+            $skippedIds = array_map(static fn (OpusJobStepEntity $s) => $s->getId(), $skipped);
+
+            // Kennzeichen am Job: verlässt den geplanten Weg (bleibt bis zum Ende)
+            $off = $job->getOffRoute();
+            $this->ldOpusJobRepository->update([['id' => $job->getId(), 'offRoute' => [
+                'count' => (\is_array($off) ? (int) ($off['count'] ?? 0) : 0) + 1,
+                'lastAt' => OpusTime::dateTime($now), 'lastBy' => $actor->toArray(), 'lastReasonCode' => $reasonCode, 'lastReason' => $reason,
+                'lastFromStationName' => $fromStationName, 'lastToStationName' => $toName,
+            ]]], $context);
+
+            // Protokoll: step.rerouted, dann je neuem Schritt step.added, je übersprungenem step.skipped (Reihenfolge per Tausendstel)
+            $this->log($job, $step, 'step.rerouted', ['status' => $oldStatus], [
+                'status' => StepStatus::SKIPPED, 'reasonCode' => $reasonCode, 'toStation' => $toName, 'newSteps' => $newIds, 'skipped' => $skippedIds,
+            ], $reason, $actor, $now, $context);
+            $at = $now;
+            foreach ($new as $item) {
+                $at = $at->modify('+1 millisecond');
+                $name = $item['stationId'] !== null ? ($plan['briefs'][$item['stationId']]['name'] ?? null) : null;
+                $this->logStation($job, $item['id'], $item['stationId'], $name, 'step.added', null, [
+                    'position' => $item['position'], 'origin' => StepOrigin::REROUTE, 'followUp' => $item['kind'] === 'new_follow_up',
+                ], null, $actor, $at, $context);
+            }
+            foreach ($skipped as $s) {
+                $at = $at->modify('+1 millisecond');
+                $this->log($job, $s, 'step.skipped', ['status' => StepStatus::WAITING], ['status' => StepStatus::SKIPPED], $forwardReason, $actor, $at, $context);
+            }
+            if ($assigned !== null) {
+                $at = $at->modify('+1 millisecond');
+                $this->logStation($job, $assigned['step']->getId(), $to['id'], $toName, 'step.station_assigned', $assigned['old'], ['stationId' => $to['id'], 'station' => $toName], $reason, $actor, $at, $context);
+            }
+
+            $ready = $this->refreshReady($before, $plan['ordered'], $now, $context);
+            $this->updateJobStatus($job, $plan['ordered'], $actor, $at->modify('+1 millisecond'), $context);
+            $this->bump($job);
+
+            // Ereignisse mit dem neuen Stand (Stationen der neuen Schritte)
+            $fresh = $this->jobReader->load($job->getId(), $context) ?? $job;
+            $freshStep = static fn (OpusJobStepEntity $s): OpusJobStepEntity => $fresh->getSteps()?->get($s->getId()) ?? $s;
+            $target = $fresh->getSteps()?->get($plan['targetId']);
+            $reroute = [
+                'fromStepId' => $step->getId(),
+                'toStepId' => $plan['targetId'],
+                'toStationId' => $to['id'],
+                'toStationName' => $toName,
+                'toProcessId' => $plan['toProcessId'],
+                'toProcessName' => $plan['toProcessId'] !== null ? ($plan['processes'][$plan['toProcessId']]['name'] ?? null) : null,
+                'fromStatusKey' => StatusMark::normalize($step->getStation()?->getStatusOnStart())['key'] ?? null,
+                'toStatusKey' => StatusMark::normalize($target?->getStation()?->getStatusOnStart())['key'] ?? null,
+                'reasonCode' => $reasonCode,
+                'reason' => $reason,
+                'toDataCheck' => $to['code'] === StationCode::DATA_CHECK,
+                'versionId' => $this->currentVersionId($job),
+                'newStepIds' => $newIds,
+                'skippedStepIds' => $skippedIds,
+            ];
+            $events = [$this->event(OpusStepEvent::STEP_REROUTED, $fresh, $freshStep($step), $context, $actor, $now, ['reroute' => $reroute])];
+            foreach ($skipped as $s) {
+                $events[] = $this->event(OpusStepEvent::STEP_SKIPPED, $fresh, $freshStep($s), $context, $actor, $now);
+            }
+
+            return [...$events, ...$this->readyEvents(array_map($freshStep, $ready), $fresh, $actor, $now, $context)];
+        });
+        $this->dispatch($events);
+
+        return $this->jobReader->job($job->getId(), $context);
+    }
+
+    private function assertFollowUp(string $followUp, Actor $actor): void
+    {
+        if (!\in_array($followUp, ['recommended', 'none'], true)) {
+            throw OpusException::validationFailed([['path' => 'followUp', 'message' => $actor->german ? 'Vorschlag: recommended oder none.' : 'Follow-up: recommended or none.']], $actor->german);
+        }
+    }
+
+    /**
+     * 0.8: umleiten nur vom Schritt, an dem der Job gerade ist, nicht bei Datentausch und nicht ohne Maschine.
+     *
+     * @param list<OpusJobStepEntity> $sorted
+     */
+    private function assertRerouteFrom(OpusJobEntity $job, OpusJobStepEntity $step, array $sorted, Actor $actor, Context $context): void
+    {
+        if ($step->getStatus() === StepStatus::BLOCKED && $step->getBlockReasonCode() === BlockReason::EXCHANGE) {
+            throw OpusException::stepBlockedByExchange($step->getId(), $step->getStation()?->getName() ?? '', $job->getJobNumber(), $this->jobReader->format($job, $context), $actor->german);
+        }
+        if (StepFlow::current($sorted)?->getId() !== $step->getId()) {
+            throw OpusException::stepNotReady(
+                $step->getId(),
+                $step->getStatus(),
+                $step->getStation()?->getName() ?? '',
+                $job->getJobNumber(),
+                StepFlow::blockingPrevious($sorted, $step->getId())?->getStation()?->getName(),
+                $this->jobReader->format($job, $context),
+                $actor->german,
+            );
+        }
+        $this->assertMachine($job, $step, $actor, $context);
+    }
+
+    /**
+     * 0.8: Zielstation (aktiv, nicht die des Ausgangsschritts), sonst 422 path toStationId.
+     *
+     * @return array<string, mixed> Zeile aus ld_opus_station (id, name, short_name, code, process_id, defaults)
+     */
+    private function rerouteTarget(string $toStationId, OpusJobStepEntity $from, Actor $actor): array
+    {
+        $to = Uuid::isValid($toStationId) ? $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, active, LOWER(HEX(process_id)) AS process_id, defaults FROM ld_opus_station WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($toStationId)],
+        ) : false;
+        if ($to === false || !(bool) $to['active']) {
+            throw OpusException::validationFailed([['path' => 'toStationId', 'message' => $actor->german ? 'Diese Station gibt es nicht oder sie ist inaktiv.' : 'This station does not exist or is inactive.']], $actor->german);
+        }
+        if ($to['id'] === $from->getStationId()) {
+            $name = $from->getStation()?->getName() ?? (string) $to['name'];
+            throw OpusException::validationFailed([['path' => 'toStationId', 'message' => $actor->german
+                ? 'Der Job ist schon an ' . $name . ' – bitte eine andere Station wählen.'
+                : 'The job is already at ' . $name . ' – please choose another station.']], $actor->german);
+        }
+        $to['process_id'] = $to['process_id'] ?: null;
+
+        return $to;
+    }
+
+    /**
+     * 0.8: was das Umleiten täte (README 0.8 Regeln 4–7). Fall nach dem Ziel: gleicher Prozess → other_machine;
+     * wartender Schritt des Zielprozesses dahinter → forward; Datenprüfung → data_check; Zielprozess kam vorher im Job
+     * vor → back; sonst outside. Vorschlag (nur back/data_check, followUp recommended): je ein neuer Schritt für die
+     * Prozesse zwischen Ziel und Ausgangsschritt (erledigte und der Ausgangsschritt), Maschine neu nach den Regeln.
+     *
+     * @param list<OpusJobStepEntity> $sorted
+     * @param array<string, mixed>    $to     aus rerouteTarget()
+     *
+     * @return array{case: string, toStationId: string, toProcessId: ?string, targetId: string, items: list<array<string, mixed>>, ordered: list<OpusJobStepEntity>, rest: list<string>, briefs: array<string, array<string, mixed>>, processes: array<string, array<string, mixed>>}
+     */
+    private function plan(OpusJobEntity $job, OpusJobStepEntity $from, array $sorted, array $to, string $followUp, bool $german): array
+    {
+        $fromIndex = (int) array_search($from, $sorted, true);
+        $processOf = static fn (OpusJobStepEntity $s): ?string => $s->getProcessId() ?? $s->getStation()?->getProcessId();
+        $fromProcess = $processOf($from);
+        $toProcess = $to['process_id'];
+        $dataCheck = $to['code'] === StationCode::DATA_CHECK;
+        $count = \count($sorted);
+
+        $forwardIndex = null;
+        if ($toProcess !== null && $toProcess !== $fromProcess) {
+            for ($i = $fromIndex + 1; $i < $count; ++$i) {
+                if ($sorted[$i]->getStatus() === StepStatus::WAITING && $processOf($sorted[$i]) === $toProcess) {
+                    $forwardIndex = $i;
+                    break;
+                }
+            }
+        }
+        // letzter früherer Schritt des Zielprozesses (bzw. der Datenprüfung)
+        $backIndex = null;
+        for ($i = $fromIndex - 1; $i >= 0; --$i) {
+            if (($toProcess !== null && $processOf($sorted[$i]) === $toProcess) || ($dataCheck && $sorted[$i]->getStation()?->getCode() === StationCode::DATA_CHECK)) {
+                $backIndex = $i;
+                break;
+            }
+        }
+        $case = match (true) {
+            $toProcess !== null && $toProcess === $fromProcess => 'other_machine',
+            $forwardIndex !== null => 'forward',
+            $dataCheck => 'data_check',
+            $backIndex !== null => 'back',
+            default => 'outside',
+        };
+
+        $items = [];
+        $ordered = $sorted;
+        if ($case === 'forward') {
+            for ($i = $fromIndex + 1; $i < $forwardIndex; ++$i) {
+                if ($sorted[$i]->getStatus() === StepStatus::WAITING) {
+                    $items[] = ['kind' => 'skipped', 'step' => $sorted[$i], 'id' => $sorted[$i]->getId(), 'stationId' => $sorted[$i]->getStationId(), 'processId' => $processOf($sorted[$i]), 'position' => $i + 1];
+                }
+            }
+            $target = $sorted[$forwardIndex];
+            $items[] = [
+                'kind' => 'reused_target', 'step' => $target, 'id' => $target->getId(), 'stationId' => $to['id'], 'processId' => $toProcess,
+                'settings' => self::withDefaults($target->getSettings(), $to['defaults']), 'position' => $forwardIndex + 1,
+            ];
+            $targetId = $target->getId();
+            $restFrom = $forwardIndex + 1;
+        } else {
+            $base = match ($case) {
+                'other_machine' => $from->getSettings(),
+                'back', 'data_check' => $backIndex !== null ? $sorted[$backIndex]->getSettings() : [],
+                default => [],
+            };
+            $new = [['kind' => 'new_target', 'stationId' => $to['id'], 'processId' => $toProcess, 'settings' => self::withDefaults($base, $to['defaults']), 'machine' => null]];
+            if ($followUp === 'recommended' && \in_array($case, ['back', 'data_check'], true)) {
+                $needed = [];
+                for ($i = ($backIndex ?? -1) + 1; $i <= $fromIndex; ++$i) {
+                    $p = $processOf($sorted[$i]);
+                    if ($p === null || $p === $toProcess || isset($needed[$p]) || ($i < $fromIndex && $sorted[$i]->getStatus() !== StepStatus::DONE)) {
+                        continue;
+                    }
+                    $needed[$p] = true;
+                }
+                $route = null;
+                $data = null;
+                foreach (array_keys($needed) as $p) {
+                    $new[] = $this->followUpStep($job, (string) $p, $german, $route, $data);
+                }
+            }
+            foreach ($new as $k => $n) {
+                $n['id'] = Uuid::randomHex();
+                $n['position'] = $fromIndex + 2 + $k;
+                $entity = new OpusJobStepEntity();
+                $entity->setId($n['id']);
+                $entity->setStationId($n['stationId']);
+                $entity->setStatus(StepStatus::WAITING);
+                $n['step'] = $entity;
+                $items[] = $n;
+            }
+            array_splice($ordered, $fromIndex + 1, 0, array_column($items, 'step'));
+            $targetId = $items[0]['id'];
+            $restFrom = $fromIndex + 1;
+        }
+
+        $briefs = $this->stationBriefs();
+        $processes = array_column($this->connection->fetchAllAssociative('SELECT LOWER(HEX(id)) AS id, name, name_en FROM ld_opus_process'), null, 'id');
+        $rest = [];
+        for ($i = $restFrom; $i < $count; ++$i) {
+            $s = $sorted[$i];
+            if ($s->getStatus() === StepStatus::WAITING && !\in_array($s->getId(), array_column($items, 'id'), true)) {
+                $p = $processOf($s);
+                $rest[] = $s->getStationId() !== null ? ($briefs[$s->getStationId()]['name'] ?? '') : ($p !== null && isset($processes[$p]) ? RoutingEngine::processLabel($processes[$p], $german) : '');
+            }
+        }
+
+        return ['case' => $case, 'toStationId' => $to['id'], 'toProcessId' => $toProcess, 'targetId' => $targetId, 'items' => $items, 'ordered' => $ordered, 'rest' => $rest, 'briefs' => $briefs, 'processes' => $processes];
+    }
+
+    /**
+     * 0.8: vorgeschlagener Folgeschritt eines Prozesses: Station, Einstellungen und Maschinenwahl wie beim Anlegen
+     * (Route mit der Konfiguration der Position); kommt der Prozess in der Route heute nicht vor, Wahl im Prozess
+     * ohne Regeln (Maschinenwahl 0.7) mit den Vorgaben der gewählten Station. Keine Station → ohne Maschine.
+     *
+     * @param array<string, mixed>|null $route aus RoutingEngine::route() (einmal je Plan)
+     * @param array<string, mixed>|null $data  aus MachineChooser::load() (einmal je Plan)
+     *
+     * @return array<string, mixed>
+     */
+    private function followUpStep(OpusJobEntity $job, string $processId, bool $german, ?array &$route, ?array &$data): array
+    {
+        $route ??= $this->routingEngine->route(RoutingInput::fromConfiguration($job->getConfiguration(), $job->getQuantity() ?? 1, $job->isExpress()));
+        foreach ($route['steps'] as $r) {
+            if ($r['processId'] === $processId) {
+                return ['kind' => 'new_follow_up', 'stationId' => $r['stationId'], 'processId' => $processId, 'settings' => $r['settings'], 'machine' => $r['machine']];
+            }
+        }
+        $data ??= $this->machineChooser->load();
+        $choice = $this->machineChooser->choose($processId, ['settings' => [], 'prefer' => [], 'exclude' => [], 'pinned' => null], $data, $german);
+        $defaults = $choice['stationId'] !== null ? ($data['stations'][$choice['stationId']]['defaults'] ?? []) : [];
+
+        return ['kind' => 'new_follow_up', 'stationId' => $choice['stationId'], 'processId' => $processId, 'settings' => self::withDefaults([], $defaults), 'machine' => $choice['machine']];
+    }
+
+    /**
+     * @param array<string, mixed> $plan aus plan()
+     *
+     * @return array<string, mixed> reroutePlan
+     */
+    private function formatPlan(array $plan, OpusJobStepEntity $from, string $followUp, bool $german): array
+    {
+        $briefs = $plan['briefs'];
+        $processes = $plan['processes'];
+        $label = static fn (?string $p): ?string => $p !== null && isset($processes[$p]) ? RoutingEngine::processLabel($processes[$p], $german) : null;
+        $steps = [];
+        foreach ($plan['items'] as $item) {
+            $steps[] = [
+                'kind' => $item['kind'],
+                'stepId' => \in_array($item['kind'], ['skipped', 'reused_target'], true) ? $item['id'] : null,
+                'position' => $item['position'],
+                'station' => $item['stationId'] !== null ? ($briefs[$item['stationId']] ?? null) : null,
+                'process' => $item['processId'] !== null && isset($processes[$item['processId']]) ? ['id' => $item['processId'], 'label' => $label($item['processId'])] : null,
+                'machine' => $item['kind'] === 'new_follow_up' ? $this->jobReader->machine($item['machine'], $german) : null,
+            ];
+        }
+
+        $target = $briefs[$plan['toStationId']]['name'] ?? '';
+        $fromName = $from->getStation()?->getName() ?? '';
+        $followUps = array_values(array_filter($plan['items'], static fn (array $i) => $i['kind'] === 'new_follow_up'));
+        $rest = $plan['rest'] !== [] ? ($german ? '; dann weiter wie geplant (' : '; then on as planned (') . implode(', ', $plan['rest']) . ')' : '';
+        $skippedText = static fn (array $names): string => self::listText($names, $german) . ($german ? (\count($names) > 1 ? ' werden übersprungen.' : ' wird übersprungen.') : (\count($names) > 1 ? ' are skipped.' : ' is skipped.'));
+
+        $info = match ($plan['case']) {
+            'forward' => ($german ? 'Weiter direkt mit ' : 'Straight on with ') . $target . '; '
+                . $skippedText([$fromName, ...array_map(static fn (array $i) => $i['stationId'] !== null ? ($briefs[$i['stationId']]['name'] ?? '') : (string) $label($i['processId']), array_filter($plan['items'], static fn (array $i) => $i['kind'] === 'skipped'))]),
+            'other_machine' => $target . ($german ? ' statt ' : ' instead of ') . $fromName . ($german ? ', mit denselben Einstellungen' : ', with the same settings') . $rest . '. ' . $skippedText([$fromName]),
+            'outside' => ($german ? 'Zusätzlich ' : 'Additionally ') . $target . $rest . '. ' . $skippedText([$fromName]),
+            default => $target . ($german ? ' neu' : ' again')
+                . ($followUps !== [] ? ($german ? ', danach neu ' : ', then again ') . self::listText(array_map(static fn (array $i) => (string) $label($i['processId']), $followUps), $german)
+                    . ($german ? ' (Maschine nach den Regeln: ' : ' (machine by the rules: ')
+                    . implode(', ', array_map(static fn (array $i) => $i['stationId'] !== null ? ($briefs[$i['stationId']]['name'] ?? '') : ($german ? 'bitte wählen' : 'please choose'), $followUps)) . ')' : '')
+                . $rest . '. ' . $skippedText([$fromName]),
+        };
+
+        return [
+            'fromStepId' => $from->getId(),
+            'toStation' => $briefs[$plan['toStationId']],
+            'case' => $plan['case'],
+            'followUp' => $followUp,
+            'steps' => $steps,
+            'info' => $info,
+        ];
+    }
+
+    /**
+     * @param list<string> $names
+     */
+    private static function listText(array $names, bool $german): string
+    {
+        $names = array_values($names);
+        if (\count($names) < 2) {
+            return $names[0] ?? '';
+        }
+        $last = array_pop($names);
+
+        return implode(', ', $names) . ($german ? ' und ' : ' and ') . $last;
+    }
+
+    /**
+     * Einstellungen für eine (neue) Station: Werte aus Regeln und von Hand bleiben, Vorgaben kommen von der Station.
+     *
+     * @param list<mixed> $settings
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function withDefaults(array $settings, mixed $defaults): array
+    {
+        $settings = array_values(array_filter($settings, static fn ($s) => \is_array($s) && (($s['origin']['type'] ?? null) !== 'default')));
+        $set = array_column($settings, null, 'key');
+        foreach (\is_array($defaults) ? $defaults : StationReader::jsonMap($defaults) as $key => $value) {
+            if (!isset($set[$key])) {
+                $settings[] = ['key' => (string) $key, 'value' => $value, 'origin' => ['type' => 'default', 'ruleId' => null, 'ruleName' => null]];
+            }
+        }
+
+        return $settings;
+    }
+
+    /**
+     * @return array<string, array{id: string, name: string, shortName: string, color: ?string, icon: ?string}>
+     */
+    private function stationBriefs(): array
+    {
+        return array_column(array_map(static fn (array $r) => [
+            'id' => $r['id'], 'name' => (string) $r['name'], 'shortName' => (string) $r['short_name'],
+            'color' => StationReader::color($r['color']), 'icon' => StationReader::icon($r['icon']),
+        ], $this->connection->fetchAllAssociative('SELECT LOWER(HEX(id)) AS id, name, short_name, color, icon FROM ld_opus_station')), null, 'id');
+    }
+
+    /**
+     * 0.8: Proba-Version, mit der Opus gerade arbeitet (aktuelle Job-Dateien), null wenn unbekannt.
+     */
+    private function currentVersionId(OpusJobEntity $job): ?string
+    {
+        $version = $this->connection->fetchOne(
+            'SELECT LOWER(HEX(artwork_version_id)) FROM ld_opus_job_file WHERE job_id = :id AND superseded_at IS NULL AND artwork_version_id IS NOT NULL ORDER BY created_at DESC LIMIT 1',
+            ['id' => Uuid::fromHexToBytes($job->getId())],
+        );
+
+        return \is_string($version) && $version !== '' ? $version : null;
     }
 
     /**
@@ -491,7 +981,7 @@ class StepService
             }
 
             return $context->scope(Context::SYSTEM_SCOPE, function () use ($job, $code, $reason, $logReason, $actor, $context): array {
-                $now = OpusTime::now();
+                $now = $this->jobNow($job);
                 if ($job->getStatus() === JobStatus::DONE) {
                     $this->log($job, null, 'job.cancel_ignored', ['status' => JobStatus::DONE], ['cancelReasonCode' => $code], $logReason, $actor, $now, $context);
 
@@ -540,7 +1030,7 @@ class StepService
                 return [];
             }
             $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'blockReason' => mb_substr($reason, 0, self::NOTE_LENGTH)]], $context);
-            $this->log($job, $step, 'step.block_reason', ['blockReason' => $step->getBlockReason()], ['blockReason' => $reason], null, $actor, OpusTime::now(), $context);
+            $this->log($job, $step, 'step.block_reason', ['blockReason' => $step->getBlockReason()], ['blockReason' => $reason], null, $actor, $this->jobNow($job), $context);
             $this->bump($job);
             $done = true;
 
@@ -558,7 +1048,7 @@ class StepService
     private function applyBlock(OpusJobEntity $job, OpusJobStepEntity $step, array $sorted, string $reasonCode, string $text, ?string $logReason, Actor $actor, Context $context): array
     {
         $previous = $step->getStatus();
-        $now = OpusTime::now();
+        $now = $this->jobNow($job);
         $text = mb_substr($text, 0, self::NOTE_LENGTH);
         $this->ldOpusJobStepRepository->update([[
             'id' => $step->getId(), 'status' => StepStatus::BLOCKED, 'blockReason' => $text, 'blockReasonCode' => $reasonCode,
@@ -584,7 +1074,7 @@ class StepService
     {
         $status = $step->getBlockPreviousStatus() === StepStatus::IN_PROGRESS ? StepStatus::IN_PROGRESS : StepStatus::WAITING;
         $lifted = ['blockReason' => $step->getBlockReason(), 'blockReasonCode' => $step->getBlockReasonCode()];
-        $now = OpusTime::now();
+        $now = $this->jobNow($job);
         $this->ldOpusJobStepRepository->update([[
             'id' => $step->getId(), 'status' => $status, 'blockReason' => null, 'blockReasonCode' => null, 'blockedAt' => null,
             'blockedByType' => null, 'blockedById' => null, 'blockedByName' => null, 'blockPreviousStatus' => null,
@@ -620,7 +1110,7 @@ class StepService
             $note = $handoverNote;
             $events = [];
             $before = StepFlow::readiness($sorted);
-            $now = OpusTime::now();
+            $now = $this->jobNow($job);
             $finishedAt = $now->modify('+1 millisecond');
             $update = ['id' => $step->getId(), 'status' => StepStatus::DONE, 'finishedAt' => $now, ...$this->actorFields('finishedBy', $actor)];
 
@@ -931,6 +1421,16 @@ class StepService
     }
 
     /**
+     * 0.8: Zeitpunkt der Aktion, streng nach dem letzten Protokolleintrag des Jobs (occurredAt steigt je Job).
+     */
+    private function jobNow(OpusJobEntity $job): \DateTimeImmutable
+    {
+        $last = $this->connection->fetchOne('SELECT MAX(created_at) FROM ld_opus_log WHERE job_id = :id', ['id' => Uuid::fromHexToBytes($job->getId())]);
+
+        return OpusTime::after(\is_string($last) ? $last : null);
+    }
+
+    /**
      * Stand der Route erhöhen (0.3, revision).
      */
     private function bump(OpusJobEntity $job): void
@@ -1048,7 +1548,7 @@ class StepService
             'salesChannelId' => $job->getOrder()?->getSalesChannelId(),
             'customerEmail' => $customer?->getEmail(),
             'customerName' => $customer !== null ? trim($customer->getFirstName() . ' ' . $customer->getLastName()) : null,
-        ], array_intersect_key($extra, array_flip(['blockReason', 'blockReasonCode', 'cancelReason', 'cancelReasonCode', 'haltedStepId']))));
+        ], array_intersect_key($extra, array_flip(['blockReason', 'blockReasonCode', 'cancelReason', 'cancelReasonCode', 'haltedStepId', 'reroute']))));
     }
 
     /**
