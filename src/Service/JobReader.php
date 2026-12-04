@@ -540,7 +540,11 @@ class JobReader
             'lineItemLabel' => $snapshot['lineItemLabel'] ?? null,
             'settings' => $settings,
             'machines' => $machines,
-            'files' => array_values(\is_array($snapshot['files'] ?? null) ? $snapshot['files'] : []),
+            'files' => array_values(array_map(static fn (array $f) => [
+                'name' => (string) ($f['name'] ?? ''),
+                'versionNumber' => isset($f['versionNumber']) ? (int) $f['versionNumber'] : null,
+                'pageCount' => isset($f['pageCount']) ? (int) $f['pageCount'] : null,
+            ], array_filter(\is_array($snapshot['files'] ?? null) ? $snapshot['files'] : [], 'is_array'))),
         ];
         $result['info'] = self::repeatInfo($result, $steps, $german);
 

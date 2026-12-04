@@ -117,7 +117,7 @@ try {
     $r = $run($prev(['stationId' => $st['B'], 'settings' => ['zr_mode' => 'b', 'zr_preset' => 'P1', 'zr_speed' => 5]],
         [$pr['schnitt'] => ['stationId' => $st['S2'], 'stationName' => null, 'settings' => []], $pr['lack'] => ['stationId' => $st['L'], 'stationName' => null, 'settings' => ['zr_preset' => 'L1']]]));
     $d = $stepOf($r, $pr['druck']);
-    $check($d['stationId'] === $st['B'] && $d['machine']['reason'] === 'repeat' && $cand($d, $st['A']) === 'not_preferred' && $cand($d, $st['C']) === 'not_preferred', 'Station des Vorauftrags vor preferStation: ZR B, reason repeat, andere not_preferred', $d['machine']);
+    $check($d['stationId'] === $st['B'] && $d['machine']['reason'] === 'repeat' && $cand($d, $st['A']) === 'capability' && $cand($d, $st['C']) === 'not_preferred', 'Station des Vorauftrags vor preferStation: ZR B, reason repeat; ZR A kann b nicht, ZR C not_preferred', $d['machine']);
     $check(array_values(array_filter($d['machine']['candidates'], fn ($x) => $x['result'] === 'not_preferred' && $x['ruleId'] !== null)) === [], 'not_preferred ohne Regel');
     $check($d['machine']['info'] === 'Wie Vorauftrag ZR-1: ZR B (gleiche Farbe)', 'Satz zur Maschinenwahl', $d['machine']['info']);
     $m = $setting($d, 'zr_mode');
@@ -221,7 +221,8 @@ try {
     $check(array_column($logs, 'action') === ['job.repeat_of', 'job.created'], 'Protokoll: job.repeat_of direkt nach job.created', array_column($logs, 'action'));
     $rl = $logs[0] ?? [];
     $check(($rl['reason'] ?? null) === 'Einstellungen wie ' . $ref . ' (Job ZR-1)' && ($rl['actor']['name'] ?? null) === 'ZR Test', 'Protokoll: Grund und Akteur', $rl);
-    $check(($rl['newValue'] ?? null) === ['found' => true, 'jobNumber' => 'ZR-1', 'orderNumber' => $items[0]['order_number'], 'position' => (int) $items[0]['position'], 'applied' => ['zr_mode', 'zr_preset'], 'preferredStation' => 'ZR B'], 'Protokoll: newValue', $rl['newValue'] ?? null);
+    $sorted = function (?array $a) { if ($a !== null) { ksort($a); } return $a; };
+    $check($sorted($rl['newValue'] ?? null) === $sorted(['found' => true, 'jobNumber' => 'ZR-1', 'orderNumber' => $items[0]['order_number'], 'position' => (int) $items[0]['position'], 'applied' => ['zr_mode', 'zr_preset'], 'preferredStation' => 'ZR B']), 'Protokoll: newValue', $rl['newValue'] ?? null);
     $q = $reader->queue($st['B'], [], $admin);
     $item = array_values(array_filter($q['waiting'] ?? [], fn ($x) => $x['job']['id'] === $newId))[0] ?? null;
     $check(($item['repeatOf'] ?? null) === ['orderNumber' => $items[0]['order_number'], 'position' => (int) $items[0]['position'], 'jobNumber' => 'ZR-1', 'found' => true], 'Liste ZR B: Kennzeichen repeatOf', $item['repeatOf'] ?? $q);
@@ -238,10 +239,10 @@ try {
     $d = array_values(array_filter($job['steps'], fn ($x) => ($x['process']['id'] ?? null) === $pr['druck']))[0];
     $check($d['station']['id'] === $st['A'] && $d['machine']['reason'] === 'default', 'nicht gefunden: normales Routing (Standardstation)', [$d['station']['id'], $d['machine']['reason']]);
     $rl = array_values(array_filter($job['log'], fn ($l) => $l['action'] === 'job.repeat_of'))[0] ?? [];
-    $check(($rl['reason'] ?? null) === 'Vorauftrag ' . $ref . ' nicht intern gefertigt – normales Routing' && ($rl['newValue']['found'] ?? null) === false && ($rl['newValue']['preferredStation'] ?? 'x') === null, 'nicht gefunden: Protokoll', $rl);
+    $check(($rl['reason'] ?? null) === 'Vorauftrag ' . $ref . ' nicht intern gefertigt – normales Routing' && ($rl['newValue']['found'] ?? null) === false && array_key_exists('preferredStation', $rl['newValue'] ?? []) && $rl['newValue']['preferredStation'] === null, 'nicht gefunden: Protokoll', $rl);
     $q = $reader->queue($st['A'], [], $admin);
     $item = array_values(array_filter($q['waiting'] ?? [], fn ($x) => $x['job']['id'] === $newId))[0] ?? null;
-    $check(($item['repeatOf']['found'] ?? null) === false && ($item['repeatOf']['jobNumber'] ?? 'x') === null, 'Liste ZR A: Kennzeichen found false', $item['repeatOf'] ?? null);
+    $check(($item['repeatOf']['found'] ?? null) === false && array_key_exists('jobNumber', $item['repeatOf'] ?? []) && $item['repeatOf']['jobNumber'] === null, 'Liste ZR A: Kennzeichen found false', $item['repeatOf'] ?? null);
 } catch (\Throwable $e) {
     $check(false, 'Abbruch: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
 } finally {
