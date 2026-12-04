@@ -16,12 +16,15 @@ use Shopware\Core\Framework\Event\FlowEventAware;
 use Shopware\Core\Framework\Event\MailAware;
 use Shopware\Core\Framework\Event\OrderAware;
 use Shopware\Core\Framework\Event\ShopwareEvent;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Contracts\EventDispatcher\Event;
 
 /**
  * Ereignis der Produktion (KONZEPT 5, Vertrag 0.6 schema/events.schema.json): opus.job.created, opus.job.started,
  * opus.job.finished, opus.job.cancelled, opus.step.ready, opus.step.started, opus.step.finished, opus.step.skipped,
- * opus.step.blocked, opus.step.unblocked, opus.step.problem_reported.
+ * opus.step.blocked, opus.step.unblocked, opus.step.problem_reported; 0.8: opus.step.rerouted.
+ *
+ * - 0.8: jedes Ereignis trägt eine eigene eventId (bei erneuter Zustellung desselben Objekts dieselbe).
  *
  * - Andere Plugins (Ordo) hören auf den Namen und lesen getValues()['opus'] bzw. die Getter (IDs und Nummern, keine Preise).
  * - Im Flow Builder auswählbar (FlowEventCollectorSubscriber): Daten `order` (Bestellung) und `opus`
@@ -52,6 +55,8 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
     public const STEP_SKIPPED = 'opus.step.skipped';
     /** 0.6: nur „Problem melden“ am Arbeitsplatz, direkt nach opus.step.blocked (Flow-Vorlage Kundenservice) */
     public const STEP_PROBLEM_REPORTED = 'opus.step.problem_reported';
+    /** 0.8: umgeleitet bzw. verschoben (Ausgangsschritt; Ziel in reroute) */
+    public const STEP_REROUTED = 'opus.step.rerouted';
 
     public const CLASSES = [
         self::JOB_CREATED => JobCreatedEvent::class,
@@ -65,6 +70,7 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         self::STEP_READY => StepReadyEvent::class,
         self::STEP_SKIPPED => StepSkippedEvent::class,
         self::STEP_PROBLEM_REPORTED => StepProblemReportedEvent::class,
+        self::STEP_REROUTED => StepReroutedEvent::class,
     ];
 
     /** Felder aus $details, die getValues() weitergibt (events.schema.json) */
@@ -73,7 +79,11 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         'customerActionRequired', 'note', 'skipReason', 'cancelReason', 'cancelReasonCode', 'haltedStepId',
         // 0.7: Prozess des Schritts (bei Schritt ohne Maschine sind stationId und stationName null)
         'processId', 'processName',
+        // 0.8: nur bei opus.step.rerouted (sonst null)
+        'reroute',
     ];
+
+    private readonly string $eventId;
 
     /**
      * @param array<string, mixed> $details occurredAt (\DateTimeInterface), actor ({type, name, userId}), VALUE_FIELDS,
@@ -90,6 +100,7 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         private readonly Context $context,
         private readonly array $details = [],
     ) {
+        $this->eventId = \is_string($details['eventId'] ?? null) ? $details['eventId'] : Uuid::randomHex();
     }
 
     /**
@@ -117,6 +128,8 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
     public function getStepId(): ?string { return $this->stepId; }
     public function getStationId(): ?string { return $this->stationId; }
     public function getContext(): Context { return $this->context; }
+    /** 0.8: eindeutige ID dieses Ereignisses (32 Hex-Zeichen klein) */
+    public function getEventId(): string { return $this->eventId; }
 
     /**
      * 0.6: Zeitpunkt der Änderung (gleich dem Protokolleintrag).
@@ -163,6 +176,7 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
     {
         $values = [
             'name' => $this->name,
+            'eventId' => $this->eventId,
             'occurredAt' => OpusTime::dateTime($this->getOccurredAt()),
             'actor' => $this->getActor(),
             'jobId' => $this->jobId,

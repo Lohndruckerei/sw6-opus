@@ -77,6 +77,7 @@ class OpusJobDefinition extends EntityDefinition
             new JsonField('route', 'route'), // Schnappschuss: geordnete Stationen mit Regel-Herkunft und Hinweisen
             new JsonField('configuration', 'configuration'), // Schnappschuss der Mensura-Konfiguration (ldMensura)
             new JsonField('ticket', 'ticket'), // zuletzt gedruckter Laufzettel {documentId, documentNumber, deepLinkCode, printedAt}
+            new JsonField('off_route', 'offRoute'), // 0.8: verlässt den geplanten Weg (Anzahl, letztes Umleiten)
             new JsonField('exchange', 'exchange'), // offener Datentausch mit Proba {state, versionId, versionNumber, stepId, stepPreviousStatus, …}
             new DateTimeField('finished_at', 'finishedAt'),
             new StringField('cancel_reason_code', 'cancelReasonCode', 32), // 0.6: CancelReason (target_changed, position_cancelled)

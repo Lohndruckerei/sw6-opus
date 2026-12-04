@@ -16,7 +16,10 @@ final class StepOrigin
     /** von Hand an der Job-Akte hinzugefügt */
     public const MANUAL = 'manual';
 
-    public const ALL = [self::ROUTE, self::RULE, self::MANUAL];
+    /** 0.8: beim Umleiten angelegt (Ziel oder vorgeschlagener Folgeschritt) */
+    public const REROUTE = 'reroute';
+
+    public const ALL = [self::ROUTE, self::RULE, self::MANUAL, self::REROUTE];
 
     private function __construct()
     {

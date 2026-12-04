@@ -10,6 +10,7 @@ use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
+use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogEntity;
 use Lohndruckerei\Opus\Core\Content\Station\OpusStationEntity;
@@ -47,7 +48,7 @@ class JobReader
 
     public const SEARCH_LIMIT = 25;
     /** 0.5: Aktionen, die nur an zugeordneten Stationen gehen (403 OPUS__STATION_NOT_ASSIGNED) */
-    public const STATION_WORK_ACTIONS = ['start', 'finish', 'block', 'unblock'];
+    public const STATION_WORK_ACTIONS = ['start', 'finish', 'block', 'unblock', 'reroute'];
     public const QUEUE_LIMIT = 100;
     public const QUEUE_LIMIT_MAX = 200;
 
@@ -114,7 +115,7 @@ class JobReader
                     ++$upcoming;
                 }
                 if ($column !== null) {
-                    $columns[$column][] = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus());
+                    $columns[$column][] = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus(), $job->getOffRoute() !== null);
                 }
             }
         }
@@ -229,7 +230,7 @@ class JobReader
      *
      * @return array<string, mixed>
      */
-    private function queueItem(OpusJobStepEntity $step, array $sorted, int $index, bool $ready, array $brief, string $jobStatus): array
+    private function queueItem(OpusJobStepEntity $step, array $sorted, int $index, bool $ready, array $brief, string $jobStatus, bool $offRoute): array
     {
         // woher: letzter erledigter Schritt davor; wohin: nächster offener Schritt danach
         $previous = null;
@@ -258,6 +259,7 @@ class JobReader
             'previousStation' => $previous?->getStation() ? $this->stationBrief($previous->getStation()) : null,
             'nextStation' => $next?->getStation() ? $this->stationBrief($next->getStation()) : null,
             'allowedActions' => StepFlow::allowedActions($step, $ready, $jobStatus),
+            'offRoute' => $offRoute, // 0.8
         ];
     }
 
@@ -381,6 +383,8 @@ class JobReader
             'revision' => $job->getRevision(),
             'allowedActions' => StepFlow::jobActions($job->getStatus()),
             'ticket' => self::ticket($job->getTicket()),
+            // 0.8: verlässt den geplanten Weg (ab dem ersten Umleiten)
+            'offRoute' => $job->getOffRoute(),
             'steps' => $steps,
             'log' => $logs,
         ];
@@ -501,7 +505,7 @@ class JobReader
                 'type' => $step->getOriginType(),
                 'ruleId' => $step->getOriginRuleId(),
                 'ruleName' => $step->getOriginRuleName(),
-            ],
+            ] + ($step->getOriginType() === StepOrigin::REROUTE ? ['fromStepId' => $step->getOriginFromStepId(), 'followUp' => (bool) $step->getOriginFollowUp()] : []),
             'waitingSince' => $ready ? OpusTime::dateTime($step->getReadyAt()) : null,
             'startedAt' => OpusTime::dateTime($step->getStartedAt()),
             'startedBy' => self::actor($step->getStartedByType(), $step->getStartedByName(), $step->getStartedById()),
@@ -513,6 +517,8 @@ class JobReader
             'blockedAt' => OpusTime::dateTime($step->getBlockedAt()),
             'blockedBy' => self::actor($step->getBlockedByType(), $step->getBlockedByName(), $step->getBlockedById()),
             'skipReason' => $step->getSkipReason(),
+            // 0.8: von hier umgeleitet (wohin, Grund, wer, wann)
+            'reroute' => $step->getReroute(),
             'allowedActions' => StepFlow::allowedActions($step, $ready, $jobStatus),
         ];
     }

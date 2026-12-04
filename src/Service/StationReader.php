@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * - inProgress, blocked: nach Status
  * - doneToday: heute fertig gemeldet (Zeitzone des Betriebs)
  * - overdue: wartend-und-dran oder in Arbeit mit überschrittenem Termin
+ * - offRoute (0.8.1): wartend-und-dran, in Arbeit oder angehalten, Job umgeleitet
  */
 class StationReader
 {
@@ -58,6 +59,34 @@ class StationReader
             'stations' => array_map(fn (array $row) => $this->formatStation($row, $counts[$row['id']] ?? null, $usage[$row['id']]), $rows),
             'visibility' => $this->stationAccess->visibility($context, $this->actorResolver->resolve($context)->german),
         ];
+    }
+
+    /**
+     * 0.8.1: Ziele für das Umleiten (GET stations/targets) – alle aktiven Stationen, unabhängig von der Zuordnung,
+     * ohne Zähler; nach Prozess, dann Station sortiert.
+     *
+     * @return array{targets: list<array<string, mixed>>}
+     */
+    public function rerouteTargets(Context $context): array
+    {
+        $german = $this->actorResolver->resolve($context)->german;
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(s.id)) AS id, s.name, s.short_name, s.code, s.color, s.icon, LOWER(HEX(s.process_id)) AS process_id, p.name AS process_name, p.name_en AS process_name_en
+             FROM ld_opus_station s LEFT JOIN ld_opus_process p ON p.id = s.process_id
+             WHERE s.active = 1 ORDER BY p.position IS NULL, p.position, p.name, s.position, s.name',
+        );
+
+        return ['targets' => array_map(static fn (array $r) => [
+            'id' => $r['id'],
+            'name' => (string) $r['name'],
+            'shortName' => (string) $r['short_name'],
+            'color' => self::color($r['color']),
+            'icon' => self::icon($r['icon']),
+            'processId' => $r['process_id'] ?: null,
+            'processLabel' => $r['process_name'] !== null ? (!$german && $r['process_name_en'] !== null && $r['process_name_en'] !== '' ? (string) $r['process_name_en'] : (string) $r['process_name']) : null,
+            'active' => true,
+            'dataCheck' => $r['code'] === StationCode::DATA_CHECK,
+        ], $rows)];
     }
 
     /**
@@ -176,6 +205,8 @@ class StationReader
                 'doneToday' => (int) ($counts['done_today'] ?? 0),
                 'upcoming' => (int) ($counts['upcoming'] ?? 0),
                 'overdue' => (int) ($counts['overdue'] ?? 0),
+                // 0.8.1: davon mit Job offRoute (Kachel „x umgeleitet“)
+                'offRoute' => (int) ($counts['off_route'] ?? 0),
             ],
         ];
     }
@@ -201,7 +232,8 @@ class StationReader
                     SUM(s.status = :inProgress) AS in_progress,
                     SUM(s.status = :blocked) AS blocked,
                     SUM(s.status = :done AND s.finished_at >= :todayStart) AS done_today,
-                    SUM(j.due_at IS NOT NULL AND j.due_at < :todayStart AND (s.status = :inProgress OR (s.status = :waiting AND $ready))) AS overdue
+                    SUM(j.due_at IS NOT NULL AND j.due_at < :todayStart AND (s.status = :inProgress OR (s.status = :waiting AND $ready))) AS overdue,
+                    SUM(j.off_route IS NOT NULL AND (s.status IN (:inProgress, :blocked) OR (s.status = :waiting AND $ready))) AS off_route
              FROM ld_opus_job_step s
              JOIN ld_opus_job j ON j.id = s.job_id
              WHERE s.station_id IN (:stations) AND j.status <> :cancelled
