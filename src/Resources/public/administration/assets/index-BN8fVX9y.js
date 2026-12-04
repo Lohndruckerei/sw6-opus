@@ -1,4 +1,4 @@
-import{p as a,U as i}from"./constants-BAAxM3Ui.js";import{f as s,a as o,s as n}from"./format-BYUQwuya.js";const r={template:`
+import{p as a,U as i}from"./constants-Bt6isPP2.js";import{f as s,a as o,s as n}from"./format-BYUQwuya.js";const r={template:`
 <article
     class="lu-job-card"
     :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done', 'is--blocked': item.status === 'blocked' }"
