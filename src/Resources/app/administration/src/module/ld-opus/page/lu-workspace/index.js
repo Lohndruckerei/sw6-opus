@@ -1,13 +1,15 @@
 import opusApi, { apiError } from '../../service/opus-api';
-import { LAST_STATION_KEY } from '../../constants';
+import setupApi from '../../service/setup-api';
+import { LAST_STATION_KEY, RECENT_STATIONS_KEY } from '../../constants';
 import { isOpusOnly } from '../../workspace-guard';
 
 const { Mixin } = Shopware;
 
 /**
  * Arbeitsoberfläche von Opus (KONZEPT 3): Vollbild ohne Shopware-Menü, große Knöpfe, am PC/Laptop.
- * Kopfleiste mit Stationen als Reiter (Zähler „offen“, Warnung bei Überfälligem), Suche, Design-Schalter.
- * Ohne Station: Auswahl als Liste; ohne Zuordnung (0.5) der Hinweis aus visibility.hint als leerer Zustand. Mit Station: Stationsansicht. Mit Job: Job-Akte.
+ * Kopfleiste mit Stations-Wechsler (lu-picker, DESIGN 7.14: nach Prozess gegliedert, Zähler „offen“, Warnung bei
+ * Überfälligem oder Angehaltenem, die letzten drei Stationen als Chips), Suche, Design-Schalter.
+ * Ohne Station: Kachelübersicht je Prozess mit Durchlaufbalken (lu-tile-board, DESIGN 7.13); ohne Zuordnung (0.5) der Hinweis aus visibility.hint als leerer Zustand. Mit Station: Stationsansicht. Mit Job: Job-Akte.
  */
 export default {
     template: `
@@ -17,13 +19,14 @@ export default {
             <mt-icon name="regular-printer" size="20px" />
             {{ $tc('ld-opus.workspace.title') }}
         </a>
-        <lu-tabs
+        <lu-picker
             v-if="stationItems.length"
-            class="lu-workspace__tabs"
+            class="lu-workspace__picker"
             :items="stationItems"
-            :active="activeStation ? activeStation.id : ''"
-            :aria-label="$tc('ld-opus.workspace.stationsLabel')"
-            @select="selectStation"
+            :active="activeStation && !setupTab && !metrics ? activeStation.id : null"
+            :recent="recent"
+            :overview-label="$tc('ld-opus.workspace.allStations')"
+            @select="onPick"
         />
         <span class="lu-workspace__spacer"></span>
         <lu-job-search @open-job="openJob($event.id, $event.currentStation?.id)" />
@@ -107,49 +110,13 @@ export default {
                 {{ $tc('ld-opus.workspace.infoText') }}
             </lu-info-card>
 
-            <table v-if="stations.length" class="lu-setup__table lu-workspace__stations">
-                <thead>
-                    <tr>
-                        <th>{{ $tc('ld-opus.setup.stations.columnName') }}</th>
-                        <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
-                        <th class="is--num">{{ $tc('ld-opus.station.columns.waiting') }}</th>
-                        <th class="is--num">{{ $tc('ld-opus.station.columns.inProgress') }}</th>
-                        <th class="is--num">{{ $tc('ld-opus.station.columns.blocked') }}</th>
-                        <th class="is--num">{{ $tc('ld-opus.station.columns.done') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="station in stations"
-                        :key="station.id"
-                        :class="{ 'is--inactive': !station.active }"
-                        @click="selectStation(station.id)"
-                    >
-                        <td>
-                            <span class="lu-namecell">
-                                <span class="lu-sicon"><mt-icon :name="station.icon || 'regular-cog'" size="18px" /></span>
-                                <span>
-                                    <a href="#" @click.prevent.stop="selectStation(station.id)">{{ station.name }}</a>
-                                    <small>
-                                        <template v-if="station.shortName">{{ station.shortName }} · </template>{{ $tc('ld-opus.station.upcoming', station.counts.upcoming, { n: station.counts.upcoming }) }}<template v-if="station.capacity"> · {{ $tc('ld-opus.station.capacity', 0, { n: station.capacity }) }}</template>
-                                    </small>
-                                </span>
-                            </span>
-                        </td>
-                        <td>
-                            <lu-status
-                                v-if="station.counts.overdue"
-                                state="err"
-                                :label="$tc('ld-opus.station.overdueCount', station.counts.overdue, { n: station.counts.overdue })"
-                            />
-                        </td>
-                        <td class="is--num">{{ station.counts.waiting }}</td>
-                        <td class="is--num">{{ station.counts.inProgress }}</td>
-                        <td class="is--num" :class="{ 'is--err': station.counts.blocked }">{{ station.counts.blocked }}</td>
-                        <td class="is--num">{{ station.counts.doneToday }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <template v-if="stations.length">
+                <p class="lu-muted lu-workspace__board-help">
+                    <mt-icon name="regular-info-circle" size="12px" />
+                    {{ $tc('ld-opus.workspace.bottleneckHelp') }}
+                </p>
+                <lu-tile-board :groups="boardGroups" @select="selectStation" />
+            </template>
 
             <mt-empty-state
                 v-else-if="!isLoading && visibility && visibility.hint"
@@ -187,7 +154,8 @@ export default {
 
     data() {
         // visibility (0.5): welche Stationen der Benutzer sieht; hint = „Noch keiner Station zugeordnet …“
-        return { stations: [], visibility: null, isLoading: false, isDemo: false };
+        // processes (0.7): Gliederung nach Prozess und Reihenfolge der Route; ohne Prozesse eine Gruppe „Stationen“
+        return { stations: [], processes: [], visibility: null, isLoading: false, isDemo: false, recent: this.readRecent() };
     },
 
     computed: {
@@ -195,16 +163,63 @@ export default {
             return this.stations.find((station) => station.id === this.stationId) || null;
         },
         stationItems() {
-            return this.stations.map((station) => ({
+            return this.sortedStations.map((station) => ({
                 name: station.id,
                 label: station.name,
                 icon: station.icon || 'regular-cog',
                 count: station.counts.waiting + station.counts.inProgress + station.counts.blocked,
                 warn: station.counts.overdue > 0 || station.counts.blocked > 0,
+                group: this.processOf(station)?.id || '',
+                groupLabel: this.processOf(station)?.label || '',
                 warnText: [
                     station.counts.overdue ? this.$tc('ld-opus.station.overdueCount', station.counts.overdue, { n: station.counts.overdue }) : null,
                     station.counts.blocked ? this.$tc('ld-opus.station.blockedCount', station.counts.blocked, { n: station.counts.blocked }) : null,
                 ].filter(Boolean).join(' · '),
+            }));
+        },
+        /** Stationen sortiert nach Prozess (Routen-Reihenfolge) und innerhalb nach position. */
+        sortedStations() {
+            const rank = (station) => {
+                const process = this.processOf(station);
+                return process ? process.position : Number.MAX_SAFE_INTEGER;
+            };
+            return [...this.stations].sort((a, b) => rank(a) - rank(b) || a.position - b.position);
+        },
+        /**
+         * Gruppen für die Kachelübersicht. Engpass (Regel als Hilfetext auf der Seite): eine Station des Prozesses hat
+         * Überfälliges oder Angehaltenes oder mehr offen als ihre Kapazität. Kachel: rot bei überfällig/angehalten,
+         * gelb bei „über Kapazität“, immer mit Wort.
+         */
+        boardGroups() {
+            const groups = new Map();
+            this.sortedStations.forEach((station) => {
+                const process = this.processOf(station);
+                const key = process?.id || 'none';
+                if (!groups.has(key)) {
+                    groups.set(key, {
+                        key,
+                        label: process?.label || this.$tc('ld-opus.workspace.stationsLabel'),
+                        color: null,
+                        defaultColor: null,
+                        bottleneck: false,
+                        items: [],
+                    });
+                }
+                const group = groups.get(key);
+                const item = this.tileOf(station);
+                group.items.push(item);
+                group.color = group.color || station.color || null;
+                if (process && process.defaultStationId === station.id && station.color) {
+                    group.defaultColor = station.color;
+                }
+                group.bottleneck = group.bottleneck || item.state !== 'ok';
+            });
+
+            return [...groups.values()].map(({ defaultColor, bottleneck, ...group }) => ({
+                ...group,
+                color: defaultColor || group.color,
+                state: bottleneck ? 'err' : 'ok',
+                stateLabel: bottleneck ? this.$tc('ld-opus.workspace.bottleneck') : null,
             }));
         },
         canWork() {
@@ -238,6 +253,7 @@ export default {
         stationId(id) {
             this.scrollTop();
             this.remember(id);
+            this.addRecent(id);
             if (!this.jobId) {
                 this.loadStations();
             }
@@ -261,8 +277,14 @@ export default {
             this.isLoading = true;
             try {
                 this.isDemo = await opusApi.isDemo();
-                const { stations, visibility } = await opusApi.stations();
+                const [{ stations, visibility }, processes] = await Promise.all([
+                    opusApi.stations(),
+                    // Prozesse nur für die Gliederung; fehlen sie (Kern vor 0.7), bleibt es bei einer Gruppe
+                    setupApi.processes().then((r) => r.processes || []).catch(() => []),
+                ]);
                 this.stations = stations;
+                this.processes = processes;
+                this.addRecent(this.stationId);
                 this.visibility = visibility || null;
                 if (!this.stationId && !this.jobId && !this.setupTab && !this.metrics) {
                     this.openLastStation();
@@ -298,6 +320,65 @@ export default {
                 window.localStorage.setItem(LAST_STATION_KEY, id);
             } catch {
                 // ohne Speicher keine Vorauswahl
+            }
+        },
+
+        processOf(station) {
+            return station.processId ? this.processes.find((p) => p.id === station.processId) || null : null;
+        },
+
+        tileOf(station) {
+            const c = station.counts;
+            const open = c.waiting + c.inProgress + c.blocked;
+            const over = station.capacity && open > station.capacity;
+            const problems = [
+                c.overdue ? this.$tc('ld-opus.station.overdueCount', c.overdue, { n: c.overdue }) : null,
+                c.blocked ? this.$tc('ld-opus.station.blockedCount', c.blocked, { n: c.blocked }) : null,
+                over ? this.$tc('ld-opus.workspace.overCapacity', 0, { n: station.capacity }) : null,
+            ].filter(Boolean);
+            const state = c.overdue || c.blocked ? 'err' : over ? 'warn' : 'ok';
+
+            return {
+                name: station.id,
+                label: station.name,
+                icon: station.icon || 'regular-cog',
+                count: open,
+                parts: { active: c.inProgress, waiting: c.waiting, blocked: c.blocked },
+                meta: this.$tc('ld-opus.workspace.tileMeta', 0, { active: c.inProgress, done: c.doneToday }),
+                state,
+                stateText: problems.join(' · ') || null,
+                inactive: !station.active,
+            };
+        },
+
+        /** Picker: null = Übersicht „Alle Stationen“. */
+        onPick(id) {
+            if (id) {
+                this.selectStation(id);
+                return;
+            }
+            this.toPicker();
+        },
+
+        readRecent() {
+            try {
+                const list = JSON.parse(window.localStorage.getItem(RECENT_STATIONS_KEY) || '[]');
+                return Array.isArray(list) ? list.filter((id) => typeof id === 'string').slice(0, 3) : [];
+            } catch {
+                return [];
+            }
+        },
+
+        /** Zuletzt gewählte Stationen (höchstens 3, neueste zuerst); nur Stationen, die der Benutzer sieht. */
+        addRecent(id) {
+            if (!id || !this.stations.some((station) => station.id === id)) {
+                return;
+            }
+            this.recent = [id, ...this.recent.filter((entry) => entry !== id)].slice(0, 3);
+            try {
+                window.localStorage.setItem(RECENT_STATIONS_KEY, JSON.stringify(this.recent));
+            } catch {
+                // ohne Speicher keine Chips
             }
         },
 

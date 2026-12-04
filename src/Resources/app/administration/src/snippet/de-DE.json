@@ -14,12 +14,17 @@
             "backTo": "Zurück zu {station}",
             "pickTitle": "Station wählen",
             "infoTitle": "So arbeiten Sie mit Opus",
-            "infoText": "Wählen Sie Ihre Station. Dort sehen Sie, was wartet, was gerade in Arbeit ist und was heute fertig wurde. Mit „Start“ übernehmen Sie einen Job, mit „Fertig“ geht er automatisch zur nächsten Station. Über die Suche oben finden Sie jeden Job per Bestell- oder Jobnummer, z. B. 10061 oder 10061-1.",
+            "infoText": "Wählen Sie Ihre Station: Jede Kachel zeigt, was dort offen ist, der Balken darin, was in Arbeit ist, wartet oder angehalten ist. Der Balken ganz oben zeigt den Durchlauf je Prozess, ein Klick springt hin. „Mit Arbeit“ fasst freie Stationen zusammen. In der Station übernehmen Sie einen Job mit „Start“, mit „Fertig“ geht er zur nächsten Station. Über die Suche oben finden Sie jeden Job per Bestell- oder Jobnummer, z. B. 10061 oder 10061-1.",
             "noStationsTitle": "Noch keine Station",
             "noStationsText": "Stationen wie Druck, Laminieren oder Schneiden legt die Produktionsleitung an. Danach erscheinen sie hier.",
             "demoTitle": "Testdaten",
             "demoText": "Die Produktionsdaten sind noch nicht angebunden. Sie sehen die Beispielfälle aus dem Vertrag (docs/contract). „Start“ und „Fertig“ funktionieren, werden aber nicht gespeichert – nach dem Neuladen ist alles wieder wie vorher.",
-            "unassignedTitle": "Noch keiner Station zugeordnet"
+            "unassignedTitle": "Noch keiner Station zugeordnet",
+            "allStations": "Alle Stationen",
+            "bottleneck": "Engpass",
+            "bottleneckHelp": "„Engpass“ steht an einem Prozess, wenn eine seiner Stationen Überfälliges oder Angehaltenes hat oder mehr offen als ihre Kapazität, z. B. 7 offene Jobs bei Kapazität 5. Die Zahl je Kachel ist alles Offene: wartet, in Arbeit und angehalten.",
+            "overCapacity": "über Kapazität {n}",
+            "tileMeta": "{active} in Arbeit · {done} fertig"
         },
         "station": {
             "infoTitle": "Stationsansicht",

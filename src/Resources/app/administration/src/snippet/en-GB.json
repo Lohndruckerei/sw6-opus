@@ -14,12 +14,17 @@
             "backTo": "Back to {station}",
             "pickTitle": "Choose a station",
             "infoTitle": "How to work with Opus",
-            "infoText": "Choose your station. There you see what is waiting, what is in progress and what was finished today. “Start” takes over a job, “Done” passes it on to the next station automatically. Use the search at the top to find any job by order or job number, e.g. 10061 or 10061-1.",
+            "infoText": "Choose your station: each tile shows what is open there, the bar inside what is in progress, waiting or blocked. The bar at the very top shows the flow per process; a click jumps there. “With work” groups idle stations. At the station, take a job with “Start”; “Done” passes it on to the next station. Use the search at the top to find any job by order or job number, e.g. 10061 or 10061-1.",
             "noStationsTitle": "No stations yet",
             "noStationsText": "Stations such as printing, laminating or cutting are created by production management. They appear here afterwards.",
             "demoTitle": "Test data",
             "demoText": "Production data is not connected yet. You see the sample cases from the contract (docs/contract). “Start” and “Done” work but are not saved – after reloading everything is back as before.",
-            "unassignedTitle": "Not assigned to a station yet"
+            "unassignedTitle": "Not assigned to a station yet",
+            "allStations": "All stations",
+            "bottleneck": "Bottleneck",
+            "bottleneckHelp": "A process shows “Bottleneck” when one of its stations has overdue or blocked work or more open than its capacity, e.g. 7 open jobs at capacity 5. The number on each tile is everything open: waiting, in progress and blocked.",
+            "overCapacity": "over capacity {n}",
+            "tileMeta": "{active} in progress · {done} done"
         },
         "station": {
             "infoTitle": "Station view",
