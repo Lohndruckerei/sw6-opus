@@ -1,4 +1,4 @@
-import{s as i}from"./setup-api-B-6S99z1.js";import{a}from"./opus-api-q28ueGvN.js";import"./ld-opus-CgCHURdW.js";const{Mixin:l}=Shopware,d={template:`
+import{s as i}from"./setup-api-DAOBGSHL.js";import{a}from"./opus-api-CF2r4WKP.js";import"./ld-opus-9L983mAK.js";const{Mixin:l}=Shopware,d={template:`
 <section class="lu-process-list">
     <lu-info-card name="setup-processes" :title="$tc('ld-opus.setup.processes.infoTitle')">
         {{ $tc('ld-opus.setup.processes.infoText') }}
@@ -115,27 +115,32 @@ import{s as i}from"./setup-api-B-6S99z1.js";import{a}from"./opus-api-q28ueGvN.js
         @button-click="editing = {}"
     />
 
-    <lu-process-modal
-        v-if="editing"
-        :process="editing"
-        :stations="stationsOf(editing)"
-        :can-admin="canAdmin"
-        @close="editing = null"
-        @saved="onSaved"
-    />
+    <div v-if="editing">
+        <lu-process-modal
+            :process="editing"
+            :stations="stationsOf(editing)"
+            :can-admin="canAdmin"
+            @close="editing = null"
+            @saved="onSaved"
+        />
+    </div>
 
-    <sw-modal v-if="deleting" :title="$tc('ld-opus.setup.processes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
-        <p>{{ $tc('ld-opus.setup.processes.deleteText') }}</p>
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
-            <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.processes.deleteButton') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="deleting">
+        <sw-modal :title="$tc('ld-opus.setup.processes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
+            <p>{{ $tc('ld-opus.setup.processes.deleteText') }}</p>
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
+                <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.processes.deleteButton') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 
-    <sw-modal v-if="logFor" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
-        <lu-change-log kind="process" :item-id="logFor.id" />
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="logFor">
+        <sw-modal :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
+            <lu-change-log kind="process" :item-id="logFor.id" />
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 </section>`,mixins:[l.getByName("notification")],emits:["changed"],props:{canAdmin:{type:Boolean,default:!1}},data(){return{processes:[],stations:[],savedOrder:[],isLoading:!1,isSaving:!1,editing:null,deleting:null,logFor:null,dragIndex:null}},computed:{orderChanged(){return this.processes.map(s=>s.id).join()!==this.savedOrder.join()}},created(){this.load()},methods:{async load(){this.isLoading=!0;try{const[{processes:s},{stations:t}]=await Promise.all([i.processes(),i.stations()]);this.processes=s,this.stations=t,this.savedOrder=s.map(e=>e.id)}catch(s){this.createNotificationError({message:a(s).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},stationsOf(s){const t=s.stationIds||[];return this.stations.filter(e=>t.includes(e.id))},activeStations(s){return this.stationsOf(s).filter(t=>t.active!==!1)},defaultText(s){const t=this.stations.find(e=>e.id===s.defaultStationId);return t?this.$tc("ld-opus.setup.processes.defaultStation",0,{name:t.name}):this.$tc(s.stationIds.length>1?"ld-opus.setup.processes.noDefaultMany":"ld-opus.setup.processes.noDefault")},move(s,t){const e=[...this.processes],[o]=e.splice(s,1);e.splice(s+t,0,o),this.processes=e},dragOver(s){this.dragIndex===null||this.dragIndex===s||(this.move(this.dragIndex,s-this.dragIndex),this.dragIndex=s)},async saveOrder(){this.isSaving=!0;try{const{processes:s}=await i.orderProcesses(this.processes.map(t=>t.id));this.processes=s,this.savedOrder=s.map(t=>t.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.processes.orderSaved")}),this.$emit("changed")}catch(s){this.createNotificationError({message:a(s).detail||this.$tc("ld-opus.errors.action")})}finally{this.isSaving=!1}},deleteHint(s){return this.canAdmin?s.inUse?this.$tc("ld-opus.setup.processes.inUseHint"):"":this.$tc("ld-opus.setup.noPermission")},async remove(){const s=this.deleting;this.isSaving=!0;try{await i.deleteProcess(s.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.processes.deleted",0,{name:s.label})}),this.$emit("changed")}catch(t){const{status:e,detail:o}=a(t);(e===409?this.createNotificationWarning:this.createNotificationError)({message:o||this.$tc("ld-opus.errors.action")})}finally{this.deleting=null,this.isSaving=!1,this.load()}},onSaved(){this.editing=null,this.$emit("changed"),this.load()}}};export{d as default};

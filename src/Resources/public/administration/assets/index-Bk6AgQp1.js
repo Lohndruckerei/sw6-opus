@@ -1,4 +1,4 @@
-import{s}from"./setup-api-B-6S99z1.js";import{a as i}from"./opus-api-q28ueGvN.js";import"./ld-opus-CgCHURdW.js";const{Mixin:u}=Shopware,d={template:`
+import{s}from"./setup-api-DAOBGSHL.js";import{a as i}from"./opus-api-CF2r4WKP.js";import"./ld-opus-9L983mAK.js";const{Mixin:u}=Shopware,d={template:`
 <section class="lu-rule-list">
     <lu-info-card name="setup-rules" :title="$tc('ld-opus.setup.rules.infoTitle')">
         {{ $tc('ld-opus.setup.rules.infoText') }}
@@ -66,11 +66,13 @@ import{s}from"./setup-api-B-6S99z1.js";import{a as i}from"./opus-api-q28ueGvN.js
         @button-click="open('neu')"
     />
 
-    <sw-modal v-if="deleting" :title="$tc('ld-opus.setup.rules.deleteTitle', 0, { name: deleting.name })" variant="small" @modal-close="deleting = null">
-        <p>{{ $tc('ld-opus.setup.rules.deleteText') }}</p>
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
-            <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.rules.deleteButton') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="deleting">
+        <sw-modal :title="$tc('ld-opus.setup.rules.deleteTitle', 0, { name: deleting.name })" variant="small" @modal-close="deleting = null">
+            <p>{{ $tc('ld-opus.setup.rules.deleteText') }}</p>
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
+                <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.rules.deleteButton') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 </section>`,mixins:[u.getByName("notification")],props:{canAdmin:{type:Boolean,default:!1}},data(){return{rules:[],isLoading:!1,isSaving:!1,deleting:null}},created(){this.load()},methods:{async load(){this.isLoading=!0;try{this.rules=(await s.rules()).rules}catch(t){this.createNotificationError({message:i(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},open(t){this.$router.push({name:"ld.opus.setupRule",params:{ruleId:t}})},async toggle(t){try{await s.updateRule(t.id,{active:!t.active,expectedUpdatedAt:t.updatedAt}),this.createNotificationSuccess({message:this.$tc(t.active?"ld-opus.setup.rules.deactivated":"ld-opus.setup.rules.activated",0,{name:t.name})})}catch(e){const{status:l,detail:a}=i(e);(l===409?this.createNotificationWarning:this.createNotificationError)({message:a||this.$tc("ld-opus.errors.action")})}this.load()},async remove(){const t=this.deleting;this.isSaving=!0;try{await s.deleteRule(t.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.rules.deleted",0,{name:t.name})})}catch(e){this.createNotificationError({message:i(e).detail||this.$tc("ld-opus.errors.action")})}finally{this.isSaving=!1,this.deleting=null,this.load()}}}};export{d as default};
