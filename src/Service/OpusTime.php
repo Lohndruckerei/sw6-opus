@@ -26,6 +26,27 @@ final class OpusTime
         return new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
     }
 
+    /**
+     * 0.8: Zeitpunkt einer neuen Aktion an einem Job, streng nach der letzten (Ordo: occurredAt steigt je Job).
+     * Fällt jetzt in dieselbe Sekunde wie der letzte Protokolleintrag (oder davor), eine Sekunde nach dessen Sekunde.
+     *
+     * @param string|null $lastUtc letzter Protokolleintrag des Jobs (UTC, Speicherformat)
+     */
+    public static function after(?string $lastUtc): \DateTimeImmutable
+    {
+        $now = self::now();
+        if ($lastUtc === null || $lastUtc === '') {
+            return $now;
+        }
+        $last = new \DateTimeImmutable($lastUtc, new \DateTimeZone('UTC'));
+        $lastSecond = (int) $last->format('U');
+        if ((int) $now->format('U') > $lastSecond) {
+            return $now;
+        }
+
+        return (new \DateTimeImmutable('@' . ($lastSecond + 1)))->setTimezone(new \DateTimeZone('UTC'));
+    }
+
     public static function dateTime(?\DateTimeInterface $value): ?string
     {
         return $value === null ? null : \DateTimeImmutable::createFromInterface($value)->setTimezone(self::zone())->format(\DATE_ATOM);

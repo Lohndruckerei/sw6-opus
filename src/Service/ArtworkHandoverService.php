@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Service;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\JobFile\JobFileKind;
 use Lohndruckerei\Opus\Core\Content\JobFile\OpusJobFileCollection;
+use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\LogActor;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogCollection;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
@@ -21,7 +23,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * 1. Job anlegen bzw. den bestehenden nehmen (JobService::createForLineItem, idempotent).
  * 2. Version übernehmen: Dateiverweise speichern; eine ältere Version wird als ersetzt markiert (bleibt erhalten).
  *    Dieselbe Version noch einmal ändert nichts.
- * 3. Schritt „Datenprüfung“ (Station mit code data_check) automatisch erledigen, Akteur Proba.
+ * 3. Schritt „Datenprüfung“ (Station mit code data_check) automatisch erledigen, Akteur Proba. 0.8: nach dem Umleiten
+ *    „zurück zur Prüfung“ der offene (neue) Schritt – auch wenn die Version gleich bleibt (Freigabe ohne neue Datei).
  *
  * Die Felder kommen aus dem Ereignis (artwork-Array); Proba-Klassen werden nicht gebraucht.
  */
@@ -69,8 +72,9 @@ class ArtworkHandoverService
 
         $dataCheckStepId = $this->connection->fetchOne(
             'SELECT LOWER(HEX(s.id)) FROM ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id
-             WHERE s.job_id = :job AND st.code = :code ORDER BY s.position LIMIT 1',
-            ['job' => Uuid::fromHexToBytes($jobId), 'code' => StationCode::DATA_CHECK],
+             WHERE s.job_id = :job AND st.code = :code ORDER BY s.status IN (:open) DESC, s.position LIMIT 1',
+            ['job' => Uuid::fromHexToBytes($jobId), 'code' => StationCode::DATA_CHECK, 'open' => [StepStatus::WAITING, StepStatus::IN_PROGRESS]],
+            ['open' => ArrayParameterType::STRING],
         );
         if (\is_string($dataCheckStepId)) {
             $this->stepService->finishByIntegration($dataCheckStepId, $actor, 'Geprüft und freigegeben in Proba' . $versionLabel, $context);
