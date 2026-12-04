@@ -1,4 +1,4 @@
-import{o as b,a as f}from"./opus-api-DBmYFa8y.js";import"./ld-opus-DDKTmnFX.js";const{Mixin:_}=Shopware,v=[7,30,90,365],w=864e5;function g(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date)}function $(t,s){return new Date(Date.parse(`${t}T00:00:00Z`)-s*w).toISOString().slice(0,10)}const T={template:`
+import{o as b,a as f}from"./opus-api-CdP5Sgfx.js";import"./ld-opus-q0zi_PNg.js";const{Mixin:_}=Shopware,v=[7,30,90,365],w=864e5;function g(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date)}function $(t,s){return new Date(Date.parse(`${t}T00:00:00Z`)-s*w).toISOString().slice(0,10)}const T={template:`
 <div class="lu-metrics">
     <h1 class="lu-workspace__heading">
         <span class="lu-sicon"><mt-icon name="regular-chart-line" size="18px" /></span>

@@ -1,4 +1,4 @@
-import{o as a,a as n}from"./opus-api-DBmYFa8y.js";import"./ld-opus-DDKTmnFX.js";const u=["reprint","data_error","other_machine","packing_error","other"],p={new_target:"ok",new_follow_up:"ok",reused_target:"ok",skipped:"off"},m={template:`
+import{o as a,a as n}from"./opus-api-CdP5Sgfx.js";import"./ld-opus-q0zi_PNg.js";const u=["reprint","data_error","other_machine","packing_error","other"],p={new_target:"ok",new_follow_up:"ok",reused_target:"ok",skipped:"off"},m={template:`
 <sw-modal
     class="lu-reroute"
     :title="$tc('ld-opus.reroute.title', 0, { number: jobNumber, station: fromName })"

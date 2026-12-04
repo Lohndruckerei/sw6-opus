@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.4.0 (bc12432) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.4.1 (e74b346) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Wechsler (DESIGN.md 7.14): ersetzt Reiter, sobald es mehr als etwa 7 Einträge gibt (z. B. Stationen).
  * Ein Knopf mit dem aktiven Eintrag (oder „Übersicht“), daneben die zuletzt gewählten; aufgeklappt eine Liste
@@ -8,6 +8,7 @@
  *       @select="selectStation" />
  *
  *   items: [{ name, label, icon?, count?, warn?, warnText?, group?, groupLabel? }]
+ *   count fehlt (undefined/null) → keine Zahl (z. B. Zielliste ohne Zähler); 0 wird als 0 gezeigt.
  *   select(name) – name null = Übersicht.
  */
 export default {
@@ -23,7 +24,7 @@ export default {
     >
         <mt-icon :name="current ? (current.icon || 'regular-cog') : 'regular-view-grid'" size="14px" />
         <span>{{ current ? current.label : overviewLabel }}</span>
-        <b v-if="current && current.count" :class="{ 'is--warn': current.warn }">{{ current.count }}</b>
+        <b v-if="current && hasCount(current)" :class="{ 'is--warn': current.warn }">{{ current.count }}</b>
         <mt-icon name="regular-chevron-down-xs" size="12px" />
     </button>
 
@@ -36,7 +37,7 @@ export default {
             class="lu-filter lu-picker__recent"
             @click="$emit('select', item.name)"
         >
-            {{ item.label }} <b>{{ item.count || 0 }}</b>
+            {{ item.label }} <b v-if="hasCount(item)">{{ item.count }}</b>
         </button>
     </template>
 
@@ -63,7 +64,7 @@ export default {
                     <button
                         type="button"
                         class="lu-picker__option"
-                        :class="{ 'is--active': item.name === active, 'is--idle': !item.count && !item.warn }"
+                        :class="{ 'is--active': item.name === active, 'is--idle': item.count === 0 && !item.warn }"
                         role="option"
                         :aria-selected="item.name === active ? 'true' : 'false'"
                         :title="item.warn ? item.warnText : null"
@@ -72,7 +73,7 @@ export default {
                         <mt-icon :name="item.icon || 'regular-cog'" size="14px" />
                         <span class="lu-picker__text">{{ item.label }}</span>
                         <mt-icon v-if="item.warn" class="lu-picker__warn" name="regular-exclamation-triangle" size="12px" />
-                        <b>{{ item.count || 0 }}</b>
+                        <b v-if="hasCount(item)">{{ item.count }}</b>
                     </button>
                 </li>
             </template>
@@ -129,6 +130,10 @@ export default {
     },
 
     methods: {
+        hasCount(item) {
+            return item.count !== undefined && item.count !== null;
+        },
+
         toggle() {
             if (this.open) {
                 this.close();
