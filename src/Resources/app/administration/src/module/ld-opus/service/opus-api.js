@@ -149,6 +149,14 @@ export default {
         );
     },
 
+    /** 0.7: Maschine eines wartenden Schritts wählen (ld_opus.planner); die Testdaten kennen noch keine Prozesse. */
+    assignStation(stepId, stationId, expectedRevision, reason = null) {
+        return call(
+            () => { throw { status: 400, code: 'DEMO', detail: null }; },
+            (h, o) => h.put(`${BASE}/step/${stepId}/station`, { stationId, expectedRevision, reason }, o),
+        );
+    },
+
     /** 0.4: Kennzahlen für ganze Tage (YYYY-MM-DD, Europe/Berlin); ohne Angabe die letzten 30 Tage. */
     metrics(from = null, to = null) {
         const params = {};

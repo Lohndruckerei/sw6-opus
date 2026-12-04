@@ -34,6 +34,13 @@
             </call>
         </service>
 
+        <!-- Admin-API 0.7: Stations-Editor, Prozesse und Einstellungsarten (ProcessService/SettingTypeService des Kerns) -->
+        <service id="Lohndruckerei\Opus\Controller\Admin\OpusEditorController" public="true">
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <!-- Einrichtung, Admin-API 0.2: braucht StationService, ChangeLog und die Routing-Dienste der Produktion -->
         <service id="Lohndruckerei\Opus\Controller\Admin\OpusSetupController" public="true">
             <call method="setContainer">

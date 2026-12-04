@@ -25,7 +25,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * Ereignisse und die Fehler OPUS__* liefern StepService und JobTicketService der Produktion. Die zurückgegebene Akte
  * filtert er wie GET job/{id} nach den Rechten des Benutzers (AllowedActionsFilter).
  *
- * Rechte: ld_opus.worker block, unblock, ticket · ld_opus.planner skip, add, move.
+ * Rechte: ld_opus.worker block, unblock, ticket · ld_opus.planner skip, add, move, 0.7 Maschine wählen (step/{id}/station).
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class OpusStepController extends AbstractController
@@ -104,6 +104,25 @@ class OpusStepController extends AbstractController
             $this->stepId($stepId, $context),
             $this->int($body, 'position', 1),
             $this->int($body, 'expectedRevision', 0),
+            $context,
+        ), $context);
+    }
+
+    /** 0.7: Maschine eines wartenden Schritts wählen oder ändern; Station aktiv und im Prozess des Schritts prüft der Dienst (422). */
+    #[Route(path: self::PREFIX . '/step/{stepId}/station', name: 'api.action.ld-opus.step.station', defaults: ['_acl' => ['ld_opus.planner']], methods: ['PUT'])]
+    public function assignStation(string $stepId, Request $request, Context $context): JsonResponse
+    {
+        $body = $request->request->all();
+        $stationId = $body['stationId'] ?? null;
+        if (!\is_string($stationId) || !Uuid::isValid($stationId)) {
+            throw RoutingException::invalidRequestParameter('stationId');
+        }
+
+        return $this->job($this->stepService->assignStation(
+            $this->stepId($stepId, $context),
+            strtolower($stationId),
+            $this->int($body, 'expectedRevision', 0),
+            $this->text($body, 'reason'),
             $context,
         ), $context);
     }

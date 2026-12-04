@@ -4,7 +4,8 @@ import opusApi, { apiError } from '../../service/opus-api';
 const { Mixin } = Shopware;
 
 /**
- * Simulator (0.2, KONZEPT 2): „Diese Konfiguration durchläuft …“. Eingabe als Konfiguration (Kalkulation, Material,
+ * Simulator (0.2, KONZEPT 2): „Diese Konfiguration durchläuft …“. 0.7: je Zeile Prozess, Maschine (auch „ohne
+ * Maschine“), Einstellungen mit Herkunft und aufklappbar die Kandidaten der Maschinenwahl. Eingabe als Konfiguration (Kalkulation, Material,
  * Format, Optionen, Menge, Express) oder per Jobnummer (dann mit gespeicherter Route zum Vergleich). Im Regel-Editor
  * (draftRule) rechnet er automatisch mit dem ungespeicherten Stand nach. Ändert nichts.
  */
@@ -48,13 +49,17 @@ export default {
     <mt-card v-if="result" :title="$tc('ld-opus.setup.sim.resultTitle')" position-identifier="lu-simulator-result">
         <p v-if="draftRule" class="lu-muted">{{ $tc('ld-opus.setup.sim.withDraft') }}</p>
         <ol class="lu-simulator__route">
-            <li v-for="(step, index) in result.steps" :key="step.station.id">
+            <li v-for="(step, index) in result.steps" :key="stepKey(step, index)" :class="{ 'is--warn': !step.station }">
                 <span class="lu-job-file__pos">{{ index + 1 }}</span>
                 <div>
-                    <strong>{{ step.station.name }}</strong>
+                    <strong v-if="step.station">{{ step.station.name }}</strong>
+                    <strong v-else class="lu-simulator__nomachine">{{ $tc('ld-opus.machine.none') }}</strong>
+                    <span v-if="step.process" class="lu-muted"> · {{ step.process.label }}</span>
                     <lu-chip v-if="step.origin.type === 'rule'" :color="step.origin.draft ? 'c2' : 'c1'" icon="regular-sliders-v"
                         :label="step.origin.ruleName" :title="$tc(step.origin.draft ? 'ld-opus.setup.sim.fromDraft' : 'ld-opus.job.origin.rule')" />
+                    <lu-chip v-else color="c3" icon="regular-list" :label="$tc('ld-opus.setup.sim.fromRoute')" />
                     <div v-if="step.note" class="lu-job-file__note">{{ step.note }}</div>
+                    <lu-machine-choice v-if="step.machine || (step.settings && step.settings.length)" :settings="step.settings || []" :machine="step.machine || null" />
                 </div>
             </li>
         </ol>
@@ -62,8 +67,8 @@ export default {
             {{ $tc('ld-opus.setup.sim.priority', 0, { n: result.priority }) }} ·
             {{ $tc(result.express ? 'ld-opus.setup.sim.expressYes' : 'ld-opus.setup.sim.expressNo') }}
         </p>
-        <p v-if="result.actualRoute" class="lu-muted">
-            {{ $tc('ld-opus.setup.sim.actualRoute') }} {{ result.actualRoute.map((s) => s.shortName).join(' → ') }}
+        <p v-if="actualText" class="lu-muted">
+            {{ $tc('ld-opus.setup.sim.actualRoute') }} {{ actualText }}
             <template v-if="routeDiffers"> · <strong>{{ $tc('ld-opus.setup.sim.routeDiffers') }}</strong></template>
         </p>
 
@@ -141,9 +146,19 @@ export default {
             }
             return request;
         },
+        /** 0.7: actualSteps (mit Prozess, auch ohne Maschine); vorher nur actualRoute (Stationen). */
+        actualList() {
+            if (Array.isArray(this.result?.actualSteps)) {
+                return this.result.actualSteps.map((s) => ({ id: s.station?.id || `p:${s.process?.id}`, text: s.station?.shortName || `${s.process?.label || '?'} (${this.$tc('ld-opus.machine.noneShort')})` }));
+            }
+            return (this.result?.actualRoute || []).map((s) => ({ id: s.id, text: s.shortName }));
+        },
+        actualText() {
+            return this.actualList.map((s) => s.text).join(' → ');
+        },
         routeDiffers() {
-            const actual = (this.result?.actualRoute || []).map((s) => s.id).join();
-            return actual && actual !== this.result.steps.map((s) => s.station.id).join();
+            const actual = this.actualList.map((s) => s.id).join();
+            return actual && actual !== this.result.steps.map((s) => s.station?.id || `p:${s.process?.id}`).join();
         },
     },
 
@@ -225,10 +240,20 @@ export default {
             }
         },
 
+        stepKey(step, index) {
+            return `${index}-${step.station?.id || ''}-${step.process?.id || ''}`;
+        },
+
         actionText(action) {
-            const s = action.station?.name || '?';
-            const w = action.withStation?.name || '?';
-            return this.$tc(`ld-opus.setup.sim.actions.${action.type}`, 0, { station: s, with: w });
+            const key = `ld-opus.setup.sim.actions.${action.type}`;
+            const text = this.$tc(key, 0, {
+                station: action.station?.name || '?',
+                with: action.withStation?.name || '?',
+                process: action.process?.label || '?',
+                setting: action.setting?.label || '?',
+                value: action.setting?.valueLabel || '?',
+            });
+            return text === key ? action.type : text;
         },
     },
 };

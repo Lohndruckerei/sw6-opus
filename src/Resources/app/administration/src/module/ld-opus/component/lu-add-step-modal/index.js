@@ -63,7 +63,7 @@ export default {
                 options.push({
                     value: pos,
                     label: before
-                        ? this.$tc('ld-opus.addStep.before', 0, { pos, station: before.station.name })
+                        ? this.$tc('ld-opus.addStep.before', 0, { pos, station: before.station?.name || before.process?.label || '–' })
                         : this.$tc('ld-opus.addStep.atEnd', 0, { pos }),
                 });
             }

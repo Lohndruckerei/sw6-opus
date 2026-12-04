@@ -2,7 +2,10 @@ import setupApi from '../../service/setup-api';
 import { apiError } from '../../service/opus-api';
 import { formatTime } from '../../format';
 
-/** Änderungsprotokoll einer Station, Regel oder Zuordnung (station/{id}/log, routing-rule/{id}/log, 0.5 user/{id}/stations/log). */
+/**
+ * Änderungsprotokoll einer Station, Regel oder Zuordnung (station/{id}/log, routing-rule/{id}/log, 0.5 user/{id}/stations/log),
+ * 0.7 eines Prozesses oder einer Einstellungsart (process/{id}/log, setting-type/{id}/log).
+ */
 export default {
     template: `
 <div class="lu-change-log">
@@ -19,7 +22,7 @@ export default {
 </div>`,
 
     props: {
-        kind: { type: String, required: true, validator: (v) => ['station', 'rule', 'user'].includes(v) },
+        kind: { type: String, required: true, validator: (v) => ['station', 'rule', 'user', 'process', 'settingType'].includes(v) },
         itemId: { type: String, required: true },
     },
 
@@ -37,7 +40,13 @@ export default {
         async load() {
             this.isLoading = true;
             try {
-                const load = { station: setupApi.stationLog, rule: setupApi.ruleLog, user: setupApi.userStationsLog }[this.kind];
+                const load = {
+                    station: setupApi.stationLog,
+                    rule: setupApi.ruleLog,
+                    user: setupApi.userStationsLog,
+                    process: setupApi.processLog,
+                    settingType: setupApi.settingTypeLog,
+                }[this.kind];
                 const result = await load(this.itemId);
                 this.entries = result.entries;
             } catch (error) {
@@ -54,6 +63,12 @@ export default {
             const show = (v) => {
                 if (Array.isArray(v) && v.every((x) => typeof x === 'string')) {
                     return v.length ? v.join(', ') : '–';
+                }
+                if (v && typeof v === 'object' && typeof v['de-DE'] === 'string') {
+                    return v['de-DE']; // 0.7: Name bzw. Hilfetext je Sprache
+                }
+                if (v && typeof v === 'object' && typeof v.label === 'string') {
+                    return v.label; // 0.6: Stand an der Station {key, label}
                 }
                 return v === null || v === undefined ? '–' : typeof v === 'object' ? '…' : String(v);
             };

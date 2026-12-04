@@ -1,0 +1,24 @@
+import{s as i,f as n}from"./setup-api-C5M2sk3a.js";import{a as l}from"./opus-api-5xjp24IW.js";import"./ld-opus-BAx3Gv1u.js";const{Mixin:d}=Shopware,m={template:`
+<sw-modal :title="isNew ? $tc('ld-opus.setup.processes.create') : process.label" @modal-close="$emit('close')">
+    <div class="lu-form">
+        <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.processes.fieldName')" :help-text="$tc('ld-opus.setup.processes.helpName')"
+            :error="err('name/de-DE') || err('name')" :disabled="!canAdmin" :maxlength="255" required />
+        <mt-text-field v-model="form.nameEn" :label="$tc('ld-opus.setup.processes.fieldNameEn')" :help-text="$tc('ld-opus.setup.processes.helpNameEn')"
+            :error="err('name/en-GB')" :disabled="!canAdmin" :maxlength="255" />
+        <mt-select v-model="form.mode" :label="$tc('ld-opus.setup.processes.fieldMode')" :help-text="$tc('ld-opus.setup.processes.helpMode')"
+            :options="modeOptions" :error="err('mode')" :disabled="!canAdmin" />
+        <mt-select v-model="form.defaultStationId" :label="$tc('ld-opus.setup.processes.fieldDefault')" :help-text="$tc('ld-opus.setup.processes.helpDefault')"
+            :options="stationOptions" :error="err('defaultStationId')" :disabled="!canAdmin || !stations.length" />
+        <p v-if="!stations.length" class="lu-muted lu-form__hint">{{ $tc('ld-opus.setup.processes.defaultLater') }}</p>
+        <mt-switch v-model="form.active" :label="$tc('ld-opus.setup.processes.fieldActive')" :help-text="$tc('ld-opus.setup.processes.helpActive')" :disabled="!canAdmin" />
+
+        <mt-banner v-for="warning in warnings" :key="warning" variant="attention">{{ warning }}</mt-banner>
+        <mt-banner v-if="!isNew && changed" variant="info">{{ $tc('ld-opus.setup.processes.onlyNewJobs') }}</mt-banner>
+    </div>
+    <template #modal-footer>
+        <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc(canAdmin ? 'global.default.cancel' : 'ld-opus.setup.close') }}</mt-button>
+        <mt-button v-if="canAdmin" variant="primary" size="small" :disabled="isSaving || !changed" @click="save">
+            {{ $tc(isNew ? 'ld-opus.setup.processes.createButton' : 'ld-opus.setup.save') }}
+        </mt-button>
+    </template>
+</sw-modal>`,mixins:[d.getByName("notification")],emits:["close","saved"],props:{process:{type:Object,required:!0},stations:{type:Array,default:()=>[]},canAdmin:{type:Boolean,default:!1}},data(){var t,s;const e=this.process;return{form:{nameDe:((t=e.name)==null?void 0:t["de-DE"])||"",nameEn:((s=e.name)==null?void 0:s["en-GB"])||"",mode:e.mode||"required",defaultStationId:e.defaultStationId||"",active:e.active??!0},errors:{},isSaving:!1}},computed:{isNew(){return!this.process.id},modeOptions(){return["required","rule"].map(e=>({value:e,label:this.$tc(`ld-opus.setup.processes.modes.${e}`)}))},stationOptions(){return[{value:"",label:this.$tc("ld-opus.setup.processes.defaultNone")},...this.stations.map(e=>({value:e.id,label:e.active===!1?this.$tc("ld-opus.setup.assign.inactiveStation",0,{name:e.name}):e.name}))]},payload(){const e=this.form,t={name:{"de-DE":e.nameDe.trim(),"en-GB":e.nameEn.trim()||null},mode:e.mode,active:e.active};return this.isNew||(t.defaultStationId=e.defaultStationId||null),t},changes(){var s,a;if(this.isNew)return this.payload;const e=this.process,t={name:{"de-DE":((s=e.name)==null?void 0:s["de-DE"])||"","en-GB":((a=e.name)==null?void 0:a["en-GB"])||null},mode:e.mode,active:e.active,defaultStationId:e.defaultStationId||null};return Object.fromEntries(Object.entries(this.payload).filter(([o,r])=>JSON.stringify(r)!==JSON.stringify(t[o])))},changed(){return Object.keys(this.changes).length>0},warnings(){const e=[],t=this.process;return!this.isNew&&t.active&&!this.form.active&&e.push(this.$tc("ld-opus.setup.processes.warnDeactivate")),!this.isNew&&t.mode==="rule"&&this.form.mode==="required"&&e.push(this.$tc("ld-opus.setup.processes.warnRequired")),!this.isNew&&t.mode==="required"&&this.form.mode==="rule"&&e.push(this.$tc("ld-opus.setup.processes.warnRule")),this.stations.length>1&&!this.form.defaultStationId&&e.push(this.$tc("ld-opus.setup.processes.warnNoDefault")),this.form.active&&this.stations.length&&!this.stations.some(s=>s.active!==!1)&&e.push(this.$tc("ld-opus.setup.processes.warnNoActive")),e}},methods:{err(e){return this.errors[e]?{detail:this.errors[e]}:null},async save(){this.isSaving=!0,this.errors={};try{const e=this.isNew?await i.createProcess(this.payload):await i.updateProcess(this.process.id,this.changes);this.createNotificationSuccess({message:this.$tc("ld-opus.setup.processes.saved",0,{name:e.label})}),this.$emit("saved",e)}catch(e){const{status:t,detail:s}=l(e);t===422&&(this.errors=n(e)),this.createNotificationError({message:s||this.$tc("ld-opus.errors.action")})}finally{this.isSaving=!1}}}};export{m as default};

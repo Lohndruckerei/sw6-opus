@@ -1,6 +1,6 @@
 /**
  * Admin-API 0.2 für die Einrichtung (docs/contract/admin-api.yaml): Stationen pflegen, Routing-Regeln,
- * Bedingungstypen, Simulator, Änderungsprotokoll.
+ * Bedingungstypen, Simulator, Änderungsprotokoll; 0.5 Zuordnung; 0.7 Prozesse und Einstellungsarten.
  *
  * Testdaten: Solange die Routen fehlen (GET routing-rules antwortet 404 ohne OPUS-Code), arbeitet die Einrichtung
  * mit den Beispielfällen des Vertrags (setup-demo.js) – auch für die Stationen, damit Regeln und Stationen
@@ -8,6 +8,8 @@
  */
 import { apiError } from './opus-api';
 import assignmentsFixture from '../../../../../../../../docs/contract/fixtures/admin/v05/station-assignments.json';
+import processesFixture from '../../../../../../../../docs/contract/fixtures/admin/v07/processes.json';
+import settingTypesFixture from '../../../../../../../../docs/contract/fixtures/admin/v07/setting-types.json';
 
 const BASE = '/_action/ld-opus';
 
@@ -55,6 +57,89 @@ function demoAssignments(d) {
         };
     }
     return d.assignments;
+}
+
+/**
+ * Testdaten des Stations-Editors (Beispielfälle v07), nur im Speicher. Prüft nur das Nötigste (Name, Schlüssel,
+ * „wird benutzt“), damit die Oberfläche auch ohne Kern 0.7 bedienbar ist.
+ */
+function demoEditor(d) {
+    if (!d.editor) {
+        const copy = (value) => JSON.parse(JSON.stringify(value));
+        const processes = copy(processesFixture.processes);
+        const types = copy(settingTypesFixture.settingTypes);
+        const logs = {};
+        const id = () => Shopware.Utils.createId();
+        const lang = () => (Shopware.Store.get('session').currentLocale === 'en-GB' ? 'en-GB' : 'de-DE');
+        const label = (name) => name?.[lang()] || name?.['de-DE'] || '';
+        const log = (subject, action, oldValue, newValue) => {
+            (logs[subject] = logs[subject] || []).unshift({ action, actor: currentActor(), oldValue, newValue, createdAt: new Date().toISOString() });
+        };
+        const invalid = (path, message) => ({ response: { status: 422, data: { errors: [{ status: '422', code: 'OPUS__VALIDATION_FAILED', detail: message, meta: { errors: [{ path, message }] } }] } } });
+        const inUse = (code, detail) => ({ response: { status: 409, data: { errors: [{ status: '409', code, detail, meta: {} }] } } });
+        const sorted = (list, all) => ({ list: (all ? list : list.filter((e) => e.active)).sort((a, b) => a.position - b.position || a.label.localeCompare(b.label)) });
+        const option = (o) => ({ key: o.key, name: o.name, label: label(o.name), active: o.active !== false });
+        d.editor = {
+            processes: (all) => ({ processes: copy(sorted(processes, all).list) }),
+            createProcess(data) {
+                if (!data.name?.['de-DE']?.trim()) {
+                    throw invalid('name/de-DE', 'Bitte einen Namen angeben, z. B. „Laminieren“.');
+                }
+                const p = { id: id(), name: data.name, label: label(data.name), position: data.position ?? Math.max(0, ...processes.map((e) => e.position)) + 10, mode: data.mode || 'required', defaultStationId: null, active: data.active !== false, stationIds: [], inUse: false, counts: { withoutStation: 0 } };
+                processes.push(p);
+                log(p.id, 'created', null, data);
+                return copy(p);
+            },
+            updateProcess(pid, data) {
+                const p = processes.find((e) => e.id === pid);
+                log(pid, 'updated', Object.fromEntries(Object.keys(data).map((k) => [k, p[k]])), data);
+                Object.assign(p, data, data.name ? { label: label(data.name) } : {});
+                return copy(p);
+            },
+            deleteProcess(pid) {
+                const p = processes.find((e) => e.id === pid);
+                if (p.inUse) {
+                    throw inUse('OPUS__PROCESS_IN_USE', `„${p.label}“ wird noch gebraucht. Statt zu löschen bitte deaktivieren.`);
+                }
+                processes.splice(processes.indexOf(p), 1);
+                return null;
+            },
+            orderProcesses(ids) {
+                ids.forEach((pid, index) => { processes.find((e) => e.id === pid).position = (index + 1) * 10; });
+                log(ids[0], 'reordered', null, { processIds: ids });
+                return this.processes(true);
+            },
+            settingTypes: (all) => ({ settingTypes: copy(sorted(types, all).list) }),
+            createSettingType(data) {
+                if (!/^[a-z][a-z0-9_]{0,63}$/.test(data.key || '')) {
+                    throw invalid('key', 'Schlüssel: Kleinbuchstaben, Ziffern und _, z. B. „print_mode“.');
+                }
+                if (types.some((t) => t.key === data.key)) {
+                    throw invalid('key', `Den Schlüssel „${data.key}“ gibt es schon.`);
+                }
+                const t = { id: id(), key: data.key, name: data.name, label: label(data.name), kind: data.kind, options: (data.options || []).map(option), unit: data.unit ?? null, help: data.help ?? null, helpText: label(data.help) || null, position: data.position ?? Math.max(0, ...types.map((e) => e.position)) + 10, active: data.active !== false, inUse: false };
+                types.push(t);
+                log(t.id, 'created', null, data);
+                return copy(t);
+            },
+            updateSettingType(tid, data) {
+                const t = types.find((e) => e.id === tid);
+                log(tid, 'updated', Object.fromEntries(Object.keys(data).map((k) => [k, t[k]])), data);
+                Object.assign(t, data, data.name ? { label: label(data.name) } : {}, data.options ? { options: data.options.map(option) } : {}, 'help' in data ? { helpText: label(data.help) || null } : {});
+                return copy(t);
+            },
+            deleteSettingType(tid) {
+                const t = types.find((e) => e.id === tid);
+                if (t.inUse) {
+                    throw inUse('OPUS__SETTING_TYPE_IN_USE', `„${t.label}“ wird noch gebraucht. Statt zu löschen bitte deaktivieren.`);
+                }
+                types.splice(types.indexOf(t), 1);
+                return null;
+            },
+            log: (subject) => ({ entries: logs[subject] || [] }),
+        };
+    }
+    return d.editor;
 }
 
 async function detectMode() {
@@ -142,6 +227,41 @@ export default {
     },
     userStationsLog(userId) {
         return call((d) => demoAssignments(d).log(userId), (h, o) => h.get(`${BASE}/user/${userId}/stations/log`, o));
+    },
+
+    // 0.7: Prozesse und Einstellungsarten (lesen viewer, pflegen admin)
+    processes() {
+        return call((d) => demoEditor(d).processes(true), (h, o) => h.get(`${BASE}/processes`, { ...o, params: { inactive: 1 } }));
+    },
+    createProcess(data) {
+        return call((d) => demoEditor(d).createProcess(data), (h, o) => h.post(`${BASE}/process`, data, o));
+    },
+    updateProcess(id, data) {
+        return call((d) => demoEditor(d).updateProcess(id, data), (h, o) => h.patch(`${BASE}/process/${id}`, data, o));
+    },
+    deleteProcess(id) {
+        return call((d) => demoEditor(d).deleteProcess(id), (h, o) => h.delete(`${BASE}/process/${id}`, o));
+    },
+    orderProcesses(processIds) {
+        return call((d) => demoEditor(d).orderProcesses(processIds), (h, o) => h.post(`${BASE}/processes/order`, { processIds }, o));
+    },
+    processLog(id) {
+        return call((d) => demoEditor(d).log(id), (h, o) => h.get(`${BASE}/process/${id}/log`, o));
+    },
+    settingTypes() {
+        return call((d) => demoEditor(d).settingTypes(true), (h, o) => h.get(`${BASE}/setting-types`, { ...o, params: { inactive: 1 } }));
+    },
+    createSettingType(data) {
+        return call((d) => demoEditor(d).createSettingType(data), (h, o) => h.post(`${BASE}/setting-type`, data, o));
+    },
+    updateSettingType(id, data) {
+        return call((d) => demoEditor(d).updateSettingType(id, data), (h, o) => h.patch(`${BASE}/setting-type/${id}`, data, o));
+    },
+    deleteSettingType(id) {
+        return call((d) => demoEditor(d).deleteSettingType(id), (h, o) => h.delete(`${BASE}/setting-type/${id}`, o));
+    },
+    settingTypeLog(id) {
+        return call((d) => demoEditor(d).log(id), (h, o) => h.get(`${BASE}/setting-type/${id}/log`, o));
     },
 
     conditions() {

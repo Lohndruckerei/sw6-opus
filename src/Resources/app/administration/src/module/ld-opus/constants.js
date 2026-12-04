@@ -35,9 +35,9 @@ export const COLUMNS = [
     { key: 'done', icon: 'regular-checkmark-s', count: 'doneToday' },
 ];
 
-/** Aktionen je Recht (Vertrag 0.3); der Server filtert ebenso, die Oberfläche blendet zusätzlich aus. */
+/** Aktionen je Recht (Vertrag 0.3, 0.7 assignStation); der Server filtert ebenso, die Oberfläche blendet zusätzlich aus. */
 export const WORKER_ACTIONS = ['start', 'finish', 'block', 'unblock', 'ticket'];
-export const PLANNER_ACTIONS = ['skip', 'move', 'addStep'];
+export const PLANNER_ACTIONS = ['skip', 'move', 'addStep', 'assignStation'];
 
 export function permittedActions(list, { canWork = false, canPlan = false } = {}) {
     return (list || []).filter((a) => (WORKER_ACTIONS.includes(a) && canWork) || (PLANNER_ACTIONS.includes(a) && canPlan));

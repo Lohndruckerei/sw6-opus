@@ -7,7 +7,7 @@ const { Mixin } = Shopware;
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
 /**
- * Regel anlegen oder bearbeiten (0.2). Links Name, Priorität, Bedingungen (Gruppen UND/ODER) und Aktionen, rechts
+ * Regel anlegen oder bearbeiten (0.2; 0.7 mit Prozess-, Einstellungs- und Maschinenaktionen). Links Name, Priorität, Bedingungen (Gruppen UND/ODER) und Aktionen, rechts
  * der Simulator mit dem ungespeicherten Stand (draftRule) – so sieht man vor dem Speichern, was die Regel bewirkt.
  * Speichern schickt beim Ändern nur geänderte Felder und expectedUpdatedAt (409 bei gleichzeitiger Änderung).
  */
@@ -57,6 +57,8 @@ export default {
                         :action="action"
                         :index="index"
                         :stations="stations"
+                        :processes="processes"
+                        :setting-types="settingTypes"
                         :errors="errors"
                         :path="'actions/' + index"
                         :disabled="!canAdmin"
@@ -105,6 +107,8 @@ export default {
             form: null,
             original: null,
             stations: [],
+            processes: [],
+            settingTypes: [],
             types: [],
             vocabulary: { calculation: [], material: [], options: [] },
             errors: {},
@@ -143,6 +147,10 @@ export default {
         },
         changed() {
             return Object.keys(this.changes).length > 0;
+        },
+        /** 0.7: neue Regeln wählen Prozesse, nicht Stationen (KONZEPT-STATIONEN 5). */
+        defaultAction() {
+            return this.processes.length ? 'addProcess' : 'addStation';
         },
     },
 
@@ -184,15 +192,20 @@ export default {
             this.isLoading = true;
             this.errors = {};
             try {
-                const [stations, conditions, rule] = await Promise.all([
+                const [stations, conditions, rule, processes, settingTypes] = await Promise.all([
                     setupApi.stations(),
                     setupApi.conditions(),
                     this.isNew ? Promise.resolve(null) : setupApi.rule(this.ruleId),
+                    setupApi.processes().catch(() => ({ processes: [] })),
+                    setupApi.settingTypes().catch(() => ({ settingTypes: [] })),
                 ]);
                 this.stations = stations.stations;
+                // 0.7: Prozessaktionen nur, wenn die Stationen Prozesse tragen (Kern 0.7, nicht die Testdaten vor 0.7)
+                this.processes = this.stations.some((s) => s.processId) ? processes.processes : [];
+                this.settingTypes = this.processes.length ? settingTypes.settingTypes : [];
                 this.types = conditions.types;
                 this.vocabulary = conditions.vocabulary;
-                this.setRule(rule || { name: '', description: '', priority: 0, active: true, conditions: null, actions: [{ type: 'addStation' }] });
+                this.setRule(rule || { name: '', description: '', priority: 0, active: true, conditions: null, actions: [{ type: this.defaultAction }] });
             } catch (error) {
                 this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.errors.load') });
                 this.form = null;
@@ -202,7 +215,7 @@ export default {
         },
 
         addAction() {
-            this.form.actions.push({ type: 'addStation' });
+            this.form.actions.push({ type: this.defaultAction });
         },
 
         async save() {

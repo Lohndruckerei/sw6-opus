@@ -25,6 +25,14 @@ Shopware.Component.register('lu-simulator', () => import('./component/lu-simulat
 Shopware.Component.register('lu-change-log', () => import('./component/lu-change-log'));
 Shopware.Component.register('lu-assignment-list', () => import('./component/lu-assignment-list'));
 Shopware.Component.register('lu-assignment-modal', () => import('./component/lu-assignment-modal'));
+// 0.7: Stations-Editor (Prozesse, Einstellungsarten, Maschine wählen)
+Shopware.Component.register('lu-process-list', () => import('./component/lu-process-list'));
+Shopware.Component.register('lu-process-modal', () => import('./component/lu-process-modal'));
+Shopware.Component.register('lu-setting-type-list', () => import('./component/lu-setting-type-list'));
+Shopware.Component.register('lu-setting-type-modal', () => import('./component/lu-setting-type-modal'));
+Shopware.Component.register('lu-setting-value', () => import('./component/lu-setting-value'));
+Shopware.Component.register('lu-machine-choice', () => import('./component/lu-machine-choice'));
+Shopware.Component.register('lu-assign-station-modal', () => import('./component/lu-assign-station-modal'));
 // Kennzahlen (Admin-API 0.4)
 Shopware.Component.register('lu-metrics', () => import('./component/lu-metrics'));
 
@@ -52,7 +60,7 @@ Shopware.Module.register('ld-opus', {
         // feste Pfade vor /opus/:stationId (vue-router bevorzugt statische Abschnitte ohnehin)
         setup: {
             component: 'lu-workspace',
-            path: '/opus/einrichtung/:tab(stationen|regeln|simulator|mitarbeiter)?',
+            path: '/opus/einrichtung/:tab(stationen|prozesse|einstellungen|regeln|simulator|mitarbeiter)?',
             coreRoute: true,
             props: { default: (route) => ({ setupTab: route.params.tab || 'stationen' }) },
             meta: { privilege: 'ld_opus.viewer' },
