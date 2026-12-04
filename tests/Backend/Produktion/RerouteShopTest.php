@@ -7,6 +7,7 @@
 // - Ereignisse: opus.step.rerouted (reroute-Objekt, eventId), Reihenfolge rerouted → skipped → ready, eventId an allen,
 //   occurredAt je Job streng steigend.
 // - Proba-Freigabe nach „zurück zur Prüfung“ erledigt den offenen Schritt Datenprüfung, auch bei gleicher versionId.
+// - 0.8.1: stationCounts.offRoute und StationReader::rerouteTargets (Ziele für das Umleiten).
 // Legt eigene Prozesse, Stationen und Jobs an (Präfix ZR), fasst fremde Daten (Startdaten) nicht an, prüft das und
 // räumt alles wieder ab, ld_opus_change_log eingeschlossen.
 // Schreibt die Ereignisse nach /tmp/opus-out/events-v08.json (ldtest.sh gibt sie aus, Prüfung gegen events.schema.json).
@@ -26,6 +27,7 @@ use Lohndruckerei\Opus\Service\JobReader;
 use Lohndruckerei\Opus\Service\JobStatusProvider;
 use Lohndruckerei\Opus\Service\OpusException;
 use Lohndruckerei\Opus\Service\ProcessService;
+use Lohndruckerei\Opus\Service\StationReader;
 use Lohndruckerei\Opus\Service\StationService;
 use Lohndruckerei\Opus\Service\StepService;
 use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
@@ -58,6 +60,7 @@ $stations = $c->get(StationService::class);
 $processes = $c->get(ProcessService::class);
 $steps = $c->get(StepService::class);
 $reader = $c->get(JobReader::class);
+$stationReader = $c->get(StationReader::class);
 $provider = $c->get(JobStatusProvider::class);
 $handover = $c->get(ArtworkHandoverService::class);
 $dispatcher = $c->get('event_dispatcher');
@@ -198,6 +201,19 @@ try {
     $q = $reader->queue($st['DB'], [], $admin);
     $qi = array_values(array_filter($q['waiting'] ?? [], fn ($i) => ($i['stepId'] ?? null) === $n1['id']));
     $check(($qi[0]['offRoute'] ?? null) === true, 'Warteschlange: offRoute am Eintrag', array_keys($q));
+
+    // 0.8.1: Zähler „umgeleitet“ an der Station und Ziele für das Umleiten
+    $counts = array_column(array_map(fn ($x) => ['id' => $x['id'], 'c' => $x['counts']], $stationReader->withCounts($admin)['stations']), 'c', 'id');
+    $check(($counts[$st['DB']]['offRoute'] ?? null) === 1 && ($counts[$st['DB']]['waiting'] ?? null) === 1 && ($counts[$st['LA']]['offRoute'] ?? null) === 0 && ($counts[$st['SC']]['offRoute'] ?? null) === 0,
+        'stationCounts.offRoute: Drucker B 1 (dran, umgeleitet), Laminator/Plotter 0 (noch nicht dran)', [$counts[$st['DB']] ?? null, $counts[$st['LA']] ?? null]);
+    $t = $stationReader->rerouteTargets($admin)['targets'];
+    $own = array_values(array_filter($t, fn ($x) => str_starts_with($x['shortName'], 'ZR')));
+    $dcT = array_values(array_filter($own, fn ($x) => $x['id'] === $st['DC']))[0] ?? null;
+    $check(count($own) === 7 && $dcT !== null && $dcT['dataCheck'] === true && $dcT['processLabel'] === 'ZR Prüfung' && $dcT['active'] === true
+        && array_keys($dcT) === ['id', 'name', 'shortName', 'color', 'icon', 'processId', 'processLabel', 'active', 'dataCheck']
+        && count($t) === (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_station WHERE active = 1'), 'rerouteTargets: alle aktiven Stationen mit Prozess und dataCheck', $dcT);
+    $order = array_column($own, 'shortName');
+    $check(array_search('ZRDA', $order, true) < array_search('ZRLA', $order, true) && array_search('ZRDC', $order, true) < array_search('ZRDA', $order, true), 'rerouteTargets: nach Prozess sortiert', $order);
 
     // --- 4. Zeitfolge streng: sofort starten → occurredAt später als rerouted
     $steps->start($n1['id'], 'waiting', $admin);
