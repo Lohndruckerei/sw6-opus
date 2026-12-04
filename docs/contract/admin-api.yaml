@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.8.0
+  version: 0.8.1
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -34,6 +34,8 @@ info:
     **0.8 (Entwurf 04.12.2026 vom Kern, N5):** Umleiten und Verschieben vom Schritt, an dem der Job ist, auf jede Station
     (`step/{stepId}/reroute-preview`, `step/{stepId}/reroute`), Grund-Code, Vorschlag für die Folgeschritte, Kennzeichen
     `offRoute` in Akte und Warteschlange, Aktion `reroute` in `allowedActions`. Nur erweitert (README 0.8).
+    **0.8.1 (Nachtrag 04.12.2026 vom Kern):** Ziele für das Umleiten (`stations/targets`, alle aktiven Stationen auch
+    für Mitarbeiter mit Zuordnung) und `stationCounts.offRoute` („x umgeleitet“ an der Kachel). Nur erweitert (README 0.8.1).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -103,6 +105,25 @@ paths:
                 standard: { externalValue: 'fixtures/admin/stations.json' }
                 zugeordnet: { externalValue: 'fixtures/admin/v05/stations-jana.json' }
                 ohneZuordnung: { externalValue: 'fixtures/admin/v05/stations-unassigned.json' }
+                umgeleitet: { externalValue: 'fixtures/admin/v081/stations-offroute.json' }
+
+  /_action/ld-opus/stations/targets:
+    get:
+      summary: Ziele für das Umleiten (0.8.1)
+      description: |
+        Alle aktiven Stationen, unabhängig von der Zuordnung (0.5): wer umleiten darf, darf auf jede Station umleiten
+        (README 0.8 Regel 2). Ohne Zähler und ohne `visibility`; nach Prozess (`position`), dann Station (`position`).
+        Für den Dialog „Umleiten“; die Stationsauswahl bleibt `GET stations`.
+      operationId: opusStationTargets
+      x-acl: ld_opus.worker oder ld_opus.planner
+      responses:
+        '200':
+          description: Ziele
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-station.schema.json#/$defs/stationTargetsResponse' }
+              examples:
+                alle: { externalValue: 'fixtures/admin/v081/stations-targets.json' }
 
   /_action/ld-opus/station/{stationId}/queue:
     post:

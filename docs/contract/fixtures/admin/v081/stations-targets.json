@@ -1,0 +1,70 @@
+{
+  "targets": [
+    {
+      "id": "01960000000070008000000000005101",
+      "name": "Datenprüfung",
+      "shortName": "DP",
+      "color": "c1",
+      "icon": "regular-search",
+      "processId": "01960000000070008000000000007001",
+      "processLabel": "Datenprüfung",
+      "active": true,
+      "dataCheck": true
+    },
+    {
+      "id": "01960000000070008000000000005103",
+      "name": "Druck",
+      "shortName": "DR",
+      "color": "c2",
+      "icon": "regular-printer",
+      "processId": "01960000000070008000000000007002",
+      "processLabel": "Druck",
+      "active": true,
+      "dataCheck": false
+    },
+    {
+      "id": "01960000000070008000000000005104",
+      "name": "Laminieren",
+      "shortName": "LA",
+      "color": "c3",
+      "icon": "regular-layer-group",
+      "processId": "01960000000070008000000000007003",
+      "processLabel": "Laminieren",
+      "active": true,
+      "dataCheck": false
+    },
+    {
+      "id": "01960000000070008000000000005105",
+      "name": "Schneiden (Plotter)",
+      "shortName": "SP",
+      "color": "c4",
+      "icon": "regular-crop",
+      "processId": "01960000000070008000000000007004",
+      "processLabel": "Schneiden",
+      "active": true,
+      "dataCheck": false
+    },
+    {
+      "id": "01960000000070008000000000005106",
+      "name": "Schneiden (Hand)",
+      "shortName": "SH",
+      "color": "c4",
+      "icon": "regular-crop",
+      "processId": "01960000000070008000000000007004",
+      "processLabel": "Schneiden",
+      "active": true,
+      "dataCheck": false
+    },
+    {
+      "id": "01960000000070008000000000005107",
+      "name": "Verpacken",
+      "shortName": "VP",
+      "color": null,
+      "icon": "regular-archive",
+      "processId": "01960000000070008000000000007005",
+      "processLabel": "Verpacken",
+      "active": true,
+      "dataCheck": false
+    }
+  ]
+}

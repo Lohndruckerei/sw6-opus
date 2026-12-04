@@ -113,7 +113,34 @@
         "blocked": { "type": "integer", "minimum": 0 },
         "doneToday": { "type": "integer", "minimum": 0, "description": "heute fertig gemeldet (Zeitzone des Shops)" },
         "upcoming": { "type": "integer", "minimum": 0, "description": "Schritte `waiting`, deren Vorgänger noch nicht fertig sind (kommt noch)" },
-        "overdue": { "type": "integer", "minimum": 0, "description": "davon wartend oder in Arbeit mit überschrittenem Termin" }
+        "overdue": { "type": "integer", "minimum": 0, "description": "davon wartend oder in Arbeit mit überschrittenem Termin" },
+        "offRoute": { "type": "integer", "minimum": 0, "description": "0.8.1: davon (waiting dran, inProgress, blocked) mit Job `offRoute` – Kachel „x umgeleitet“; fehlt vor 0.8.1" }
+      }
+    },
+    "stationTargetsResponse": {
+      "type": "object",
+      "required": ["targets"],
+      "additionalProperties": false,
+      "description": "0.8.1: Ziele für das Umleiten (GET stations/targets) – alle aktiven Stationen, ohne Zuordnung und ohne Zähler",
+      "properties": {
+        "targets": { "type": "array", "items": { "$ref": "#/$defs/stationTarget" } }
+      }
+    },
+    "stationTarget": {
+      "type": "object",
+      "required": ["id", "name", "shortName", "color", "icon", "processId", "processLabel", "active", "dataCheck"],
+      "additionalProperties": false,
+      "description": "0.8.1: eine aktive Station als Ziel des Umleitens (sortiert nach Prozess, dann Station)",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "shortName": { "type": "string", "maxLength": 8 },
+        "color": { "enum": ["c1", "c2", "c3", "c4", null] },
+        "icon": { "type": ["string", "null"], "pattern": "^regular-[a-z0-9-]+$" },
+        "processId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Prozess der Station (ab 0.7 immer gesetzt)" },
+        "processLabel": { "type": ["string", "null"], "description": "Name des Prozesses in der Sprache des Benutzers, zum Gruppieren im Dialog" },
+        "active": { "const": true, "description": "nur aktive Stationen sind Ziele" },
+        "dataCheck": { "type": "boolean", "description": "Station der Datenprüfung (Ziel „zurück zur Prüfung“)" }
       }
     }
   }

@@ -1,0 +1,56 @@
+{
+  "stations": [
+    {
+      "id": "01960000000070008000000000005104",
+      "name": "Laminieren",
+      "shortName": "LA",
+      "position": 40,
+      "color": "c3",
+      "icon": "regular-layer-group",
+      "active": true,
+      "capacity": 2,
+      "counts": {
+        "waiting": 2,
+        "inProgress": 1,
+        "blocked": 0,
+        "doneToday": 1,
+        "upcoming": 7,
+        "overdue": 1,
+        "offRoute": 1
+      },
+      "inDefaultRoute": false,
+      "inUse": true,
+      "dataCheck": false
+    },
+    {
+      "id": "01960000000070008000000000005105",
+      "name": "Schneiden (Plotter)",
+      "shortName": "SP",
+      "position": 50,
+      "color": "c4",
+      "icon": "regular-crop",
+      "active": true,
+      "capacity": null,
+      "counts": {
+        "waiting": 3,
+        "inProgress": 0,
+        "blocked": 0,
+        "doneToday": 4,
+        "upcoming": 9,
+        "overdue": 0,
+        "offRoute": 0
+      },
+      "inDefaultRoute": false,
+      "inUse": true,
+      "dataCheck": false
+    }
+  ],
+  "visibility": {
+    "mode": "assigned",
+    "assignedStationIds": [
+      "01960000000070008000000000005104",
+      "01960000000070008000000000005105"
+    ],
+    "hint": null
+  }
+}

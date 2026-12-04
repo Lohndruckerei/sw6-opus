@@ -40,6 +40,9 @@ Hand wählen. Regeln mit `addStation` usw. bleiben gültig. Einzige nicht nur er
 Grund-Code, Vorschau und Vorschlag für die nötigen Folgeschritte; Kennzeichen „verlässt den geplanten Weg“
 (`offRoute`), Ereignis `opus.step.rerouted` für Ordo, „zurück zur Prüfung“ lose gekoppelt an Proba. Nur erweitert.
 
+**0.8.1 (Nachtrag 04.12.2026 vom Kern, Wunsch Arbeitsplatz)**: Ziele für das Umleiten (`GET stations/targets`, alle
+aktiven Stationen auch für Mitarbeiter mit Zuordnung) und `stationCounts.offRoute` („x umgeleitet“). Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -53,7 +56,7 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | Datei | Inhalt |
 |---|---|
 | `admin-api.yaml` | Routen: Stationen, Liste einer Station, Job-Akte, Suche, Schritt starten, Schritt fertig melden; 0.2: Station anlegen/ändern/löschen/sortieren, Routing-Regeln, Bedingungstypen, Simulator; Rechte |
-| `schema/admin-station.schema.json` | Station mit Zählern (wartet, in Arbeit, blockiert, heute fertig, kommt noch, überfällig); 0.2: `inDefaultRoute`, `inUse`, Bodies zum Anlegen, Ändern, Sortieren |
+| `schema/admin-station.schema.json` | Station mit Zählern (wartet, in Arbeit, blockiert, heute fertig, kommt noch, überfällig); 0.2: `inDefaultRoute`, `inUse`, Bodies zum Anlegen, Ändern, Sortieren; 0.8.1: `stationTargetsResponse`, `stationCounts.offRoute` |
 | `schema/admin-routing.schema.json` | 0.2: Regel (Bedingungen, Aktionen, lesbare Kurzform), Bodies, Bedingungstypen mit Auswahlhilfe, Simulator (Anfrage mit Entwurf, Route, Ablauf je Regel) |
 | `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag; 0.8: `offRoute` am Eintrag |
 | `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis; 0.8: `offRoute`, `reroute` am Schritt, Herkunft `reroute`, Vorschau `reroutePlan` |
@@ -789,6 +792,40 @@ Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `m
 `reroute` JSON am Schritt, `off_route` JSON am Job), Dienste, Ereignis, Übernahme der Proba-Freigabe am offenen
 Schritt „Datenprüfung“. Arbeitsplatz: Dialog „Umleiten“ mit Ziel, Grund, Vorschau und Häkchen, Kennzeichen
 „verlässt den geplanten Weg“ in Akte und Warteschlange.
+
+## 0.8.1 (Nachtrag 04.12.2026 vom Kern): Ziele und Zähler für das Umleiten
+
+Wunsch des Arbeitsplatzes beim Bau des Dialogs „Umleiten“. Nur erweitert; 0.8 gilt unverändert.
+
+### Ziele für das Umleiten
+`GET stations` liefert einem Mitarbeiter nur seine zugeordneten Stationen (0.5). Umleiten darf er aber auf jede aktive
+Station (0.8 Regel 2). Dafür gibt es eine eigene Liste ohne Zähler:
+
+| Route | Recht | Dienst | Ergebnis |
+|---|---|---|---|
+| `GET stations/targets` | worker / planner | `StationReader::rerouteTargets(Context)` | `stationTargetsResponse` |
+
+- Alle aktiven Stationen, unabhängig von der Zuordnung, sortiert nach Prozess (`position`), dann Station (`position`).
+- Je Ziel: `id`, `name`, `shortName`, `color`, `icon`, `processId`, `processLabel` (Sprache des Benutzers, zum
+  Gruppieren), `active` (immer true), `dataCheck` (Ziel „zurück zur Prüfung“).
+- Keine Zähler, kein `visibility`: Die Liste verrät nichts über die Arbeit an fremden Stationen.
+- Eigene Route statt `GET stations?targets=1`, weil Antwortform und Recht anders sind als bei `GET stations`
+  (dort `stationsResponse` mit Zählern, Recht viewer).
+- Ob die Station als Ziel taugt (nicht die des Ausgangsschritts), sagt weiter `reroute-preview` (422).
+
+### Zähler „umgeleitet“ an der Station
+`stationCounts.offRoute` (optional, ab 0.8.1 immer gesetzt): Zahl der Schritte an der Station, die in `waiting` (dran),
+`inProgress` oder `blocked` gezählt sind und deren Job `offRoute` hat. Für die Kachel „x umgeleitet“.
+
+### Umsetzung (kein Vertrag)
+`allowedActions` enthält `reroute` nur an Stationen, an denen der Benutzer arbeiten darf: der Kern nimmt `reroute` in
+`JobReader::STATION_WORK_ACTIONS` auf (wie start/finish/block/unblock an fremden Stationen).
+
+### Beispielfälle (`fixtures/admin/v081/`, nur Beispiele)
+| Datei | Fall |
+|---|---|
+| `admin/v081/stations-targets.json` | Ziele für das Umleiten (alle aktiven Stationen) |
+| `admin/v081/stations-offroute.json` | `GET stations` als Jana Folie mit `counts.offRoute` |
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
