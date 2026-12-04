@@ -2,7 +2,7 @@
 
 Stand: 2026-12-03 (Antworten 5. Runde eingearbeitet) · Grundlage: `KONZEPT-STATIONEN.md` §0 (Entscheidungen), Maschinenliste des Benutzers vom 03.12., SOM-Regeln (§3)
 Zweck: Daraus werden nach dem gemeinsamen Durchgehen die echten Stationen, Regeln und Zuordnungen im Shop angelegt.
-**Noch nichts davon ist angelegt.**
+**Stand 04.12.: Antworten der 8. Runde eingearbeitet; Anlage im Entwicklungs-Shop siehe Abschnitt „Angelegt“.**
 
 So ist das Blatt gedacht: Je Station sind die Spalten mit „?“ von dir zu ergänzen. Alles andere ist ein Vorschlag, den
 du änderst oder bestätigst. Einträge in *kursiv* stammen aus SOM.
@@ -29,6 +29,64 @@ Danach legt Opus die Stationen, Prozesse, Einstellungsarten und Regeln im Entwic
   - Hand: nur Durchschnitt auf Endformat, ohne Kontur und ohne Anschnitt. Rückfall, wenn die Breite für die Maschinen zu groß ist (z. B. Canvas, Papier, Folie über der Plotterbreite).
   - Ein Kriterium nach Format oder Material (Option a) ist eine gute Idee für später.
 - **RIP-Häkchen aus SOM:** werden weitere Einstellungsarten am Prozess Vorstufe (§4).
+
+## Entschieden in der 8. Runde (04.12., Katalog Teil S)
+**Ablauf (Standardweg, je Bestelloption übersprungen, wenn nicht gebraucht):**
+(Datenprüfung in Proba) → RIP → Druck (Mimaki A/B/C/D) → Laminieren → Schneiden (Endformat / Durchschnitt nach Kontur / Anschnitt nach Kontur) → Entgittern → Übertragungspapier → Sortieren/Bündeln → Verpacken → Versand.
+RIP bereitet die Daten vor und entscheidet über die tatsächliche Folienbreite, die Maschine und die Weiterverarbeitung. Opus schlägt vor (Regeln, später Statistik und Voraufträge).
+
+**Druck:**
+- Mimaki A, B, C: Tinte Solvent, 4C, ca. 2,5 m²/h. Folienbreite max. 1.600 mm, Rand je Seite 10 mm, netto 1.580 mm. Rollenbreiten 320, 520, 1.060, 1.370, 1.520, 1.600 mm.
+- Mimaki D (Mimaki UCJV300): Tinte UV, 4C, Weiß, Lack, bis 5 Schichten. 4C ca. 2,5 m²/h, Weiß und Lack ca. 1,25 m²/h.
+- Feste Materialzuordnung gibt es nicht. Jedes Medium geht auf jeder Maschine. Die Statistik (A: 7J/Lochfolie, B: 3-4 J, C: HM/Papier/Backlite) ist nur Empfehlung und jederzeit änderbar.
+- **Fest ist nur:** Weiß und Lack gehen nur auf Mimaki D. Weiß kommt fast immer auf transparente oder transluzente Medien (Etched Glass). Lack geht auf jedes Medium.
+- Transparent: Opus schlägt D vor, C ist möglich, RIP entscheidet.
+- **Wichtig:** Folgeaufträge möglichst auf derselben Maschine wie der Vorauftrag drucken (Farbabweichung).
+- Standarddrucker: Mimaki A. Es druckt der Produktionsmitarbeiter.
+- Mimaki C und D können auch plotten (Anschnitt nach Kontur). Das läuft als eigene Station, nur als Backup oder bei hoher Auslastung.
+
+**Laminieren:** Werte aus der Mensura-Option übernehmen (glänzend, matt, … wie im Shop).
+
+**Schneiden:**
+- Anschnitt nach Kontur: Summa T160 (Standard), Mimaki CG, Mimaki C und D (Backup).
+- Durchschnitt und Durchschnitt nach Kontur: alle Plotter und der Flachbettplotter Wild TA41, nur bis ca. 1.100 × 1.100 mm.
+- Plott und danach Wild sind erlaubt (Etiketten auf Bogen: Anschnitt der Etiketten, Durchschnitt des Bogens). Hand nur allein.
+
+**Weitere Veredelungen:** Entgittern, Übertragungspapier (Entgittern + Übertragungspapier), Sortieren/Bündeln. Stationen müssen erweiterbar und editierbar bleiben.
+
+**RIP:** Ein Produktionsmitarbeiter. Jobs kommen nach der Prüfung aus Proba. Später kann ggf. der Proba-Arbeitsplatz RIP übernehmen (je Auslastung). Aus der Bestellung kommen **alle** Optionswerte in den Job, z. B. Material, Format, Stückzahl, Druck (4C/WS/Lack), ein-/mehrseitig, Schnitt, Lieferung auf Rolle, Kunde, Bestellnummer. SOM ist nur Inspiration.
+
+**Verpacken/Versand:** Ein Versandmitarbeiter, Benutzer z. B. „verpackung“.
+- Er prüft Stückzahl, Material, Laminat und Schnitt auf Fehler, mit dem Laufzettel.
+- Er verpackt, beantragt den Paketschein und klebt Label und Papiere auf.
+- Er hilft auch in der Produktion (Entgittern, Schneiden). Deshalb sieht er Produktionsstationen und kann weiterleiten.
+
+**Umleiten und Verschieben** (aus „Laminieren → Verwaltung“):
+- Von jeder Station kann man auf jede Station im Ablauf umleiten oder verschieben, mit Häkchen und Bestätigung.
+- Die Position ist dann sichtbar als „verlässt den geplanten Weg“ markiert.
+- Beim nächsten Weiterleiten empfiehlt Opus eine Station nach den Regeln, sonst geht es auf der geplanten Route weiter.
+- Fälle:
+  - Laminieren oder Plotten schlägt fehl → neu drucken
+  - Daten fehlerhaft → zurück zur Prüfung
+  - andere Maschine nötig
+  - Fehler beim Verpacken
+  - Sammelversand
+- **COL-D:** entfällt.
+
+### Was Stufe 1 schon abbildet und was neu ist
+| Nr. | Wunsch | Stufe 1 | Neu zu bauen |
+|---|---|---|---|
+| N1 | Tinte, Druckmodi, Breite, Schichten, Geschwindigkeit als Fähigkeiten | ja (Einstellungsarten + Fähigkeiten) | Geschwindigkeit wirkt erst mit Stufe 3 (Auslastung) |
+| N2 | Weiß/Lack nur auf D, Rest Empfehlung | ja (Fähigkeit `print_mode`, Regel „bevorzugen“) | – |
+| N3 | Folgeauftrag auf derselben Maschine wie der Vorauftrag | nein | Kern: Vorauftrag erkennen (Kunde + Artikel/Datei), Maschine bevorzugen; Stufe 2 |
+| N4 | Material-Empfehlung aus Statistik | nein | Stufe 2 (RIP-Planung) |
+| N5 | Umleiten/Verschieben auf jede Station, „verlässt Route“, Empfehlung beim Weiterleiten | teilweise (Planer: hinzufügen, überspringen, umordnen) | Kern + Arbeitsplatz + Abstimmung Ordo; neuer Vertrag |
+| N6 | Sammelversand | nein | mit Ordo/Vectura klären |
+| N7 | Alle Optionswerte der Bestellung im Job | prüfen (Akte zeigt Konfiguration) | mit Mensura abstimmen |
+| N8 | Versandmitarbeiter sieht auch Produktionsstationen | ja (Zuordnung zu mehreren Stationen, 0.5) | – |
+| N9 | Prüf-Checkliste beim Verpacken (Stückzahl, Material, Laminat, Schnitt) | Laufzettel ja, Checkliste nein | Arbeitsplatz, später |
+| N10 | Mimaki C/D auch als Plotter | ja (eigene Stationen im Prozess Schneiden) | – |
+| N11 | Einstellung aus einer Option übernehmen (z. B. Laminat = gewählter Wert) | nein, nur fester Wert je Regel | Kern: Zuordnungstabelle Optionswert → Einstellung (Vorschlag Mensura) |
 
 ## 1. Prozesse
 
@@ -136,3 +194,54 @@ Termine aus SOM (Ripdatum = Versand − 5 Werktage, Plottdatum = Versand − 1 W
 2. Wer an welcher Station arbeitet. Daraus wird die Zuordnung, gepflegt vom Planer.
 3. Welche Standarddrucker und -plotter gelten, wenn keine Regel greift.
 4. Die Regeln aus §3 einzeln: übernehmen, ändern oder streichen.
+
+## Angelegt im Entwicklungs-Shop (04.12.)
+Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/backups/opus-vor-startstationen-20261204-1606.sql.gz`.
+
+- **Einstellungsarten (15):**
+  - für Druck und Schnitt: `ink`, `print_mode` (4C, 4C + Weiß, Weiß + 4C, nur Weiß, 4C + Lack, nur Lack), `layers`, `media_width_mm`, `media_length_mm`, `print_speed_m2h`, `laminate`, `cut_type` (Anschnitt nach Kontur, Durchschnitt nach Kontur, Durchschnitt auf Endformat)
+  - für RIP: `rip_preset`, `rip_no_cm`, `rip_pure_color`, `rip_customer_profile`, `rip_tiling`, `rip_scale`, `rip_white`
+- **Prozesse (9):** RIP, Druck, Verpacken, Versand (Pflicht); Laminieren, Schneiden, Entgittern, Übertragungspapier, Sortieren/Bündeln (nur per Regel).
+- **Stationen (17):**
+  - RIP
+  - Mimaki A, B, C: Solvent, 4C, 1.600 mm
+  - Mimaki D (UCJV300): UV, alle Druckmodi, 5 Schichten, 1.600 mm
+  - Laminieren
+  - Plotter:
+    - Plot Summa T160 (Standard, 1.600 mm)
+    - Plot Mimaki CG (1.300 mm)
+    - Plot Mimaki C und D als Backup (1.600 mm)
+    - Wild TA41: nur Durchschnitt, 1.100 × 1.100 mm
+    - Schneiden von Hand: nur Endformat
+  - Entgittern, Übertragungspapier, Sortieren/Bündeln, Verpacken (meldet `shipping_ready`), Versand
+  - Standardstationen: RIP, Mimaki A, Laminieren, Summa T160, Verpacken, Versand. Für die neuen Veredelungsstationen sind neue Status-Schlüssel gesetzt: `weeding_started`, `application_tape_started`, `sorting_started`. Ordo kennt sie noch nicht und zeigt den Text.
+- **Regeln (13), mit den Mensura-Schlüsseln:**
+
+| Regel | Bedingung | Wirkung |
+|---|---|---|
+| S1a–c | `weissdruck` = weissdruck-…-4c / 4c-weissdruck-… / …-kein-4c | Druckmodus Weiß + 4C / 4C + Weiß / nur Weiß → nur Mimaki D |
+| S1d | `farbigkeit` = 4-0w-*, 5-* (Platten) | Druckmodus Weiß + 4C (Vorschlag) |
+| S2 | `veredelung` uv-1/uv-2 oder `laminat` uv-lack-* | Druckmodus 4C + Lack → nur Mimaki D |
+| S6 | `laminat` ≠ kein-laminat/uv-lack-*, `veredelung` ≠ keine/uv-* | Prozess Laminieren |
+| S7 | `schnitt` = kontur | Schneiden, Anschnitt nach Kontur (Summa) |
+| S8 | `schnitt` = durchschneiden, `zuschnitt` = konturschnitt | Schneiden, Durchschnitt nach Kontur |
+| S8b | `zuschnitt` gesetzt (Platten) | Wild TA41 bevorzugen |
+| S9 | `schnitt` = recht, `zuschnitt` = rechteckig-abgerundet | Schneiden, Durchschnitt auf Endformat |
+| S12a | kurze Seite > 1.300 mm | Mimaki CG ausschließen |
+| S12b | lange Seite > 1.100 mm | Wild TA41 ausschließen |
+| S13 | kurze Seite > 1.600 mm | alle Plotter ausschließen → Schneiden von Hand |
+
+`schnitt` = auf-rolle ergibt keinen Schneide-Schritt.
+
+- **Zuordnung:**
+  - test-produktion: RIP, Druck, Laminieren, alle Schneidestationen, Entgittern, Übertragungspapier, Sortieren
+  - test-versand: Verpacken, Versand, Entgittern, Übertragungspapier, Sortieren, Hand, Wild
+  - test-datencheck: RIP
+  - test-service hat keine Station und sieht den Hinweis „ohne Station“
+- **Simulator geprüft (5 Fälle, alle wie erwartet):**
+  - Folie mit Laminat und Kontur → Mimaki A, Laminieren, Summa mit Anschnitt
+  - Weiß unterlegt auf Rolle → Mimaki D, kein Schnitt
+  - 1.400 mm durchschneiden → Summa
+  - Überbreite 1.700 mm → Hand
+  - Platte mit UV-Lack und Konturschnitt → Mimaki D, Wild
+- **Noch nicht abgebildet:** Entgittern, Übertragungspapier und Sortieren kommen nur von Hand (Planer bzw. RIP) dazu, weil keine Regel bekannt ist. Folgeauftrag auf derselben Maschine (N3) fehlt noch, ebenso Umleiten (N5) und Laminat aus der Option (N11).

@@ -1,0 +1,43 @@
+exec(open(__import__('os').path.join(__import__('os').path.dirname(__file__), 'startstationen.py')).read().split("SETTINGS = [")[0])
+P = {p['name']['de-DE']: p['id'] for p in api('GET', '/processes?inactive=1')['processes']}
+S = {s['shortName']: s['id'] for s in api('GET', '/stations?inactive=1')['stations']}
+have = {r['name'] for r in api('GET', '/routing-rules').get('rules', [])}
+def opt(g, *v, op='in'): return {'type': 'option', 'group': g, 'operator': op, 'values': list(v)}
+def fmt(d, op, v): return {'type': 'format', 'dimension': d, 'operator': op, 'value': v}
+def all_(*c): return {'type': 'all', 'conditions': list(c)}
+def any_(*c): return {'type': 'any', 'conditions': list(c)}
+def setp(proc, k, v): return {'type': 'setSetting', 'processId': P[proc], 'settingKey': k, 'value': v}
+LAM_FOLIE = ['kein-laminat', 'uv-lack-1-seitig-glanz', 'uv-lack-1-seitig-matt', 'uv-lack-2-seitig-glanz', 'uv-lack-2-seitig-matt']
+R = [
+ ('S1a Weiß unter 4C (Weiß + 4C)', 'Weißdruck zuerst, dann 4C. Geht nur auf Mimaki D (Fähigkeit Druckmodus).', 50,
+  any_(opt('weissdruck', 'weissdruck-partiell-4c', 'weissdruck-flaechig-4c')), [setp('Druck', 'print_mode', 'ws_4c')]),
+ ('S1b 4C unter Weiß (4C + Weiß)', '4C zuerst, dann Weiß, z. B. Hinterglasdruck. Nur Mimaki D.', 50,
+  any_(opt('weissdruck', '4c-weissdruck-partiell', '4c-weissdruck-flaechig')), [setp('Druck', 'print_mode', '4c_ws')]),
+ ('S1c Nur Weiß', 'Weiß ohne 4C. Nur Mimaki D.', 50,
+  any_(opt('weissdruck', 'weissdruck-partiell-kein-4c', 'weissdruck-flaechig-kein-4c')), [setp('Druck', 'print_mode', 'ws_only')]),
+ ('S1d Platte mit Weiß (Farbigkeit w / 5. Farbe)', 'Platten mit Weiß in der Farbigkeit. Druckmodus Weiß + 4C als Vorschlag, RIP prüft. Nur Mimaki D.', 40,
+  any_(opt('farbigkeit', '4-0w-partiell', '4-0w-voll', '5-0-dn', '5-5-partiell', '5-5-voll')), [setp('Druck', 'print_mode', 'ws_4c')]),
+ ('S2 Lack (UV-Lack)', 'UV-Lack geht nur auf Mimaki D, auf jedem Medium.', 30,
+  any_(opt('veredelung', 'uv-1', 'uv-2'), opt('laminat', 'uv-lack-1-seitig-glanz', 'uv-lack-1-seitig-matt', 'uv-lack-2-seitig-glanz', 'uv-lack-2-seitig-matt')),
+  [setp('Druck', 'print_mode', '4c_varnish')]),
+ ('S6 Laminieren bei Laminat', 'Laminat gewählt (nicht „kein Laminat“, kein UV-Lack) → Prozess Laminieren. Welches Laminat, steht in der Akte bei den Optionen.', 20,
+  any_(opt('laminat', *LAM_FOLIE, op='notIn'), opt('veredelung', 'keine', 'uv-1', 'uv-2', op='notIn')), [{'type': 'addProcess', 'processId': P['Laminieren']}]),
+ ('S7 Anschnitt nach Kontur', 'Option Schnitt = Kontur → Schneiden, Anschnitt nach Kontur. Standard Summa T160; Mimaki CG, C und D können es auch.', 20,
+  any_(opt('schnitt', 'kontur')), [{'type': 'addProcess', 'processId': P['Schneiden']}, setp('Schneiden', 'cut_type', 'kiss_cut')]),
+ ('S8 Durchschnitt nach Kontur', 'Schnitt = durchschneiden bzw. Platte mit Konturschnitt → Durchschnitt nach Kontur; RIP entscheidet zwischen Plotter und Wild.', 20,
+  any_(opt('schnitt', 'durchschneiden'), opt('zuschnitt', 'konturschnitt')), [{'type': 'addProcess', 'processId': P['Schneiden']}, setp('Schneiden', 'cut_type', 'through_cut_contour')]),
+ ('S8b Platten-Zuschnitt auf Wild', 'Platten (Zuschnitt) bevorzugt auf dem Flachbettplotter Wild TA41, solange das Format passt.', 10,
+  any_(opt('zuschnitt', 'konturschnitt', 'rechteckig-abgerundet')), [{'type': 'preferStation', 'stationId': S['WILD']}]),
+ ('S9 Gerade auf Endformat', 'Schnitt = recht bzw. rechteckig → Durchschnitt auf Endformat.', 20,
+  any_(opt('schnitt', 'recht'), opt('zuschnitt', 'rechteckig-abgerundet')), [{'type': 'addProcess', 'processId': P['Schneiden']}, setp('Schneiden', 'cut_type', 'through_cut')]),
+ ('S12a Zu breit für Mimaki CG', 'Kurze Seite über 1.300 mm → Mimaki CG ausschließen.', 5,
+  all_(fmt('shortSide', 'gt', 1300)), [{'type': 'excludeStation', 'stationId': S['CG']}]),
+ ('S12b Zu groß für Wild TA41', 'Lange Seite über 1.100 mm → Wild TA41 ausschließen.', 5,
+  all_(fmt('longSide', 'gt', 1100)), [{'type': 'excludeStation', 'stationId': S['WILD']}]),
+ ('S13 Überbreite: nur Handschnitt', 'Kurze Seite über 1.600 mm → kein Plotter möglich, nur Schneiden von Hand (Durchschnitt auf Endformat).', 5,
+  all_(fmt('shortSide', 'gt', 1600)), [{'type': 'excludeStation', 'stationId': S[x]} for x in ('SUMMA', 'CG', 'C-PLOT', 'D-PLOT', 'WILD')]),
+]
+for name, desc, prio, cond, actions in R:
+    if name in have: continue
+    api('POST', '/routing-rule', {'name': name, 'description': desc, 'priority': prio, 'active': True, 'conditions': cond, 'actions': actions})
+    print('Regel', name)
