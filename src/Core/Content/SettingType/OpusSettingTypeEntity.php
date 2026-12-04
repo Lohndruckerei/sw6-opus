@@ -22,6 +22,7 @@ class OpusSettingTypeEntity extends Entity
     protected ?string $helpEn = null;
     protected int $position = 0;
     protected bool $active = true;
+    protected bool $repeat = false;
 
     public function getKey(): string { return $this->key; }
     public function getName(): string { return $this->name; }
@@ -34,4 +35,5 @@ class OpusSettingTypeEntity extends Entity
     public function getHelpEn(): ?string { return $this->helpEn; }
     public function getPosition(): int { return $this->position; }
     public function isActive(): bool { return $this->active; }
+    public function isRepeat(): bool { return $this->repeat; }
 }

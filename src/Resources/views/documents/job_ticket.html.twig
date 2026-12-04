@@ -79,6 +79,7 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
                         <td>
                             {{ step.name }}
                             {% if step.note %}<div class="lo-note">{{ step.note|nl2br }}</div>{% endif %}
+                            {% if step.settings is not empty %}<div class="lo-small">{{ step.settings|join(' · ') }}</div>{% endif %}
                         </td>
                         <td style="width: 38mm;" class="lo-small">{{ step.finished ?: step.status }}</td>
                     </tr>

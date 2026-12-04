@@ -40,7 +40,7 @@ class OpusSettingTypeDefinition extends EntityDefinition
 
     public function getDefaults(): array
     {
-        return ['position' => 0, 'active' => true];
+        return ['position' => 0, 'active' => true, 'repeat' => false];
     }
 
     protected function defineFields(): FieldCollection
@@ -57,6 +57,7 @@ class OpusSettingTypeDefinition extends EntityDefinition
             new StringField('help_en', 'helpEn', 1000),
             (new IntField('position', 'position', 0))->addFlags(new Required()),
             (new BoolField('active', 'active'))->addFlags(new Required()),
+            new BoolField('repeat', 'repeat'), // 0.9: bei Folgeaufträgen vom Vorauftrag übernehmen
         ]);
     }
 }
