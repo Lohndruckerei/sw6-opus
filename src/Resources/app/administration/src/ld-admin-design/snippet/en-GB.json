@@ -41,6 +41,26 @@
             "back": "Back to the list",
             "noAreaTitle": "No work area enabled",
             "noAreaText": "Your user has no rights for a work area of this workspace yet. Please ask an administrator to assign the matching role."
+        },
+        "tileBoard": {
+            "flowLabel": "Flow: open entries per group",
+            "filterLabel": "Display",
+            "withWork": "With work",
+            "all": "All",
+            "open": "open",
+            "idle": "idle",
+            "showIdle": "Show all tiles",
+            "parts": {
+                "active": "in progress",
+                "waiting": "waiting",
+                "blocked": "on hold"
+            }
+        },
+        "picker": {
+            "label": "Selection",
+            "search": "Search",
+            "recent": "Recent:",
+            "none": "Nothing found"
         }
     }
 }

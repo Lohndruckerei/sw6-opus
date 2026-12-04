@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 1.3.0 (54f4c8a) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 1.4.0 (bc12432) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .lu-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Die Klasse .lu-design--b setzt das Mixin weiter, damit Plugin-Stile darauf bleiben
@@ -895,5 +895,348 @@ html[data-ld-marker] {
         &__heading {
             font-size: 18px;
         }
+    }
+}
+
+// ---------- Kachelübersicht mit Durchlaufbalken (DESIGN.md 7.13) ----------
+.lu-tile-board {
+    --lu-tb-active: var(--lu-brand);
+    --lu-tb-waiting: color-mix(in srgb, var(--lu-brand) 32%, #{$p-surface});
+    --lu-tb-blocked: var(--lu-err-dot);
+
+    &__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 12px 24px;
+        margin-bottom: 4px;
+    }
+
+    &__flow {
+        display: flex;
+        flex: 1 1 420px;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    &__segment {
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 64px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: $p-text2;
+        font-size: 12px;
+        text-align: left;
+        cursor: pointer;
+
+        b {
+            color: $p-text;
+            font-weight: 600;
+        }
+
+        &.is--warn { color: var(--lu-warn); }
+        &.is--err { color: var(--lu-err); }
+        &.is--warn b { color: var(--lu-warn); }
+        &.is--err b { color: var(--lu-err); }
+
+        &:hover .lu-tile-board__segment-bar,
+        &:focus-visible .lu-tile-board__segment-bar {
+            filter: brightness(.9);
+        }
+    }
+
+    &__segment-label {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    &__segment-bar {
+        height: 10px;
+        border-radius: 5px;
+        background: color-mix(in srgb, var(--lu-brand) 55%, #{$p-surface});
+    }
+
+    &__segment.is--off &__segment-bar { background: $p-sunken; }
+    &__segment.is--warn &__segment-bar { background: var(--lu-warn-dot); }
+    &__segment.is--err &__segment-bar { background: var(--lu-err-dot); }
+
+    &__filter {
+        margin-bottom: 0;
+    }
+
+    &__group {
+        margin-top: 20px;
+        scroll-margin-top: 16px;
+    }
+
+    &__title {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 0 0 8px;
+        color: $p-text;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    &__group.is--err &__title { color: var(--lu-err); }
+
+    &__dot {
+        flex: none;
+        align-self: center;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--lu-brand);
+    }
+
+    &__sub {
+        color: $p-text2;
+        font-size: 12px;
+        font-weight: 400;
+    }
+
+    &__group.is--err &__sub { color: var(--lu-err); }
+
+    &__grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 8px;
+    }
+
+    &__tile {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+        padding: 10px 12px;
+        border: 1px solid $p-border;
+        border-radius: 8px;
+        background: $p-surface;
+        color: $p-text;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+            border-color: var(--lu-brand);
+        }
+
+        &.is--warn { border: 2px solid var(--lu-warn-dot); padding: 9px 11px; }
+        &.is--err { border: 2px solid var(--lu-err-dot); padding: 9px 11px; }
+        &.is--idle { background: transparent; color: $p-text3; }
+        &.is--inactive { opacity: .6; }
+    }
+
+    &__name {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow: hidden;
+        font-weight: 600;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+
+        .mt-icon { flex: none; color: var(--lu-brand-ink); }
+    }
+
+    &__tile.is--idle &__name { font-weight: 500; }
+    &__tile.is--idle &__name .mt-icon { color: $p-text3; }
+
+    &__count {
+        font-size: 24px;
+        font-weight: 600;
+        line-height: 1;
+    }
+
+    &__tile.is--err &__count { color: var(--lu-err); }
+    &__tile.is--idle &__count { color: $p-text3; }
+
+    &__parts {
+        display: flex;
+        height: 6px;
+        overflow: hidden;
+        border-radius: 3px;
+        background: $p-sunken;
+
+        .is--active { background: var(--lu-tb-active); }
+        .is--waiting { background: var(--lu-tb-waiting); }
+        .is--blocked { background: var(--lu-tb-blocked); }
+    }
+
+    &__meta {
+        min-height: 16px;
+        color: $p-text2;
+        font-size: 12px;
+    }
+
+    &__tile.is--warn &__meta { color: var(--lu-warn); }
+    &__tile.is--err &__meta { color: var(--lu-err); }
+    &__tile.is--idle &__meta { color: $p-text3; }
+
+    &__legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        margin-top: 16px;
+        color: $p-text2;
+        font-size: 12px;
+
+        i {
+            display: inline-block;
+            width: 10px;
+            height: 6px;
+            margin-right: 6px;
+            border-radius: 2px;
+            vertical-align: middle;
+        }
+
+        .is--active { background: var(--lu-tb-active); }
+        .is--waiting { background: var(--lu-tb-waiting); }
+        .is--blocked { background: var(--lu-tb-blocked); }
+    }
+}
+
+// ---------- Wechsler statt vieler Reiter (DESIGN.md 7.14) ----------
+.lu-picker {
+    position: relative;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+
+    &__trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 10px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: $p-surface;
+        color: $p-text;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+
+        > .mt-icon:first-child { color: var(--lu-brand-ink); }
+
+        b {
+            padding: 0 6px;
+            border-radius: 99px;
+            background: $p-sunken;
+            color: $p-text2;
+            font-size: 11px;
+        }
+
+        b.is--warn {
+            background: var(--lu-err-bg);
+            color: var(--lu-err);
+        }
+    }
+
+    &.is--open &__trigger,
+    &__trigger:hover {
+        border-color: var(--lu-brand);
+    }
+
+    &__recent-label {
+        margin-left: 4px;
+        color: $p-text3;
+        font-size: 12px;
+    }
+
+    &__recent {
+        padding: 2px 10px;
+        font-size: 12px;
+    }
+
+    &__popover {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        z-index: 100;
+        width: 300px;
+        max-height: min(70vh, 520px);
+        overflow: auto;
+        padding: 8px;
+        border: 1px solid $p-border;
+        border-radius: 8px;
+        background: $p-surface;
+        box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+    }
+
+    &__search {
+        width: 100%;
+        height: 32px;
+        margin-bottom: 6px;
+        padding: 0 10px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        font-size: 13px;
+
+        &:focus {
+            border-color: var(--lu-brand);
+            outline: none;
+        }
+    }
+
+    &__list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__group {
+        padding: 8px 8px 2px;
+        color: $p-text3;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+    }
+
+    &__option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        color: $p-text;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+
+        .lu-picker__text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        > .mt-icon:first-child { color: var(--lu-brand-ink); }
+        b { color: $p-text2; font-weight: 600; }
+
+        &:hover,
+        &:focus-visible { background: $p-sunken; }
+
+        &.is--active {
+            background: color-mix(in srgb, var(--lu-brand) 14%, transparent);
+            color: var(--lu-brand-ink);
+        }
+
+        &.is--idle { color: $p-text3; }
+        &.is--idle > .mt-icon:first-child { color: $p-text3; }
+    }
+
+    &__warn { color: var(--lu-err); }
+
+    &__none {
+        padding: 8px;
+        color: $p-text3;
+        font-size: 13px;
     }
 }

@@ -41,6 +41,26 @@
             "back": "Zurück zur Liste",
             "noAreaTitle": "Kein Arbeitsbereich freigeschaltet",
             "noAreaText": "Dein Benutzer hat noch kein Recht für einen Bereich dieses Arbeitsplatzes. Bitte einen Administrator, dir die passende Rolle zu geben."
+        },
+        "tileBoard": {
+            "flowLabel": "Durchlauf: offene Einträge je Gruppe",
+            "filterLabel": "Anzeige",
+            "withWork": "Mit Arbeit",
+            "all": "Alle",
+            "open": "offen",
+            "idle": "frei",
+            "showIdle": "Alle Kacheln zeigen",
+            "parts": {
+                "active": "in Arbeit",
+                "waiting": "wartet",
+                "blocked": "angehalten"
+            }
+        },
+        "picker": {
+            "label": "Auswahl",
+            "search": "Suchen",
+            "recent": "Zuletzt:",
+            "none": "Nichts gefunden"
         }
     }
 }
