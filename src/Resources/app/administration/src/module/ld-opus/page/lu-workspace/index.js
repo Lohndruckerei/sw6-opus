@@ -138,7 +138,8 @@ export default {
 
     inject: ['acl', 'loginService'],
 
-    mixins: [Mixin.getByName('lu-design'), Mixin.getByName('notification')],
+    // lu-page-title (Admin-Design 1.4.2, DESIGN.md 7.12): Tab-Titel beim Verlassen zurücksetzen (F13)
+    mixins: [Mixin.getByName('lu-design'), Mixin.getByName('notification'), Mixin.getByName('lu-page-title')],
 
     props: {
         stationId: { type: String, default: null },
