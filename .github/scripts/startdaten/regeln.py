@@ -40,6 +40,8 @@ R = [
   any_(opt('entgittern', 'ja')), [{'type': 'addProcess', 'processId': P['Entgittern']}]),
  ('S15 Plottfolie ohne Druck', 'Kalkulation Plottfolie (Farbfolie, nur geplottet) → kein Druckschritt; RIP bereitet die Plotdaten vor.', 15,
   {'type': 'all', 'conditions': [{'type': 'calculation', 'operator': 'in', 'values': ['folie-plott']}]}, [{'type': 'removeProcess', 'processId': P['Druck']}]),
+ ('S16 Übertragungspapier bei Plottfolie mit Entgittern', 'Plottfolie mit Entgittern = ja → immer Übertragungspapier (Entscheidung 10. Runde).', 15,
+  all_({'type': 'calculation', 'operator': 'in', 'values': ['folie-plott']}, opt('entgittern', 'ja')), [{'type': 'addProcess', 'processId': P['Übertragungspapier']}]),
 ]
 for name, desc, prio, cond, actions in R:
     if name in have: continue

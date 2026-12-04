@@ -297,4 +297,5 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
 - **S14 Entgittern:** `entgittern = ja` → Prozess Entgittern. Mensura erlaubt `ja` nur zusammen mit `schnitt = kontur`.
 - **S15 Plottfolie ohne Druck:** Kalkulation `folie-plott` → kein Druckschritt. RIP bereitet die Plotdaten vor.
 - **Simulator:** Plottfolie mit Kontur und Entgittern läuft RIP → Summa (Anschnitt) → Entgittern → Verpacken → Versand.
-- **Offen:** Soll Plottfolie auch automatisch Übertragungspapier bekommen?
+- ~~Offen: Übertragungspapier~~ entschieden, siehe S16.
+- **S16 Übertragungspapier (10. Runde, 04.12.):** Plottfolie mit `entgittern = ja` → immer Übertragungspapier; keine eigene Option. Simulator: RIP → Summa (Anschnitt) → Entgittern → Übertragungspapier → Verpacken → Versand.
