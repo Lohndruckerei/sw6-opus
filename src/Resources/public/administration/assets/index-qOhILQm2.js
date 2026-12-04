@@ -1,4 +1,4 @@
-import{s as a}from"./setup-api-D0cZE360.js";import{a as l}from"./opus-api-CdP5Sgfx.js";import"./ld-opus-q0zi_PNg.js";const{Mixin:r}=Shopware,g={template:`
+import{s as a}from"./setup-api-DAOBGSHL.js";import{a as l}from"./opus-api-CF2r4WKP.js";import"./ld-opus-9L983mAK.js";const{Mixin:r}=Shopware,g={template:`
 <section class="lu-station-admin">
     <lu-info-card name="setup-stations" :title="$tc('ld-opus.setup.stations.infoTitle')">
         {{ $tc('ld-opus.setup.stations.infoText') }}
@@ -115,28 +115,33 @@ import{s as a}from"./setup-api-D0cZE360.js";import{a as l}from"./opus-api-CdP5Sg
         @button-click="editing = {}"
     />
 
-    <lu-station-modal
-        v-if="editing"
-        :station="editing"
-        :can-admin="canAdmin"
-        :processes="hasProcesses ? processes : []"
-        :setting-types="settingTypes"
-        @close="editing = null"
-        @saved="onSaved"
-    />
+    <div v-if="editing">
+        <lu-station-modal
+            :station="editing"
+            :can-admin="canAdmin"
+            :processes="hasProcesses ? processes : []"
+            :setting-types="settingTypes"
+            @close="editing = null"
+            @saved="onSaved"
+        />
+    </div>
 
-    <sw-modal v-if="deleting" :title="$tc('ld-opus.setup.stations.deleteTitle', 0, { name: deleting.name })" variant="small" @modal-close="deleting = null">
-        <p>{{ $tc('ld-opus.setup.stations.deleteText') }}</p>
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
-            <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.stations.deleteButton') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="deleting">
+        <sw-modal :title="$tc('ld-opus.setup.stations.deleteTitle', 0, { name: deleting.name })" variant="small" @modal-close="deleting = null">
+            <p>{{ $tc('ld-opus.setup.stations.deleteText') }}</p>
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
+                <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.stations.deleteButton') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 
-    <sw-modal v-if="logFor" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.name })" @modal-close="logFor = null">
-        <lu-change-log kind="station" :item-id="logFor.id" />
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
-        </template>
-    </sw-modal>
-</section>`,mixins:[r.getByName("notification")],emits:["changed"],props:{canAdmin:{type:Boolean,default:!1}},data(){return{stations:[],processes:[],settingTypes:[],savedOrder:[],isLoading:!1,isSaving:!1,editing:null,deleting:null,logFor:null}},computed:{hasProcesses(){return this.stations.some(t=>t.processId)&&this.processes.length>0},orderChanged(){return this.stations.map(t=>t.id).join()!==this.savedOrder.join()}},created(){this.load()},methods:{async load(){this.isLoading=!0;try{const[{stations:t},e,i]=await Promise.all([a.stations(),a.processes().catch(()=>({processes:[]})),a.settingTypes().catch(()=>({settingTypes:[]}))]);this.stations=t,this.processes=e.processes,this.settingTypes=i.settingTypes,this.savedOrder=t.map(s=>s.id)}catch(t){this.createNotificationError({message:l(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},processOf(t){return this.processes.find(e=>e.id===t.processId)||null},settingSummary(t){return Object.entries(t.capabilities||{}).map(([e,i])=>{const s=this.settingTypes.find(o=>o.key===e),n=(s==null?void 0:s.label)||e;if(i.values)return`${n}: ${i.values.map(o=>{var c;return((c=s==null?void 0:s.options.find(d=>d.key===o))==null?void 0:c.label)||o}).join(", ")}`;if("supported"in i)return`${n}: ${this.$tc(i.supported?"ld-opus.setup.stations.boolYes":"ld-opus.setup.stations.boolNo")}`;const u=s!=null&&s.unit?` ${s.unit}`:"";return`${n}: ${i.min??"…"}–${i.max??"…"}${u}`}).join(" · ")},move(t,e){const i=[...this.stations],[s]=i.splice(t,1);i.splice(t+e,0,s),this.stations=i},async saveOrder(){this.isSaving=!0;try{const{stations:t}=await a.orderStations(this.stations.map(e=>e.id));this.stations=t,this.savedOrder=t.map(e=>e.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.stations.orderSaved")}),this.$emit("changed")}catch(t){this.createNotificationError({message:l(t).detail||this.$tc("ld-opus.errors.action")})}finally{this.isSaving=!1}},deleteHint(t){return this.canAdmin?t.inUse?this.$tc("ld-opus.setup.stations.inUseHint"):"":this.$tc("ld-opus.setup.noPermission")},async remove(){const t=this.deleting;this.isSaving=!0;try{await a.deleteStation(t.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.stations.deleted",0,{name:t.name})}),this.deleting=null,this.$emit("changed"),this.load()}catch(e){this.deleting=null;const{status:i,detail:s}=l(e);(i===409?this.createNotificationWarning:this.createNotificationError)({message:s||this.$tc("ld-opus.errors.action")}),this.load()}finally{this.isSaving=!1}},onSaved(){this.editing=null,this.$emit("changed"),this.load()}}};export{g as default};
+    <div v-if="logFor">
+        <sw-modal :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.name })" @modal-close="logFor = null">
+            <lu-change-log kind="station" :item-id="logFor.id" />
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
+</section>`,mixins:[r.getByName("notification")],emits:["changed"],props:{canAdmin:{type:Boolean,default:!1}},data(){return{stations:[],processes:[],settingTypes:[],savedOrder:[],isLoading:!1,isSaving:!1,editing:null,deleting:null,logFor:null}},computed:{hasProcesses(){return this.stations.some(t=>t.processId)&&this.processes.length>0},orderChanged(){return this.stations.map(t=>t.id).join()!==this.savedOrder.join()}},created(){this.load()},methods:{async load(){this.isLoading=!0;try{const[{stations:t},e,i]=await Promise.all([a.stations(),a.processes().catch(()=>({processes:[]})),a.settingTypes().catch(()=>({settingTypes:[]}))]);this.stations=t,this.processes=e.processes,this.settingTypes=i.settingTypes,this.savedOrder=t.map(s=>s.id)}catch(t){this.createNotificationError({message:l(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},processOf(t){return this.processes.find(e=>e.id===t.processId)||null},settingSummary(t){return Object.entries(t.capabilities||{}).map(([e,i])=>{const s=this.settingTypes.find(o=>o.key===e),n=(s==null?void 0:s.label)||e;if(i.values)return`${n}: ${i.values.map(o=>{var c;return((c=s==null?void 0:s.options.find(u=>u.key===o))==null?void 0:c.label)||o}).join(", ")}`;if("supported"in i)return`${n}: ${this.$tc(i.supported?"ld-opus.setup.stations.boolYes":"ld-opus.setup.stations.boolNo")}`;const d=s!=null&&s.unit?` ${s.unit}`:"";return`${n}: ${i.min??"…"}–${i.max??"…"}${d}`}).join(" · ")},move(t,e){const i=[...this.stations],[s]=i.splice(t,1);i.splice(t+e,0,s),this.stations=i},async saveOrder(){this.isSaving=!0;try{const{stations:t}=await a.orderStations(this.stations.map(e=>e.id));this.stations=t,this.savedOrder=t.map(e=>e.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.stations.orderSaved")}),this.$emit("changed")}catch(t){this.createNotificationError({message:l(t).detail||this.$tc("ld-opus.errors.action")})}finally{this.isSaving=!1}},deleteHint(t){return this.canAdmin?t.inUse?this.$tc("ld-opus.setup.stations.inUseHint"):"":this.$tc("ld-opus.setup.noPermission")},async remove(){const t=this.deleting;this.isSaving=!0;try{await a.deleteStation(t.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.stations.deleted",0,{name:t.name})}),this.deleting=null,this.$emit("changed"),this.load()}catch(e){this.deleting=null;const{status:i,detail:s}=l(e);(i===409?this.createNotificationWarning:this.createNotificationError)({message:s||this.$tc("ld-opus.errors.action")}),this.load()}finally{this.isSaving=!1}},onSaved(){this.editing=null,this.$emit("changed"),this.load()}}};export{g as default};

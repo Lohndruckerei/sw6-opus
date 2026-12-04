@@ -1,4 +1,4 @@
-import{s as e}from"./setup-api-D0cZE360.js";import{a as l}from"./opus-api-CdP5Sgfx.js";import"./ld-opus-q0zi_PNg.js";const{Mixin:a}=Shopware,r={template:`
+import{s as e}from"./setup-api-DAOBGSHL.js";import{a as l}from"./opus-api-CF2r4WKP.js";import"./ld-opus-9L983mAK.js";const{Mixin:a}=Shopware,r={template:`
 <section class="lu-assignment-list">
     <lu-info-card name="setup-assignments" :title="$tc('ld-opus.setup.assign.infoTitle')">
         {{ $tc('ld-opus.setup.assign.infoText') }}
@@ -71,19 +71,22 @@ import{s as e}from"./setup-api-D0cZE360.js";import{a as l}from"./opus-api-CdP5Sg
         icon="regular-user"
     />
 
-    <lu-assignment-modal
-        v-if="editing"
-        :user="editing"
-        :stations="stations"
-        @close="editing = null"
-        @saved="onSaved"
-        @reload="load"
-    />
+    <div v-if="editing">
+        <lu-assignment-modal
+            :user="editing"
+            :stations="stations"
+            @close="editing = null"
+            @saved="onSaved"
+            @reload="load"
+        />
+    </div>
 
-    <sw-modal v-if="logFor" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.name })" @modal-close="logFor = null">
-        <lu-change-log kind="user" :item-id="logFor.userId" />
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="logFor">
+        <sw-modal :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.name })" @modal-close="logFor = null">
+            <lu-change-log kind="user" :item-id="logFor.userId" />
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 </section>`,mixins:[a.getByName("notification")],data(){return{users:[],stations:[],isLoading:!1,filter:"all",editing:null,logFor:null}},computed:{filters(){return{all:()=>!0,none:s=>s.active&&!s.seesAll&&!s.stationIds.length,seesAll:s=>s.active&&s.seesAll,inactive:s=>!s.active}},filterItems(){return[{name:"all",label:this.$tc("ld-opus.setup.assign.filterAll")},{name:"none",label:this.$tc("ld-opus.setup.assign.noStation")},{name:"seesAll",label:this.$tc("ld-opus.setup.assign.seesAll")},{name:"inactive",label:this.$tc("ld-opus.setup.inactive")}].map(s=>({...s,count:this.users.filter(this.filters[s.name]).length})).filter(s=>s.name==="all"||s.count>0)},visibleUsers(){return this.users.filter(this.filters[this.filter]||this.filters.all)}},created(){this.load()},methods:{async load(){this.isLoading=!0;try{const[{users:s},{stations:t}]=await Promise.all([e.assignments(),e.stations()]);this.users=s,this.stations=t}catch(s){this.createNotificationError({message:l(s).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},stationsOf(s){return this.stations.filter(t=>s.stationIds.includes(t.id))},onSaved(s){const t=this.users.findIndex(i=>i.userId===s.userId);t>=0&&this.users.splice(t,1,s),this.editing=null}}};export{r as default};

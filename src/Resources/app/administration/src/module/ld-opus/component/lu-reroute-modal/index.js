@@ -245,6 +245,7 @@ export default {
             } catch (error) {
                 const { status, meta, detail } = apiError(error);
                 if (status === 409) {
+                    this.previewLoading = false;
                     this.$emit('conflict', error);
                     return;
                 }
@@ -260,14 +261,19 @@ export default {
             }
         },
 
+        /**
+         * Nach dem Erfolg zuerst den eigenen Zustand zurücksetzen und dann `done` melden: Der Aufrufer entfernt den
+         * Dialog sofort; danach darf er nichts mehr an sich ändern (sonst Vue-Fehler insertBefore beim Schließen).
+         */
         async submit() {
             if (!this.canSubmit) {
                 return;
             }
             this.busy = true;
             this.error = null;
+            let job = null;
             try {
-                const job = await opusApi.reroute(this.stepId, {
+                job = await opusApi.reroute(this.stepId, {
                     expectedStatus: this.step.status,
                     expectedRevision: this.job.revision ?? 0,
                     toStationId: this.toStationId,
@@ -275,8 +281,8 @@ export default {
                     note: this.note.trim() || null,
                     followUp: this.offersFollowUp ? this.followUp : 'none',
                 });
-                this.$emit('done', { job, toStation: this.plan.toStation });
             } catch (error) {
+                this.busy = false;
                 const { status, meta, detail, code } = apiError(error);
                 if (code === 'DEMO') {
                     this.error = this.$tc('ld-opus.reroute.demo');
@@ -291,9 +297,10 @@ export default {
                 } else {
                     this.error = detail || this.$tc('ld-opus.errors.action');
                 }
-            } finally {
-                this.busy = false;
+                return;
             }
+            this.busy = false;
+            this.$emit('done', { job, toStation: this.plan.toStation });
         },
     },
 };

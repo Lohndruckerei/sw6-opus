@@ -127,29 +127,34 @@ export default {
         @button-click="editing = {}"
     />
 
-    <lu-process-modal
-        v-if="editing"
-        :process="editing"
-        :stations="stationsOf(editing)"
-        :can-admin="canAdmin"
-        @close="editing = null"
-        @saved="onSaved"
-    />
+    <div v-if="editing">
+        <lu-process-modal
+            :process="editing"
+            :stations="stationsOf(editing)"
+            :can-admin="canAdmin"
+            @close="editing = null"
+            @saved="onSaved"
+        />
+    </div>
 
-    <sw-modal v-if="deleting" :title="$tc('ld-opus.setup.processes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
-        <p>{{ $tc('ld-opus.setup.processes.deleteText') }}</p>
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
-            <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.processes.deleteButton') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="deleting">
+        <sw-modal :title="$tc('ld-opus.setup.processes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
+            <p>{{ $tc('ld-opus.setup.processes.deleteText') }}</p>
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
+                <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.processes.deleteButton') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 
-    <sw-modal v-if="logFor" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
-        <lu-change-log kind="process" :item-id="logFor.id" />
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="logFor">
+        <sw-modal :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
+            <lu-change-log kind="process" :item-id="logFor.id" />
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 </section>`,
 
     mixins: [Mixin.getByName('notification')],

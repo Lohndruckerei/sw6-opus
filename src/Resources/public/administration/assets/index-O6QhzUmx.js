@@ -1,4 +1,4 @@
-import{s as e}from"./setup-api-D0cZE360.js";import{a as s}from"./opus-api-CdP5Sgfx.js";import"./ld-opus-q0zi_PNg.js";const{Mixin:a}=Shopware,o={select:"regular-list",number:"regular-hashtag",bool:"regular-check-square",text:"regular-align-left"},u={template:`
+import{s as e}from"./setup-api-DAOBGSHL.js";import{a as s}from"./opus-api-CF2r4WKP.js";import"./ld-opus-9L983mAK.js";const{Mixin:a}=Shopware,o={select:"regular-list",number:"regular-hashtag",bool:"regular-check-square",text:"regular-align-left"},u={template:`
 <section class="lu-setting-type-list">
     <lu-info-card name="setup-setting-types" :title="$tc('ld-opus.setup.settingTypes.infoTitle')">
         {{ $tc('ld-opus.setup.settingTypes.infoText') }}
@@ -86,20 +86,26 @@ import{s as e}from"./setup-api-D0cZE360.js";import{a as s}from"./opus-api-CdP5Sg
         @button-click="editing = {}"
     />
 
-    <lu-setting-type-modal v-if="editing" :setting-type="editing" :can-admin="canAdmin" @close="editing = null" @saved="onSaved" />
+    <div v-if="editing">
+        <lu-setting-type-modal :setting-type="editing" :can-admin="canAdmin" @close="editing = null" @saved="onSaved" />
+    </div>
 
-    <sw-modal v-if="deleting" :title="$tc('ld-opus.setup.settingTypes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
-        <p>{{ $tc('ld-opus.setup.settingTypes.deleteText') }}</p>
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
-            <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.settingTypes.deleteButton') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="deleting">
+        <sw-modal :title="$tc('ld-opus.setup.settingTypes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
+            <p>{{ $tc('ld-opus.setup.settingTypes.deleteText') }}</p>
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
+                <mt-button variant="critical" size="small" :disabled="isSaving" @click="remove">{{ $tc('ld-opus.setup.settingTypes.deleteButton') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 
-    <sw-modal v-if="logFor" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
-        <lu-change-log kind="settingType" :item-id="logFor.id" />
-        <template #modal-footer>
-            <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
-        </template>
-    </sw-modal>
+    <div v-if="logFor">
+        <sw-modal :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
+            <lu-change-log kind="settingType" :item-id="logFor.id" />
+            <template #modal-footer>
+                <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
+            </template>
+        </sw-modal>
+    </div>
 </section>`,mixins:[a.getByName("notification")],emits:["changed"],props:{canAdmin:{type:Boolean,default:!1}},data(){return{types:[],isLoading:!1,isSaving:!1,editing:null,deleting:null,logFor:null}},created(){this.load()},methods:{kindIcon(t){return o[t]||"regular-sliders-v"},async load(){this.isLoading=!0;try{this.types=(await e.settingTypes()).settingTypes}catch(t){this.createNotificationError({message:s(t).detail||this.$tc("ld-opus.errors.load")})}finally{this.isLoading=!1}},deleteHint(t){return this.canAdmin?t.inUse?this.$tc("ld-opus.setup.settingTypes.inUseHint"):"":this.$tc("ld-opus.setup.noPermission")},async remove(){const t=this.deleting;this.isSaving=!0;try{await e.deleteSettingType(t.id),this.createNotificationSuccess({message:this.$tc("ld-opus.setup.settingTypes.deleted",0,{name:t.label})}),this.$emit("changed")}catch(i){const{status:l,detail:n}=s(i);(l===409?this.createNotificationWarning:this.createNotificationError)({message:n||this.$tc("ld-opus.errors.action")})}finally{this.deleting=null,this.isSaving=!1,this.load()}},onSaved(){this.editing=null,this.$emit("changed"),this.load()}}};export{o as KIND_ICONS,u as default};

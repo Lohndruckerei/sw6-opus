@@ -97,48 +97,57 @@ export default {
         </section>
     </div>
 
-    <lu-finish-modal
-        v-if="finishing"
-        :job-number="finishing.job.jobNumber"
-        :station-name="station.name"
-        :next-station="finishing.nextStation"
-        :busy="busyStep === finishing.stepId"
-        @close="finishing = null"
-        @confirm="finish"
-    />
+    <!-- sw-modal hängt sein Element an body an. Darum sitzt v-if je Dialog auf einem eigenen div: Vue entfernt beim
+         Schließen das div (sw-modal räumt sich selbst weg) und setzt den Platzhalter nicht neben das verschobene
+         Element in body – sonst stimmen die Anker nicht mehr (insertBefore-Fehler, doppelte Karten). -->
+    <div class="lu-station-view__modals">
+    <div v-if="finishing">
+        <lu-finish-modal
+            :job-number="finishing.job.jobNumber"
+            :station-name="station.name"
+            :next-station="finishing.nextStation"
+            :busy="busyStep === finishing.stepId"
+            @close="finishing = null"
+            @confirm="finish"
+        />
+    </div>
 
-    <lu-problem-modal
-        v-if="blocking"
-        :job-number="blocking.job.jobNumber"
-        :station-name="station.name"
-        :busy="busyStep === blocking.stepId"
-        :error="modalError"
-        @close="blocking = null; modalError = null"
-        @confirm="block"
-    />
+    <div v-if="blocking">
+        <lu-problem-modal
+            :job-number="blocking.job.jobNumber"
+            :station-name="station.name"
+            :busy="busyStep === blocking.stepId"
+            :error="modalError"
+            @close="blocking = null; modalError = null"
+            @confirm="block"
+        />
+    </div>
 
-    <lu-note-modal
-        v-if="unblocking"
-        :title="$tc('ld-opus.unblock.title', 0, { number: unblocking.job.jobNumber, station: station.name })"
-        :text="unblocking.blockReason ? $tc('ld-opus.unblock.textReason', 0, { reason: unblocking.blockReason }) : $tc('ld-opus.unblock.text')"
-        :label="$tc('ld-opus.unblock.note')"
-        :help="$tc('ld-opus.unblock.noteHelp')"
-        :placeholder="$tc('ld-opus.unblock.notePlaceholder')"
-        :button="$tc('ld-opus.unblock.button')"
-        :busy="busyStep === unblocking.stepId"
-        @close="unblocking = null"
-        @confirm="unblock"
-    />
+    <div v-if="unblocking">
+        <lu-note-modal
+            :title="$tc('ld-opus.unblock.title', 0, { number: unblocking.job.jobNumber, station: station.name })"
+            :text="unblocking.blockReason ? $tc('ld-opus.unblock.textReason', 0, { reason: unblocking.blockReason }) : $tc('ld-opus.unblock.text')"
+            :label="$tc('ld-opus.unblock.note')"
+            :help="$tc('ld-opus.unblock.noteHelp')"
+            :placeholder="$tc('ld-opus.unblock.notePlaceholder')"
+            :button="$tc('ld-opus.unblock.button')"
+            :busy="busyStep === unblocking.stepId"
+            @close="unblocking = null"
+            @confirm="unblock"
+        />
+    </div>
 
-    <lu-reroute-modal
-        v-if="rerouting"
-        :job-id="rerouting.job.id"
-        :step-id="rerouting.stepId"
-        :job-number="rerouting.job.jobNumber"
-        @close="rerouting = null"
-        @done="rerouted"
-        @conflict="rerouteConflict"
-    />
+    <div v-if="rerouting">
+        <lu-reroute-modal
+            :job-id="rerouting.job.id"
+            :step-id="rerouting.stepId"
+            :job-number="rerouting.job.jobNumber"
+            @close="rerouting = null"
+            @done="rerouted"
+            @conflict="rerouteConflict"
+        />
+    </div>
+    </div>
 </section>`,
 
     mixins: [Mixin.getByName('notification')],
@@ -322,18 +331,21 @@ export default {
         },
 
         /** 0.8: nach dem Umleiten ist der Job an der Zielstation dran; die Liste hier lädt neu. */
-        rerouted({ toStation }) {
+        /** Erst den Dialog schließen (nächster Tick), dann die Liste neu laden – sonst stoßen beide Umbauten zusammen. */
+        async rerouted({ toStation }) {
             const item = this.rerouting;
             this.rerouting = null;
             this.createNotificationSuccess({
                 message: this.$tc('ld-opus.notify.rerouted', 0, { number: item.job.jobNumber, station: toStation?.name || '–' }),
             });
+            await this.$nextTick();
             this.load();
         },
 
-        rerouteConflict(error) {
+        async rerouteConflict(error) {
             this.rerouting = null;
             this.showError(error, 'ld-opus.errors.action');
+            await this.$nextTick();
             this.load();
         },
 
