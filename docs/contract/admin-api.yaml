@@ -36,7 +36,7 @@ info:
     `offRoute` in Akte und Warteschlange, Aktion `reroute` in `allowedActions`. Nur erweitert (README 0.8).
     **0.8.1 (Nachtrag 04.12.2026 vom Kern):** Ziele für das Umleiten (`stations/targets`, alle aktiven Stationen auch
     für Mitarbeiter mit Zuordnung) und `stationCounts.offRoute` („x umgeleitet“ an der Kachel). Nur erweitert (README 0.8.1).
-    **0.9 (Entwurf 04.12.2026 vom Kern, N3):** „Einstellungen wie eine frühere Bestellung“ – `repeatOf` in der Akte
+    **0.9 (Entwurf 04.12.2026 vom Kern, N3, vom Benutzer entschieden):** „Einstellungen wie eine frühere Bestellung“ – `repeatOf` in der Akte
     und am Listeneintrag, Herkunft `repeat` an Einstellungen, Maschinenwahl `reason repeat`, `repeat` an der
     Einstellungsart, Protokoll `job.repeat_of`. Nur erweitert (README 0.9).
     Dienste: docs/contract/README.md.

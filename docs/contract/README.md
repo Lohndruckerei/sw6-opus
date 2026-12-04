@@ -44,8 +44,8 @@ Grund-Code, Vorschau und Vorschlag für die nötigen Folgeschritte; Kennzeichen 
 aktiven Stationen auch für Mitarbeiter mit Zuordnung) und `stationCounts.offRoute` („x umgeleitet“). Nur erweitert.
 
 **0.9 (Entwurf 04.12.2026 vom Kern)**: „Einstellungen wie eine frühere Bestellung“ (N3) – Opus liest Mensuras
-`repeatOf`, sucht den Job des Vorauftrags, übernimmt markierte Einstellungen (Druckmodus, RIP-Profil) und bevorzugt
-dessen Maschine; `job.repeatOf` in der Akte, Kennzeichen in der Liste, Herkunft `repeat`. Nur erweitert.
+`repeatOf`, sucht den Job des Vorauftrags, übernimmt markierte Einstellungen (alles, was die Farbe bestimmt) und
+bevorzugt dessen Maschine, beides vor den Regeln; `job.repeatOf` in der Akte, Kennzeichen in der Liste, Herkunft `repeat`. Nur erweitert.
 
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
@@ -831,7 +831,7 @@ Station (0.8 Regel 2). Dafür gibt es eine eigene Liste ohne Zähler:
 | `admin/v081/stations-targets.json` | Ziele für das Umleiten (alle aktiven Stationen) |
 | `admin/v081/stations-offroute.json` | `GET stations` als Jana Folie mit `counts.offRoute` |
 
-## 0.9 (Entwurf 04.12.2026 vom Kern): Einstellungen wie eine frühere Bestellung (N3)
+## 0.9 (Entwurf 04.12.2026 vom Kern, vom Benutzer entschieden): Einstellungen wie eine frühere Bestellung (N3)
 
 Wunsch des Benutzers (9. Runde): Bestellt ein Kunde „wie Best.-Nr. …“, soll die Produktion mit denselben Einstellungen
 und möglichst an derselben Maschine drucken, damit die Farbe gleich wird – auch bei neuem Motiv oder anderer Menge.
@@ -852,32 +852,41 @@ sonst fehlt das Feld. Opus liest nur; ohne Feld kein Bezug (wie bisher).
 4. Die Route selbst (welche Prozesse) kommt **nur aus der neuen Konfiguration**: Der Vorauftrag fügt keine Prozesse
    hinzu und nimmt keine heraus (Motiv, Material, Optionen können anders sein).
 
-### Was übernommen wird und mit welchem Vorrang
-- **Einstellungen:** nur Einstellungsarten mit `repeat: true` (neu an der Einstellungsart, Admin pflegt das; Vorschlag
-  für die Startdaten: `print_mode`, `rip_profile`). Je Prozess, der in beiden Jobs vorkommt:
-  1. Eine Regel `setSetting` aus der **neuen** Konfiguration gewinnt (`result rule`) – sie beschreibt, was die neue
-     Bestellung braucht (z. B. anderes Material).
-  2. Sonst gilt der Wert des Vorauftrags (Herkunft `repeat`, `repeatJobNumber`), wenn die gewählte Station ihn kann
-     (Fähigkeit wie 0.7; sonst `result capability`, die Vorgabe der Station bleibt).
-  3. Danach Vorgaben der Station wie bisher (`default`) für alle übrigen Schlüssel.
+### Was übernommen wird und mit welchem Vorrang (entschieden vom Benutzer, 04.12.2026)
+Grundsatz: **Der Vorauftrag geht vor die Regeln.** Gegen ihn gewinnt nur, was technisch nicht geht oder ausdrücklich
+ausgeschlossen ist. Ziel ist dieselbe Farbe wie beim Vorauftrag.
+
+- **Einstellungen:** nur Einstellungsarten mit `repeat: true` (neu an der Einstellungsart, Admin pflegt das). Je
+  Prozess, der in beiden Jobs vorkommt, und je solcher Einstellung des Vorauftrags:
+  1. Kann die gewählte Station den Wert (Fähigkeit wie 0.7), gilt der Wert des Vorauftrags – **auch wenn eine Regel
+     `setSetting` aus der neuen Konfiguration denselben Schlüssel anders setzt** (Herkunft `repeat`,
+     `repeatJobNumber`; `result applied`).
+  2. Kann sie ihn nicht, bleibt es beim Wert der Regel bzw. der Vorgabe der Station (`result capability`).
+  3. Fehlt der Prozess im neuen Job: `result not_in_route`.
+  Für alle übrigen Schlüssel wie bisher: Regel, sonst Vorgabe der Station (`default`).
+  Startdaten (`repeat: true`, alles, was die Farbe bestimmt): `print_mode`, `rip_preset`, `rip_customer_profile`,
+  `rip_no_cm`, `rip_pure_color`, `rip_white`, `layers`. Nicht übernommen: `ink`, `media_width_mm`, `media_length_mm`,
+  `print_speed_m2h`, `laminate`, `cut_type`, `rip_tiling`, `rip_scale`.
   Die Kalkulation (Mensura) wirkt nur über die Regeln; einen Preis- oder Mengenbezug hat `repeatOf` nicht.
-- **Maschine:** Die Station des Vorauftrags wirkt wie ein `preferStation` mit eigener Herkunft, in die Maschinenwahl
-  0.7 (§5) eingereiht:
-  1. Stationsaktionen (`pinned`) wie vor 0.7 gewinnen (`result pinned`).
-  2. Inaktiv (`inactive`), gelöscht (`deleted`), inzwischen in einem anderen Prozess (`other_process`) → keine
-     Bevorzugung.
-  3. Fähigkeit (`capability`) und `excludeStation` aus Regeln (`excluded`) streichen sie wie jede Station.
-  4. Bevorzugt eine **Regel** eine andere Station desselben Prozesses, gewinnt die Regel (`rule_preferred`).
-  5. Sonst wird sie gewählt: `machine.reason repeat`, die anderen Kandidaten `not_preferred` ohne Regel,
-     `info` „Wie Vorauftrag 10042-1: Mimaki D (gleiche Farbe)“.
-  Fällt die Bevorzugung weg, wählt Opus wie immer (Standardstation, erste nach Reihenfolge).
+- **Maschine:** Die Station des Vorauftrags wird in der Maschinenwahl 0.7 (§5) **vor** `preferStation` aus Regeln
+  bevorzugt. Gegen sie gewinnen nur, in dieser Reihenfolge:
+  1. Stationsaktionen wie vor 0.7 (`result pinned`),
+  2. Station inaktiv (`inactive`), gelöscht (`deleted`) oder inzwischen in einem anderen Prozess (`other_process`),
+  3. Fähigkeit: sie kann eine Einstellung nicht (`capability`, mit den Einstellungen nach der Regel oben),
+  4. `excludeStation` aus Regeln (`excluded`).
+  Sonst wird sie gewählt (`result chosen`, `machine.reason repeat`, andere Kandidaten `not_preferred` ohne Regel,
+  `info` „Wie Vorauftrag 10042-1: Mimaki D (gleiche Farbe)“), auch wenn eine Regel eine andere Station bevorzugt.
+  **Fällt sie aus (1–4), wählt Opus wie immer:** dann greift `preferStation` aus Regeln, sonst Standardstation bzw.
+  erste nach Reihenfolge. Ein eigenes Ergebnis „Regel greift ersatzweise“ gibt es nicht; die Maschinenwahl am Schritt
+  (`machine.reason preferred` usw.) zeigt, was stattdessen gewählt wurde.
 - **Datei/Motiv:** nur als Verweis (Dateien des Vorauftrags, aktuelle Version: Name, Version, Seiten); geöffnet wird die
   Akte des Vorauftrags. `filesReused` (Mensura) zeigt Opus an; die Druckdaten selbst kommen wie immer von Proba.
 
 ### Sichtbar für den Arbeitsplatz
 - Akte (`admin-job.schema.json`): `repeatOf` (Schnappschuss beim Anlegen, ändert sich danach nicht) mit Vorauftrag
   (`jobId`, `jobNumber`, `orderNumber`, `position`, `lineItemLabel`, `jobStatus`), `source`, `filesReused`, `found`,
-  `settings[]` (je Einstellung `result`), `machines[]` (je Prozess `result`), `files[]`, `info`.
+  `settings[]` (je Einstellung `result` applied|capability|not_in_route), `machines[]` (je Prozess `result`
+  chosen|inactive|deleted|other_process|capability|excluded|pinned), `files[]`, `info`.
 - Am Schritt: Einstellungen mit Herkunft `repeat` (`settingOrigin.repeatJobNumber`), Maschinenwahl `reason repeat`.
 - Liste der Station (`queueItem.repeatOf`): Kennzeichen „wie Best.-Nr. 10042 Pos. 1“ (`orderNumber`, `position`,
   `jobNumber`, `found`).
@@ -901,15 +910,10 @@ Spalte `repeat_of` (JSON) am Job, `repeat` an der Einstellungsart (Migration), `
 `MachineChooser` (Herkunft repeat nach den Regel-Bevorzugungen), `JobReader` (Akte, Liste), Laufzettel. Simulator:
 später optional `repeatOfLineItemId` im Simulator-Body (nicht in 0.9).
 
-### Zum Abstimmen
-1. Vorrang Regel vor Vorauftrag bei Einstellungen und bei der Maschine (Vorschlag oben). Alternative: Vorauftrag vor
-   Regel-Bevorzugung, nur `excludeStation` und Fähigkeit gewinnen.
-2. Welche Einstellungsarten in den Startdaten `repeat: true` bekommen (Vorschlag `print_mode`, `rip_profile`).
-
 ### Beispielfälle (`fixtures/admin/v09/`, nur Beispiele)
 | Datei | Fall |
 |---|---|
-| `admin/v09/job-repeat-found.json` | Akte: Vorauftrag 10042-1 gefunden, Druckmodus und RIP-Profil übernommen, Mimaki D wieder gewählt, Laminat aus Regel |
+| `admin/v09/job-repeat-found.json` | Akte: Vorauftrag 10042-1 gefunden, Druckmodus und RIP-Vorlage übernommen, Mimaki D wieder gewählt |
 | `admin/v09/repeat-of-not-found.json` | `repeatOf` ohne Opus-Job (Lieferant), `reorder` mit `filesReused` |
 | `admin/v09/repeat-of-machine-inactive.json` | Maschine des Vorauftrags inaktiv, Einstellungen trotzdem übernommen |
 | `admin/v09/setting-type-print-mode-repeat.json` | Einstellungsart Druckmodus mit `repeat: true` |

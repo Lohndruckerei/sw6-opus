@@ -345,10 +345,10 @@
         "jobNumber": { "type": ["string", "null"] },
         "jobStatus": { "oneOf": [{ "$ref": "#/$defs/jobStatus" }, { "type": "null" }], "description": "Stand des Vorauftrags beim Anlegen; cancelled nur, wenn es keinen anderen Job gibt" },
         "lineItemLabel": { "type": ["string", "null"], "description": "Positionstext des Vorauftrags, z. B. „Folie 1000 × 500 mm, 10 Stück“" },
-        "settings": { "type": "array", "items": { "$ref": "#/$defs/repeatSetting" }, "description": "jede Einstellung des Vorauftrags, die übernommen werden sollte (Einstellungsart mit repeat true), mit Ergebnis" },
+        "settings": { "type": "array", "items": { "$ref": "#/$defs/repeatSetting" }, "description": "jede Einstellung des Vorauftrags, die übernommen werden soll (Einstellungsart mit repeat true), mit Ergebnis" },
         "machines": { "type": "array", "items": { "$ref": "#/$defs/repeatMachine" }, "description": "je Prozess des neuen Jobs, den auch der Vorauftrag hatte: Maschine des Vorauftrags und ob sie wieder genommen wurde" },
         "files": { "type": "array", "items": { "$ref": "#/$defs/repeatFile" }, "description": "Druckdaten des Vorauftrags (aktuelle Version) als Verweis, z. B. Motiv zum Vergleich; leer bei found false" },
-        "info": { "type": "string", "description": "Satz in der Sprache des Benutzers, z. B. „Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1): Druckmodus und RIP-Profil übernommen, Mimaki D bevorzugt“" }
+        "info": { "type": "string", "description": "Satz in der Sprache des Benutzers, z. B. „Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1): Druckmodus und RIP-Vorlage übernommen, Mimaki D wieder gewählt“" }
       }
     },
     "repeatSetting": {
@@ -362,7 +362,7 @@
         "label": { "type": "string" },
         "value": { "$ref": "admin-setting.schema.json#/$defs/settingValue", "description": "Wert im Vorauftrag" },
         "valueLabel": { "type": "string" },
-        "result": { "enum": ["applied", "rule", "capability", "not_in_route"], "description": "applied = übernommen (Herkunft repeat am Schritt); rule = eine Regel setzt den Schlüssel aus der neuen Konfiguration, die Regel gewinnt; capability = die gewählte Station kann den Wert nicht; not_in_route = der Prozess ist im neuen Job nicht dabei" }
+        "result": { "enum": ["applied", "capability", "not_in_route"], "description": "applied = übernommen (Herkunft repeat am Schritt, auch gegen setSetting aus Regeln); capability = die gewählte Station kann den Wert nicht (dann gilt die Regel bzw. die Vorgabe der Station); not_in_route = der Prozess ist im neuen Job nicht dabei" }
       }
     },
     "repeatMachine": {
@@ -373,7 +373,7 @@
         "processId": { "$ref": "#/$defs/id" },
         "processLabel": { "type": "string" },
         "station": { "$ref": "#/$defs/stationBrief", "description": "Station des Vorauftrags (gelöscht → Schnappschuss mit Name)" },
-        "result": { "enum": ["chosen", "inactive", "excluded", "capability", "rule_preferred", "pinned", "other_process", "deleted"], "description": "chosen = wieder gewählt (machine.reason repeat bzw. only/pinned, wenn sie es ohnehin geworden wäre); inactive = Station inaktiv; excluded = eine Regel schließt sie aus; capability = kann eine Einstellung nicht; rule_preferred = eine Regel bevorzugt eine andere Station; pinned = eine Stationsaktion legt eine andere fest; other_process = Station gehört inzwischen zu einem anderen Prozess; deleted = Station gelöscht" }
+        "result": { "enum": ["chosen", "inactive", "excluded", "capability", "pinned", "other_process", "deleted"], "description": "chosen = wieder gewählt (machine.reason repeat, auch gegen preferStation aus Regeln; only, wenn sie ohnehin die einzige war); inactive = Station inaktiv; excluded = eine Regel schließt sie aus (excludeStation); capability = kann eine Einstellung nicht; pinned = eine Stationsaktion legt eine andere fest; other_process = Station gehört inzwischen zu einem anderen Prozess; deleted = Station gelöscht. In allen Fällen außer chosen wählt Opus wie immer, dann greift auch preferStation aus Regeln" }
       }
     },
     "repeatFile": {

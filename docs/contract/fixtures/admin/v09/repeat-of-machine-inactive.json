@@ -22,8 +22,8 @@
     {
       "processId": "01960000000070008000000000007002",
       "processLabel": "Druck",
-      "key": "rip_profile",
-      "label": "RIP-Vorlage/Profil",
+      "key": "rip_preset",
+      "label": "RIP-Vorlage",
       "value": "Mimaki C – Orajet 3551",
       "valueLabel": "Mimaki C – Orajet 3551",
       "result": "applied"
@@ -50,5 +50,5 @@
       "pageCount": 1
     }
   ],
-  "info": "Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1): Druckmodus und RIP-Profil übernommen; Mimaki C ist inaktiv, Maschine nach den Regeln (Mimaki A)."
+  "info": "Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1): Druckmodus und RIP-Vorlage übernommen; Mimaki C ist inaktiv, Maschine nach den Regeln (Mimaki A)."
 }

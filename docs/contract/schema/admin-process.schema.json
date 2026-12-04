@@ -85,7 +85,7 @@
 
     "machineReason": {
       "enum": ["pinned", "only", "default", "preferred", "first", "none", "repeat"],
-      "description": "0.9: repeat = Maschine des Vorauftrags („Einstellungen wie eine frühere Bestellung“), die anderen Kandidaten stehen mit not_preferred (ohne Regel). Warum diese Station: pinned = von einer Stationsaktion festgelegt (addStation/replaceStation, wie vor 0.7); only = als einzige übrig; default = Standardstation des Prozesses; preferred = von einer Regel bevorzugt; first = mehrere übrig, keine Standardstation darunter → erste nach Reihenfolge; none = keine passt → Schritt ohne Maschine („Bitte in RIP wählen“)"
+      "description": "0.9: repeat = Maschine des Vorauftrags („Einstellungen wie eine frühere Bestellung“, geht vor preferStation aus Regeln), die anderen Kandidaten stehen mit not_preferred (ohne Regel). Warum diese Station: pinned = von einer Stationsaktion festgelegt (addStation/replaceStation, wie vor 0.7); only = als einzige übrig; default = Standardstation des Prozesses; preferred = von einer Regel bevorzugt; first = mehrere übrig, keine Standardstation darunter → erste nach Reihenfolge; none = keine passt → Schritt ohne Maschine („Bitte in RIP wählen“)"
     },
     "candidate": {
       "type": "object",

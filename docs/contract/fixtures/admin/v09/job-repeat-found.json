@@ -192,8 +192,8 @@
           }
         },
         {
-          "key": "rip_profile",
-          "label": "RIP-Vorlage/Profil",
+          "key": "rip_preset",
+          "label": "RIP-Vorlage",
           "value": "Kunde Muster – Orajet 3551",
           "valueLabel": "Kunde Muster – Orajet 3551",
           "origin": {
@@ -548,7 +548,7 @@
         "position": 1,
         "applied": [
           "print_mode",
-          "rip_profile"
+          "rip_preset"
         ],
         "preferredStation": "Mimaki D"
       },
@@ -580,20 +580,11 @@
       {
         "processId": "01960000000070008000000000007002",
         "processLabel": "Druck",
-        "key": "rip_profile",
-        "label": "RIP-Vorlage/Profil",
+        "key": "rip_preset",
+        "label": "RIP-Vorlage",
         "value": "Kunde Muster – Orajet 3551",
         "valueLabel": "Kunde Muster – Orajet 3551",
         "result": "applied"
-      },
-      {
-        "processId": "01960000000070008000000000007003",
-        "processLabel": "Laminieren",
-        "key": "lamination",
-        "label": "Laminat",
-        "value": "gloss",
-        "valueLabel": "glänzend",
-        "result": "rule"
       }
     ],
     "machines": [
@@ -617,6 +608,6 @@
         "pageCount": 1
       }
     ],
-    "info": "Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1): Druckmodus und RIP-Profil übernommen, Mimaki D bevorzugt; Laminat kommt aus der neuen Konfiguration."
+    "info": "Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1): Druckmodus und RIP-Vorlage übernommen, Mimaki D wieder gewählt."
   }
 }

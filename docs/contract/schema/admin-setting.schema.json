@@ -58,7 +58,7 @@
         "position": { "type": "integer", "minimum": 0 },
         "active": { "type": "boolean", "description": "false = in neuen Regeln, Fähigkeiten und Vorgaben nicht wählbar; Werte an Jobs bleiben" },
         "inUse": { "type": "boolean", "description": "true = eine Station, Regel oder Route nennt den Schlüssel; dann nur deaktivieren, nicht löschen" },
-        "repeat": { "type": "boolean", "description": "0.9: true = bei „Einstellungen wie eine frühere Bestellung“ vom Vorauftrag übernehmen (z. B. Druckmodus, RIP-Profil); fehlt vor 0.9 (= false)" }
+        "repeat": { "type": "boolean", "description": "0.9: true = bei „Einstellungen wie eine frühere Bestellung“ vom Vorauftrag übernehmen, für alles, was die Farbe bestimmt (z. B. print_mode, rip_preset); fehlt vor 0.9 (= false)" }
       }
     },
     "settingTypeWrite": {
