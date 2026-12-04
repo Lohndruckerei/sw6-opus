@@ -471,10 +471,18 @@ class StepService
         if ($note !== null && mb_strlen($note) > self::NOTE_LENGTH) {
             $errors[] = ['path' => 'note', 'message' => $german ? 'Hinweis: höchstens 1000 Zeichen.' : 'Note: at most 1000 characters.'];
         }
-        if ($errors !== []) {
-            throw OpusException::validationFailed($errors, $german);
+        if (!\in_array($followUp, ['recommended', 'none'], true)) {
+            $errors[] = self::followUpError($german);
         }
-        $this->assertFollowUp($followUp, $actor);
+        if ($errors !== []) {
+            // alle Feldfehler zusammen melden, auch ein ungültiges Ziel (Prüfung unter Sperre folgt ohnehin)
+            $from = Uuid::isValid($stepId) ? $this->connection->fetchAssociative(
+                'SELECT LOWER(HEX(s.station_id)) AS station_id, st.name FROM ld_opus_job_step s LEFT JOIN ld_opus_station st ON st.id = s.station_id WHERE s.id = :id',
+                ['id' => Uuid::fromHexToBytes($stepId)],
+            ) : false;
+            $target = $this->targetError($toStationId, $from !== false ? ($from['station_id'] ?: null) : null, $from !== false ? $from['name'] : null, $german);
+            throw OpusException::validationFailed($target !== null ? [$target, ...$errors] : $errors, $german);
+        }
 
         [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $expectedRevision, $toStationId, $reasonCode, $note, $followUp, $actor, $context, $german): array {
             $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS, StepStatus::BLOCKED], $actor, $context);
@@ -606,8 +614,16 @@ class StepService
     private function assertFollowUp(string $followUp, Actor $actor): void
     {
         if (!\in_array($followUp, ['recommended', 'none'], true)) {
-            throw OpusException::validationFailed([['path' => 'followUp', 'message' => $actor->german ? 'Vorschlag: recommended oder none.' : 'Follow-up: recommended or none.']], $actor->german);
+            throw OpusException::validationFailed([self::followUpError($actor->german)], $actor->german);
         }
+    }
+
+    /**
+     * @return array{path: string, message: string}
+     */
+    private static function followUpError(bool $german): array
+    {
+        return ['path' => 'followUp', 'message' => $german ? 'Vorschlag: recommended oder none.' : 'Follow-up: recommended or none.'];
     }
 
     /**
@@ -641,22 +657,41 @@ class StepService
      */
     private function rerouteTarget(string $toStationId, OpusJobStepEntity $from, Actor $actor): array
     {
-        $to = Uuid::isValid($toStationId) ? $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, active, LOWER(HEX(process_id)) AS process_id, defaults FROM ld_opus_station WHERE id = :id',
-            ['id' => Uuid::fromHexToBytes($toStationId)],
-        ) : false;
-        if ($to === false || !(bool) $to['active']) {
-            throw OpusException::validationFailed([['path' => 'toStationId', 'message' => $actor->german ? 'Diese Station gibt es nicht oder sie ist inaktiv.' : 'This station does not exist or is inactive.']], $actor->german);
-        }
-        if ($to['id'] === $from->getStationId()) {
-            $name = $from->getStation()?->getName() ?? (string) $to['name'];
-            throw OpusException::validationFailed([['path' => 'toStationId', 'message' => $actor->german
-                ? 'Der Job ist schon an ' . $name . ' – bitte eine andere Station wählen.'
-                : 'The job is already at ' . $name . ' – please choose another station.']], $actor->german);
+        $error = $this->targetError($toStationId, $from->getStationId(), $from->getStation()?->getName(), $actor->german, $to);
+        if ($error !== null || $to === null) {
+            throw OpusException::validationFailed([$error], $actor->german);
         }
         $to['process_id'] = $to['process_id'] ?: null;
 
         return $to;
+    }
+
+    /**
+     * 0.8: Feldfehler zum Ziel (path toStationId) oder null; $to bekommt die Zeile der Station.
+     *
+     * @param array<string, mixed>|null $to
+     *
+     * @return array{path: string, message: string}|null
+     */
+    private function targetError(string $toStationId, ?string $fromStationId, ?string $fromStationName, bool $german, ?array &$to = null): ?array
+    {
+        $row = Uuid::isValid($toStationId) ? $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, active, LOWER(HEX(process_id)) AS process_id, defaults FROM ld_opus_station WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($toStationId)],
+        ) : false;
+        $to = $row !== false ? $row : null;
+        if ($row === false || !(bool) $row['active']) {
+            return ['path' => 'toStationId', 'message' => $german ? 'Diese Station gibt es nicht oder sie ist inaktiv.' : 'This station does not exist or is inactive.'];
+        }
+        if ($row['id'] === $fromStationId) {
+            $name = $fromStationName ?? (string) $row['name'];
+
+            return ['path' => 'toStationId', 'message' => $german
+                ? 'Der Job ist schon an ' . $name . ' – bitte eine andere Station wählen.'
+                : 'The job is already at ' . $name . ' – please choose another station.'];
+        }
+
+        return null;
     }
 
     /**
