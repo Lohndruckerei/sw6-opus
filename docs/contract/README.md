@@ -724,7 +724,7 @@ Ordo braucht genau: `lineItemId`, `orderId`, `jobId`, `fromStepId`, `fromStatusK
 
 Wie die anderen `opus.step.*` (Schritt = Ausgangsschritt, `stationId`/`stationName` = von wo), dazu `eventId` und
 `reroute`: `fromStepId`, `toStepId`, `toStationId`, `toStationName`, `toProcessId`, `toProcessName`, `fromStatusKey`, `toStatusKey`,
-`reasonCode`, `reason`, `toDataCheck` (bool), `newStepIds`, `skippedStepIds`.
+`reasonCode`, `reason`, `toDataCheck` (bool), `versionId` (Proba-Version, nullable), `newStepIds`, `skippedStepIds`.
 - `fromStatusKey`/`toStatusKey` = `statusOnStart.key` der Stationen (null, wenn keiner gepflegt ist); für die
   Datenprüfung der von Proba gesetzte Schlüssel, z. B. `prepress_check`.
 - Reihenfolge in einer Aktion: `opus.step.rerouted`, dann `opus.step.skipped` für beim Verschieben übersprungene
@@ -732,17 +732,33 @@ Wie die anderen `opus.step.*` (Schritt = Ausgangsschritt, `stationId`/`stationNa
   `opus.step.skipped` (das Umleiten sagt es schon).
 - `opus.step.started` an der Zielstation trägt wie immer deren `statusKey`; Ordo setzt den Stand weiter daraus, auch
   rückwärts. Den sichtbaren Stand bei „zurück zur Prüfung“ setzt Proba, nicht Opus.
-- `eventId` (UUID, je Ereignis eindeutig): ab 0.8 bei allen `opus.*` (Schema optional, fehlt vor 0.8), bei
-  `opus.step.rerouted` Pflicht – damit Ordo überall doppelte Zustellung erkennt.
+- `eventId`: ab 0.8 bei allen `opus.*` (Schema optional, fehlt vor 0.8), bei `opus.step.rerouted` Pflicht. Form: UUID
+  als 32 Hex-Zeichen klein ohne Bindestriche (wie alle IDs), eindeutig je Ereignis; wird dasselbe Ereignis erneut
+  zugestellt, trägt es dieselbe `eventId` – so erkennt Ordo doppelte Zustellung.
+- **Zeitfolge (Ordo):** `occurredAt` steigt je Job streng: ein späteres Ereignis eines Jobs (z. B. `opus.step.started`
+  an der Zielstation nach dem Umleiten) hat immer ein späteres `occurredAt` als das Ereignis, das den letzten Stand
+  gesetzt hat. Fiele eine neue Aktion in dieselbe Sekunde wie die letzte des Jobs, setzt Opus ihr `occurredAt` (und
+  den Protokolleintrag) eine Sekunde später. Ereignisse derselben Aktion (z. B. rerouted, dann ready) tragen
+  denselben Zeitpunkt; ihre Reihenfolge steht oben.
 
 ### Zurück zur Prüfung (Proba, lose gekoppelt)
 - Opus erkennt die Datenprüfung über die Station mit `dataCheck` (code `data_check`, wie 0.2).
 - Opus legt den neuen Schritt „Datenprüfung“ an (wartend, dran) und sendet `opus.step.rerouted` mit
-  `toDataCheck: true`. Opus ruft keinen Proba-Dienst; Proba hört auf das Ereignis (wenn installiert) und setzt die
-  Druckdaten der Position wieder in Prüfung (`proba.artwork.status_changed`).
+  `toDataCheck: true` und `reroute.versionId` = die Proba-Version (`versionId` aus dem letzten
+  `proba.artwork.released`, mit dem Opus gearbeitet hat; null, wenn unbekannt, z. B. Job ohne Proba angelegt).
+  Opus ruft keinen Proba-Dienst. Proba hört auf das Ereignis (wenn installiert), setzt nur zurück, wenn die Version
+  noch aktuell ist, und zwar `released` → `manual_review` (Grund `production_data_error`,
+  `proba.artwork.status_changed`). Der Kunde erfährt davon nichts automatisch. `actor` und `reason` kommen mit;
+  Angaben zu Datei oder Seite braucht Proba nicht (gegengelesen von Proba, 04.12.2026: das Ereignis reicht, kein
+  Dienst).
 - Gibt Proba danach frei (`proba.artwork.released`, `target opus`), setzt Opus den **offenen** Schritt
-  „Datenprüfung“ auf `done` (wie beim ersten Mal, Herkunft integration „Proba“) und übernimmt eine neue Version wie
-  beim Datentausch. Dann ist RIP dran usw.
+  „Datenprüfung“ auf `done` (wie beim ersten Mal, Herkunft integration „Proba“, protokolliert) – **auch wenn die
+  `versionId` gleich bleibt** (Freigabe ohne neue Datei). Kommt eine neue Version, übernimmt Opus sie am Job wie beim
+  Datentausch. Dann ist RIP dran usw.
+- **Ein Job je Position:** Es gibt je Position höchstens einen nicht abgebrochenen Opus-Job (`createForLineItem` ist
+  je Position idempotent). Nur er kann umleiten; ein abgebrochener Job kann es nicht (409). `toDataCheck` kommt je
+  Position also nie von zwei Jobs gleichzeitig. Wird eine Position nach einem Abbruch wieder intern, gibt es einen neuen
+  Job mit neuer `jobId`; Proba kann Ereignisse daran unterscheiden.
 - Ohne Proba schließt der Mitarbeiter an der Datenprüfung den Schritt wie jeden anderen ab.
 
 ### Beispielfälle (`fixtures/admin/v08/`, `fixtures/events/v08/`, `fixtures/status/v08/`, nur Beispiele)
@@ -759,16 +775,15 @@ Wie die anderen `opus.step.*` (Schritt = Ausgangsschritt, `stationId`/`stationNa
 | `events/v08/step-rerouted-data-check.json` | Ereignis „zurück zur Prüfung“ (`toDataCheck`) |
 | `status/v08/for-order-rerouted.json` | Stand je Position mit `offRoute` |
 
-### Geklärt (Opus-Entwicklung nach dem Wunsch des Benutzers, 04.12.2026; Freigabe nach Gegenlesen durch Ordo und Proba)
+### Geklärt (Opus-Entwicklung nach dem Wunsch des Benutzers, 04.12.2026; von Ordo und Proba gegengelesen, Freigabe durch den Benutzer offen)
 1. **Rechte:** `ld_opus.worker` an seiner zugeordneten Station darf umleiten („auf jeden Arbeitsplatz“, vom
    Mitarbeiter aus), `ld_opus.planner` überall.
 2. **Status des Ausgangsschritts:** `skipped` mit `reroute`, kein neuer Status – der Vertrag bleibt rein erweiternd.
 3. **Vorschlag:** Maschine der Folgeschritte neu nach den Regeln (Regel 4), nicht fest die bisherige Station.
 4. **`eventId`:** ab 0.8 bei allen `opus.*`-Ereignissen (Schema optional, bei `opus.step.rerouted` Pflicht).
 
-### Offen
-5. **Proba:** reicht das Ereignis `opus.step.rerouted` mit `toDataCheck`, oder will Proba einen Dienst
-   (`ArtworkService::reopen(lineItemId, reason)`)? Vorschlag: Ereignis, lose gekoppelt.
+5. **Proba:** das Ereignis `opus.step.rerouted` mit `toDataCheck` und `versionId` reicht, kein Dienst (Proba,
+   04.12.2026). Gegengelesen von Ordo (04.12.2026): passt, mit den Klarstellungen zu `eventId` und Zeitfolge.
 
 Umsetzung erst nach Freigabe durch den Benutzer; der Vertrag geht zuerst nach `main`. Kern: kleine Migration (Spalte
 `reroute` JSON am Schritt, `off_route` JSON am Job), Dienste, Ereignis, Übernahme der Proba-Freigabe am offenen

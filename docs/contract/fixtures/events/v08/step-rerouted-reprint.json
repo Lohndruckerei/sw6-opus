@@ -38,6 +38,7 @@
     "reasonCode": "reprint",
     "reason": "Neu drucken: Laminat wellt",
     "toDataCheck": false,
+    "versionId": "0196000000007000800000000000aa61",
     "newStepIds": [
       "0196000000007000800000000000b108",
       "0196000000007000800000000000b109"

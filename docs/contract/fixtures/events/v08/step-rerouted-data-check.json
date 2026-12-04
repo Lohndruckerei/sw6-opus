@@ -38,6 +38,7 @@
     "reasonCode": "data_error",
     "reason": "Daten fehlerhaft: Schnittkontur fehlt, Kunde liefert neu",
     "toDataCheck": true,
+    "versionId": "0196000000007000800000000000aa61",
     "newStepIds": [
       "0196000000007000800000000000b110",
       "0196000000007000800000000000b111",
