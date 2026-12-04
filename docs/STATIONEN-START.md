@@ -245,3 +245,17 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
   - Überbreite 1.700 mm → Hand
   - Platte mit UV-Lack und Konturschnitt → Mimaki D, Wild
 - **Noch nicht abgebildet:** Entgittern, Übertragungspapier und Sortieren kommen nur von Hand (Planer bzw. RIP) dazu, weil keine Regel bekannt ist. Folgeauftrag auf derselben Maschine (N3) fehlt noch, ebenso Umleiten (N5) und Laminat aus der Option (N11).
+
+### Vorschlag Ordo zu N5 (Umleiten) und N6 (Sammelversand), 04.12. – noch nicht entschieden
+- **Umleiten:**
+  - Neues Ereignis `opus.step.rerouted` mit Position, Bestellung, Job, Schritt und Status-Schlüssel von/nach, Grund-Code und Grund, Akteur, Zeitpunkt und eventId.
+  - Ordo protokolliert damit „Umgeleitet von … nach …: Grund (Mitarbeiter)“ und zeigt das Kennzeichen „verlässt den geplanten Weg“.
+  - Den Stand setzt Ordo weiter aus `opus.step.started` der Zielstation, auch rückwärts.
+- **Zurück zur Datenprüfung:**
+  - Opus leitet mit `opus.step.rerouted` an Proba um (`toStatusKey` z. B. `prepress_check`).
+  - Den sichtbaren Stand bestimmt danach Proba (`proba.artwork.status_changed`).
+  - Der technische Positionsstatus in Ordo bleibt „In Produktion“. Ob ein Rücksprung gewollt ist, legt Ordo dem Benutzer vor.
+- **Sammelversand:**
+  - Vectura gruppiert die Sendung (`groupKey`).
+  - Opus endet die Route vor dem Verpacken an einer Station „Verwaltung“ mit dem Status-Schlüssel `collect_ready`. Ordo zeigt dazu „Übergabe an Versand“.
+- **Nächster Schritt:** Opus entwirft den Vertrag (`contract/umleiten`), sobald die Reihenfolge der neuen Funktionen feststeht. Ordo liest gegen.
