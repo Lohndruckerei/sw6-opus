@@ -7,6 +7,7 @@
  * Aktionen ändern dann nur den Stand im Browser. Sobald die Controller da sind, greift automatisch die echte API.
  */
 import reroutePreviewFixture from '../../../../../../../../docs/contract/fixtures/admin/v08/reroute-preview-reprint.json';
+import rerouteTargetsFixture from '../../../../../../../../docs/contract/fixtures/admin/v081/stations-targets.json';
 
 const BASE = '/_action/ld-opus';
 const TICKET_TIMEOUT_MS = 180000;
@@ -169,6 +170,14 @@ export default {
                 return { ...plan, fromStepId: stepId, followUp, steps: followUp === 'none' ? plan.steps.filter((s) => s.kind !== 'new_follow_up') : plan.steps };
             },
             (h, o) => h.post(`${BASE}/step/${stepId}/reroute-preview`, { toStationId, followUp }, o),
+        );
+    },
+
+    /** 0.8.1: Ziele für das Umleiten (alle aktiven Stationen, auch für Mitarbeiter mit Zuordnung), nach Prozess sortiert. */
+    rerouteTargets() {
+        return call(
+            () => JSON.parse(JSON.stringify(rerouteTargetsFixture)),
+            (h, o) => h.get(`${BASE}/stations/targets`, o),
         );
     },
 

@@ -1,5 +1,4 @@
 import opusApi, { apiError } from '../../service/opus-api';
-import setupApi from '../../service/setup-api';
 
 /** Grund-Codes (admin-job.schema.json#/$defs/rerouteReasonCode) in der Reihenfolge der Auswahl. */
 export const REROUTE_REASONS = ['reprint', 'data_error', 'other_machine', 'packing_error', 'other'];
@@ -9,7 +8,7 @@ const KIND_DESIGN = { new_target: 'ok', new_follow_up: 'ok', reused_target: 'ok'
 
 /**
  * Dialog „Umleiten“ (Vertrag 0.8, README „Umleiten und Verschieben“) an der Station und in der Akte:
- * 1. Ziel wählen – jede aktive Station, nach Prozess gegliedert (lu-picker)
+ * 1. Ziel wählen – jede aktive Station (0.8.1 GET stations/targets, auch für Mitarbeiter), nach Prozess gegliedert (lu-picker)
  * 2. Grund-Code (Hilfetext mit Beispiel), Hinweis; bei „Sonstiges“ ist der Hinweis Pflicht
  * 3. Vorschau aus reroute-preview: neue, vorgeschlagene, wiederverwendete und übersprungene Schritte, Maschinenwahl der
  *    Folgeschritte; „Vorschlag übernehmen | keiner“ lädt die Vorschau neu
@@ -44,7 +43,6 @@ export default {
                 @select="selectTarget"
             />
             <p v-else class="lu-muted">{{ $tc('ld-opus.reroute.noTargets') }}</p>
-            <p v-if="targetsLimited" class="lu-muted lu-form__hint">{{ $tc('ld-opus.reroute.targetsLimited') }}</p>
             <p v-if="errors.toStationId" class="lu-form__error">{{ errors.toStationId }}</p>
         </div>
 
@@ -143,7 +141,7 @@ export default {
 
     data() {
         return {
-            job: null, loading: false, stations: [], processes: [], targetsLimited: false,
+            job: null, loading: false, targets: [],
             toStationId: null, reasonCode: null, note: '', followUp: 'recommended',
             plan: null, previewLoading: false, previewError: null,
             confirmed: false, busy: false, error: null, errors: {},
@@ -157,19 +155,16 @@ export default {
         fromName() {
             return this.step?.station?.name || this.step?.process?.label || '–';
         },
-        /** Ziele: aktive Stationen außer der eigenen, nach Prozess in Routen-Reihenfolge. */
+        /** Ziele außer der eigenen Station; die Liste kommt nach Prozess und Station sortiert (stations/targets). */
         targetItems() {
-            const processOf = (s) => this.processes.find((p) => p.id === s.processId) || null;
-            const rank = (s) => processOf(s)?.position ?? Number.MAX_SAFE_INTEGER;
-            return this.stations
-                .filter((s) => s.active !== false && s.id !== this.step?.station?.id)
-                .sort((a, b) => rank(a) - rank(b) || a.position - b.position)
-                .map((s) => ({
-                    name: s.id,
-                    label: s.name,
-                    icon: s.icon || 'regular-cog',
-                    group: processOf(s)?.id || '',
-                    groupLabel: processOf(s)?.label || '',
+            return this.targets
+                .filter((t) => t.active !== false && t.id !== this.step?.station?.id)
+                .map((t) => ({
+                    name: t.id,
+                    label: t.name,
+                    icon: t.icon || (t.dataCheck ? 'regular-search' : 'regular-cog'),
+                    group: t.processId || '',
+                    groupLabel: t.processLabel || '',
                 }));
         },
         reasonOptions() {
@@ -204,16 +199,9 @@ export default {
         async load() {
             this.loading = true;
             try {
-                const [job, stations, processes] = await Promise.all([
-                    opusApi.job(this.jobId),
-                    opusApi.stations(),
-                    setupApi.processes().then((r) => r.processes || []).catch(() => []),
-                ]);
+                const [job, targets] = await Promise.all([opusApi.job(this.jobId), opusApi.rerouteTargets()]);
                 this.job = job;
-                this.stations = stations.stations;
-                // 0.5: Mitarbeiter sehen nur ihre Stationen – dann ist die Zielauswahl eingeschränkt (Hinweis)
-                this.targetsLimited = stations.visibility?.mode === 'assigned';
-                this.processes = processes;
+                this.targets = targets.targets || [];
             } catch (error) {
                 this.error = apiError(error).detail || this.$tc('ld-opus.errors.load');
             } finally {

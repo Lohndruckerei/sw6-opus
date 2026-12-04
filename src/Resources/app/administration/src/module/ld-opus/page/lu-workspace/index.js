@@ -337,6 +337,8 @@ export default {
                 over ? this.$tc('ld-opus.workspace.overCapacity', 0, { n: station.capacity }) : null,
             ].filter(Boolean);
             const state = c.overdue || c.blocked ? 'err' : over ? 'warn' : 'ok';
+            // 0.8.1: offene Schritte mit Job „verlässt den geplanten Weg“; fehlt vor 0.8.1
+            const rerouted = c.offRoute ? this.$tc('ld-opus.workspace.tileOffRoute', c.offRoute, { n: c.offRoute }) : null;
 
             return {
                 name: station.id,
@@ -344,11 +346,9 @@ export default {
                 icon: station.icon || 'regular-cog',
                 count: open,
                 parts: { active: c.inProgress, waiting: c.waiting, blocked: c.blocked },
-                // 0.8: c.offRoute (umgeleitete offene Schritte) nur, wenn die API es liefert (offen beim Vertrag)
-                meta: this.$tc('ld-opus.workspace.tileMeta', 0, { active: c.inProgress, done: c.doneToday })
-                    + (c.offRoute ? ` · ${this.$tc('ld-opus.workspace.tileOffRoute', c.offRoute, { n: c.offRoute })}` : ''),
+                meta: [this.$tc('ld-opus.workspace.tileMeta', 0, { active: c.inProgress, done: c.doneToday }), rerouted].filter(Boolean).join(' · '),
                 state,
-                stateText: problems.join(' · ') || null,
+                stateText: [...problems, rerouted].filter(Boolean).join(' · ') || null,
                 inactive: !station.active,
             };
         },

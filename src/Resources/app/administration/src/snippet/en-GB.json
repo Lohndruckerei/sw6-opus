@@ -841,7 +841,6 @@
             "target": "Target",
             "targetHelp": "Station where work continues. Any active station is possible, even one outside the route, e.g. weeding. Grouped by process; search finds e.g. “Mimaki”.",
             "noTargets": "No other active station available.",
-            "targetsLimited": "You only see your assigned stations. For other targets please contact the planner.",
             "reason": "Reason",
             "reasonHelp": "Why the job leaves the planned route; shown in the job file and sent to Ordo, e.g. “Reprint”.",
             "reasons": {

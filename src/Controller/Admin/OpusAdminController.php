@@ -55,6 +55,21 @@ class OpusAdminController extends AbstractController
         return new JsonResponse($this->stationReader->withCounts($context, $request->query->getBoolean('inactive')));
     }
 
+    /**
+     * 0.8.1: Ziele für das Umleiten – alle aktiven Stationen ohne Zähler, unabhängig von der Zuordnung.
+     * Recht worker oder planner (planner setzt worker voraus).
+     */
+    #[Route(
+        path: self::PREFIX . '/stations/targets',
+        name: 'api.action.ld-opus.stations.targets',
+        defaults: ['_acl' => ['ld_opus.worker']],
+        methods: ['GET'],
+    )]
+    public function stationTargets(Context $context): JsonResponse
+    {
+        return new JsonResponse($this->stationReader->rerouteTargets($context));
+    }
+
     #[Route(
         path: self::PREFIX . '/station/{stationId}/queue',
         name: 'api.action.ld-opus.station.queue',

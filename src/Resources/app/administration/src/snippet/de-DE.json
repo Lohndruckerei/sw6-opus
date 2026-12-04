@@ -841,7 +841,6 @@
             "target": "Ziel",
             "targetHelp": "Station, an der es weitergeht. Jede aktive Station ist möglich, auch eine außerhalb der Route, z. B. Entgittern. Gegliedert nach Prozess; die Suche findet z. B. „Mimaki“.",
             "noTargets": "Keine andere aktive Station verfügbar.",
-            "targetsLimited": "Sie sehen nur Ihre zugeordneten Stationen. Für andere Ziele bitte an den Planer wenden.",
             "reason": "Grund",
             "reasonHelp": "Warum der Job den geplanten Weg verlässt; steht danach in der Akte und geht an Ordo, z. B. „Neu drucken“.",
             "reasons": {
