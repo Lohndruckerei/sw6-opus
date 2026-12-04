@@ -159,7 +159,8 @@
             "job": {
                 "created": "Job angelegt",
                 "finished": "Job fertig",
-                "ticket": "Laufzettel erzeugt"
+                "ticket": "Laufzettel erzeugt",
+                "repeat_of": "Vorauftrag geprüft"
             },
             "step": {
                 "started": "Gestartet",
@@ -660,7 +661,10 @@
                 "warnNoHelp": "Ohne Hilfetext weiß der Planer an Station und Regel nicht, was gemeint ist. Bitte einen Satz mit Beispiel ergänzen.",
                 "warnNoOptions": "Eine Auswahl braucht mindestens einen Auswahlwert.",
                 "warnRemoved": "Entfernt: {values}. Nutzt eine Station, Regel oder offene Route einen davon noch, lehnt Opus das Speichern ab – dann den Wert deaktivieren.",
-                "warnDeactivate": "Nach dem Speichern ist die Einstellungsart in neuen Regeln, Fähigkeiten und Vorgaben nicht mehr wählbar."
+                "warnDeactivate": "Nach dem Speichern ist die Einstellungsart in neuen Regeln, Fähigkeiten und Vorgaben nicht mehr wählbar.",
+                "fieldRepeat": "Vom Vorauftrag übernehmen",
+                "helpRepeat": "Bestellt ein Kunde „wie Best.-Nr. …“, übernimmt Opus diesen Wert vom Vorauftrag – auch gegen eine Regel, wenn die Station ihn kann. Für alles, was die Farbe bestimmt. Beispiel: Druckmodus WS+4C und RIP-Vorlage ja, Medienbreite nein.",
+                "repeatChip": "vom Vorauftrag"
             },
             "settingValue": {
                 "none": "keine Angabe",
@@ -792,7 +796,10 @@
             "origin": {
                 "rule": "aus Regel",
                 "default": "Vorgabe der Station",
-                "manual": "von Hand"
+                "manual": "von Hand",
+                "repeat": "wie Vorauftrag",
+                "repeatJob": "wie Vorauftrag {number}",
+                "repeatHelp": "Wert vom Vorauftrag übernommen, damit die Farbe gleich wird; geht vor Regeln, wenn die Station ihn kann."
             },
             "autoWould": "Automatik hätte gewählt: {station}",
             "reasons": {
@@ -801,7 +808,8 @@
                 "default": "Standardstation des Prozesses",
                 "preferred": "von einer Regel bevorzugt",
                 "first": "erste passende nach Reihenfolge",
-                "none": "keine passende Station"
+                "none": "keine passende Station",
+                "repeat": "Maschine des Vorauftrags"
             },
             "candidates": "{n} Station geprüft | {n} Stationen geprüft",
             "results": {
@@ -902,6 +910,39 @@
             "originFollowUp": "Vorschlag",
             "originFollowUpHelp": "Von Opus beim Umleiten vorgeschlagener Folgeschritt, z. B. neu Laminieren nach dem Neudruck.",
             "stepRerouted": "Umgeleitet nach {station}: {reason}"
+        },
+        "repeat": {
+            "title": "Wie Vorauftrag",
+            "like": "wie Best.-Nr. {order} Pos. {position}",
+            "likeOrder": "wie Best.-Nr. {order}",
+            "likeUnknown": "wie frühere Bestellung",
+            "chipHelp": "Der Kunde hat „wie eine frühere Bestellung“ bestellt. Opus übernimmt die Einstellungen für die Farbe und möglichst dieselbe Maschine.",
+            "chipHelpJob": "Wie die frühere Bestellung (Job {number}): Einstellungen für die Farbe und möglichst dieselbe Maschine übernommen.",
+            "chipHelpNotFound": "Wie eine frühere Bestellung, die nicht intern gefertigt wurde – normales Routing.",
+            "sourceReorder": "Nachbestellung",
+            "sourceReorderHelp": "Der Kunde hat die frühere Bestellung im Konto nachbestellt.",
+            "openJob": "Akte des Vorauftrags {number} öffnen",
+            "notFound": "Vorauftrag nicht intern gefertigt – normales Routing.",
+            "settingsTitle": "Einstellungen",
+            "machinesTitle": "Maschine",
+            "filesTitle": "Druckdaten des Vorauftrags",
+            "filesReused": "Der Kunde hat die Druckdaten der früheren Bestellung unverändert übernommen.",
+            "fileVersion": "Version {version}",
+            "filePages": "{n} Seite | {n} Seiten",
+            "settingResults": {
+                "applied": "übernommen",
+                "capability": "Station kann es nicht",
+                "not_in_route": "Prozess fehlt"
+            },
+            "machineResults": {
+                "chosen": "wieder gewählt",
+                "inactive": "inaktiv",
+                "deleted": "gelöscht",
+                "other_process": "anderer Prozess",
+                "capability": "kann es nicht",
+                "excluded": "per Regel ausgeschlossen",
+                "pinned": "Regel legt Station fest"
+            }
         }
     },
     "sw-privileges": {

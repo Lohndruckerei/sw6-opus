@@ -10,8 +10,8 @@ const RESULT_DESIGN = {
 
 /**
  * Einstellungen und Maschinenwahl eines Schritts (Vertrag 0.7), im Simulator und in der Akte:
- * - Einstellungen mit Herkunft (Regel, Vorgabe der Station, von Hand)
- * - warum diese Maschine (Grund und Satz), aufklappbar alle Kandidaten mit Ergebnis
+ * - Einstellungen mit Herkunft (Regel, Vorgabe der Station, von Hand, 0.9: vom Vorauftrag)
+ * - warum diese Maschine (Grund und Satz, 0.9: reason repeat = Maschine des Vorauftrags), aufklappbar alle Kandidaten
  * `manual` zeigt in der Akte, dass ein Planer die Maschine von Hand gewählt hat; dann steht die automatische Wahl
  * (Schnappschuss vom Anlegen) als „Automatik hätte gewählt“ darunter.
  */
@@ -29,6 +29,13 @@ export default {
                 :label="setting.origin.ruleName || $tc('ld-opus.machine.origin.rule')"
                 :title="$tc('ld-opus.machine.origin.rule')"
             />
+            <lu-chip
+                v-else-if="setting.origin.type === 'repeat'"
+                color="c2"
+                icon="regular-repeat"
+                :label="setting.origin.repeatJobNumber ? $tc('ld-opus.machine.origin.repeatJob', 0, { number: setting.origin.repeatJobNumber }) : $tc('ld-opus.machine.origin.repeat')"
+                :title="$tc('ld-opus.machine.origin.repeatHelp')"
+            />
             <lu-chip v-else-if="setting.origin.type === 'default'" color="c3" icon="regular-cog" :label="$tc('ld-opus.machine.origin.default')" />
             <lu-chip v-else color="c4" icon="regular-user" :label="$tc('ld-opus.machine.origin.manual')" />
         </li>
@@ -36,7 +43,7 @@ export default {
 
     <template v-if="machine">
         <p class="lu-machine-choice__reason" :class="{ 'is--none': machine.reason === 'none' }">
-            <mt-icon :name="machine.reason === 'none' ? 'regular-exclamation-triangle' : 'regular-cog'" size="12px" />
+            <mt-icon :name="machine.reason === 'none' ? 'regular-exclamation-triangle' : (machine.reason === 'repeat' ? 'regular-repeat' : 'regular-cog')" size="12px" />
             <span v-if="manual">{{ $tc('ld-opus.machine.autoWould', 0, { station: chosenName }) }}</span>
             <span v-else>{{ $tc('ld-opus.machine.reasons.' + machine.reason) }}</span>
             <template v-if="machine.info"> – {{ machine.info }}</template>

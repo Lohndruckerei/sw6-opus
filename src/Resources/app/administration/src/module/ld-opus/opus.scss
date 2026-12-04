@@ -1320,3 +1320,60 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         color: var(--lu-c3);
     }
 }
+
+// 0.9 (N3): Karte „Wie Vorauftrag“ in der Akte
+.lu-repeat-of {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+
+    p {
+        margin: 0;
+    }
+
+    &__head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    &__label {
+        font-weight: 600;
+    }
+
+    &__job {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+    }
+
+    &__notfound {
+        display: flex;
+        gap: 6px;
+        align-items: flex-start;
+        color: $lu-text2;
+    }
+
+    &__title {
+        margin: 6px 0 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: $lu-text2;
+    }
+
+    &__list {
+        display: grid;
+        gap: 4px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+
+        li {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+    }
+}
