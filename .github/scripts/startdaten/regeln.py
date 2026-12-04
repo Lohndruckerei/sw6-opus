@@ -36,6 +36,10 @@ R = [
   all_(fmt('longSide', 'gt', 1100)), [{'type': 'excludeStation', 'stationId': S['WILD']}]),
  ('S13 Überbreite: nur Handschnitt', 'Kurze Seite über 1.600 mm → kein Plotter möglich, nur Schneiden von Hand (Durchschnitt auf Endformat).', 5,
   all_(fmt('shortSide', 'gt', 1600)), [{'type': 'excludeStation', 'stationId': S[x]} for x in ('SUMMA', 'CG', 'C-PLOT', 'D-PLOT', 'WILD')]),
+ ('S14 Entgittern', 'Option Entgittern = ja (Folien mit Konturschnitt, Mensura seit 04.12.) → Prozess Entgittern nach dem Schneiden.', 15,
+  any_(opt('entgittern', 'ja')), [{'type': 'addProcess', 'processId': P['Entgittern']}]),
+ ('S15 Plottfolie ohne Druck', 'Kalkulation Plottfolie (Farbfolie, nur geplottet) → kein Druckschritt; RIP bereitet die Plotdaten vor.', 15,
+  {'type': 'all', 'conditions': [{'type': 'calculation', 'operator': 'in', 'values': ['folie-plott']}]}, [{'type': 'removeProcess', 'processId': P['Druck']}]),
 ]
 for name, desc, prio, cond, actions in R:
     if name in have: continue
