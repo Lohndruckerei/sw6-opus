@@ -13,6 +13,8 @@ final class RoutingInput
     /**
      * @param array<string, string> $options Gruppe → Wert (technische Namen)
      * @param array<string, mixed>  $raw     Roh-Payload aus Mensura (für eigene Bedingungen)
+     * @param array{jobNumber: string, processes: array<string, array{stationId: ?string, stationName: ?string, settings: array<string, mixed>}>}|null $repeat
+     *        0.9: Vorauftrag (gefundener Job): je Prozess Station und Einstellungen des maßgeblichen Schritts
      */
     public function __construct(
         public readonly ?string $calculation,
@@ -24,7 +26,18 @@ final class RoutingInput
         public readonly ?int $motifs,
         public readonly bool $express,
         public readonly array $raw = [],
+        public readonly ?array $repeat = null,
     ) {
+    }
+
+    /**
+     * 0.9: dieselbe Eingabe mit Vorauftrag (Regeln sehen ihn nicht; er wirkt nur auf Einstellungen und Maschinenwahl).
+     *
+     * @param array{jobNumber: string, processes: array<string, array{stationId: ?string, stationName: ?string, settings: array<string, mixed>}>}|null $repeat
+     */
+    public function withRepeat(?array $repeat): self
+    {
+        return new self($this->calculation, $this->material, $this->options, $this->widthMm, $this->heightMm, $this->quantity, $this->motifs, $this->express, $this->raw, $repeat);
     }
 
     /**

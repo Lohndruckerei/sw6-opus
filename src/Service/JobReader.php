@@ -14,6 +14,7 @@ use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogEntity;
 use Lohndruckerei\Opus\Core\Content\Station\OpusStationEntity;
+use Lohndruckerei\Opus\Routing\RoutingEngine;
 use Lohndruckerei\Opus\Routing\SettingCatalog;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -115,7 +116,7 @@ class JobReader
                     ++$upcoming;
                 }
                 if ($column !== null) {
-                    $columns[$column][] = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus(), $job->getOffRoute() !== null);
+                    $columns[$column][] = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()));
                 }
             }
         }
@@ -230,7 +231,7 @@ class JobReader
      *
      * @return array<string, mixed>
      */
-    private function queueItem(OpusJobStepEntity $step, array $sorted, int $index, bool $ready, array $brief, string $jobStatus, bool $offRoute): array
+    private function queueItem(OpusJobStepEntity $step, array $sorted, int $index, bool $ready, array $brief, string $jobStatus, bool $offRoute, ?array $repeatOf = null): array
     {
         // woher: letzter erledigter Schritt davor; wohin: nächster offener Schritt danach
         $previous = null;
@@ -260,6 +261,28 @@ class JobReader
             'nextStation' => $next?->getStation() ? $this->stationBrief($next->getStation()) : null,
             'allowedActions' => StepFlow::allowedActions($step, $ready, $jobStatus),
             'offRoute' => $offRoute, // 0.8
+            'repeatOf' => $repeatOf, // 0.9: Kennzeichen „wie Best.-Nr. … Pos. …“
+        ];
+    }
+
+    /**
+     * 0.9: Kennzeichen am Listeneintrag (queueItem.repeatOf) aus dem Schnappschuss am Job.
+     *
+     * @param array<string, mixed>|null $repeatOf
+     *
+     * @return array{orderNumber: ?string, position: ?int, jobNumber: ?string, found: bool}|null
+     */
+    private static function repeatMark(?array $repeatOf): ?array
+    {
+        if ($repeatOf === null) {
+            return null;
+        }
+
+        return [
+            'orderNumber' => $repeatOf['orderNumber'] ?? null,
+            'position' => isset($repeatOf['position']) ? (int) $repeatOf['position'] : null,
+            'jobNumber' => $repeatOf['jobNumber'] ?? null,
+            'found' => (bool) ($repeatOf['found'] ?? false),
         ];
     }
 
@@ -354,6 +377,7 @@ class JobReader
             }
             $steps[] = $formatted;
         }
+        $repeatOf = $this->repeatOf($job->getRepeatOf(), $steps, $german);
         $this->types = null;
         $this->briefs = null;
 
@@ -385,6 +409,8 @@ class JobReader
             'ticket' => self::ticket($job->getTicket()),
             // 0.8: verlässt den geplanten Weg (ab dem ersten Umleiten)
             'offRoute' => $job->getOffRoute(),
+            // 0.9: Folgeauftrag (Schnappschuss beim Anlegen); null = kein Bezug
+            'repeatOf' => $repeatOf,
             'steps' => $steps,
             'log' => $logs,
         ];
@@ -413,10 +439,11 @@ class JobReader
                 'value' => $s['value'],
                 'valueLabel' => SettingCatalog::valueLabel($type, $s['value'], $german),
                 'origin' => [
-                    'type' => \in_array($origin['type'] ?? null, ['rule', 'default', 'manual'], true) ? $origin['type'] : 'rule',
+                    'type' => \in_array($origin['type'] ?? null, ['rule', 'default', 'manual', 'repeat'], true) ? $origin['type'] : 'rule',
                     'ruleId' => $origin['ruleId'] ?? null,
                     'ruleName' => $origin['ruleName'] ?? null,
-                ] + (isset($origin['draft']) ? ['draft' => (bool) $origin['draft']] : []),
+                ] + (isset($origin['draft']) ? ['draft' => (bool) $origin['draft']] : [])
+                  + (($origin['type'] ?? null) === 'repeat' ? ['repeatJobNumber' => \is_string($origin['repeatJobNumber'] ?? null) ? $origin['repeatJobNumber'] : null] : []),
             ];
         }
 
@@ -456,6 +483,128 @@ class JobReader
         $info = $text[$german ? 'de-DE' : 'en-GB'] ?? (\is_string($machine['info'] ?? null) ? $machine['info'] : null);
 
         return ['reason' => $machine['reason'], 'candidates' => $candidates, 'info' => \is_string($info) ? $info : null];
+    }
+
+    /**
+     * 0.9: job.repeatOf in Vertragsform (admin-job.schema.json#/$defs/repeatOf): Namen und Texte in der Sprache des
+     * Benutzers, Stationen mit aktuellem Stand (gelöscht → Name aus dem Schnappschuss).
+     *
+     * @param array<string, mixed>|null  $snapshot Spalte repeat_of
+     * @param list<array<string, mixed>> $steps    formatierte Schritte des neuen Jobs
+     *
+     * @return array<string, mixed>|null
+     */
+    private function repeatOf(?array $snapshot, array $steps, bool $german): ?array
+    {
+        if ($snapshot === null) {
+            return null;
+        }
+        $types = $this->types ?? $this->settingCatalog->types();
+        $briefs = $this->briefs ?? $this->stationBriefs();
+        $processes = array_column($this->connection->fetchAllAssociative('SELECT LOWER(HEX(id)) AS id, name, name_en FROM ld_opus_process'), null, 'id');
+        $processLabel = static fn (string $pid) => isset($processes[$pid]) ? RoutingEngine::processLabel($processes[$pid], $german) : '';
+
+        $settings = [];
+        foreach (\is_array($snapshot['settings'] ?? null) ? $snapshot['settings'] : [] as $s) {
+            $type = $types[$s['key']] ?? null;
+            $settings[] = [
+                'processId' => (string) $s['processId'],
+                'processLabel' => $processLabel((string) $s['processId']),
+                'key' => (string) $s['key'],
+                'label' => SettingCatalog::label($type, (string) $s['key'], $german),
+                'value' => $s['value'],
+                'valueLabel' => SettingCatalog::valueLabel($type, $s['value'], $german),
+                'result' => (string) $s['result'],
+            ];
+        }
+        $machines = [];
+        foreach (\is_array($snapshot['machines'] ?? null) ? $snapshot['machines'] : [] as $m) {
+            $machines[] = [
+                'processId' => (string) $m['processId'],
+                'processLabel' => $processLabel((string) $m['processId']),
+                'station' => $briefs[$m['stationId']] ?? ['id' => (string) $m['stationId'], 'name' => (string) ($m['stationName'] ?? ''), 'shortName' => '', 'color' => null, 'icon' => null],
+                'result' => (string) $m['result'],
+            ];
+        }
+
+        $result = [
+            'lineItemId' => (string) $snapshot['lineItemId'],
+            'orderNumber' => $snapshot['orderNumber'] ?? null,
+            'position' => isset($snapshot['position']) ? (int) $snapshot['position'] : null,
+            'source' => ($snapshot['source'] ?? null) === 'reorder' ? 'reorder' : 'configurator',
+            'filesReused' => (bool) ($snapshot['filesReused'] ?? false),
+            'found' => (bool) ($snapshot['found'] ?? false),
+            'jobId' => $snapshot['jobId'] ?? null,
+            'jobNumber' => $snapshot['jobNumber'] ?? null,
+            'jobStatus' => $snapshot['jobStatus'] ?? null,
+            'lineItemLabel' => $snapshot['lineItemLabel'] ?? null,
+            'settings' => $settings,
+            'machines' => $machines,
+            'files' => array_values(array_map(static fn (array $f) => [
+                'name' => (string) ($f['name'] ?? ''),
+                'versionNumber' => isset($f['versionNumber']) ? (int) $f['versionNumber'] : null,
+                'pageCount' => isset($f['pageCount']) ? (int) $f['pageCount'] : null,
+            ], array_filter(\is_array($snapshot['files'] ?? null) ? $snapshot['files'] : [], 'is_array'))),
+        ];
+        $result['info'] = self::repeatInfo($result, $steps, $german);
+
+        return $result;
+    }
+
+    /**
+     * 0.9: Satz zu repeatOf, z. B. „Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1): Druckmodus und RIP-Vorlage übernommen,
+     * Mimaki D wieder gewählt.“
+     *
+     * @param array<string, mixed>       $repeatOf
+     * @param list<array<string, mixed>> $steps
+     */
+    public static function repeatInfo(array $repeatOf, array $steps, bool $german): string
+    {
+        $reference = ($german ? 'Best.-Nr. ' : 'order no. ') . ($repeatOf['orderNumber'] ?? '?')
+            . ($repeatOf['position'] !== null ? ($german ? ' Pos. ' : ' item ') . $repeatOf['position'] : '');
+        if (!$repeatOf['found']) {
+            return $german
+                ? 'Vorauftrag ' . $reference . ' nicht intern gefertigt – normales Routing.'
+                : 'Previous ' . $reference . ' not produced in-house – normal routing.';
+        }
+        $list = static function (array $items) use ($german): string {
+            $last = array_pop($items);
+
+            return $items === [] ? (string) $last : implode(', ', $items) . ($german ? ' und ' : ' and ') . $last;
+        };
+        $labels = [];
+        foreach ($repeatOf['settings'] as $s) {
+            if ($s['result'] === 'applied') {
+                $labels[$s['key']] ??= (string) $s['label'];
+            }
+        }
+        $text = ($german ? 'Wie ' : 'As ') . $reference . ' (' . ($german ? 'Job ' : 'job ') . $repeatOf['jobNumber'] . '): '
+            . ($labels === [] ? ($german ? 'keine Einstellung übernommen' : 'no setting taken over') : $list(array_values($labels)) . ($german ? ' übernommen' : ' taken over'));
+        foreach ($repeatOf['machines'] as $m) {
+            $name = (string) $m['station']['name'];
+            if ($m['result'] === 'chosen') {
+                $text .= ', ' . $name . ($german ? ' wieder gewählt' : ' chosen again');
+                continue;
+            }
+            $now = null;
+            foreach ($steps as $step) {
+                if (($step['process']['id'] ?? null) === $m['processId'] && $step['status'] !== 'skipped') {
+                    $now = $step['station']['name'] ?? ($german ? 'ohne Maschine' : 'no machine');
+                    break;
+                }
+            }
+            $why = match ($m['result']) {
+                'inactive' => $german ? 'ist inaktiv' : 'is inactive',
+                'deleted' => $german ? 'ist gelöscht' : 'was deleted',
+                'other_process' => $german ? 'gehört jetzt zu einem anderen Prozess' : 'now belongs to another process',
+                'capability' => $german ? 'kann die Einstellungen nicht' : 'cannot do the settings',
+                'excluded' => $german ? 'per Regel ausgeschlossen' : 'excluded by a rule',
+                default => $german ? 'per Regel festgelegt' : 'set by a rule',
+            };
+            $text .= '; ' . $name . ' ' . $why . ($german ? ', Maschine nach den Regeln' : ', machine by the rules') . ($now !== null ? ' (' . $now . ')' : '');
+        }
+
+        return $text . '.';
     }
 
     /**

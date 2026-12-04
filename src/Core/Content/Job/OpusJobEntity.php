@@ -34,6 +34,8 @@ class OpusJobEntity extends Entity
     protected ?array $exchange = null;
     /** @var array<string, mixed>|null 0.8: verlässt den geplanten Weg {count, lastAt, lastBy, lastReasonCode, lastReason, lastFromStationName, lastToStationName} */
     protected ?array $offRoute = null;
+    /** @var array<string, mixed>|null 0.9: Folgeauftrag {lineItemId, orderNumber, position, source, filesReused, found, jobId, jobNumber, …} */
+    protected ?array $repeatOf = null;
     protected ?\DateTimeInterface $finishedAt = null;
     protected ?string $cancelReasonCode = null;
     protected ?string $cancelReason = null;
@@ -78,6 +80,7 @@ class OpusJobEntity extends Entity
     public function setExchange(?array $exchange): void { $this->exchange = $exchange; }
     /** @return array<string, mixed>|null */
     public function getOffRoute(): ?array { return $this->offRoute; }
+    public function getRepeatOf(): ?array { return $this->repeatOf; }
     public function getFinishedAt(): ?\DateTimeInterface { return $this->finishedAt; }
     public function setFinishedAt(?\DateTimeInterface $finishedAt): void { $this->finishedAt = $finishedAt; }
     public function getCancelReasonCode(): ?string { return $this->cancelReasonCode; }

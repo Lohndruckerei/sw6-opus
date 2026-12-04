@@ -7,6 +7,7 @@ namespace Lohndruckerei\Opus\Service;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
+use Lohndruckerei\Opus\Core\Content\JobFile\JobFileKind;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\LogActor;
@@ -95,8 +96,12 @@ class JobService
             $express = self::isExpress($mensura);
             $quantity = max(1, (int) $item['quantity']);
 
+            // 0.9: Folgeauftrag – Vorauftrag suchen (Mensura repeatOf); er wirkt nur auf Einstellungen und Maschinenwahl
+            $previous = $this->previous($mensura['repeatOf'] ?? null);
+
             // Route aus Standard-Route und Routing-Regeln (Schnappschuss: spätere Regeländerungen ändern den Job nicht)
-            $route = $this->routingEngine->route(RoutingInput::fromConfiguration($configuration, $quantity, $express));
+            $route = $this->routingEngine->route(RoutingInput::fromConfiguration($configuration, $quantity, $express)->withRepeat($previous['routing'] ?? null));
+            $repeatOf = $previous !== null ? self::repeatSnapshot($previous, $route['repeat'] ?? null) : null;
             if ($route['steps'] === []) {
                 throw JobCreationException::noActiveStation();
             }
@@ -143,8 +148,9 @@ class JobService
                     'rules' => $route['rules'],
                 ],
                 'configuration' => $configuration,
+                'repeatOf' => $repeatOf,
                 'steps' => $steps,
-                'logs' => [[
+                'logs' => [...[[
                     'action' => 'job.created',
                     'oldValue' => null,
                     'newValue' => ['status' => JobStatus::WAITING, 'route' => array_map(static fn (array $s) => $s['stationId'] !== null ? $s['shortName'] : $s['processName'] . ' (ohne Maschine)', $route['steps'])],
@@ -153,7 +159,7 @@ class JobService
                     'userId' => $actor->userId,
                     'actorName' => $actor->name,
                     'createdAt' => $now,
-                ]],
+                ]], ...($repeatOf !== null ? [self::repeatLog($repeatOf, $actor, $now)] : [])],
             ]], $context));
             $created = true;
             $createdAt = $now;
@@ -203,6 +209,153 @@ class JobService
         }
 
         return $jobId;
+    }
+
+    /**
+     * 0.9: Vorauftrag zur Position aus Mensura repeatOf (README 0.9 „Vorauftrag finden“).
+     *
+     * Job: der neueste nicht abgebrochene, sonst der neueste abgebrochene. Je Prozess zählt der letzte erledigte Schritt,
+     * sonst der letzte nicht übersprungene (Station und Einstellungen). Ohne gültiges repeatOf: null (kein Bezug).
+     *
+     * @return array{input: array<string, mixed>, job: array<string, mixed>|null, files: list<array<string, mixed>>, routing: array<string, mixed>|null}|null
+     */
+    private function previous(mixed $repeatOf): ?array
+    {
+        if (!\is_array($repeatOf) || !\is_string($repeatOf['lineItemId'] ?? null) || !Uuid::isValid($repeatOf['lineItemId'])) {
+            return null;
+        }
+        $lineItemId = strtolower($repeatOf['lineItemId']);
+        $item = $this->connection->fetchAssociative(
+            'SELECT oli.position, oli.label, o.order_number FROM order_line_item oli
+             JOIN `order` o ON o.id = oli.order_id AND o.version_id = oli.order_version_id
+             WHERE oli.id = :id AND oli.version_id = :version',
+            ['id' => Uuid::fromHexToBytes($lineItemId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
+        );
+        $orderNumber = \is_string($repeatOf['orderNumber'] ?? null) && $repeatOf['orderNumber'] !== '' ? $repeatOf['orderNumber']
+            : ($item !== false ? (string) $item['order_number'] : null);
+        $input = [
+            'lineItemId' => $lineItemId,
+            'orderNumber' => $orderNumber,
+            'position' => $item !== false && (int) $item['position'] > 0 ? (int) $item['position'] : null,
+            'source' => ($repeatOf['source'] ?? null) === 'reorder' ? 'reorder' : 'configurator',
+            'filesReused' => ($repeatOf['filesReused'] ?? false) === true,
+            'lineItemLabel' => $item !== false && $item['label'] !== null ? (string) $item['label'] : null,
+        ];
+
+        $job = $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(id)) AS id, job_number, status, label FROM ld_opus_job
+             WHERE order_line_item_id = :id AND order_line_item_version_id = :version
+             ORDER BY status = :cancelled, created_at DESC LIMIT 1',
+            ['id' => Uuid::fromHexToBytes($lineItemId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION), 'cancelled' => JobStatus::CANCELLED],
+        );
+        if ($job === false) {
+            return ['input' => $input, 'job' => null, 'files' => [], 'routing' => null];
+        }
+        $input['lineItemLabel'] ??= $job['label'] !== null ? (string) $job['label'] : null;
+
+        $processes = [];
+        $done = [];
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(s.process_id)) AS process_id, LOWER(HEX(s.station_id)) AS station_id, st.name AS station_name, s.machine, s.settings, s.status
+             FROM ld_opus_job_step s LEFT JOIN ld_opus_station st ON st.id = s.station_id
+             WHERE s.job_id = :job AND s.process_id IS NOT NULL ORDER BY s.position',
+            ['job' => Uuid::fromHexToBytes($job['id'])],
+        ) as $step) {
+            $pid = (string) $step['process_id'];
+            if ($step['status'] === StepStatus::SKIPPED || (isset($done[$pid]) && $step['status'] !== StepStatus::DONE)) {
+                continue;
+            }
+            $settings = [];
+            foreach (\is_string($step['settings']) ? (json_decode($step['settings'], true) ?: []) : [] as $setting) {
+                if (\is_array($setting) && \is_string($setting['key'] ?? null) && \array_key_exists('value', $setting)) {
+                    $settings[$setting['key']] = $setting['value'];
+                }
+            }
+            $sid = $step['station_id'] ?: null;
+            $machine = \is_string($step['machine']) ? (json_decode($step['machine'], true) ?: []) : [];
+            $snapshotName = null;
+            foreach (\is_array($machine['candidates'] ?? null) ? $machine['candidates'] : [] as $candidate) {
+                if (\is_array($candidate) && ($candidate['stationId'] ?? null) === $sid) {
+                    $snapshotName = $candidate['name'] ?? null;
+                }
+            }
+            $processes[$pid] = ['stationId' => $sid, 'stationName' => $step['station_name'] ?? $snapshotName, 'settings' => $settings];
+            if ($step['status'] === StepStatus::DONE) {
+                $done[$pid] = true;
+            }
+        }
+
+        $files = array_map(static fn (array $f) => [
+            'name' => (string) $f['name'],
+            'versionNumber' => $f['version_number'] !== null ? (int) $f['version_number'] : null,
+            'pageCount' => $f['page_count'] !== null ? (int) $f['page_count'] : null,
+        ], $this->connection->fetchAllAssociative(
+            'SELECT name, version_number, page_count FROM ld_opus_job_file WHERE job_id = :job AND superseded_at IS NULL AND kind = :kind ORDER BY name',
+            ['job' => Uuid::fromHexToBytes($job['id']), 'kind' => JobFileKind::ARTWORK],
+        ));
+
+        return [
+            'input' => $input,
+            'job' => $job,
+            'files' => $files,
+            'routing' => ['jobNumber' => (string) $job['job_number'], 'processes' => $processes],
+        ];
+    }
+
+    /**
+     * 0.9: Schnappschuss job.repeatOf (Spalte repeat_of); Texte und Namen ergänzt JobReader beim Lesen.
+     *
+     * @param array<string, mixed>      $previous aus previous()
+     * @param array<string, mixed>|null $repeat   Ergebnis der RoutingEngine (settings, machines)
+     *
+     * @return array<string, mixed>
+     */
+    private static function repeatSnapshot(array $previous, ?array $repeat): array
+    {
+        $job = $previous['job'];
+
+        return $previous['input'] + [
+            'found' => $job !== null,
+            'jobId' => $job['id'] ?? null,
+            'jobNumber' => $job !== null ? (string) $job['job_number'] : null,
+            'jobStatus' => $job !== null ? (string) $job['status'] : null,
+            'settings' => $job !== null ? ($repeat['settings'] ?? []) : [],
+            'machines' => $job !== null ? ($repeat['machines'] ?? []) : [],
+            'files' => $previous['files'],
+        ];
+    }
+
+    /**
+     * 0.9: Protokoll job.repeat_of direkt nach job.created (README 0.9 „Protokoll“).
+     *
+     * @param array<string, mixed> $repeatOf
+     *
+     * @return array<string, mixed>
+     */
+    private static function repeatLog(array $repeatOf, Actor $actor, \DateTimeImmutable $now): array
+    {
+        $reference = 'Best.-Nr. ' . ($repeatOf['orderNumber'] ?? '?') . ($repeatOf['position'] !== null ? ' Pos. ' . $repeatOf['position'] : '');
+        $chosen = array_values(array_filter($repeatOf['machines'], static fn (array $m) => $m['result'] === 'chosen'));
+
+        return [
+            'action' => 'job.repeat_of',
+            'oldValue' => null,
+            'newValue' => [
+                'found' => $repeatOf['found'],
+                'jobNumber' => $repeatOf['jobNumber'],
+                'orderNumber' => $repeatOf['orderNumber'],
+                'position' => $repeatOf['position'],
+                'applied' => array_values(array_unique(array_column(array_filter($repeatOf['settings'], static fn (array $s) => $s['result'] === 'applied'), 'key'))),
+                'preferredStation' => $chosen !== [] ? $chosen[0]['stationName'] : null,
+            ],
+            'reason' => $repeatOf['found']
+                ? 'Einstellungen wie ' . $reference . ' (Job ' . $repeatOf['jobNumber'] . ')'
+                : 'Vorauftrag ' . $reference . ' nicht intern gefertigt – normales Routing',
+            'actorType' => $actor->type,
+            'userId' => $actor->userId,
+            'actorName' => $actor->name,
+            'createdAt' => $now->modify('+1 millisecond'), // gleich nach job.created
+        ];
     }
 
     /**

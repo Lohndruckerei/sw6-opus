@@ -24,8 +24,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class SettingTypeService
 {
-    private const CREATE_FIELDS = ['key', 'name', 'kind', 'options', 'unit', 'help', 'position', 'active'];
-    private const PATCH_FIELDS = ['name', 'options', 'unit', 'help', 'position', 'active'];
+    private const CREATE_FIELDS = ['key', 'name', 'kind', 'options', 'unit', 'help', 'position', 'active', 'repeat'];
+    private const PATCH_FIELDS = ['name', 'options', 'unit', 'help', 'position', 'active', 'repeat'];
 
     public function __construct(
         private readonly Connection $connection,
@@ -68,7 +68,7 @@ class SettingTypeService
     public function create(array $data, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $data += ['options' => [], 'unit' => null, 'help' => null, 'active' => true];
+        $data += ['options' => [], 'unit' => null, 'help' => null, 'active' => true, 'repeat' => false];
         $errors = $this->validate($data, null, $actor->german);
         if ($errors !== []) {
             throw OpusException::validationFailed($errors, $actor->german);
@@ -228,6 +228,7 @@ class SettingTypeService
             'helpText' => $help === null ? null : (!$german && $type['helpEn'] !== null ? $type['helpEn'] : $type['help']),
             'position' => $type['position'],
             'active' => $type['active'],
+            'repeat' => $type['repeat'], // 0.9
             'inUse' => $usage['stationCount'] > 0 || $usage['stepCount'] > 0 || $usage['rules'] !== [],
         ];
     }
@@ -276,6 +277,9 @@ class SettingTypeService
         }
         if (\array_key_exists('active', $data) && !\is_bool($data['active'])) {
             $add('active', 'Ja oder nein.', 'Yes or no.');
+        }
+        if (\array_key_exists('repeat', $data) && !\is_bool($data['repeat'])) {
+            $add('repeat', 'Ja oder nein.', 'Yes or no.');
         }
         if ($current === null || \array_key_exists('options', $data)) {
             $options = $data['options'] ?? [];
@@ -344,7 +348,7 @@ class SettingTypeService
             return null;
         }
         $row = $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, `key`, name, name_en, kind, options, unit, help, help_en, position, active FROM ld_opus_setting_type WHERE id = :id',
+            'SELECT LOWER(HEX(id)) AS id, `key`, name, name_en, kind, options, unit, help, help_en, position, active, `repeat` FROM ld_opus_setting_type WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($id)],
         );
 
@@ -369,6 +373,7 @@ class SettingTypeService
             'help' => $type['help'] !== null ? ['de-DE' => $type['help'], 'en-GB' => $type['helpEn']] : null,
             'position' => $type['position'],
             'active' => $type['active'],
+            'repeat' => $type['repeat'],
         ];
     }
 
@@ -393,6 +398,7 @@ class SettingTypeService
             'help' => $translated($data['help'] ?? null),
             'position' => (int) ($data['position'] ?? 0),
             'active' => (bool) ($data['active'] ?? true),
+            'repeat' => (bool) ($data['repeat'] ?? false),
         ];
     }
 
@@ -414,6 +420,7 @@ class SettingTypeService
             'help_en' => $values['help']['en-GB'] ?? null,
             'position' => $values['position'],
             'active' => (int) $values['active'],
+            '`repeat`' => (int) $values['repeat'],
         ];
     }
 

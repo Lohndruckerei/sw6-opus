@@ -69,6 +69,8 @@ SETTINGS = [
         opt('area', 'Fläche', 'Full area'), opt('file', 'aus Datei', 'From file'), opt('where_color', 'wo Farbe', 'Where colour'), opt('where_no_color', 'wo keine Farbe', 'Where no colour')],
          help=tr('Wie das Weiß erzeugt wird. Beispiel: Weiß nur unter farbigen Flächen = „wo Farbe“.', 'How white is generated. Example: white only under coloured areas = “where colour”.')),
 ]
+# 0.9: bei Folgeaufträgen vom Vorauftrag übernehmen (alles, was die Farbe bestimmt)
+REPEAT = {'print_mode', 'rip_preset', 'rip_customer_profile', 'rip_no_cm', 'rip_pure_color', 'rip_white', 'layers'}
 PROCESSES = [  # (Name de, en, mode, Standard-Station shortName)
     ('RIP', 'RIP', 'required', 'RIP'), ('Druck', 'Print', 'required', 'MIM-A'), ('Laminieren', 'Lamination', 'rule', 'LAM'),
     ('Schneiden', 'Cutting', 'rule', 'SUMMA'), ('Entgittern', 'Weeding', 'rule', 'ENTG'),
@@ -99,8 +101,12 @@ STATIONS = [  # name, short, process, color, capabilities, defaults, statusOnSta
 
 st = {x['key']: x for x in api('GET', '/setting-types?inactive=1')['settingTypes']}
 for i, sdef in enumerate(SETTINGS):
-    if sdef['key'] in st: continue
-    body = dict(sdef, position=(i + 1) * 10)
+    if sdef['key'] in st:
+        # 0.9: repeat nachziehen (nur wenn der Kern es schon kennt und es abweicht)
+        if 'repeat' in st[sdef['key']] and st[sdef['key']]['repeat'] != (sdef['key'] in REPEAT):
+            api('PATCH', '/setting-type/' + st[sdef['key']]['id'], {'repeat': sdef['key'] in REPEAT}); print('Einstellungsart', sdef['key'], 'repeat')
+        continue
+    body = dict(sdef, position=(i + 1) * 10, repeat=sdef['key'] in REPEAT)
     if 'unit' in body and body['unit'] is None: del body['unit']
     api('POST', '/setting-type', body); print('Einstellungsart', sdef['key'])
 

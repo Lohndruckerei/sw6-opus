@@ -65,7 +65,7 @@ class RoutingEngine
     }
 
     /**
-     * @return array{steps: list<array{processId: string, processName: string, stationId: ?string, shortName: string, name: string, origin: array{type: string, ruleId: ?string, ruleName: ?string}, note: ?string, settings: list<array<string, mixed>>, machine: array<string, mixed>}>, priority: int, rules: list<array{id: string, name: string}>}
+     * @return array{steps: list<array{processId: string, processName: string, stationId: ?string, shortName: string, name: string, origin: array{type: string, ruleId: ?string, ruleName: ?string}, note: ?string, settings: list<array<string, mixed>>, machine: array<string, mixed>}>, priority: int, rules: list<array{id: string, name: string}>, repeat: ?array<string, mixed>}
      */
     public function route(RoutingInput $input): array
     {
@@ -170,11 +170,26 @@ class RoutingEngine
             }
         }
 
+        // 0.9: Vorauftrag je Prozess, der in der neuen Route ist (die Route selbst kommt nur aus der neuen Konfiguration)
+        $repeat = $input->repeat;
+        foreach ($route as $pid => &$entry) {
+            $previous = $repeat['processes'][$pid] ?? null;
+            if ($previous !== null) {
+                $entry['repeat'] = [
+                    'stationId' => $previous['stationId'],
+                    'jobNumber' => (string) $repeat['jobNumber'],
+                    'settings' => self::repeatSettings($previous['settings'], $types),
+                ];
+            }
+        }
+        unset($entry);
+
         // Phase 2: Maschine je Prozess
         foreach ($route as $pid => &$entry) {
             $choice = $this->machineChooser->choose($pid, $entry, $data, $german);
             $entry['stationId'] = $choice['stationId'];
             $entry['machine'] = $choice['machine'];
+            $entry['repeatMachine'] = $choice['repeat']['result'] ?? null;
         }
         unset($entry);
 
@@ -182,6 +197,9 @@ class RoutingEngine
         foreach ($deferred as [$r, $a, $action, $origin]) {
             $trace[$r]['actions'][$a] = $this->applyStation($action, $origin, $ctx, $data, $route);
         }
+
+        // 0.9: Einstellungen des Vorauftrags gelten, wo die gewählte Station sie kann – auch gegen setSetting aus Regeln
+        $repeatSummary = $repeat !== null ? $this->applyRepeat($repeat, $route, $data) : null;
 
         $applied = [];
         $trace = array_values($trace);
@@ -222,7 +240,74 @@ class RoutingEngine
             ];
         }
 
-        return ['steps' => $steps, 'priority' => $priority, 'rules' => $applied, 'trace' => $trace, 'stations' => $stations, 'processes' => $processes, 'settingTypes' => $types];
+        return ['steps' => $steps, 'priority' => $priority, 'rules' => $applied, 'trace' => $trace, 'stations' => $stations, 'processes' => $processes, 'settingTypes' => $types, 'repeat' => $repeatSummary];
+    }
+
+    /**
+     * 0.9: nur Einstellungsarten mit repeat (Schlüssel → Wert).
+     *
+     * @param array<string, mixed>                $settings
+     * @param array<string, array<string, mixed>> $types
+     *
+     * @return array<string, mixed>
+     */
+    private static function repeatSettings(array $settings, array $types): array
+    {
+        return array_filter($settings, static fn (mixed $value, int|string $key) => ($types[(string) $key]['repeat'] ?? false) === true, \ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * 0.9: Einstellungen des Vorauftrags nach der Maschinenwahl übernehmen (Herkunft repeat) und das Ergebnis für den
+     * Schnappschuss am Job (repeatOf.settings/machines) zusammenstellen.
+     *
+     * @param array{jobNumber: string, processes: array<string, array{stationId: ?string, stationName: ?string, settings: array<string, mixed>}>} $repeat
+     * @param array<string, array<string, mixed>> $route
+     * @param array<string, mixed>                $data
+     *
+     * @return array{jobNumber: string, settings: list<array{processId: string, key: string, value: mixed, result: string}>, machines: list<array{processId: string, stationId: string, stationName: ?string, result: string}>}
+     */
+    private function applyRepeat(array $repeat, array &$route, array $data): array
+    {
+        $stations = $data['stations'];
+        $origin = ['type' => 'repeat', 'ruleId' => null, 'ruleName' => null, 'repeatJobNumber' => (string) $repeat['jobNumber']];
+        $settings = [];
+        $machines = [];
+        foreach ($repeat['processes'] as $pid => $previous) {
+            $pid = (string) $pid;
+            $values = self::repeatSettings($previous['settings'], $data['settingTypes']);
+            if (!isset($route[$pid])) {
+                foreach ($values as $key => $value) {
+                    $settings[] = ['processId' => $pid, 'key' => (string) $key, 'value' => $value, 'result' => 'not_in_route'];
+                }
+                continue;
+            }
+            $sid = $route[$pid]['stationId'];
+            $active = array_values(array_filter($data['processes'][$pid]['stationIds'] ?? [], static fn (string $id) => $stations[$id]['active']));
+            foreach ($values as $key => $value) {
+                $key = (string) $key;
+                $maintained = array_filter($active, static fn (string $id) => \array_key_exists($key, $stations[$id]['capabilities']));
+                $capability = $sid !== null ? ($stations[$sid]['capabilities'][$key] ?? null) : null;
+                // wie 0.7: pflegt die gewählte Station den Schlüssel, entscheidet ihre Fähigkeit; pflegt ihn keine aktive
+                // Station des Prozesses, gilt der Wert; pflegen ihn nur andere, kann die gewählte ihn nicht
+                $capable = $capability !== null
+                    ? SettingCatalog::capable($data['settingTypes'][$key] ?? null, $capability, $value)
+                    : $maintained === [];
+                if ($capable) {
+                    $route[$pid]['settings'][$key] = ['value' => $value, 'origin' => $origin];
+                }
+                $settings[] = ['processId' => $pid, 'key' => $key, 'value' => $value, 'result' => $capable ? 'applied' : 'capability'];
+            }
+            if ($previous['stationId'] !== null && ($route[$pid]['repeatMachine'] ?? null) !== null) {
+                $machines[] = [
+                    'processId' => $pid,
+                    'stationId' => $previous['stationId'],
+                    'stationName' => $previous['stationName'],
+                    'result' => (string) $route[$pid]['repeatMachine'],
+                ];
+            }
+        }
+
+        return ['jobNumber' => (string) $repeat['jobNumber'], 'settings' => $settings, 'machines' => $machines];
     }
 
     /**
@@ -232,7 +317,7 @@ class RoutingEngine
      */
     private static function entry(array $origin): array
     {
-        return ['origin' => $origin, 'note' => null, 'settings' => [], 'prefer' => [], 'exclude' => [], 'pinned' => null, 'stationId' => null, 'machine' => null];
+        return ['origin' => $origin, 'note' => null, 'settings' => [], 'prefer' => [], 'exclude' => [], 'pinned' => null, 'stationId' => null, 'machine' => null, 'repeat' => null, 'repeatMachine' => null];
     }
 
     /**
@@ -385,6 +470,7 @@ class RoutingEngine
             $choice = $this->machineChooser->choose($pid, $route[$pid], $data, $ctx['german']);
             $route[$pid]['stationId'] = $choice['stationId'];
             $route[$pid]['machine'] = $choice['machine'];
+            $route[$pid]['repeatMachine'] = $choice['repeat']['result'] ?? null;
 
             return $pid;
         };
