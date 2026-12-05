@@ -18,7 +18,7 @@ final class JobTicketData
             'configuration' => 'Konfiguration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motive',
             'route' => 'Route', 'station' => 'Station', 'note' => 'Hinweis', 'done' => 'erledigt', 'by' => 'von',
             'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie Best.-Nr. %s%s (Job %s)', 'repeat_position' => ' Pos. %s',
-            'repeat_not_found' => 'Best.-Nr. %s%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag',
+            'repeat_not_found' => 'Best.-Nr. %s%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag', 'order_setting' => 'aus Bestellung',
             'attachment' => 'Anlage', 'job_sheet' => 'Auftragsblatt Druckdaten', 'no_job_sheet' => 'kein Auftragsblatt aus Proba',
             'scan' => 'QR-Code = Job-ID (Suche im Arbeitsplatz)', 'printed' => 'gedruckt', 'pieces' => 'Stück',
             'status' => ['waiting' => 'offen', 'in_progress' => 'in Arbeit', 'done' => 'fertig', 'blocked' => 'gesperrt', 'skipped' => 'übersprungen'],
@@ -29,7 +29,7 @@ final class JobTicketData
             'configuration' => 'Configuration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motifs',
             'route' => 'Route', 'station' => 'Station', 'note' => 'Note', 'done' => 'done', 'by' => 'by',
             'repeat' => 'Previous order', 'repeat_line' => 'As order no. %s%s (job %s)', 'repeat_position' => ' item %s',
-            'repeat_not_found' => 'Order no. %s%s not produced in-house', 'repeat_setting' => 'as previous order',
+            'repeat_not_found' => 'Order no. %s%s not produced in-house', 'repeat_setting' => 'as previous order', 'order_setting' => 'from order',
             'attachment' => 'Attachment', 'job_sheet' => 'Artwork job sheet', 'no_job_sheet' => 'no job sheet from Proba',
             'scan' => 'QR code = job ID (search in the workplace)', 'printed' => 'printed', 'pieces' => 'pcs',
             'status' => ['waiting' => 'open', 'in_progress' => 'in progress', 'done' => 'done', 'blocked' => 'blocked', 'skipped' => 'skipped'],
@@ -85,7 +85,8 @@ final class JobTicketData
                 'note' => $step['note'],
                 // 0.9: Einstellungen am Schritt, übernommene mit „wie Vorauftrag“
                 'settings' => array_map(static fn (array $setting) => $setting['label'] . ': ' . self::settingValue($setting['valueLabel'] ?? $setting['value'])
-                    . (($setting['origin']['type'] ?? null) === 'repeat' ? ' (' . $labels['repeat_setting'] . ')' : ''), $step['settings'] ?? []),
+                    . (($setting['origin']['type'] ?? null) === 'repeat' ? ' (' . $labels['repeat_setting'] . ')' : '')
+                    . (\is_array($setting['origin']['orderSource'] ?? null) ? ' (' . $labels['order_setting'] . ')' : ''), $step['settings'] ?? []),
                 'status' => $labels['status'][$step['status']] ?? $step['status'],
                 'done' => \in_array($step['status'], ['done', 'skipped'], true),
                 'finished' => $step['finishedAt'] !== null

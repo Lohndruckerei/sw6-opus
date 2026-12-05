@@ -5,6 +5,7 @@ Was schon da ist (gleicher Schlüssel, Kurzname bzw. Regelname), wird übersprun
 Die Anmeldung kommt aus `../docker/zugaenge.md`; die Skripte sind nur für LD-DEV gedacht.
 
 1. `startstationen.py`: Einstellungsarten, Prozesse, Stationen, Standardstationen
-2. `regeln.py`: Startregeln S1–S13
+2. `regeln.py`: Startregeln S1–S17; 0.10 ergänzt eine bestehende S6 um „Laminat aus der Bestellung“ (Option `laminat`
+   bzw. `veredelung`, PATCH nur, wenn noch keine `setSettingFromOrder`-Aktion da ist) und legt S17 „Material übernehmen“ an
 3. `zuordnung.py`: Testbenutzer zu Stationen
-4. `sim.py`: fünf Prüffälle im Simulator
+4. `sim.py`: Prüffälle im Simulator, seit 0.10 mit Laminat und Material aus der Bestellung (nicht abgebildete Werte mit „!“)

@@ -7,6 +7,17 @@ def fmt(d, op, v): return {'type': 'format', 'dimension': d, 'operator': op, 'va
 def all_(*c): return {'type': 'all', 'conditions': list(c)}
 def any_(*c): return {'type': 'any', 'conditions': list(c)}
 def setp(proc, k, v): return {'type': 'setSetting', 'processId': P[proc], 'settingKey': k, 'value': v}
+def from_order(proc, k, source, m=None):  # 0.10 (N11): Einstellung aus der Bestellung
+    a = {'type': 'setSettingFromOrder', 'processId': P[proc], 'settingKey': k, 'source': source}
+    if m: a['map'] = m
+    return a
+# Laminat: Mensura-Schlüssel = Optionen von laminate; nicht abgebildete Werte zeigt der Ablauf als „unmapped“ (Planer ergänzt Optionen)
+LAM_MAP = {'kein-laminat': None, 'uv-lack-1-seitig-glanz': None, 'uv-lack-1-seitig-matt': None, 'uv-lack-2-seitig-glanz': None, 'uv-lack-2-seitig-matt': None}
+VER_MAP = {'keine': None, 'uv-1': None, 'uv-2': None, 'lam-3j-matt': '3j-laminat-matt', 'lam-3j-seidenmatt': '3j-laminat-seidenmatt',
+           'lam-3j-glanz': '3j-laminat-glanz', 'lam-uv-matt': '5-7j-laminat-matt-mit-uv-schutz'}
+S6_ACTIONS = [{'type': 'addProcess', 'processId': P['Laminieren']},
+              from_order('Laminieren', 'laminate', {'type': 'option', 'group': 'laminat'}, LAM_MAP),
+              from_order('Laminieren', 'laminate', {'type': 'option', 'group': 'veredelung'}, VER_MAP)]
 LAM_FOLIE = ['kein-laminat', 'uv-lack-1-seitig-glanz', 'uv-lack-1-seitig-matt', 'uv-lack-2-seitig-glanz', 'uv-lack-2-seitig-matt']
 R = [
  ('S1a Weiß unter 4C (Weiß + 4C)', 'Weißdruck zuerst, dann 4C. Geht nur auf Mimaki D (Fähigkeit Druckmodus).', 50,
@@ -20,8 +31,8 @@ R = [
  ('S2 Lack (UV-Lack)', 'UV-Lack geht nur auf Mimaki D, auf jedem Medium.', 30,
   any_(opt('veredelung', 'uv-1', 'uv-2'), opt('laminat', 'uv-lack-1-seitig-glanz', 'uv-lack-1-seitig-matt', 'uv-lack-2-seitig-glanz', 'uv-lack-2-seitig-matt')),
   [setp('Druck', 'print_mode', '4c_varnish')]),
- ('S6 Laminieren bei Laminat', 'Laminat gewählt (nicht „kein Laminat“, kein UV-Lack) → Prozess Laminieren. Welches Laminat, steht in der Akte bei den Optionen.', 20,
-  any_(opt('laminat', *LAM_FOLIE, op='notIn'), opt('veredelung', 'keine', 'uv-1', 'uv-2', op='notIn')), [{'type': 'addProcess', 'processId': P['Laminieren']}]),
+ ('S6 Laminieren bei Laminat', 'Laminat gewählt (nicht „kein Laminat“, kein UV-Lack) → Prozess Laminieren, Laminat = gewählter Wert der Option laminat bzw. veredelung (Platten).', 20,
+  any_(opt('laminat', *LAM_FOLIE, op='notIn'), opt('veredelung', 'keine', 'uv-1', 'uv-2', op='notIn')), S6_ACTIONS),
  ('S7 Anschnitt nach Kontur', 'Option Schnitt = Kontur → Schneiden, Anschnitt nach Kontur. Standard Summa T160; Mimaki CG, C und D können es auch.', 20,
   any_(opt('schnitt', 'kontur')), [{'type': 'addProcess', 'processId': P['Schneiden']}, setp('Schneiden', 'cut_type', 'kiss_cut')]),
  ('S8 Durchschnitt nach Kontur', 'Schnitt = durchschneiden bzw. Platte mit Konturschnitt → Durchschnitt nach Kontur; RIP entscheidet zwischen Plotter und Wild.', 20,
@@ -42,7 +53,15 @@ R = [
   {'type': 'all', 'conditions': [{'type': 'calculation', 'operator': 'in', 'values': ['folie-plott']}]}, [{'type': 'removeProcess', 'processId': P['Druck']}]),
  ('S16 Übertragungspapier bei Plottfolie mit Entgittern', 'Plottfolie mit Entgittern = ja → immer Übertragungspapier (Entscheidung 10. Runde).', 15,
   all_({'type': 'calculation', 'operator': 'in', 'values': ['folie-plott']}, opt('entgittern', 'ja')), [{'type': 'addProcess', 'processId': P['Übertragungspapier']}]),
+ ('S17 Material übernehmen', 'Material der Bestellung an RIP, Druck und Laminieren sichtbar machen (N11). Gilt immer; ohne Material bleibt die Einstellung leer.', 5,
+  None, [from_order(p, 'material', {'type': 'material'}) for p in ('RIP', 'Druck', 'Laminieren')]),
 ]
+# 0.10: bestehende S6 um die Übernahme des Laminats ergänzen (nur wenn noch nicht vorhanden)
+for r in api('GET', '/routing-rules').get('rules', []):
+    if r['name'].startswith('S6 ') and not any(a.get('type') == 'setSettingFromOrder' for a in r['actions']):
+        s6 = next(x for x in R if x[0].startswith('S6 '))
+        api('PATCH', '/routing-rule/' + r['id'], {'description': s6[1], 'actions': s6[4], 'expectedUpdatedAt': r['updatedAt']})
+        print('Regel', r['name'], '+ Laminat aus der Bestellung')
 for name, desc, prio, cond, actions in R:
     if name in have: continue
     api('POST', '/routing-rule', {'name': name, 'description': desc, 'priority': prio, 'active': True, 'conditions': cond, 'actions': actions})
