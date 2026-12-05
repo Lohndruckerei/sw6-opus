@@ -1,0 +1,30 @@
+{
+  "expectedStatus": "in_progress",
+  "note": null,
+  "checklist": [
+    {
+      "key": "quantity.1",
+      "ok": true
+    },
+    {
+      "key": "quantity.2",
+      "ok": true
+    },
+    {
+      "key": "quantity.3",
+      "ok": true
+    },
+    {
+      "key": "material",
+      "ok": true
+    },
+    {
+      "key": "laminate",
+      "ok": true
+    },
+    {
+      "key": "cut_type",
+      "ok": true
+    }
+  ]
+}

@@ -7,7 +7,7 @@
     "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
     "date": { "type": "string", "format": "date" },
     "seconds": { "type": ["integer", "null"], "minimum": 0 },
-    "blockReasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange"] },
+    "blockReasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange", "check_failed"] },
     "durationStats": {
       "type": "object",
       "required": ["count", "avg", "median", "p90"],

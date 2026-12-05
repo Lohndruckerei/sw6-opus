@@ -82,5 +82,15 @@
     "admin/v010/rule-material-from-order-request.json": "admin-routing.schema.json#/$defs/ruleWrite",
     "admin/v010/setting-type-material-create-request.json": "admin-setting.schema.json#/$defs/settingTypeWrite",
     "admin/v010/simulate-from-order.json": "admin-routing.schema.json#/$defs/simulateResponse",
-    "admin/v010/simulate-from-order-unmapped.json": "admin-routing.schema.json#/$defs/simulateResponse"
+    "admin/v010/simulate-from-order-unmapped.json": "admin-routing.schema.json#/$defs/simulateResponse",
+    "admin/v011/process-verpacken-checklist.json": "admin-process.schema.json#/$defs/process",
+    "admin/v011/process-patch-checklist-request.json": "admin-process.schema.json#/$defs/processPatch",
+    "admin/v011/step-verpacken-checklist.json": "admin-job.schema.json#/$defs/step",
+    "admin/v011/step-verpacken-checklist-done.json": "admin-job.schema.json#/$defs/step",
+    "admin/v011/step-checklist-one-motif.json": "admin-job.schema.json#/$defs/step",
+    "admin/v011/step-checklist-split.json": "admin-job.schema.json#/$defs/step",
+    "admin/v011/step-finish-checklist-request.json": "admin-action.schema.json#/$defs/stepFinish",
+    "admin/v011/step-block-check-failed-request.json": "admin-action.schema.json#/$defs/stepBlock",
+    "admin/v011/checklist-incomplete.json": "admin-action.schema.json#/$defs/errors",
+    "events/v011/step-problem-reported-check-failed.json": "events.schema.json"
 }

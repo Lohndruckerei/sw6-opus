@@ -9,6 +9,28 @@
       "enum": ["required", "rule"],
       "description": "required = Pflicht, steht in jeder Route (z. B. Vorstufe, Druck, Verpacken); rule = nur, wenn eine Regel „Prozess hinzufügen“ greift (z. B. Laminieren, Schneiden)"
     },
+    "checklistItemDef": {
+      "type": "object",
+      "required": ["key", "type"],
+      "additionalProperties": false,
+      "description": "0.11 (N9): ein Prüfpunkt des Prozesses. Den Sollwert löst Opus je Job auf (admin-job.schema.json#/$defs/checkItem). Beispiel Verpacken: Stückzahl, Material, Laminat, Schnitt",
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$", "description": "technisch, je Prozess eindeutig (sonst 422), z. B. „quantity“, „laminate“. Punkte je Motiv bekommen im Job „.<Motivnummer>“ angehängt (README 0.11)" },
+        "type": { "enum": ["quantity", "setting", "option", "material", "text"], "description": "quantity = Stückzahl der Position, je Motiv eine Zeile (README 0.11); setting = Wert der Einstellung settingKey im Job; option = gewählter Wert der Optionsgruppe group aus der Bestellung; material = Material der Position; text = fester Prüfsatz ohne Sollwert (label Pflicht)" },
+        "settingKey": { "$ref": "admin-setting.schema.json#/$defs/settingKey", "description": "nur und Pflicht bei setting" },
+        "group": { "type": "string", "minLength": 1, "maxLength": 100, "description": "nur und Pflicht bei option: technischer Name der Optionsgruppe, z. B. „schnitt“" },
+        "label": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/translated" }, { "type": "null" }], "description": "Anzeige; null = Vorgabe (Stückzahl, Material, Name der Einstellungsart bzw. der Optionsgruppe aus der Bestellung). Bei text Pflicht, z. B. „Druckbild ohne Streifen“" },
+        "emptyLabel": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/translated" }, { "type": "null" }], "description": "Sollwert-Anzeige, wenn der Job keinen Wert hat, z. B. „kein Laminat“; null = „–“. Der Punkt bleibt abzuhaken" },
+        "hideIfEmpty": { "type": "boolean", "default": false, "description": "true = Punkt entfällt im Job, wenn kein Wert da ist (z. B. Schnitt bei Rollenware)" },
+        "rerouteProcessId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Vorschlag für das Umleiten bei Abweichung (z. B. Laminat → Laminieren); null = bei setting der Prozess des Schritts, von dem der Wert stammt, sonst kein Vorschlag" }
+      }
+    },
+    "checklistDef": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "$ref": "#/$defs/checklistItemDef" },
+      "description": "0.11 (N9): Prüfliste des Prozesses in Anzeigereihenfolge; leer = keine Prüfliste"
+    },
     "process": {
       "type": "object",
       "required": ["id", "name", "label", "position", "mode", "defaultStationId", "active", "stationIds", "inUse", "counts"],
@@ -23,6 +45,8 @@
         "active": { "type": "boolean", "description": "false = kommt in neue Routen nicht mehr (auch nicht per Regel); laufende Jobs behalten ihre Schritte" },
         "stationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" }, "description": "Stationen dieses Prozesses (aktive und inaktive), nach position der Station" },
         "inUse": { "type": "boolean", "description": "true = Stationen, Arbeitsschritte oder Regeln nennen den Prozess; dann nur deaktivieren, nicht löschen" },
+        "checklist": { "$ref": "#/$defs/checklistDef", "description": "0.11 (N9): Prüfliste; fehlt in Antworten vor 0.11" },
+        "checklistRequired": { "type": "boolean", "description": "0.11: true = „Fertig“ nur mit allen Punkten abgehakt (Vorgabe); false = Prüfliste nur als Hinweis" },
         "counts": {
           "type": "object",
           "required": ["withoutStation"],
@@ -43,7 +67,9 @@
         "position": { "type": "integer", "minimum": 0 },
         "mode": { "$ref": "#/$defs/processMode", "default": "required" },
         "defaultStationId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "default": null },
-        "active": { "type": "boolean", "default": true }
+        "active": { "type": "boolean", "default": true },
+        "checklist": { "$ref": "#/$defs/checklistDef", "default": [] },
+        "checklistRequired": { "type": "boolean", "default": true }
       }
     },
     "processPatch": {
@@ -56,7 +82,9 @@
         "position": { "type": "integer", "minimum": 0 },
         "mode": { "$ref": "#/$defs/processMode" },
         "defaultStationId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Station eines anderen Prozesses → 422 (path defaultStationId)" },
-        "active": { "type": "boolean" }
+        "active": { "type": "boolean" },
+        "checklist": { "$ref": "#/$defs/checklistDef", "description": "0.11: ersetzt die Liste; gilt für Schritte, die noch nicht fertig sind (Sollwerte werden beim Lesen aufgelöst). Ungültige Punkte → 422 mit Pfad checklist/<i>/<feld>" },
+        "checklistRequired": { "type": "boolean" }
       }
     },
     "processOrder": {

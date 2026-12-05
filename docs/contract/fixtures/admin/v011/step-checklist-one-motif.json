@@ -1,0 +1,116 @@
+{
+  "id": "0196000000007000800000000000b116",
+  "position": 6,
+  "station": {
+    "id": "01960000000070008000000000005107",
+    "name": "Verpacken",
+    "shortName": "VP",
+    "color": null,
+    "icon": "regular-package"
+  },
+  "process": {
+    "id": "01960000000070008000000000007005",
+    "label": "Verpacken"
+  },
+  "settings": [],
+  "checklist": {
+    "required": true,
+    "items": [
+      {
+        "key": "quantity",
+        "itemKey": "quantity",
+        "type": "quantity",
+        "label": "Stückzahl",
+        "expected": 50,
+        "expectedLabel": "50 Stk",
+        "motif": null,
+        "source": null,
+        "rerouteHint": {
+          "processId": "01960000000070008000000000007002",
+          "processLabel": "Druck"
+        },
+        "ok": null
+      },
+      {
+        "key": "material",
+        "itemKey": "material",
+        "type": "setting",
+        "label": "Material",
+        "expected": "Folie monomer weiß glänzend",
+        "expectedLabel": "Folie monomer weiß glänzend",
+        "motif": null,
+        "source": {
+          "stepId": "0196000000007000800000000000b112",
+          "processLabel": "Druck",
+          "stationName": "Mimaki A"
+        },
+        "rerouteHint": {
+          "processId": "01960000000070008000000000007002",
+          "processLabel": "Druck"
+        },
+        "ok": null
+      },
+      {
+        "key": "laminate",
+        "itemKey": "laminate",
+        "type": "setting",
+        "label": "Laminat",
+        "expected": null,
+        "expectedLabel": "kein Laminat",
+        "motif": null,
+        "source": null,
+        "rerouteHint": null,
+        "ok": null
+      },
+      {
+        "key": "cut_type",
+        "itemKey": "cut_type",
+        "type": "setting",
+        "label": "Schnittart",
+        "expected": null,
+        "expectedLabel": "kein Schnitt (auf Rolle)",
+        "motif": null,
+        "source": null,
+        "rerouteHint": null,
+        "ok": null
+      },
+      {
+        "key": "clean",
+        "itemKey": "clean",
+        "type": "text",
+        "label": "Druckbild ohne Streifen, Kanten sauber",
+        "expected": null,
+        "expectedLabel": "",
+        "motif": null,
+        "source": null,
+        "rerouteHint": null,
+        "ok": null
+      }
+    ],
+    "checkedAt": null,
+    "checkedBy": null
+  },
+  "status": "in_progress",
+  "ready": true,
+  "origin": {
+    "type": "route",
+    "ruleId": null,
+    "ruleName": null
+  },
+  "waitingSince": null,
+  "startedAt": "2026-12-06T09:10:00+01:00",
+  "startedBy": {
+    "type": "user",
+    "name": "Test Versand",
+    "userId": "0196000000007000800000000000e010"
+  },
+  "finishedAt": null,
+  "finishedBy": null,
+  "note": null,
+  "blockReason": null,
+  "allowedActions": [
+    "finish",
+    "block",
+    "reroute"
+  ]
+}

@@ -90,16 +90,16 @@
         },
         { "description": "0.8: reroute nur bei opus.step.rerouted", "if": { "properties": { "name": { "const": "opus.step.rerouted" } } }, "then": { "required": ["reroute", "eventId"], "properties": { "reroute": { "type": "object" } } }, "else": { "properties": { "reroute": { "type": "null" } } } },
         { "if": { "properties": { "name": { "const": "opus.step.unblocked" } } }, "then": { "properties": { "customerActionRequired": { "const": false } } } },
-        { "if": { "properties": { "name": { "const": "opus.step.problem_reported" } } }, "then": { "properties": { "blockReasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other"] } } } },
+        { "if": { "properties": { "name": { "const": "opus.step.problem_reported" } } }, "then": { "properties": { "blockReasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "check_failed"] } } } },
         { "if": { "properties": { "name": { "enum": ["opus.step.blocked", "opus.step.problem_reported"] }, "blockReasonCode": { "enum": ["data_error", "exchange"] } } }, "then": { "properties": { "customerActionRequired": { "const": true } } } },
-        { "if": { "properties": { "name": { "enum": ["opus.step.blocked", "opus.step.problem_reported"] }, "blockReasonCode": { "enum": ["material_missing", "misprint", "machine_defect", "other", "job_cancelled"] } } }, "then": { "properties": { "customerActionRequired": { "const": false } } } }
+        { "if": { "properties": { "name": { "enum": ["opus.step.blocked", "opus.step.problem_reported"] }, "blockReasonCode": { "enum": ["material_missing", "misprint", "machine_defect", "other", "job_cancelled", "check_failed"] } } }, "then": { "properties": { "customerActionRequired": { "const": false } } } }
       ]
     },
     "customerActionByReason": {
-      "description": "0.6: Festlegung customerActionRequired in opus.step.blocked je blockReasonCode (Opus leitet nur daraus ab, nie aus dem Text; opus.step.unblocked trägt immer false). true: data_error (Datenfehler – Kunde liefert neue Daten bzw. bestätigt), exchange (Klärung Datentausch, auch solange „Neue Daten in Prüfung“ – erst die Freigabe hebt den Halt). false: material_missing, misprint, machine_defect, other, job_cancelled (intern zu lösen). Neue Codes kommen nur mit Vertragsänderung und stehen dann hier.",
+      "description": "0.6: Festlegung customerActionRequired in opus.step.blocked je blockReasonCode (Opus leitet nur daraus ab, nie aus dem Text; opus.step.unblocked trägt immer false). true: data_error (Datenfehler – Kunde liefert neue Daten bzw. bestätigt), exchange (Klärung Datentausch, auch solange „Neue Daten in Prüfung“ – erst die Freigabe hebt den Halt). false: material_missing, misprint, machine_defect, other, job_cancelled, 0.11 check_failed (intern zu lösen). Neue Codes kommen nur mit Vertragsänderung und stehen dann hier.",
       "const": {
         "data_error": true, "exchange": true,
-        "material_missing": false, "misprint": false, "machine_defect": false, "other": false, "job_cancelled": false
+        "material_missing": false, "misprint": false, "machine_defect": false, "other": false, "job_cancelled": false, "check_failed": false
       }
     }
   }

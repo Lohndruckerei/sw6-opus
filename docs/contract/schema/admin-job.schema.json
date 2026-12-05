@@ -29,8 +29,8 @@
       "description": "0.3: Aktionen am Job – addStep (ld_opus.planner, solange der Job nicht fertig/storniert ist), ticket = Laufzettel erzeugen (ld_opus.worker)."
     },
     "blockReasonCode": {
-      "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange", "job_cancelled", null],
-      "description": "0.3: maschinenlesbarer Grund des Anhaltens. exchange = Datentausch mit Proba (nur durch Proba, nicht von Hand freizugeben); die übrigen aus „Problem melden“. null = nicht angehalten oder Grund unbekannt (vor 0.3). 0.6: job_cancelled = lief, als der Job abgebrochen wurde (nur durch Opus, kein „Problem melden“, nicht freizugeben)."
+      "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange", "job_cancelled", "check_failed", null],
+      "description": "0.3: maschinenlesbarer Grund des Anhaltens. exchange = Datentausch mit Proba (nur durch Proba, nicht von Hand freizugeben); die übrigen aus „Problem melden“. null = nicht angehalten oder Grund unbekannt (vor 0.3). 0.6: job_cancelled = lief, als der Job abgebrochen wurde (nur durch Opus, kein „Problem melden“, nicht freizugeben). 0.11: check_failed = Abweichung in der Prüfliste („Problem melden“ mit checkKeys), intern zu lösen"
     },
     "ticket": {
       "type": "object",
@@ -172,6 +172,54 @@
         "currentStation": { "oneOf": [{ "$ref": "#/$defs/stationBrief" }, { "type": "null" }], "description": "wo der Job gerade liegt (Schritt in Arbeit, sonst erster wartender); null wenn fertig" }
       }
     },
+    "checkItem": {
+      "type": "object",
+      "required": ["key", "itemKey", "type", "label", "expected", "expectedLabel", "motif", "source", "rerouteHint", "ok"],
+      "additionalProperties": false,
+      "description": "0.11 (N9): ein abzuhakender Punkt mit Sollwert aus dem Job (beim Lesen aufgelöst, nach „Fertig“ eingefroren)",
+      "properties": {
+        "key": { "type": "string", "maxLength": 40, "description": "Adresse für stepFinish.checklist und stepBlock.checkKeys: itemKey, bei Stückzahl je Motiv itemKey + „.“ + Motivnummer, z. B. „quantity.2“" },
+        "itemKey": { "type": "string", "description": "key des Prüfpunkts am Prozess (admin-process.schema.json#/$defs/checklistItemDef)" },
+        "type": { "enum": ["quantity", "setting", "option", "material", "text"] },
+        "label": { "type": "string", "description": "in der Sprache des Benutzers, z. B. „Laminat“, „Stückzahl Motiv 2 von 3“" },
+        "expected": { "oneOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }, { "type": "null" }], "description": "Sollwert technisch: Stückzahl, Einstellungswert, Options- bzw. Material-Schlüssel; null = kein Wert (emptyLabel) bzw. text" },
+        "expectedLabel": { "type": "string", "description": "Sollwert lesbar, z. B. „5 Stk“, „3J Laminat matt“, „kein Laminat“; bei text leer" },
+        "motif": {
+          "oneOf": [
+            { "type": "object", "required": ["number", "of", "name"], "additionalProperties": false, "properties": { "number": { "type": "integer", "minimum": 1 }, "of": { "type": "integer", "minimum": 2 }, "name": { "type": ["string", "null"], "description": "Name des Motivs, sobald Proba ihn liefert; bis dahin null" } } },
+            { "type": "null" }
+          ],
+          "description": "nur bei Stückzahl je Motiv (mehr als ein Motiv), sonst null"
+        },
+        "source": {
+          "oneOf": [
+            { "type": "object", "required": ["stepId", "processLabel", "stationName"], "additionalProperties": false, "properties": { "stepId": { "$ref": "#/$defs/id" }, "processLabel": { "type": ["string", "null"] }, "stationName": { "type": ["string", "null"] } } },
+            { "type": "null" }
+          ],
+          "description": "nur bei setting: Schritt, von dem der Wert stammt (letzter nicht übersprungener mit dieser Einstellung), sonst null"
+        },
+        "rerouteHint": {
+          "oneOf": [
+            { "type": "object", "required": ["processId", "processLabel"], "additionalProperties": false, "properties": { "processId": { "$ref": "#/$defs/id" }, "processLabel": { "type": "string" } } },
+            { "type": "null" }
+          ],
+          "description": "Vorschlag für das Umleiten bei Abweichung (rerouteProcessId, sonst Prozess von source); null = kein Vorschlag"
+        },
+        "ok": { "type": ["boolean", "null"], "description": "null = noch nicht bestätigt (vor „Fertig“); true = beim „Fertig“ abgehakt; false = als Abweichung gemeldet (check_failed), solange der Schritt angehalten ist; nach dem Freigeben wieder null (Verlauf im Protokoll)" }
+      }
+    },
+    "stepChecklist": {
+      "type": "object",
+      "required": ["required", "items", "checkedAt", "checkedBy"],
+      "additionalProperties": false,
+      "description": "0.11 (N9): Prüfliste am Schritt",
+      "properties": {
+        "required": { "type": "boolean", "description": "checklistRequired des Prozesses: true = „Fertig“ nur mit allen Punkten (sonst 422 OPUS__CHECKLIST_INCOMPLETE)" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/checkItem" } },
+        "checkedAt": { "type": ["string", "null"], "format": "date-time", "description": "Zeit des „Fertig“ mit Prüfliste; null davor" },
+        "checkedBy": { "oneOf": [{ "$ref": "#/$defs/actor" }, { "type": "null" }], "description": "wer beim „Fertig“ abgehakt hat; null davor" }
+      }
+    },
     "step": {
       "type": "object",
       "required": ["id", "position", "station", "status", "ready", "origin", "startedAt", "startedBy", "finishedAt", "finishedBy", "note", "blockReason", "allowedActions"],
@@ -182,6 +230,7 @@
         "station": { "oneOf": [{ "$ref": "#/$defs/stationBrief" }, { "type": "null" }], "description": "0.7: null = Schritt ohne Maschine (keine Station passte, „Bitte in RIP wählen“); bis 0.6 immer gesetzt" },
         "process": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/processBrief" }, { "type": "null" }], "description": "0.7: Prozess des Schritts; fehlt in Antworten vor 0.7" },
         "settings": { "type": "array", "items": { "$ref": "admin-setting.schema.json#/$defs/stepSetting" }, "description": "0.7: Einstellungen für diesen Schritt mit Herkunft (Regel oder Vorgabe der Station), nach position der Einstellungsart" },
+        "checklist": { "oneOf": [{ "$ref": "#/$defs/stepChecklist" }, { "type": "null" }], "description": "0.11 (N9): Prüfliste des Prozesses mit den Sollwerten dieses Jobs; null = Prozess ohne Prüfliste (fehlt in Antworten vor 0.11)" },
         "machine": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/machineChoice" }, { "type": "null" }], "description": "0.7: wie die Maschine beim Anlegen gewählt wurde (Schnappschuss); null bei Schritten vor 0.7 und von Hand hinzugefügten" },
         "status": { "$ref": "#/$defs/stepStatus" },
         "ready": { "type": "boolean", "description": "true, wenn alle früheren Schritte done oder skipped sind (der Schritt ist dran)" },

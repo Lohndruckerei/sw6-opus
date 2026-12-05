@@ -1,0 +1,160 @@
+{
+  "id": "0196000000007000800000000000b106",
+  "position": 6,
+  "station": {
+    "id": "01960000000070008000000000005107",
+    "name": "Verpacken",
+    "shortName": "VP",
+    "color": null,
+    "icon": "regular-package"
+  },
+  "process": {
+    "id": "01960000000070008000000000007005",
+    "label": "Verpacken"
+  },
+  "settings": [],
+  "checklist": {
+    "required": true,
+    "items": [
+      {
+        "key": "quantity.1",
+        "itemKey": "quantity",
+        "type": "quantity",
+        "label": "Stückzahl Motiv 1 von 3",
+        "expected": 5,
+        "expectedLabel": "5 Stk",
+        "motif": {
+          "number": 1,
+          "of": 3,
+          "name": null
+        },
+        "source": null,
+        "rerouteHint": {
+          "processId": "01960000000070008000000000007002",
+          "processLabel": "Druck"
+        },
+        "ok": null
+      },
+      {
+        "key": "quantity.2",
+        "itemKey": "quantity",
+        "type": "quantity",
+        "label": "Stückzahl Motiv 2 von 3",
+        "expected": 5,
+        "expectedLabel": "5 Stk",
+        "motif": {
+          "number": 2,
+          "of": 3,
+          "name": null
+        },
+        "source": null,
+        "rerouteHint": {
+          "processId": "01960000000070008000000000007002",
+          "processLabel": "Druck"
+        },
+        "ok": null
+      },
+      {
+        "key": "quantity.3",
+        "itemKey": "quantity",
+        "type": "quantity",
+        "label": "Stückzahl Motiv 3 von 3",
+        "expected": 5,
+        "expectedLabel": "5 Stk",
+        "motif": {
+          "number": 3,
+          "of": 3,
+          "name": null
+        },
+        "source": null,
+        "rerouteHint": {
+          "processId": "01960000000070008000000000007002",
+          "processLabel": "Druck"
+        },
+        "ok": null
+      },
+      {
+        "key": "material",
+        "itemKey": "material",
+        "type": "setting",
+        "label": "Material",
+        "expected": "Orafol 3551 7J weiß glänzend",
+        "expectedLabel": "Orafol 3551 7J weiß glänzend",
+        "motif": null,
+        "source": {
+          "stepId": "0196000000007000800000000000b102",
+          "processLabel": "Druck",
+          "stationName": "Mimaki A"
+        },
+        "rerouteHint": {
+          "processId": "01960000000070008000000000007002",
+          "processLabel": "Druck"
+        },
+        "ok": null
+      },
+      {
+        "key": "laminate",
+        "itemKey": "laminate",
+        "type": "setting",
+        "label": "Laminat",
+        "expected": "3j-laminat-matt",
+        "expectedLabel": "3J Laminat matt",
+        "motif": null,
+        "source": {
+          "stepId": "0196000000007000800000000000b104",
+          "processLabel": "Laminieren",
+          "stationName": "Laminieren"
+        },
+        "rerouteHint": {
+          "processId": "01960000000070008000000000007003",
+          "processLabel": "Laminieren"
+        },
+        "ok": null
+      },
+      {
+        "key": "cut_type",
+        "itemKey": "cut_type",
+        "type": "setting",
+        "label": "Schnittart",
+        "expected": "kiss_cut",
+        "expectedLabel": "Anschnitt nach Kontur",
+        "motif": null,
+        "source": {
+          "stepId": "0196000000007000800000000000b105",
+          "processLabel": "Schneiden",
+          "stationName": "Plot Summa T160"
+        },
+        "rerouteHint": {
+          "processId": "01960000000070008000000000007004",
+          "processLabel": "Schneiden"
+        },
+        "ok": null
+      }
+    ],
+    "checkedAt": null,
+    "checkedBy": null
+  },
+  "status": "in_progress",
+  "ready": true,
+  "origin": {
+    "type": "route",
+    "ruleId": null,
+    "ruleName": null
+  },
+  "waitingSince": null,
+  "startedAt": "2026-12-06T09:10:00+01:00",
+  "startedBy": {
+    "type": "user",
+    "name": "Test Versand",
+    "userId": "0196000000007000800000000000e010"
+  },
+  "finishedAt": null,
+  "finishedBy": null,
+  "note": null,
+  "blockReason": null,
+  "allowedActions": [
+    "finish",
+    "block",
+    "reroute"
+  ]
+}

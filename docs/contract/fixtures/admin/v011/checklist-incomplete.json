@@ -1,0 +1,17 @@
+{
+  "errors": [
+    {
+      "status": "422",
+      "code": "OPUS__CHECKLIST_INCOMPLETE",
+      "title": "Prüfliste unvollständig",
+      "detail": "Bitte alle Punkte der Prüfliste abhaken: Stückzahl Motiv 3 von 3, Schnittart. Bei einer Abweichung „Problem melden“ → „Abweichung in der Prüfung“.",
+      "meta": {
+        "stepId": "0196000000007000800000000000b106",
+        "missing": [
+          "quantity.3",
+          "cut_type"
+        ]
+      }
+    }
+  ]
+}
