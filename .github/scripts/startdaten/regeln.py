@@ -12,7 +12,7 @@ def from_order(proc, k, source, m=None):  # 0.10 (N11): Einstellung aus der Best
     if m: a['map'] = m
     return a
 # Laminat: Mensura-Schlüssel = Optionen von laminate; nicht abgebildete Werte zeigt der Ablauf als „unmapped“ (Planer ergänzt Optionen)
-LAM_MAP = {'kein-laminat': None, 'uv-lack-1-seitig-glanz': None, 'uv-lack-1-seitig-matt': None, 'uv-lack-2-seitig-glanz': None, 'uv-lack-2-seitig-matt': None}
+LAM_MAP = {'5j-anti-grafiti-laminat-hochglanz-mit-uv': 'anti_graffiti', 'kein-laminat': None, 'uv-lack-1-seitig-glanz': None, 'uv-lack-1-seitig-matt': None, 'uv-lack-2-seitig-glanz': None, 'uv-lack-2-seitig-matt': None}
 VER_MAP = {'keine': None, 'uv-1': None, 'uv-2': None, 'lam-3j-matt': '3j-laminat-matt', 'lam-3j-seidenmatt': '3j-laminat-seidenmatt',
            'lam-3j-glanz': '3j-laminat-glanz', 'lam-uv-matt': '5-7j-laminat-matt-mit-uv-schutz'}
 S6_ACTIONS = [{'type': 'addProcess', 'processId': P['Laminieren']},
@@ -62,6 +62,19 @@ for r in api('GET', '/routing-rules').get('rules', []):
         s6 = next(x for x in R if x[0].startswith('S6 '))
         api('PATCH', '/routing-rule/' + r['id'], {'description': s6[1], 'actions': s6[4], 'expectedUpdatedAt': r['updatedAt']})
         print('Regel', r['name'], '+ Laminat aus der Bestellung')
+    elif r['name'].startswith('S6 '):
+        # Runde 14: fehlende Zuordnungen von LAM_MAP in die Aktion der Gruppe laminat ergänzen (vorhandene bleiben)
+        actions, added = [], []
+        for a in r['actions']:
+            if a.get('type') == 'setSettingFromOrder' and a.get('settingKey') == 'laminate' and (a.get('source') or {}).get('group') == 'laminat':
+                m = dict(a.get('map') or {})
+                added = [k for k in LAM_MAP if k not in m]
+                m.update({k: LAM_MAP[k] for k in added})
+                a = dict(a, map=m)
+            actions.append(a)
+        if added:
+            api('PATCH', '/routing-rule/' + r['id'], {'actions': actions, 'expectedUpdatedAt': r['updatedAt']})
+            print('Regel', r['name'], '+ Zuordnung', ', '.join(added))
 for name, desc, prio, cond, actions in R:
     if name in have: continue
     api('POST', '/routing-rule', {'name': name, 'description': desc, 'priority': prio, 'active': True, 'conditions': cond, 'actions': actions})
