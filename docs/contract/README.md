@@ -51,6 +51,10 @@ bevorzugt dessen Maschine, beides vor den Regeln; `job.repeatOf` in der Akte, Ke
 (Optionsgruppe oder Material → Einstellung, optional `map`), Herkunft `rule` mit `orderSource`, im Ablauf `orderValue`
 und die Gründe `unmapped`, `order_value_ignored`, `order_value_missing`; Laminat und Material ohne Regel je Wert. Nur erweitert.
 
+**0.11 (Entwurf 05.12.2026 vom Kern)**: „Prüfliste“ (N9) – Prüfpunkte je Prozess (`checklist`, `checklistRequired`), Sollwerte
+aus dem Job am Schritt (`step.checklist`, Stückzahl je Motiv eine Zeile), Haken beim „Fertig“, Abweichung als Halt `check_failed`
+mit Vorschlag zum Umleiten, Fehler `OPUS__CHECKLIST_INCOMPLETE`. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -68,12 +72,12 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `schema/admin-routing.schema.json` | 0.2: Regel (Bedingungen, Aktionen, lesbare Kurzform), Bodies, Bedingungstypen mit Auswahlhilfe, Simulator (Anfrage mit Entwurf, Route, Ablauf je Regel); 0.10: Aktion `setSettingFromOrder`, `orderValue` im Ablauf |
 | `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag; 0.8: `offRoute` am Eintrag; 0.9: `repeatOf` am Eintrag |
 | `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis; 0.8: `offRoute`, `reroute` am Schritt, Herkunft `reroute`, Vorschau `reroutePlan`; 0.9: `repeatOf` |
-| `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*`; 0.8: `stepReroute`, `stepReroutePreview` |
+| `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*`; 0.8: `stepReroute`, `stepReroutePreview`; 0.11: `stepFinish.checklist`, `stepBlock.checkKeys`, `OPUS__CHECKLIST_INCOMPLETE` |
 | `schema/admin-metrics.schema.json` | 0.4 (Entwurf): Kennzahlen – Durchlaufzeit je Station, Termintreue, Halte nach Grund, Tageswerte |
 | `schema/admin-assignment.schema.json` | 0.5: Zuordnung Mitarbeiter ↔ Station (Liste, Body, `visibility` für `GET stations`) |
 | `schema/events.schema.json` | 0.6: Werte der Ereignisse `opus.*` (für Ordo, Proba, Flow Builder); 0.8: `opus.step.rerouted` |
 | `schema/job-status.schema.json` | 0.6: Stand je Position aus `JobStatusProvider`; 0.7: `currentProcess`; 0.7.1: `blocked.stationId` nullable; 0.8: `offRoute` |
-| `schema/admin-process.schema.json` | 0.7: Prozesse, Bodies, Maschinenwahl (Gründe, Kandidaten) |
+| `schema/admin-process.schema.json` | 0.7: Prozesse, Bodies, Maschinenwahl (Gründe, Kandidaten); 0.11: Prüfliste `checklist`, `checklistRequired` |
 | `schema/admin-setting.schema.json` | 0.7: Einstellungsarten, Werte, Fähigkeiten, Vorgaben, Vorlagen, Einstellung am Schritt mit Herkunft; 0.9: `repeat`, Herkunft `repeat`; 0.10: `orderSource` |
 | `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
@@ -1009,6 +1013,112 @@ Anzeige „aus Bestellung“ in Akte und Simulator.
 | `admin/v010/setting-type-material-create-request.json` | Einstellungsart `material` (text, ohne repeat) |
 | `admin/v010/simulate-from-order.json` | Simulator: Laminat und Material übernommen, Herkunft mit `orderSource` |
 | `admin/v010/simulate-from-order-unmapped.json` | Simulator: Laminatwert ohne Abbildung (`unmapped`), kein Material (`order_value_missing`) |
+
+## 0.11 (Entwurf 05.12.2026 vom Kern, vom Benutzer entschieden): Prüfliste (N9)
+
+Wunsch des Benutzers (STATIONEN-START N9, Entscheidung 05.12.2026): Beim Verpacken prüft der Mitarbeiter Stückzahl,
+Material, Laminat und Schnitt gegen den Auftrag – bisher nur mit dem Laufzettel. Jetzt als abzuhakende Liste, je Prozess
+konfigurierbar (Startdaten nur für Verpacken), Pflicht je Prozess abschaltbar, Abweichung = Halt mit Vorschlag zum
+Umleiten. Nur erweitert; nichts aus 0.1–0.10.1 ändert sich.
+
+### Prüfpunkte am Prozess (`admin-process.schema.json`)
+- `checklist`: Liste von `checklistItemDef` `{key, type, settingKey?, group?, label?, emptyLabel?, hideIfEmpty?, rerouteProcessId?}`
+  (höchstens 20, `key` je Prozess eindeutig), `checklistRequired` (Vorgabe true). Lesen in `process`, schreiben in
+  `processWrite`/`processPatch` (Recht wie die übrigen Felder, Änderungsprotokoll des Prozesses).
+- Typen und Sollwert im Job:
+
+| type | Sollwert (`expected` / `expectedLabel`) | Vorgabe für `label` |
+|---|---|---|
+| `quantity` | Stückzahl der Position, je Motiv eine Zeile (unten) | „Stückzahl“ |
+| `setting` | Wert der Einstellung `settingKey` vom letzten nicht übersprungenen Schritt des Jobs, der sie trägt (`source`), lesbar wie in der Akte | Name der Einstellungsart |
+| `option` | gewählter Wert der Optionsgruppe `group` aus der Bestellung (Schnappschuss am Job) | Name der Gruppe aus der Bestellung |
+| `material` | Material der Position (Name, Schlüssel als `expected`) | „Material“ |
+| `text` | kein Sollwert (`expected` null, `expectedLabel` leer), nur der Prüfsatz | `label` Pflicht |
+
+- Kein Wert im Job: `expected` null, `expectedLabel` = `emptyLabel` (sonst „–“); der Punkt bleibt abzuhaken, außer
+  `hideIfEmpty` (dann entfällt er).
+- Prüfung beim Speichern (422, Pfad `checklist/<i>/<feld>`): `settingKey` nur und Pflicht bei `setting` (Einstellungsart muss
+  existieren), `group` nur und Pflicht bei `option`, `label` Pflicht bei `text`, `rerouteProcessId` muss existieren.
+- Änderungen wirken auf alle Schritte, die noch nicht fertig sind (Sollwerte werden beim Lesen aufgelöst); fertige behalten
+  ihr Ergebnis.
+
+### Stückzahl je Motiv (Entscheidung d)
+- **Ein Motiv** (`motifs` 1 oder unbekannt): eine Zeile, `key` = `itemKey` (z. B. `quantity`), `label` „Stückzahl“,
+  `expected` = Menge der Position, `expectedLabel` „50 Stk“, `motif` null.
+- **Mehrere Motive** (n ≥ 2): **eine Zeile je Motiv**, `key` = `<itemKey>.<Nummer>` (z. B. `quantity.1` … `quantity.3`),
+  `label` „Stückzahl Motiv 2 von 3“, `motif` {`number`, `of`, `name`}. `name` ist null, bis Proba Motivnamen liefert
+  (dann „Stückzahl Motiv 2 von 3 – Rückseite“ o. ä.; der `key` bleibt die Nummer).
+  - Menge je Motiv (`expected`): `perMotif` aus Mensura, wenn Menge = Motive × `perMotif` (Mensura `motifMode multiply`).
+  - Sonst (freie Aufteilung, `split`): `expected` null, `expectedLabel` „Teilmenge – gesamt 100 Stk, freie Aufteilung“.
+- Mensura erlaubt bis 1.000 Motive; es gibt keine Obergrenze für Zeilen. Der Arbeitsplatz darf bei vielen Motiven
+  „alle Motive abhaken“ anbieten, schickt aber jeden `key` einzeln.
+
+### Am Schritt (`admin-job.schema.json#/$defs/step`)
+- `checklist`: `stepChecklist` {`required`, `items[]`, `checkedAt`, `checkedBy`} oder null (Prozess ohne Prüfliste).
+- `items[]` = `checkItem` {`key`, `itemKey`, `type`, `label`, `expected`, `expectedLabel`, `motif`, `source`, `rerouteHint`, `ok`}.
+  `rerouteHint` = Vorschlag für das Umleiten: `rerouteProcessId` des Punkts, sonst bei `setting` der Prozess aus `source`,
+  sonst null; mit `station` (stationBrief oder null) = Ziel für `stepReroute.toStationId`: Standardstation des Prozesses,
+  wenn aktiv, sonst erste aktive nach Reihenfolge, null ohne aktive Station (Mitarbeiter wählt).
+  `ok` null vor dem „Fertig“, true danach, false für Punkte einer gemeldeten Abweichung.
+- Arbeitsliste (`admin-queue.schema.json#/$defs/queueItem`): `checklist` {`required`, `count`} oder null, fehlt vor 0.11.
+  `count` = abzuhakende Zeilen (mit Zeilen je Motiv) für das Kennzeichen „Prüfliste (n)“; die Punkte selbst nur in der Akte.
+- Abgehakt wird im Gerät (Arbeitsplatz, abgestimmt 05.12.2026): Haken lokal je `stepId` (sessionStorage), ab zwei
+  Motiven „alle Motive abhaken“ als Bedienhilfe (geschickt wird trotzdem jeder Schlüssel einzeln). Verbindlich ist das „Fertig“. Nach dem „Fertig“ sind Sollwerte, `ok`,
+  `checkedAt` und `checkedBy` eingefroren (gespeichert am Schritt).
+
+### Fertig (`stepFinish.checklist`)
+- `[{key, ok: true}]` je abgehaktem Punkt (Adresse = `items[].key`, also auch `quantity.2`).
+- `required` true: Fehlt ein Punkt → 422 `OPUS__CHECKLIST_INCOMPLETE` mit `meta.missing` (Schlüssel) und `meta.job`;
+  gilt auch für „Fertig ohne Start“. `ok: false` oder unbekannter `key` → 422 `OPUS__VALIDATION_FAILED`
+  (Pfad `checklist/<i>`). Abweichungen gehen nicht über „Fertig“, sondern über „Problem melden“.
+- `required` false: Liste ist Hinweis; mitgeschickte Haken werden gespeichert, fehlende bleiben `ok` null.
+- Erledigt eine Integration den Schritt (`finishByIntegration`, z. B. Proba), gilt die Prüfliste nicht.
+
+### Abweichung (`stepBlock` mit `check_failed`, Entscheidung c)
+- „Problem melden“ mit `reasonCode check_failed` und `checkKeys` (Pflicht, bekannte `items[].key`), `note` optional.
+- Opus hält den Schritt an (wie 0.3), `blockReason` z. B. „Prüfung: Laminat – erwartet 3J Laminat matt“ (+ note),
+  setzt `ok` false an diesen Punkten, Ereignis `opus.step.problem_reported` mit `blockReasonCode check_failed`,
+  `customerActionRequired` false (intern zu lösen; `customerActionByReason` ergänzt).
+- Weiter wie bisher: freigeben (`stepUnblock`, Punkte wieder `ok` null) oder Umleiten (0.8, z. B. „Neu drucken“); der
+  Arbeitsplatz bietet `rerouteHint` (Prozess und `station`) der gemeldeten Punkte als Ziel an und belegt `reasonCode`
+  mit `reprint` vor. Opus leitet nicht selbst um.
+- Ordo: neuer `blockReasonCode` `check_failed` (bisher unbekannte Codes zeigt Ordo mit dem Text `blockReason`).
+
+### Protokoll und Ereignisse
+- `step.finished`: `newValue.checklist` = [{`key`, `label`, `expectedLabel`, `ok`}] (nur bei Schritten mit Prüfliste),
+  Akteur und Zeit wie bisher – damit ist „wer hat wann was abgehakt“ belegt.
+- `step.blocked` mit `check_failed`: `newValue.checkKeys` und die Punkte wie oben.
+- Keine neue Protokollaktion und kein neues Ereignis; `opus.step.finished` unverändert.
+
+### Laufzettel (Dokument, kein Schema)
+Am Schritt mit Prüfliste je Punkt ein Kästchen ☐ mit `label` und `expectedLabel`, bei mehreren Motiven je Motiv eine Zeile.
+
+### Abgrenzung
+- N9: Sichtprüfung der Ware gegen den Auftrag an einem Schritt, Folgen bei Abweichung.
+- Nicht N9: Pakete, Gewicht, Maße, Packvorschlag und Label (Vectura an „Versand“, contract/paketschein); Freigabe erst,
+  wenn alle internen Positionen fertig sind (N6); Versandstatus (`statusOnFinish` `shipping_ready` am Verpacken bleibt).
+  Bohrungen entfallen für die interne Produktion (Mensura I8-13), daher kein Prüfpunkt.
+
+### Migration (nur beschrieben, baut der Kern)
+`ld_opus_process`: `checklist` JSON NULL, `checklist_required` TINYINT(1) NOT NULL DEFAULT 1.
+`ld_opus_job_step`: `checklist` JSON NULL (Ergebnis beim „Fertig“ bzw. `ok` false bei Abweichung). Idempotent, Zeitstempel
+im Opus-Bereich. Startdaten: Prüfliste für Verpacken (Stückzahl → Druck, Material → Druck, Laminat mit „kein Laminat“,
+Schnittart mit „kein Schnitt (auf Rolle)“).
+
+### Beispielfälle (`fixtures/admin/v011/`, `fixtures/events/v011/`, nur Beispiele)
+| Datei | Fall |
+|---|---|
+| `admin/v011/process-verpacken-checklist.json` | Prozess Verpacken mit Prüfliste (Pflicht) |
+| `admin/v011/process-patch-checklist-request.json` | Prüfliste ändern, mit Prüfsatz (`text`) |
+| `admin/v011/step-verpacken-checklist.json` | Schritt in Arbeit: 3 Motive × 5 Stk, Material, Laminat, Schnitt mit Herkunft und Umleit-Vorschlag |
+| `admin/v011/step-verpacken-checklist-done.json` | derselbe nach „Fertig“: alle ok, `checkedAt`/`checkedBy` |
+| `admin/v011/step-checklist-one-motif.json` | ein Motiv, kein Laminat und kein Schnitt (`emptyLabel`), Prüfsatz |
+| `admin/v011/step-checklist-split.json` | zwei Motive mit freier Aufteilung (`expected` null) |
+| `admin/v011/step-finish-checklist-request.json` | „Fertig“ mit allen Haken |
+| `admin/v011/step-block-check-failed-request.json` | Abweichung Laminat (`check_failed`, `checkKeys`) |
+| `admin/v011/checklist-incomplete.json` | 422 `OPUS__CHECKLIST_INCOMPLETE` mit `meta.missing` und `meta.job` (Verpacken in Arbeit) |
+| `admin/v011/queue-item-checklist.json` | Eintrag der Arbeitsliste mit `checklist` {`required`, `count`} |
+| `events/v011/step-problem-reported-check-failed.json` | `opus.step.problem_reported` mit `check_failed` |
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

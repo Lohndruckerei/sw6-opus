@@ -1,0 +1,28 @@
+{
+  "name": "opus.step.problem_reported",
+  "occurredAt": "2026-12-06T09:15:00+01:00",
+  "actor": {
+    "type": "user",
+    "name": "Test Versand",
+    "userId": "0196000000007000800000000000e010"
+  },
+  "jobId": "0196000000007000800000000000a001",
+  "jobNumber": "10061-1",
+  "orderId": "0196000000007000800000000000c061",
+  "lineItemId": "0196000000007000800000000000d061",
+  "lineItemLabel": "Folie 500 × 300 mm, 50 Stück, glänzend laminiert, Freiformschnitt",
+  "jobStatus": "blocked",
+  "stepId": "0196000000007000800000000000b106",
+  "stationId": "01960000000070008000000000005107",
+  "stationName": "Verpacken",
+  "statusKey": null,
+  "statusLabel": null,
+  "blockReason": "Prüfung: Laminat – erwartet 3J Laminat matt",
+  "blockReasonCode": "check_failed",
+  "customerActionRequired": false,
+  "note": "Glänzend statt matt laminiert",
+  "skipReason": null,
+  "cancelReason": null,
+  "cancelReasonCode": null,
+  "haltedStepId": null
+}

@@ -1,0 +1,98 @@
+{
+  "id": "0196000000007000800000000000b126",
+  "position": 6,
+  "station": {
+    "id": "01960000000070008000000000005107",
+    "name": "Verpacken",
+    "shortName": "VP",
+    "color": null,
+    "icon": "regular-package"
+  },
+  "process": {
+    "id": "01960000000070008000000000007005",
+    "label": "Verpacken"
+  },
+  "settings": [],
+  "checklist": {
+    "required": true,
+    "items": [
+      {
+        "key": "quantity.1",
+        "itemKey": "quantity",
+        "type": "quantity",
+        "label": "Stückzahl Motiv 1 von 2",
+        "expected": null,
+        "expectedLabel": "Teilmenge – gesamt 100 Stk, freie Aufteilung",
+        "motif": {
+          "number": 1,
+          "of": 2,
+          "name": null
+        },
+        "source": null,
+        "rerouteHint": {
+          "processId": "01960000000070008000000000007002",
+          "processLabel": "Druck",
+          "station": {
+            "id": "01960000000070008000000000005103",
+            "name": "Druck",
+            "shortName": "DR",
+            "color": "c2",
+            "icon": "regular-printer"
+          }
+        },
+        "ok": null
+      },
+      {
+        "key": "quantity.2",
+        "itemKey": "quantity",
+        "type": "quantity",
+        "label": "Stückzahl Motiv 2 von 2",
+        "expected": null,
+        "expectedLabel": "Teilmenge – gesamt 100 Stk, freie Aufteilung",
+        "motif": {
+          "number": 2,
+          "of": 2,
+          "name": null
+        },
+        "source": null,
+        "rerouteHint": {
+          "processId": "01960000000070008000000000007002",
+          "processLabel": "Druck",
+          "station": {
+            "id": "01960000000070008000000000005103",
+            "name": "Druck",
+            "shortName": "DR",
+            "color": "c2",
+            "icon": "regular-printer"
+          }
+        },
+        "ok": null
+      }
+    ],
+    "checkedAt": null,
+    "checkedBy": null
+  },
+  "status": "in_progress",
+  "ready": true,
+  "origin": {
+    "type": "route",
+    "ruleId": null,
+    "ruleName": null
+  },
+  "waitingSince": null,
+  "startedAt": "2026-12-06T09:10:00+01:00",
+  "startedBy": {
+    "type": "user",
+    "name": "Test Versand",
+    "userId": "0196000000007000800000000000e010"
+  },
+  "finishedAt": null,
+  "finishedBy": null,
+  "note": null,
+  "blockReason": null,
+  "allowedActions": [
+    "finish",
+    "block",
+    "reroute"
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "id": "01960000000070008000000000007005",
+  "name": {
+    "de-DE": "Verpacken",
+    "en-GB": "Packing"
+  },
+  "label": "Verpacken",
+  "position": 50,
+  "mode": "required",
+  "defaultStationId": "01960000000070008000000000005107",
+  "active": true,
+  "stationIds": [
+    "01960000000070008000000000005107"
+  ],
+  "inUse": true,
+  "counts": {
+    "withoutStation": 0
+  },
+  "checklist": [
+    {
+      "key": "quantity",
+      "type": "quantity",
+      "label": null,
+      "emptyLabel": null,
+      "hideIfEmpty": false,
+      "rerouteProcessId": "01960000000070008000000000007002"
+    },
+    {
+      "key": "material",
+      "type": "setting",
+      "settingKey": "material",
+      "label": null,
+      "emptyLabel": null,
+      "hideIfEmpty": false,
+      "rerouteProcessId": "01960000000070008000000000007002"
+    },
+    {
+      "key": "laminate",
+      "type": "setting",
+      "settingKey": "laminate",
+      "label": null,
+      "emptyLabel": {
+        "de-DE": "kein Laminat",
+        "en-GB": "no laminate"
+      },
+      "hideIfEmpty": false,
+      "rerouteProcessId": null
+    },
+    {
+      "key": "cut_type",
+      "type": "setting",
+      "settingKey": "cut_type",
+      "label": null,
+      "emptyLabel": {
+        "de-DE": "kein Schnitt (auf Rolle)",
+        "en-GB": "no cut (on roll)"
+      },
+      "hideIfEmpty": false,
+      "rerouteProcessId": null
+    }
+  ],
+  "checklistRequired": true
+}

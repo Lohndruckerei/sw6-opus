@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -42,6 +42,9 @@ info:
     **0.10 (Entwurf 05.12.2026 vom Kern, N11, vom Benutzer freigegeben):** Einstellung aus der Bestellung – Regelaktion
     `setSettingFromOrder` (Optionsgruppe oder Material → Einstellung, optional `map`), `settingOrigin.orderSource`,
     im Ablauf `orderValue` und die Gründe `unmapped`, `order_value_ignored`, `order_value_missing`. Nur erweitert (README 0.10).
+    **0.11 (Entwurf 05.12.2026 vom Kern, N9, vom Benutzer entschieden):** Prüfliste je Prozess – `checklist`/`checklistRequired`
+    am Prozess, `step.checklist` mit Sollwerten (Stückzahl je Motiv), `stepFinish.checklist`, `stepBlock` mit `check_failed`
+    und `checkKeys`, Fehler `OPUS__CHECKLIST_INCOMPLETE`. Nur erweitert (README 0.11).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in

@@ -20,7 +20,15 @@
           "enum": ["waiting", "in_progress"],
           "description": "in_progress: normaler Fall. waiting: „Fertig“ ohne vorheriges „Start“ – Start und Ende werden mit derselben Zeit protokolliert (Schritt muss ready sein)"
         },
-        "note": { "type": ["string", "null"], "maxLength": 1000, "description": "optionaler Hinweis für die nächste Station, kommt ins Protokoll und an den nächsten Schritt" }
+        "note": { "type": ["string", "null"], "maxLength": 1000, "description": "optionaler Hinweis für die nächste Station, kommt ins Protokoll und an den nächsten Schritt" },
+        "checklist": {
+          "type": "array",
+          "maxItems": 1100,
+          "description": "0.11 (N9): abgehakte Punkte der Prüfliste (step.checklist.items[].key, z. B. „quantity.2“). Bei checklist.required müssen alle Punkte mit ok true dabei sein, sonst 422 OPUS__CHECKLIST_INCOMPLETE (meta.missing, meta.job); unbekannte Schlüssel oder ok false → 422 OPUS__VALIDATION_FAILED. Abweichungen gehen über stepBlock mit check_failed. Ohne Prüfliste wird das Feld ignoriert",
+          "items": {
+            "type": "object", "required": ["key", "ok"], "additionalProperties": false,
+            "properties": { "key": { "type": "string", "minLength": 1, "maxLength": 40 }, "ok": { "type": "boolean" } }
+          } }
       }
     },
     "stepBlock": {
@@ -30,7 +38,8 @@
       "description": "0.3 „Problem melden“: am laufenden Schritt oder am wartenden, der dran ist (ready). Fehlt ready → 409 OPUS__STEP_NOT_READY.",
       "properties": {
         "expectedStatus": { "enum": ["waiting", "in_progress"] },
-        "reasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other"], "description": "Datenfehler, Material fehlt, Fehldruck/Nachdruck, Maschine defekt, Sonstiges" },
+        "reasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "check_failed"], "description": "Datenfehler, Material fehlt, Fehldruck/Nachdruck, Maschine defekt, Sonstiges; 0.11: check_failed = Abweichung in der Prüfliste (checkKeys Pflicht)" },
+        "checkKeys": { "type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 40 }, "description": "0.11, nur und Pflicht bei check_failed: abweichende Punkte (step.checklist.items[].key); unbekannte Schlüssel → 422. Opus bildet daraus blockReason, z. B. „Prüfung: Laminat – erwartet 3J Laminat matt“, note ergänzt ihn" },
         "note": { "type": ["string", "null"], "maxLength": 1000, "description": "bei other Pflicht (sonst 422), sonst optional, z. B. „Rolle 1370 mm leer, Nachschub Donnerstag“" }
       }
     },
@@ -131,9 +140,10 @@
                   "OPUS__VALIDATION_FAILED", "OPUS__RULE_NOT_FOUND", "OPUS__RULE_CHANGED", "OPUS__STATION_IN_USE",
                   "OPUS__STEP_BLOCKED_BY_EXCHANGE", "OPUS__JOB_CHANGED",
                   "OPUS__STATION_NOT_ASSIGNED", "OPUS__USER_NOT_FOUND", "OPUS__ASSIGNMENT_CHANGED",
-                  "OPUS__PROCESS_NOT_FOUND", "OPUS__PROCESS_IN_USE", "OPUS__SETTING_TYPE_NOT_FOUND", "OPUS__SETTING_TYPE_IN_USE", "OPUS__STEP_STATION_MISSING"
+                  "OPUS__PROCESS_NOT_FOUND", "OPUS__PROCESS_IN_USE", "OPUS__SETTING_TYPE_NOT_FOUND", "OPUS__SETTING_TYPE_IN_USE", "OPUS__STEP_STATION_MISSING",
+                  "OPUS__CHECKLIST_INCOMPLETE"
                 ],
-                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision). 0.5 neu: STATION_NOT_ASSIGNED (403, Station dem Benutzer nicht zugeordnet; meta.stationId), USER_NOT_FOUND (404, meta.userId), ASSIGNMENT_CHANGED (409, Zuordnung inzwischen geändert; meta.assignment)"
+                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision). 0.5 neu: STATION_NOT_ASSIGNED (403, Station dem Benutzer nicht zugeordnet; meta.stationId), USER_NOT_FOUND (404, meta.userId), ASSIGNMENT_CHANGED (409, Zuordnung inzwischen geändert; meta.assignment). 0.11 neu: CHECKLIST_INCOMPLETE (422, „Fertig“ ohne alle Punkte der Pflicht-Prüfliste; meta.missing, meta.job)"
               },
               "title": { "type": "string" },
               "detail": { "type": "string", "description": "Satz in der Sprache des Benutzers: was los ist und was zu tun ist" },
@@ -142,6 +152,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "stepId": { "$ref": "admin-job.schema.json#/$defs/id" },
+                  "missing": { "type": "array", "items": { "type": "string" }, "description": "0.11, CHECKLIST_INCOMPLETE (422): Schlüssel der Punkte, die nicht abgehakt sind" },
                   "expectedStatus": { "$ref": "admin-job.schema.json#/$defs/stepStatus" },
                   "currentStatus": { "$ref": "admin-job.schema.json#/$defs/stepStatus" },
                   "job": { "$ref": "admin-job.schema.json#/$defs/job" },

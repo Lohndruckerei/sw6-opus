@@ -53,6 +53,13 @@
         "nextStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wohin er nach „Fertig“ geht; null = letzter Schritt" },
         "allowedActions": { "type": "array", "items": { "$ref": "admin-job.schema.json#/$defs/allowedAction" }, "uniqueItems": true },
         "offRoute": { "type": "boolean", "description": "0.8: Job verlässt den geplanten Weg (Kennzeichen an der Station); fehlt vor 0.8" },
+        "checklist": {
+          "oneOf": [
+            { "type": "object", "required": ["required", "count"], "additionalProperties": false, "properties": { "required": { "type": "boolean" }, "count": { "type": "integer", "minimum": 1, "description": "abzuhakende Zeilen (mit Zeilen je Motiv)" } } },
+            { "type": "null" }
+          ],
+          "description": "0.11 (N9): Kennzeichen „Prüfliste (n)“; null = Schritt ohne Prüfliste. Die Punkte selbst stehen nur in der Akte (step.checklist), damit „Fertig“ aus der Karte die Liste zeigen kann (sonst 422 OPUS__CHECKLIST_INCOMPLETE). Fehlt in Antworten vor 0.11"
+        },
         "repeatOf": {
           "oneOf": [
             {

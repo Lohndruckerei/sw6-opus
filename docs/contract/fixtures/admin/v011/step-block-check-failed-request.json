@@ -1,0 +1,8 @@
+{
+  "expectedStatus": "in_progress",
+  "reasonCode": "check_failed",
+  "checkKeys": [
+    "laminate"
+  ],
+  "note": "Glänzend statt matt laminiert"
+}
