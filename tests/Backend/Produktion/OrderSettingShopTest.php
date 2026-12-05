@@ -36,6 +36,7 @@ $classLoader = require '/var/www/html/vendor/autoload.php';
 $kernel = KernelFactory::create('prod', false, $classLoader);
 $kernel->boot();
 $c = $kernel->getContainer();
+$lamName = $c->get(Lohndruckerei\Opus\Routing\MensuraVocabulary::class)->read(true)[2]['laminat']['label'] ?? 'laminat';
 $conn = $c->get(Doctrine\DBAL\Connection::class);
 
 $ok = 0; $bad = 0;
@@ -140,9 +141,14 @@ try {
     // 4. fehlt in der Bestellung → order_value_missing
     $r = $run($cfg([], null), $base);
     $a = $act($r, 'ZN Laminat', 2);
-    $check($a['reason'] === 'order_value_missing' && $a['orderValue'] === null && str_contains((string) $a['info'], 'Option „laminat“'), 'Option nicht gewählt: order_value_missing', $a);
+    $check($a['reason'] === 'order_value_missing' && $a['orderValue'] === null && str_contains((string) $a['info'], 'Option „' . $lamName . '“'), 'Option nicht gewählt: order_value_missing, Gruppe mit Namen aus dem Vokabular', $a);
     $a = $act($r, 'ZN Material', 0);
     $check($a['reason'] === 'order_value_missing' && str_contains((string) $a['info'], 'Kein Material'), 'kein Material: order_value_missing', $a);
+    // 0.12.1: Bestellung ohne Namen → Namen aus dem Vokabular (Mensura), sonst Schlüssel
+    $noLabels = $cfg([]); $noLabels['options'] = [['group' => 'laminat', 'value' => 'anti']];
+    $r = $run($noLabels, $base);
+    $a = $act($r, 'ZN Laminat', 2);
+    $check($a['reason'] === 'unmapped' && str_contains((string) $a['info'], 'Option „' . $lamName . '“ = „anti“') && $a['orderValue']['label'] === null, 'unmapped ohne Namen: Gruppe aus dem Vokabular, Wert als Schlüssel', $a['info'] ?? $a);
 
     // 5. Vorrang: setSetting mit höherer Priorität gewinnt; Übernahme meldet setting_already_set
     $fixed = $rule('ZN Fest', 30, [['type' => 'setSetting', 'processId' => $pr['lam'], 'settingKey' => 'zn_lam', 'value' => 'b-glanz']]);
@@ -195,6 +201,17 @@ try {
         'draftRule' => ['name' => 'ZN Entwurf', 'priority' => 99, 'active' => true, 'conditions' => null, 'actions' => [$addDruck, $fromMat($pr['druck'])]]], $admin);
     $t = array_values(array_filter($sim['trace'], fn ($x) => $x['name'] === 'ZN Entwurf'))[0] ?? null;
     $check(($t['actions'][1]['setting']['value'] ?? null) === 'zn-ohne-name' && array_key_exists('label', $t['actions'][1]['orderValue']) && $t['actions'][1]['orderValue']['label'] === null, 'ohne Namen: Schlüssel als Text, label null', $t['actions'][1] ?? null);
+    // 0.12.1: Material ohne Namen in der Bestellung, aber in Mensura → Name aus dem Vokabular als Text, label bleibt null
+    $vocabMat = $c->get(Lohndruckerei\Opus\Routing\MensuraVocabulary::class)->read(true)[1] ?? [];
+    $matKey = array_key_first(array_filter($vocabMat, fn ($label, $key) => $label !== $key, ARRAY_FILTER_USE_BOTH));
+    if ($matKey !== null) {
+        $sim = $simulator->simulate(['configuration' => ['material' => ['key' => $matKey], 'options' => []], 'quantity' => 1,
+            'draftRule' => ['name' => 'ZN Entwurf', 'priority' => 99, 'active' => true, 'conditions' => null, 'actions' => [$addDruck, $fromMat($pr['druck'])]]], $admin);
+        $t = array_values(array_filter($sim['trace'], fn ($x) => $x['name'] === 'ZN Entwurf'))[0] ?? null;
+        $check(($t['actions'][1]['setting']['value'] ?? null) === mb_substr($vocabMat[$matKey], 0, 255) && $t['actions'][1]['orderValue']['label'] === null, 'Material ohne Namen: Name aus dem Vokabular als Text (' . $matKey . ')', $t['actions'][1] ?? null);
+    } else {
+        echo 'hinweis Mensura ohne Materialien – Vokabular-Fall übersprungen' . PHP_EOL;
+    }
     $err = $fails(fn () => $simulator->simulate(['configuration' => $cfg([]), 'draftRule' => ['name' => 'ZN Entwurf', 'priority' => 1, 'actions' => [$fromLam(['map' => ['x' => 'falsch']])]]], $admin));
     $check(($err['status'] ?? null) === 422, 'Simulator: ungültiger Entwurf → 422', $err);
 
