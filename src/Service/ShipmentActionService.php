@@ -382,8 +382,7 @@ class ShipmentActionService
         try {
             /** @var array<string, mixed> $result */
             $result = $service->registerExternal([
-                'source' => 'internal',
-                'origin' => 'internal',
+                'source' => 'internal', // → origin internal bei Vectura (sendungen.md §6)
                 'externalId' => 'opus:' . $group['id'],
                 'groupKey' => $group['groupKey'],
                 'orderId' => $group['orderId'],
