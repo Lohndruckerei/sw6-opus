@@ -1225,7 +1225,7 @@
                 "failedTitle": "Nicht gemeldet"
             },
             "notify": {
-                "moved": "{n} Job in {label} verschoben. | {n} Jobs aus {label} verschoben.",
+                "moved": "{n} Job aus {label} verschoben. | {n} Jobs aus {label} verschoben.",
                 "released": "{label} freigegeben – die angekommenen Positionen können raus.",
                 "finished": "{label}: Versand fertig gemeldet.",
                 "finishedNotified": "{label}: Versand fertig gemeldet, der Kunde wird benachrichtigt.",

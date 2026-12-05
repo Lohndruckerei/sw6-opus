@@ -103,13 +103,13 @@ export default {
     <footer v-if="actions.length || openShipping" class="lu-job-card__actions">
         <mt-button
             v-if="openShipping"
-            :variant="item.collect.status === 'ready' && canWork ? 'primary' : 'secondary'"
-            :size="item.collect.status === 'ready' && canWork ? 'large' : 'small'"
+            :variant="shippingReady ? 'primary' : 'secondary'"
+            :size="shippingReady ? 'large' : 'small'"
             :disabled="busy"
             @click="$emit('shipping', item)"
         >
-            <mt-icon name="regular-truck" :size="item.collect.status === 'ready' && canWork ? '16px' : '14px'" />
-            {{ $tc(item.collect.status === 'ready' && canWork ? 'ld-opus.shipping.card.finish' : 'ld-opus.shipping.card.open') }}
+            <mt-icon name="regular-truck" :size="shippingReady ? '16px' : '14px'" />
+            {{ $tc(shippingReady ? 'ld-opus.shipping.card.finish' : 'ld-opus.shipping.card.open') }}
         </mt-button>
         <mt-button
             v-if="actions.includes('start')"
@@ -204,6 +204,10 @@ export default {
                 const parts = [w.station?.name, w.blocked ? this.$tc('ld-opus.shipping.card.blocked') : null].filter(Boolean);
                 return parts.length ? `${w.jobNumber} (${parts.join(', ')})` : w.jobNumber;
             }).join(', ');
+        },
+        /** Sendung vollständig und dieser Schritt nicht angehalten: „Sendung abschließen“ als Hauptknopf (Recht Mitarbeiter) */
+        shippingReady() {
+            return this.item.collect?.status === 'ready' && this.item.status !== 'blocked' && this.canWork;
         },
         /** Versand-Ansicht: an jedem offenen Versand-Schritt mit Sendungsgruppe (auch nur zum Ansehen) */
         openShipping() {
