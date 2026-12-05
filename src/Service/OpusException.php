@@ -37,6 +37,96 @@ class OpusException extends HttpException
     public const STEP_STATION_MISSING = 'OPUS__STEP_STATION_MISSING';
     /** 0.11: Pflicht-Prüfliste beim „Fertig“ nicht vollständig abgehakt (422) */
     public const CHECKLIST_INCOMPLETE = 'OPUS__CHECKLIST_INCOMPLETE';
+    /** 0.12: Sammelversand (README 0.12) */
+    public const SHIPMENT_GROUP_NOT_FOUND = 'OPUS__SHIPMENT_GROUP_NOT_FOUND';
+    public const SHIPMENT_GROUP_CHANGED = 'OPUS__SHIPMENT_GROUP_CHANGED';
+    public const SHIPMENT_GROUP_INCOMPLETE = 'OPUS__SHIPMENT_GROUP_INCOMPLETE';
+    public const SHIPPING_VIA_GROUP = 'OPUS__SHIPPING_VIA_GROUP';
+    public const SHIPMENT_REPORT_FAILED = 'OPUS__SHIPMENT_REPORT_FAILED';
+
+    /**
+     * 0.12: Sendungsgruppe gibt es nicht (mehr) (404).
+     */
+    public static function shipmentGroupNotFound(string $groupId, bool $german): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::SHIPMENT_GROUP_NOT_FOUND,
+            $german ? 'Sendung nicht gefunden' : 'Shipment not found',
+            $german ? 'Diese Sendung gibt es nicht mehr. Bitte die Versand-Ansicht neu laden.' : 'This shipment no longer exists. Please reload the shipping view.',
+            ['groupId' => $groupId],
+        );
+    }
+
+    /**
+     * 0.12: expectedRevision veraltet bzw. Gruppe inzwischen done oder entfallen (409), aktuelle Versand-Ansicht in meta.shipping.
+     *
+     * @param array<string, mixed> $shipping shippingView
+     */
+    public static function shipmentGroupChanged(string $groupId, string $label, int $expected, int $current, array $shipping, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::SHIPMENT_GROUP_CHANGED,
+            $german ? 'Sendung geändert' : 'Shipment changed',
+            $german
+                ? \sprintf('%s wurde inzwischen geändert. Die Ansicht ist aktualisiert – bitte prüfen und erneut versuchen.', $label)
+                : \sprintf('%s has been changed in the meantime. The view is updated – please check and try again.', $label),
+            ['groupId' => $groupId, 'expectedRevision' => $expected, 'currentRevision' => $current, 'shipping' => $shipping],
+        );
+    }
+
+    /**
+     * 0.12: „Versand fertig“/„Abholbereit“ bei unvollständiger oder angehaltener Gruppe, Freigeben ohne angekommenen Job (409).
+     *
+     * @param array<string, mixed> $shipping shippingView
+     */
+    public static function shipmentGroupIncomplete(string $groupId, string $detail, array $shipping, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::SHIPMENT_GROUP_INCOMPLETE,
+            $german ? 'Sendung noch nicht vollständig' : 'Shipment not complete yet',
+            $detail,
+            ['groupId' => $groupId, 'shipping' => $shipping],
+        );
+    }
+
+    /**
+     * 0.12: „Fertig“ am Versand-Schritt einer Sendungsgruppe – geht nur je Gruppe (409).
+     */
+    public static function shippingViaGroup(string $stepId, string $groupId, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::SHIPPING_VIA_GROUP,
+            $german ? 'Versand je Sendung' : 'Shipping per shipment',
+            $german
+                ? 'An „Versand“ geht „Fertig“ nur für die ganze Sendung: bitte in der Versand-Ansicht „Versand fertig“ wählen.'
+                : 'At shipping, “Done” only works for the whole shipment: please choose “Shipped” in the shipping view.',
+            ['stepId' => $stepId, 'groupId' => $groupId],
+        );
+    }
+
+    /**
+     * 0.12: Vectura hat die Versandmeldung abgelehnt, nichts geändert (422).
+     *
+     * @param list<array{code: string, detail: string}> $errors
+     */
+    public static function shipmentReportFailed(string $groupId, array $errors, bool $german): self
+    {
+        $details = implode('; ', array_map(static fn (array $e) => $e['detail'], $errors));
+
+        return new self(
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+            self::SHIPMENT_REPORT_FAILED,
+            $german ? 'Versandmeldung abgelehnt' : 'Shipment report rejected',
+            $german
+                ? \sprintf('Vectura hat die Sendung nicht angenommen: %s Nichts wurde geändert – bitte die Bestellung prüfen.', rtrim($details, '.') . '.')
+                : \sprintf('Vectura did not accept the shipment: %s Nothing was changed – please check the order.', rtrim($details, '.') . '.'),
+            ['groupId' => $groupId, 'vecturaErrors' => $errors],
+        );
+    }
 
     /**
      * 0.5: Station dem Benutzer nicht zugeordnet (403).

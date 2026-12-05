@@ -64,12 +64,21 @@
         <service id="Lohndruckerei\Opus\Service\ChangeLog" public="true"/>
         <service id="Lohndruckerei\Opus\Service\StationService" public="true">
             <argument key="$ldOpusStationRepository" type="service" id="ld_opus_station.repository"/>
+            <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
         </service>
         <!-- Admin-API 0.7: Prozesse und Einstellungsarten pflegen; Einstellungen und Maschinenwahl -->
         <service id="Lohndruckerei\Opus\Routing\SettingCatalog" public="true"/>
         <service id="Lohndruckerei\Opus\Routing\MachineChooser"/>
         <service id="Lohndruckerei\Opus\Service\ProcessService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\ChecklistResolver" public="true"/>
+        <!-- 0.12: Sammelversand an „Versand“ (Sendungsgruppen, Meldung an Vectura) -->
+        <service id="Lohndruckerei\Opus\Service\ShipmentGroupReader" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\StepEventBuilder"/>
+        <service id="Lohndruckerei\Opus\Service\ShipmentGroupKeeper" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\ShipmentActionService" public="true">
+            <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
+            <argument key="$container" type="service" id="service_container"/>
+        </service>
         <service id="Lohndruckerei\Opus\Service\SettingTypeService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\JobReader" public="true">
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>

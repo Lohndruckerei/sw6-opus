@@ -191,6 +191,7 @@ class StationReader
             'inDefaultRoute' => $row['process_id'] ? ($row['process_mode'] === 'required' && $row['process_default'] === $row['id']) : (bool) $row['in_default_route'],
             'inUse' => $usage['stepCount'] > 0 || $usage['rules'] !== [],
             'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
+            'shipping' => $row['code'] === StationCode::SHIPPING, // 0.12
             'statusOnStart' => StatusMark::normalize($row['status_on_start'] ?? null),
             'statusOnFinish' => StatusMark::normalize($row['status_on_finish'] ?? null),
             'processId' => $row['process_id'] ?: null,

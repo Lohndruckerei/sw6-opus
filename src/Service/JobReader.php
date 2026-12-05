@@ -40,6 +40,7 @@ class JobReader
         private readonly StationAccess $stationAccess,
         private readonly SettingCatalog $settingCatalog,
         private readonly ChecklistResolver $checklistResolver,
+        private readonly ShipmentGroupReader $shipmentGroupReader,
     ) {
     }
 
@@ -94,6 +95,8 @@ class JobReader
 
         $columns = ['waiting' => [], 'inProgress' => [], 'blocked' => [], 'done' => []];
         $upcoming = 0;
+        // 0.12: Sammelversand – Versand-Schritte, die auf ihre Gruppe warten, stehen mit ready false in „wartet“
+        $groups = $this->shipmentGroupReader->forJobs($jobIds);
         foreach ($this->loadMany($jobIds, $context) as $job) {
             $brief = $this->brief($job, $context);
             if (!self::matches($brief, $term, $materials)) {
@@ -106,6 +109,9 @@ class JobReader
                     continue;
                 }
                 $isReady = $ready[$step->getId()];
+                $group = $groups[$job->getId()] ?? null;
+                $group = $group !== null && $group['stepId'] === $step->getId() ? $group : null;
+                $held = $group !== null && $group['held'];
                 $column = match ($step->getStatus()) {
                     StepStatus::WAITING => $isReady ? 'waiting' : null,
                     StepStatus::IN_PROGRESS => 'inProgress',
@@ -117,7 +123,11 @@ class JobReader
                     ++$upcoming;
                 }
                 if ($column !== null) {
-                    $columns[$column][] = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted));
+                    $item = $this->queueItem($step, $sorted, $index, $isReady && !$held, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted));
+                    if ($group !== null) {
+                        $item['allowedActions'] = self::groupActions(StepFlow::allowedActions($step, $isReady, $job->getStatus()), $group);
+                    }
+                    $columns[$column][] = $item + ['collect' => $group['collect'] ?? null];
                 }
             }
         }
@@ -268,6 +278,23 @@ class JobReader
     }
 
     /**
+     * 0.12: Aktionen am Versand-Schritt einer Sendungsgruppe – nie finish (nur je Gruppe), kein start, solange sie sammelt.
+     *
+     * @param list<string>         $actions
+     * @param array<string, mixed> $group
+     *
+     * @return list<string>
+     */
+    private static function groupActions(array $actions, array $group): array
+    {
+        if (!$group['open']) {
+            return $actions;
+        }
+
+        return array_values(array_diff($actions, $group['held'] ? ['start', 'finish'] : ['finish']));
+    }
+
+    /**
      * 0.9: Kennzeichen am Listeneintrag (queueItem.repeatOf) aus dem Schnappschuss am Job.
      *
      * @param array<string, mixed>|null $repeatOf
@@ -372,10 +399,16 @@ class JobReader
         $this->types = $this->settingCatalog->types();
         $this->briefs = $this->stationBriefs();
         $steps = [];
+        $groupInfo = $this->shipmentGroupReader->forJobs([$job->getId()])[$job->getId()] ?? null;
         foreach ($sorted as $index => $step) {
-            $formatted = $this->formatStep($step, $index + 1, $ready[$step->getId()], $job->getStatus(), $german);
-            // 0.11: Prüfliste mit Sollwerten aus dem Job (nach den Einstellungen, wie im Vertrag)
-            $formatted = \array_slice($formatted, 0, 5, true) + ['checklist' => $this->checklistResolver->forStep($job, $step, $sorted, $german)] + $formatted;
+            // 0.12: Versand-Schritt in einer Sendungsgruppe – ready erst, wenn die Gruppe vollständig ist; nie einzeln „Fertig“
+            $group = $groupInfo !== null && $groupInfo['stepId'] === $step->getId() ? $groupInfo : null;
+            $formatted = $this->formatStep($step, $index + 1, $ready[$step->getId()] && !($group['held'] ?? false), $job->getStatus(), $german);
+            if ($group !== null) {
+                $formatted['allowedActions'] = self::groupActions(StepFlow::allowedActions($step, $ready[$step->getId()], $job->getStatus()), $group);
+            }
+            // 0.11: Prüfliste mit Sollwerten aus dem Job (nach den Einstellungen, wie im Vertrag); 0.12 collect danach
+            $formatted = \array_slice($formatted, 0, 5, true) + ['checklist' => $this->checklistResolver->forStep($job, $step, $sorted, $german), 'collect' => $group['collect'] ?? null] + $formatted;
             if ($visible !== null && $step->getStationId() !== null && !\in_array(strtolower($step->getStationId()), $visible, true)) {
                 $formatted['allowedActions'] = array_values(array_diff($formatted['allowedActions'], self::STATION_WORK_ACTIONS));
             }
