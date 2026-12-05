@@ -8,6 +8,7 @@ use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\BlockReason;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
+use Lohndruckerei\Opus\Core\Content\Station\StatusMark;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
 use Shopware\Core\Framework\Context;
 
