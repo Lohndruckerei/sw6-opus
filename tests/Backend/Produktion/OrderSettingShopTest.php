@@ -142,13 +142,13 @@ try {
     $r = $run($cfg([], null), $base);
     $a = $act($r, 'ZN Laminat', 2);
     $check($a['reason'] === 'order_value_missing' && $a['orderValue'] === null && str_contains((string) $a['info'], 'Option „' . $lamName . '“'), 'Option nicht gewählt: order_value_missing, Gruppe mit Namen aus dem Vokabular', $a);
+    $a = $act($r, 'ZN Material', 0);
+    $check($a['reason'] === 'order_value_missing' && str_contains((string) $a['info'], 'Kein Material'), 'kein Material: order_value_missing', $a);
     // 0.12.1: Bestellung ohne Namen → Namen aus dem Vokabular (Mensura), sonst Schlüssel
     $noLabels = $cfg([]); $noLabels['options'] = [['group' => 'laminat', 'value' => 'anti']];
     $r = $run($noLabels, $base);
     $a = $act($r, 'ZN Laminat', 2);
     $check($a['reason'] === 'unmapped' && str_contains((string) $a['info'], 'Option „' . $lamName . '“ = „anti“') && $a['orderValue']['label'] === null, 'unmapped ohne Namen: Gruppe aus dem Vokabular, Wert als Schlüssel', $a['info'] ?? $a);
-    $a = $act($r, 'ZN Material', 0);
-    $check($a['reason'] === 'order_value_missing' && str_contains((string) $a['info'], 'Kein Material'), 'kein Material: order_value_missing', $a);
 
     // 5. Vorrang: setSetting mit höherer Priorität gewinnt; Übernahme meldet setting_already_set
     $fixed = $rule('ZN Fest', 30, [['type' => 'setSetting', 'processId' => $pr['lam'], 'settingKey' => 'zn_lam', 'value' => 'b-glanz']]);
