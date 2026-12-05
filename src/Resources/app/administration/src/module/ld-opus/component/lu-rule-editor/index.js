@@ -59,6 +59,7 @@ export default {
                         :stations="stations"
                         :processes="processes"
                         :setting-types="settingTypes"
+                        :vocabulary="vocabulary"
                         :errors="errors"
                         :path="'actions/' + index"
                         :disabled="!canAdmin"

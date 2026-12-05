@@ -1,4 +1,4 @@
-import{T as r}from"./ld-opus-CkdJA1Ij.js";const o={template:`
+import{T as r}from"./ld-opus-C4OGX6VJ.js";const o={template:`
 <lu-chip
     :label="label"
     :color="config.color"

@@ -458,7 +458,8 @@
                     "removeProcess": "Prozess entfernen",
                     "setSetting": "Einstellung setzen",
                     "preferStation": "Station bevorzugen",
-                    "excludeStation": "Station ausschließen"
+                    "excludeStation": "Station ausschließen",
+                    "setSettingFromOrder": "Einstellung aus der Bestellung"
                 },
                 "process": "Prozess",
                 "processHelp": "Welcher Prozess betroffen ist, z. B. Laminieren.",
@@ -476,7 +477,47 @@
                     "removeProcess": "Nimmt den Prozess heraus, auch einen Pflichtprozess.",
                     "setSetting": "Setzt den Wert für den Prozess; haben zwei Regeln denselben Wert, gewinnt die mit höherer Priorität. Die Maschinenwahl berücksichtigt ihn.",
                     "preferStation": "Wählt diese Station, wenn sie nach den Fähigkeiten passt; sonst gilt sie nicht.",
-                    "excludeStation": "Schließt die Station von der Maschinenwahl aus; Ausschließen schlägt Bevorzugen."
+                    "excludeStation": "Schließt die Station von der Maschinenwahl aus; Ausschließen schlägt Bevorzugen.",
+                    "setSettingFromOrder": "Übernimmt den Wert, den der Kunde bestellt hat – eine Regel für alle Werte, z. B. Laminieren: Laminat = gewählte Option „Laminat“. Haben zwei Regeln dieselbe Einstellung, gewinnt die mit höherer Priorität; eine feste Ausnahme („Platten immer Laminat X“) bekommt also eine höhere Priorität. Der Prozess muss in der Route sein (sonst „Prozess hinzufügen“ in derselben Regel)."
+                },
+                "sourceType": "Quelle in der Bestellung",
+                "sourceTypeHelp": "Woher der Wert kommt: eine Optionsgruppe des Konfigurators (z. B. Laminat) oder das Material der Position (z. B. Orafol 3551 7J weiß glänzend).",
+                "sourceTypes": {
+                    "option": "Optionsgruppe",
+                    "material": "Material der Position"
+                },
+                "sourceGroup": "Optionsgruppe",
+                "sourceGroupHelp": "Gruppe im Konfigurator, z. B. Laminat (laminat). Übernommen wird der gewählte Wert; ist die Gruppe nicht gewählt, bleibt die Einstellung leer.",
+                "fromOrderKinds": {
+                    "select": "Auswahl: Hat ein Wert denselben Schlüssel wie in der Bestellung (z. B. 3j-laminat-matt), wird er direkt übernommen; abweichende Schlüssel unten zuordnen.",
+                    "text": "Text: Übernommen wird der Name aus der Bestellung, z. B. „Orafol 3551 7J weiß glänzend“. Ein Text sperrt keine Maschine.",
+                    "number": "Zahl: Werte aus der Bestellung nur über die Zuordnung unten, z. B. alu-3mm → 3.",
+                    "bool": "Ja/Nein: Werte aus der Bestellung nur über die Zuordnung unten, z. B. mit-uv-schutz → Ja."
+                },
+                "fromOrderRepeat": "Diese Einstellungsart ist „vom Vorauftrag“ markiert: Bei einem Folgeauftrag geht der Wert des Vorauftrags vor diese Regel.",
+                "map": {
+                    "title": "Zuordnung (optional)",
+                    "intro": "nur für Werte, die nicht von selbst passen oder ignoriert werden sollen",
+                    "from": "Wert in der Bestellung",
+                    "fromHelp": "Schlüssel aus der Bestellung, z. B. 5-7j-laminat-matt-uv.",
+                    "to": "Wert der Einstellung",
+                    "toHelp": "Was am Schritt stehen soll, z. B. 5-7J Laminat matt mit UV-Schutz.",
+                    "ignore": "ignorieren",
+                    "ignoreHelp": "Wert bewusst nicht übernehmen, z. B. „kein Laminat“. Im Simulator steht dann „ignoriert“.",
+                    "ignoredText": "wird nicht übernommen",
+                    "add": "Zuordnung hinzufügen",
+                    "remove": "Zuordnung entfernen",
+                    "incomplete": "Unvollständig: Wert in der Bestellung und Wert der Einstellung (oder „ignorieren“) wählen, sonst wird die Zeile nicht gespeichert.",
+                    "preview": "Vorschau: keine bekannten Werte | Vorschau: 1 bekannter Wert | Vorschau: {n} bekannte Werte",
+                    "unmappedCount": "{n} ohne Zuordnung | {n} ohne Zuordnung",
+                    "previewHelp": "So wird jeder Wert aus dem Konfigurator abgebildet. „nicht abgebildet“ heißt: Der Job entsteht, die Einstellung bleibt leer.",
+                    "results": {
+                        "mapped": "zugeordnet",
+                        "auto": "passt",
+                        "ignored": "ignoriert",
+                        "unmapped": "nicht abgebildet"
+                    },
+                    "mapIt": "zuordnen"
                 }
             },
             "sim": {
@@ -524,9 +565,17 @@
                     "removeProcess": "− {process}",
                     "setSetting": "{process}: {setting} = {value}",
                     "preferStation": "bevorzugt {station}",
-                    "excludeStation": "schließt {station} aus"
+                    "excludeStation": "schließt {station} aus",
+                    "setSettingFromOrder": "{process}: {setting} = {value} (aus Bestellung, {order})",
+                    "setSettingFromOrderNone": "{process}: aus Bestellung ({order})"
                 },
-                "fromRoute": "Standard"
+                "fromRoute": "Standard",
+                "orderNone": "kein Wert",
+                "orderReasons": {
+                    "unmapped": "nicht abgebildet",
+                    "order_value_ignored": "ignoriert",
+                    "order_value_missing": "fehlt in der Bestellung"
+                }
             },
             "assign": {
                 "infoTitle": "Mitarbeiter den Stationen zuordnen",
@@ -799,7 +848,10 @@
                 "manual": "von Hand",
                 "repeat": "wie Vorauftrag",
                 "repeatJob": "wie Vorauftrag {number}",
-                "repeatHelp": "Wert vom Vorauftrag übernommen, damit die Farbe gleich wird; geht vor Regeln, wenn die Station ihn kann."
+                "repeatHelp": "Wert vom Vorauftrag übernommen, damit die Farbe gleich wird; geht vor Regeln, wenn die Station ihn kann.",
+                "order": "aus Bestellung: {value}",
+                "orderMaterial": "Material",
+                "orderHelp": "Aus der Bestellung übernommen: {group} = {value} ({key})."
             },
             "autoWould": "Automatik hätte gewählt: {station}",
             "reasons": {
