@@ -90,7 +90,9 @@ $before = $foreign();
 
 $st = []; $pr = []; $jobs = []; $payloads = []; $orderFields = []; $parkedShipping = null;
 $stepAt = fn (array $job, string $short) => array_values(array_filter($job['steps'], fn ($s) => ($s['station']['shortName'] ?? null) === $short))[0] ?? null;
-$named = fn (string $name, ?string $jobId = null) => array_values(array_filter($events, fn ($e) => $e->getName() === $name && ($jobId === null || $e->getJobId() === $jobId)));
+$named = function (string $name, ?string $jobId = null) use (&$events): array {
+    return array_values(array_filter($events, fn ($e) => $e->getName() === $name && ($jobId === null || $e->getJobId() === $jobId)));
+};
 $opus = fn (OpusStepEvent $e) => $e->getValues()['opus'];
 $view = fn (string $orderId) => $actions->view($orderId, $admin);
 $groupOf = fn (array $v, string $jobId) => array_values(array_filter($v['groups'], fn ($g) => in_array($jobId, array_column($g['jobs'], 'jobId'), true)))[0] ?? null;
@@ -235,7 +237,7 @@ try {
     $check(count($moved) === 1 && $moved[0]['reason'] === 'doch zusammen', 'Protokoll shipment.moved mit Hinweis', $moved);
     $v = $actions->move($back['id'], ['jobIds' => [$j1], 'toGroupId' => null, 'expectedRevision' => $back['revision']], $admin);
     $man = $groupOf($v, $j1);
-    $check($man['origin'] === 'manual' && $man['status'] === 'ready' && $man['groupKey'] === 'opus-3', 'neue Gruppe (manual, ready)', $man);
+    $check($man['origin'] === 'manual' && $man['status'] === 'ready' && $man['groupKey'] === 'opus-2', 'neue Gruppe (manual, ready; frei gewordener Schlüssel)', $man);
     $err = $fails(fn () => $actions->move($man['id'], ['jobIds' => [$j1], 'toGroupId' => $rel['id'], 'expectedRevision' => $man['revision']], $admin));
     $check(($err['code'] ?? null) === 'OPUS__SHIPMENT_GROUP_CHANGED', 'Ziel entfallen → 409 CHANGED', $err['code'] ?? $err);
     $err = $fails(fn () => $actions->move($man['id'], ['jobIds' => [$j1], 'toGroupId' => $groupOf($vk, $k1)['id'], 'expectedRevision' => $man['revision']], $admin));
