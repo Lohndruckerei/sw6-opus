@@ -514,7 +514,7 @@ class RoutingEngine
         } else {
             $value = match ($settingType['kind']) {
                 'select' => $orderValue['key'],
-                'text' => mb_substr($orderValue['label'] ?? $orderValue['key'], 0, 255),
+                'text' => mb_substr(self::valueName($orderValue, $ctx) ?? $orderValue['key'], 0, 255), // 0.12.1: sonst Name aus dem Vokabular
                 default => null,
             };
         }
