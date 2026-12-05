@@ -5,6 +5,8 @@ import { formatDate, formatTime, repeatLabel, since } from '../../format';
  * Karte eines Arbeitsschritts in der Stationsansicht (queueItem aus dem Vertrag). Große Knöpfe (KONZEPT 3, E10):
  * „Start“ und „Fertig“ nur, wenn der Schritt sie erlaubt und der Benutzer das Recht ld_opus.worker hat.
  * Keine Preise – der Vertrag liefert keine. 0.11: Kennzeichen „Prüfliste (n)“ (queueItem.checklist).
+ * 0.12 (N6a): An „Versand“ Kennzeichen „Sammelversand 2 von 3 da“ (queueItem.collect) mit den fehlenden Jobs; „Fertig“
+ * gibt es dort nur je Sendung, daher statt dessen „Sendung öffnen“ (Versand-Ansicht der Bestellung).
  */
 export default {
     template: `
@@ -40,6 +42,13 @@ export default {
             :title="$tc(item.checklist.required ? 'ld-opus.checklist.chipHelpRequired' : 'ld-opus.checklist.chipHelpOptional')"
         />
         <lu-chip
+            v-if="showCollectChip"
+            :color="item.collect.status === 'collecting' ? 'c3' : 'c1'"
+            icon="regular-truck"
+            :label="collectChip"
+            :title="collectHelp"
+        />
+        <lu-chip
             v-if="item.offRoute"
             color="c3"
             icon="regular-shuffle"
@@ -69,7 +78,10 @@ export default {
     </p>
 
     <p class="lu-job-card__flow lu-muted">
-        <template v-if="item.status === 'waiting'">
+        <template v-if="item.status === 'waiting' && item.collect && item.collect.waitingFor.length">
+            {{ $tc('ld-opus.shipping.card.waitingFor', 0, { jobs: waitingForText }) }}
+        </template>
+        <template v-else-if="item.status === 'waiting'">
             {{ $tc('ld-opus.station.waitingSince', 0, { since: since(item.waitingSince) }) }}
             <template v-if="item.previousStation"> · {{ $tc('ld-opus.station.from', 0, { station: item.previousStation.name }) }}</template>
         </template>
@@ -88,7 +100,17 @@ export default {
         <template v-else-if="job.currentStation"> · {{ $tc('ld-opus.station.nowAt', 0, { station: job.currentStation.name }) }}</template>
     </p>
 
-    <footer v-if="actions.length" class="lu-job-card__actions">
+    <footer v-if="actions.length || openShipping" class="lu-job-card__actions">
+        <mt-button
+            v-if="openShipping"
+            :variant="shippingReady ? 'primary' : 'secondary'"
+            :size="shippingReady ? 'large' : 'small'"
+            :disabled="busy"
+            @click="$emit('shipping', item)"
+        >
+            <mt-icon name="regular-truck" :size="shippingReady ? '16px' : '14px'" />
+            {{ $tc(shippingReady ? 'ld-opus.shipping.card.finish' : 'ld-opus.shipping.card.open') }}
+        </mt-button>
         <mt-button
             v-if="actions.includes('start')"
             variant="primary"
@@ -144,7 +166,7 @@ export default {
     </footer>
 </article>`,
 
-    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute'],
+    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute', 'shipping'],
 
     props: {
         item: { type: Object, required: true },
@@ -160,6 +182,36 @@ export default {
 
         job() {
             return this.item.job;
+        },
+        /** 0.12: Chip nur, wenn mehr als ein Job zusammen geht oder noch gesammelt wird (eine Sendung mit einem Job ist normal). */
+        showCollectChip() {
+            const c = this.item.collect;
+            return !!c && c.status !== 'done' && (c.total > 1 || c.status === 'collecting');
+        },
+        collectChip() {
+            const c = this.item.collect;
+            return this.$tc(c.pickup ? 'ld-opus.shipping.card.chipPickup' : 'ld-opus.shipping.card.chip', 0, { arrived: c.arrived, total: c.total });
+        },
+        collectHelp() {
+            const c = this.item.collect;
+            return c.waitingFor.length
+                ? this.$tc('ld-opus.shipping.card.chipHelpWaiting', 0, { label: c.label, jobs: this.waitingForText })
+                : this.$tc('ld-opus.shipping.card.chipHelpReady', 0, { label: c.label });
+        },
+        /** „10070-3 (Laminieren, angehalten)“, mehrere mit Komma */
+        waitingForText() {
+            return (this.item.collect?.waitingFor || []).map((w) => {
+                const parts = [w.station?.name, w.blocked ? this.$tc('ld-opus.shipping.card.blocked') : null].filter(Boolean);
+                return parts.length ? `${w.jobNumber} (${parts.join(', ')})` : w.jobNumber;
+            }).join(', ');
+        },
+        /** Sendung vollständig und dieser Schritt nicht angehalten: „Sendung abschließen“ als Hauptknopf (Recht Mitarbeiter) */
+        shippingReady() {
+            return this.item.collect?.status === 'ready' && this.item.status !== 'blocked' && this.canWork;
+        },
+        /** Versand-Ansicht: an jedem offenen Versand-Schritt mit Sendungsgruppe (auch nur zum Ansehen) */
+        openShipping() {
+            return !!this.item.collect && this.item.status !== 'done';
         },
         urgencyState() {
             return URGENCY_DESIGN[this.job.urgency] || null;

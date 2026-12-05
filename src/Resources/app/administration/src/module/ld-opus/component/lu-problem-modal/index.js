@@ -26,6 +26,7 @@ export default {
             :key="item.key"
             :checked="checkKeys.includes(item.key)"
             :label="item.type === 'text' ? item.label : item.label + ': ' + (item.expectedLabel || '–')"
+            :help-text="$tc('ld-opus.checklist.deviateItemHelp')"
             @update:checked="toggleKey(item.key, $event)"
         />
         <p v-if="hints.length" class="lu-problem__hint">

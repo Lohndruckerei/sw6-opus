@@ -93,6 +93,8 @@ export default {
                         <lu-chip v-else color="c3" icon="regular-sliders-v" :label="$tc('ld-opus.setup.stations.byRule')" />
                     </template>
                     <lu-chip v-if="station.dataCheck" color="c2" icon="regular-search" :label="$tc('ld-opus.setup.stations.dataCheck')" />
+                    <lu-chip v-if="station.shipping" color="c1" icon="regular-truck" :label="$tc('ld-opus.setup.stations.shipping')"
+                        :title="$tc('ld-opus.setup.stations.shippingTitle')" />
                 </td>
                 <td class="lu-num-inline">{{ station.capacity || '–' }}</td>
                 <td>

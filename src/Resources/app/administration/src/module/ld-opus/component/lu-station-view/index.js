@@ -11,6 +11,7 @@ const { Mixin } = Shopware;
  * (Sammeldruck) über die Filterchips. Lädt alle 30 s neu, solange das Fenster sichtbar ist.
  * 0.11 (N9): Karten mit Prüfliste (queueItem.checklist) laden für „Fertig“ und „Problem melden“ die Punkte aus der Akte;
  * eine Abweichung hält den Schritt an (check_failed) und bietet danach das Umleiten zum Vorschlag an.
+ * 0.12 (N6a): An „Versand“ öffnet „Sendung öffnen“ die Versand-Ansicht der Bestellung (open-shipping mit orderId).
  */
 export default {
     template: `
@@ -94,6 +95,7 @@ export default {
                 @block="openBlock"
                 @unblock="unblocking = $event"
                 @reroute="rerouting = $event"
+                @shipping="$emit('open-shipping', $event.job.order.id)"
                 @open="$emit('open-job', $event.job.id)"
             />
             <p v-if="!column.items.length" class="lu-station-view__none lu-muted">{{ column.empty }}</p>
@@ -165,7 +167,7 @@ export default {
 
     mixins: [Mixin.getByName('notification')],
 
-    emits: ['open-job', 'changed'],
+    emits: ['open-job', 'open-shipping', 'changed'],
 
     props: {
         station: { type: Object, required: true },

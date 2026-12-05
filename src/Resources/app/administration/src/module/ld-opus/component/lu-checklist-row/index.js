@@ -12,6 +12,7 @@ export default {
         :checked="checked"
         :disabled="disabled"
         :label="item.label"
+        :help-text="item.expectedLabel ? $tc('ld-opus.checklist.checkHelpExpected', 0, { expected: item.expectedLabel }) : $tc('ld-opus.checklist.checkHelp')"
         @update:checked="$emit('toggle', $event)"
     />
     <template v-else>

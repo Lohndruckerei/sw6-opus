@@ -42,6 +42,8 @@ export default {
             :help-text="$tc('ld-opus.setup.stations.helpDefaultRoute')" :disabled="!canAdmin" />
         <mt-switch v-model="form.dataCheck" :label="$tc('ld-opus.setup.stations.fieldDataCheck')" :help-text="$tc('ld-opus.setup.stations.helpDataCheck')"
             :error="err('dataCheck')" :disabled="!canAdmin" />
+        <mt-switch v-model="form.shipping" :label="$tc('ld-opus.setup.stations.fieldShipping')" :help-text="$tc('ld-opus.setup.stations.helpShipping')"
+            :error="err('shipping')" :disabled="!canAdmin" />
 
         <fieldset class="lu-station-modal__marks">
             <legend>
@@ -189,6 +191,7 @@ export default {
                 active: s.active ?? true,
                 inDefaultRoute: s.inDefaultRoute ?? true,
                 dataCheck: s.dataCheck ?? false,
+                shipping: s.shipping ?? false,
                 processId: s.processId || '',
                 startKey: s.statusOnStart?.key || '',
                 startLabel: s.statusOnStart?.label || '',
@@ -264,6 +267,7 @@ export default {
                 capacity: f.capacity ? Number(f.capacity) : null,
                 active: f.active,
                 dataCheck: f.dataCheck,
+                shipping: f.shipping,
                 statusOnStart: mark(f.startKey, f.startLabel),
                 statusOnFinish: mark(f.finishKey, f.finishLabel),
             };
@@ -286,7 +290,7 @@ export default {
             const s = this.station;
             const before = {
                 name: s.name, shortName: s.shortName, color: s.color ?? null, icon: s.icon ?? null, capacity: s.capacity ?? null,
-                active: s.active, dataCheck: s.dataCheck ?? false, inDefaultRoute: s.inDefaultRoute ?? true,
+                active: s.active, dataCheck: s.dataCheck ?? false, shipping: s.shipping ?? false, inDefaultRoute: s.inDefaultRoute ?? true,
                 statusOnStart: s.statusOnStart ?? null, statusOnFinish: s.statusOnFinish ?? null,
                 processId: s.processId, capabilities: s.capabilities || {}, defaults: s.defaults || {},
                 presets: (s.presets || []).map((p) => ({ id: p.id, name: p.name, settings: p.settings || {} })),
