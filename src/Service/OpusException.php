@@ -35,6 +35,8 @@ class OpusException extends HttpException
     public const SETTING_TYPE_NOT_FOUND = 'OPUS__SETTING_TYPE_NOT_FOUND';
     public const SETTING_TYPE_IN_USE = 'OPUS__SETTING_TYPE_IN_USE';
     public const STEP_STATION_MISSING = 'OPUS__STEP_STATION_MISSING';
+    /** 0.11: Pflicht-Prüfliste beim „Fertig“ nicht vollständig abgehakt (422) */
+    public const CHECKLIST_INCOMPLETE = 'OPUS__CHECKLIST_INCOMPLETE';
 
     /**
      * 0.5: Station dem Benutzer nicht zugeordnet (403).
@@ -127,6 +129,26 @@ class OpusException extends HttpException
                 ? \sprintf('An %s hat inzwischen jemand anderes Schritte geändert%s. Die Akte ist jetzt aktuell – bitte die Änderung prüfen und noch einmal ausführen.', $jobNumber, $who)
                 : \sprintf('Someone else changed steps of %s in the meantime%s. The job file is now up to date – please check and try again.', $jobNumber, $who),
             ['expectedRevision' => $expected, 'currentRevision' => $current, 'job' => $job],
+        );
+    }
+
+    /**
+     * 422 (0.11): Pflicht-Prüfliste nicht vollständig abgehakt.
+     *
+     * @param list<string>         $missing Schlüssel (items[].key)
+     * @param list<string>         $labels  Anzeige der fehlenden Punkte
+     * @param array<string, mixed> $job     aktuelle Akte
+     */
+    public static function checklistIncomplete(string $stepId, array $missing, array $labels, array $job, bool $german): self
+    {
+        return new self(
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+            self::CHECKLIST_INCOMPLETE,
+            $german ? 'Prüfliste unvollständig' : 'Checklist incomplete',
+            $german
+                ? \sprintf('Bitte alle Punkte der Prüfliste abhaken: %s. Bei einer Abweichung „Problem melden“ → „Abweichung in der Prüfung“.', implode(', ', $labels))
+                : \sprintf('Please tick all checklist items: %s. If something differs, use “Report problem” → “Check failed”.', implode(', ', $labels)),
+            ['stepId' => $stepId, 'missing' => $missing, 'job' => $job],
         );
     }
 

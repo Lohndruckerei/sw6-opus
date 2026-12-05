@@ -87,6 +87,12 @@ final class JobTicketData
                 'settings' => array_map(static fn (array $setting) => $setting['label'] . ': ' . self::settingValue($setting['valueLabel'] ?? $setting['value'])
                     . (($setting['origin']['type'] ?? null) === 'repeat' ? ' (' . $labels['repeat_setting'] . ')' : '')
                     . (\is_array($setting['origin']['orderSource'] ?? null) ? ' (' . $labels['order_setting'] . ')' : ''), $step['settings'] ?? []),
+                // 0.11: Prüfliste – je Punkt ein Kästchen mit Sollwert (je Motiv eine Zeile)
+                'checks' => array_map(static fn (array $item) => [
+                    'label' => (string) $item['label'],
+                    'expected' => (string) ($item['expectedLabel'] ?? ''),
+                    'ok' => ($item['ok'] ?? null) === true,
+                ], \is_array($step['checklist'] ?? null) ? $step['checklist']['items'] : []),
                 'status' => $labels['status'][$step['status']] ?? $step['status'],
                 'done' => \in_array($step['status'], ['done', 'skipped'], true),
                 'finished' => $step['finishedAt'] !== null

@@ -23,6 +23,8 @@ class OpusJobStepEntity extends Entity
     protected ?array $machine = null;
     /** @var array<string, mixed>|null 0.8: am Ausgangsschritt – wohin und warum umgeleitet */
     protected ?array $reroute = null;
+    /** @var array<string, mixed>|null */
+    protected ?array $checklist = null;
     protected ?string $originFromStepId = null;
     protected ?bool $originFollowUp = null;
     protected ?OpusProcessEntity $process = null;
@@ -66,6 +68,10 @@ class OpusJobStepEntity extends Entity
     /** @return array<string, mixed>|null */
     public function getMachine(): ?array { return $this->machine; }
     /** @return array<string, mixed>|null */
+    /** @return array<string, mixed>|null */
+    public function getChecklist(): ?array { return $this->checklist; }
+    /** @param array<string, mixed>|null $checklist */
+    public function setChecklist(?array $checklist): void { $this->checklist = $checklist; }
     public function getReroute(): ?array { return $this->reroute; }
     /** @param array<string, mixed>|null $reroute */
     public function setReroute(?array $reroute): void { $this->reroute = $reroute; }

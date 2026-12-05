@@ -58,6 +58,7 @@ class StepService
         private readonly StationAccess $stationAccess,
         private readonly RoutingEngine $routingEngine,
         private readonly MachineChooser $machineChooser,
+        private readonly ChecklistResolver $checklistResolver,
     ) {
     }
 
@@ -107,16 +108,20 @@ class StepService
 
     /**
      * „Fertig“: in_progress → done, oder direkt aus waiting (dann Start und Ende mit derselben Zeit).
+     * 0.11: mit Prüfliste nur, wenn alle Punkte abgehakt sind (bei Pflicht, sonst 422 OPUS__CHECKLIST_INCOMPLETE).
+     *
+     * @param list<mixed>|null $checklist stepFinish.checklist [{key, ok: true}]
      *
      * @return array<string, mixed> neue Akte (admin-job.schema.json)
      */
-    public function finish(string $stepId, string $expectedStatus, ?string $note, Context $context): array
+    public function finish(string $stepId, string $expectedStatus, ?string $note, Context $context, ?array $checklist = null): array
     {
         $actor = $this->actorResolver->resolve($context);
         $this->stationAccess->assertStep($stepId, $context, $actor->german);
         $note = self::clean($note);
 
-        $jobId = $this->runFinish($stepId, $expectedStatus, $note, $note, $actor, $context);
+        $done = false;
+        $jobId = $this->runFinish($stepId, $expectedStatus, $note, $note, $actor, $context, $done, $checklist);
 
         return $this->jobReader->job($jobId, $context);
     }
@@ -142,7 +147,7 @@ class StepService
      *
      * @return array<string, mixed> neue Akte
      */
-    public function block(string $stepId, string $expectedStatus, string $reasonCode, ?string $note, Context $context): array
+    public function block(string $stepId, string $expectedStatus, string $reasonCode, ?string $note, Context $context, ?array $checkKeys = null): array
     {
         $actor = $this->actorResolver->resolve($context);
         $this->stationAccess->assertStep($stepId, $context, $actor->german);
@@ -154,6 +159,18 @@ class StepService
         if ($reasonCode === BlockReason::OTHER && $note === null) {
             $errors[] = ['path' => 'note', 'message' => $actor->german ? 'Bei „Sonstiges“ bitte kurz beschreiben, was los ist.' : 'For “other”, please describe briefly what is wrong.'];
         }
+        // 0.11: checkKeys nur und Pflicht bei check_failed
+        if ($reasonCode === BlockReason::CHECK_FAILED && ($checkKeys === null || $checkKeys === [])) {
+            $errors[] = ['path' => 'checkKeys', 'message' => $actor->german ? 'Bitte die abweichenden Punkte der Prüfliste wählen.' : 'Please choose the checklist items that differ.'];
+        } elseif ($reasonCode !== BlockReason::CHECK_FAILED && $checkKeys !== null) {
+            $errors[] = ['path' => 'checkKeys', 'message' => $actor->german ? 'Nur bei „Abweichung in der Prüfung“.' : 'Only for “check failed”.'];
+        } elseif ($checkKeys !== null) {
+            foreach (array_values($checkKeys) as $i => $key) {
+                if (!\is_string($key) || $key === '' || mb_strlen($key) > 40 || \count(array_keys($checkKeys, $key, true)) > 1) {
+                    $errors[] = ['path' => 'checkKeys/' . $i, 'message' => $actor->german ? 'Punkt der Prüfliste (jeden nur einmal).' : 'Checklist item (each only once).'];
+                }
+            }
+        }
         if ($note !== null && mb_strlen($note) > self::NOTE_LENGTH) {
             $errors[] = ['path' => 'note', 'message' => $actor->german ? 'Hinweis: höchstens 1000 Zeichen.' : 'Note: at most 1000 characters.'];
         }
@@ -161,14 +178,19 @@ class StepService
             throw OpusException::validationFailed($errors, $actor->german);
         }
 
-        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $reasonCode, $note, $actor, $context): array {
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $reasonCode, $note, $checkKeys, $actor, $context): array {
             $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS], $actor, $context);
             if ($step->getStatus() === StepStatus::WAITING) {
                 $this->assertReady($job, $step, $sorted, $actor, $context);
             }
             $this->assertMachine($job, $step, $actor, $context);
 
-            $events = $this->applyBlock($job, $step, $sorted, $reasonCode, BlockReason::text($reasonCode, $note, $actor->german), $note, $actor, $context);
+            $text = BlockReason::text($reasonCode, $note, $actor->german);
+            $failed = null;
+            if ($reasonCode === BlockReason::CHECK_FAILED) {
+                [$text, $failed] = $this->checkFailed($job, $step, $sorted, array_values($checkKeys ?? []), $note, $actor);
+            }
+            $events = $this->applyBlock($job, $step, $sorted, $reasonCode, $text, $note, $actor, $context, $failed);
             // 0.6: nur „Problem melden“ (nicht Datentausch, nicht Abbruch) – darauf hört die Flow-Vorlage für den Kundenservice
             $events[] = $this->event(OpusStepEvent::STEP_PROBLEM_REPORTED, $job, $step, $context, $actor, $events[0]->getOccurredAt());
 
@@ -1081,7 +1103,7 @@ class StepService
      *
      * @return list<OpusStepEvent>
      */
-    private function applyBlock(OpusJobEntity $job, OpusJobStepEntity $step, array $sorted, string $reasonCode, string $text, ?string $logReason, Actor $actor, Context $context): array
+    private function applyBlock(OpusJobEntity $job, OpusJobStepEntity $step, array $sorted, string $reasonCode, string $text, ?string $logReason, Actor $actor, Context $context, ?array $failed = null): array
     {
         $previous = $step->getStatus();
         $now = $this->jobNow($job);
@@ -1089,8 +1111,13 @@ class StepService
         $this->ldOpusJobStepRepository->update([[
             'id' => $step->getId(), 'status' => StepStatus::BLOCKED, 'blockReason' => $text, 'blockReasonCode' => $reasonCode,
             'blockedAt' => $now, 'blockPreviousStatus' => $previous, ...$this->actorFields('blockedBy', $actor),
-        ]], $context);
-        $this->log($job, $step, 'step.blocked', ['status' => $previous], ['status' => StepStatus::BLOCKED, 'blockReasonCode' => $reasonCode], $logReason, $actor, $now, $context);
+        ] + ($failed !== null ? ['checklist' => ['failed' => $failed['keys']]] : [])], $context);
+        // 0.11: bei check_failed die abweichenden Punkte mit Sollwert ins Protokoll
+        $this->log($job, $step, 'step.blocked', ['status' => $previous], ['status' => StepStatus::BLOCKED, 'blockReasonCode' => $reasonCode]
+            + ($failed !== null ? ['checkKeys' => $failed['keys'], 'checklist' => $failed['items']] : []), $logReason, $actor, $now, $context);
+        if ($failed !== null) {
+            $step->setChecklist(['failed' => $failed['keys']]);
+        }
         $step->setStatus(StepStatus::BLOCKED);
         $step->setBlockReason($text);
         $step->setBlockReasonCode($reasonCode);
@@ -1114,7 +1141,10 @@ class StepService
         $this->ldOpusJobStepRepository->update([[
             'id' => $step->getId(), 'status' => $status, 'blockReason' => null, 'blockReasonCode' => null, 'blockedAt' => null,
             'blockedByType' => null, 'blockedById' => null, 'blockedByName' => null, 'blockPreviousStatus' => null,
-        ]], $context);
+        ] + (\is_array($step->getChecklist()['failed'] ?? null) ? ['checklist' => null] : [])], $context); // 0.11: Punkte wieder offen
+        if (\is_array($step->getChecklist()['failed'] ?? null)) {
+            $step->setChecklist(null);
+        }
         $this->log($job, $step, 'step.unblocked', ['status' => StepStatus::BLOCKED, 'blockReasonCode' => $step->getBlockReasonCode(), 'blockReason' => $step->getBlockReason()], ['status' => $status], $reason, $actor, $now, $context);
         $step->setStatus($status);
         $step->setBlockReason(null);
@@ -1133,9 +1163,9 @@ class StepService
      *
      * @return string Job-ID
      */
-    private function runFinish(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false): string
+    private function runFinish(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false, ?array $ticks = null): string
     {
-        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $handoverNote, $reason, $actor, $context, &$done): array {
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $handoverNote, $reason, $ticks, $actor, $context, &$done): array {
             if ($expectedStatus !== null) {
                 $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS], $actor, $context);
                 $this->assertMachine($job, $step, $actor, $context);
@@ -1153,6 +1183,17 @@ class StepService
             $now = $this->jobNow($job);
             $finishedAt = $now->modify('+1 millisecond');
             $update = ['id' => $step->getId(), 'status' => StepStatus::DONE, 'finishedAt' => $now, ...$this->actorFields('finishedBy', $actor)];
+            // 0.11: Prüfliste (nur beim „Fertig“ von Hand; eine Integration erledigt ohne Prüfliste)
+            $checked = null;
+            if ($expectedStatus !== null) {
+                if ($step->getStatus() === StepStatus::WAITING) {
+                    $this->assertReady($job, $step, $sorted, $actor, $context);
+                }
+                $checked = $this->checkFinish($job, $step, $sorted, $ticks, $actor, $context, $finishedAt);
+                if ($checked !== null) {
+                    $update['checklist'] = $checked;
+                }
+            }
 
             if ($step->getStatus() === StepStatus::WAITING) {
                 // „Fertig“ ohne „Start“: Start mit derselben Zeit protokollieren
@@ -1189,6 +1230,11 @@ class StepService
             if ($next !== null) {
                 $newValue['next'] = $next->getStation()?->getName() ?? '';
             }
+            if ($checked !== null) {
+                // 0.11: wer hat wann was abgehakt (Akteur und Zeit des Eintrags)
+                $newValue['checklist'] = self::checkSummary($checked['items']);
+                $step->setChecklist($checked);
+            }
             // ein Tausendstel später als ein gleichzeitiges step.started, damit die Reihenfolge im Protokoll stimmt
             $this->log($job, $step, 'step.finished', ['status' => $oldStatus], $newValue, $reason, $actor, $finishedAt, $context);
             $events[] = $this->event(OpusStepEvent::STEP_FINISHED, $job, $step, $context, $actor, $finishedAt);
@@ -1204,6 +1250,101 @@ class StepService
         $this->dispatch($events);
 
         return $job->getId();
+    }
+
+    /**
+     * 0.11: Haken beim „Fertig“ prüfen und das Ergebnis einfrieren; null = Schritt ohne Prüfliste (Haken ignoriert).
+     *
+     * @param list<OpusJobStepEntity> $sorted
+     * @param list<mixed>|null        $ticks  stepFinish.checklist
+     *
+     * @return array{required: bool, items: list<array<string, mixed>>, checkedAt: ?string, checkedBy: array<string, mixed>}|null
+     */
+    private function checkFinish(OpusJobEntity $job, OpusJobStepEntity $step, array $sorted, ?array $ticks, Actor $actor, Context $context, \DateTimeImmutable $at): ?array
+    {
+        $list = $this->checklistResolver->forStep($job, $step, $sorted, $actor->german);
+        if ($list === null) {
+            return null;
+        }
+        $known = array_column($list['items'], null, 'key');
+        $ok = [];
+        $errors = [];
+        foreach (array_values($ticks ?? []) as $i => $tick) {
+            $key = \is_array($tick) ? ($tick['key'] ?? null) : null;
+            if (!\is_string($key) || !isset($known[$key])) {
+                $errors[] = ['path' => 'checklist/' . $i . '/key', 'message' => $actor->german ? 'Unbekannter Punkt der Prüfliste – bitte die Akte neu laden.' : 'Unknown checklist item – please reload the job.'];
+            } elseif (($tick['ok'] ?? null) !== true) {
+                $errors[] = ['path' => 'checklist/' . $i . '/ok', 'message' => $actor->german ? 'Nur abgehakte Punkte schicken; eine Abweichung über „Problem melden“.' : 'Only send ticked items; report a deviation via “Report problem”.'];
+            } else {
+                $ok[$key] = true;
+            }
+        }
+        if ($errors !== []) {
+            throw OpusException::validationFailed($errors, $actor->german);
+        }
+        $missing = array_values(array_filter(array_keys($known), static fn ($key) => !isset($ok[(string) $key])));
+        if ($list['required'] && $missing !== []) {
+            throw OpusException::checklistIncomplete(
+                $step->getId(),
+                array_map('strval', $missing),
+                array_map(static fn ($key) => (string) $known[$key]['label'], $missing),
+                $this->jobReader->format($job, $context),
+                $actor->german,
+            );
+        }
+
+        return [
+            'required' => $list['required'],
+            'items' => array_map(static fn (array $item) => ['ok' => isset($ok[$item['key']]) ? true : null] + $item, $list['items']),
+            'checkedAt' => OpusTime::dateTime($at),
+            'checkedBy' => $actor->toArray(),
+        ];
+    }
+
+    /**
+     * 0.11: „Problem melden“ mit check_failed – Punkte prüfen, Grund „Prüfung: Laminat – erwartet 3J Laminat matt“.
+     *
+     * @param list<OpusJobStepEntity> $sorted
+     * @param list<mixed>             $keys
+     *
+     * @return array{0: string, 1: array{keys: list<string>, items: list<array<string, mixed>>}}
+     */
+    private function checkFailed(OpusJobEntity $job, OpusJobStepEntity $step, array $sorted, array $keys, ?string $note, Actor $actor): array
+    {
+        $german = $actor->german;
+        $list = $this->checklistResolver->forStep($job, $step, $sorted, $german);
+        if ($list === null) {
+            throw OpusException::validationFailed([['path' => 'reasonCode', 'message' => $german ? 'Dieser Schritt hat keine Prüfliste.' : 'This step has no checklist.']], $german);
+        }
+        $known = array_column($list['items'], null, 'key');
+        $errors = [];
+        $items = [];
+        foreach ($keys as $i => $key) {
+            if (!isset($known[$key])) {
+                $errors[] = ['path' => 'checkKeys/' . $i, 'message' => $german ? 'Unbekannter Punkt der Prüfliste – bitte die Akte neu laden.' : 'Unknown checklist item – please reload the job.'];
+                continue;
+            }
+            $items[] = $known[$key];
+        }
+        if ($errors !== []) {
+            throw OpusException::validationFailed($errors, $german);
+        }
+        $parts = array_map(static fn (array $item) => $item['type'] === 'text' || $item['expectedLabel'] === ''
+            ? $item['label']
+            : $item['label'] . ($german ? ' – erwartet ' : ' – expected ') . $item['expectedLabel'], $items);
+        $text = BlockReason::label(BlockReason::CHECK_FAILED, $german) . ': ' . implode('; ', $parts) . ($note !== null ? ' – ' . $note : '');
+
+        return [$text, ['keys' => array_map('strval', $keys), 'items' => self::checkSummary(array_map(static fn (array $i) => ['ok' => false] + $i, $items))]];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     *
+     * @return list<array{key: string, label: string, expectedLabel: string, ok: ?bool}>
+     */
+    private static function checkSummary(array $items): array
+    {
+        return array_map(static fn (array $i) => ['key' => (string) $i['key'], 'label' => (string) $i['label'], 'expectedLabel' => (string) $i['expectedLabel'], 'ok' => $i['ok'] ?? null], $items);
     }
 
     /**
