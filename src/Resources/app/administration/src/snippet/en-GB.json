@@ -458,7 +458,8 @@
                     "removeProcess": "Remove process",
                     "setSetting": "Set setting",
                     "preferStation": "Prefer station",
-                    "excludeStation": "Exclude station"
+                    "excludeStation": "Exclude station",
+                    "setSettingFromOrder": "Setting from the order"
                 },
                 "process": "Process",
                 "processHelp": "Which process is affected, e.g. laminating.",
@@ -476,7 +477,47 @@
                     "removeProcess": "Removes the process, even a required one.",
                     "setSetting": "Sets the value for the process; if two rules set the same value, the one with higher priority wins. The machine choice takes it into account.",
                     "preferStation": "Chooses this station if it fits by capabilities; otherwise it does not apply.",
-                    "excludeStation": "Excludes the station from the machine choice; excluding beats preferring."
+                    "excludeStation": "Excludes the station from the machine choice; excluding beats preferring.",
+                    "setSettingFromOrder": "Takes the value the customer ordered – one rule for all values, e.g. Laminating: Laminate = chosen option “Laminate”. If two rules set the same setting, the higher priority wins; give a fixed exception (“boards always laminate X”) a higher priority. The process must be in the route (otherwise “Add process” in the same rule)."
+                },
+                "sourceType": "Source in the order",
+                "sourceTypeHelp": "Where the value comes from: an option group of the configurator (e.g. Laminate) or the material of the line item (e.g. Orafol 3551 7Y white gloss).",
+                "sourceTypes": {
+                    "option": "Option group",
+                    "material": "Material of the line item"
+                },
+                "sourceGroup": "Option group",
+                "sourceGroupHelp": "Group in the configurator, e.g. Laminate (laminat). The chosen value is taken; if the group is not chosen, the setting stays empty.",
+                "fromOrderKinds": {
+                    "select": "Selection: a value with the same key as in the order (e.g. 3j-laminat-matt) is taken directly; map differing keys below.",
+                    "text": "Text: the name from the order is taken, e.g. “Orafol 3551 7Y white gloss”. A text never blocks a machine.",
+                    "number": "Number: values from the order only via the mapping below, e.g. alu-3mm → 3.",
+                    "bool": "Yes/no: values from the order only via the mapping below, e.g. mit-uv-schutz → Yes."
+                },
+                "fromOrderRepeat": "This setting type is marked “from previous order”: for a repeat order the previous order’s value comes before this rule.",
+                "map": {
+                    "title": "Mapping (optional)",
+                    "intro": "only for values that do not match by themselves or should be ignored",
+                    "from": "Value in the order",
+                    "fromHelp": "Key from the order, e.g. 5-7j-laminat-matt-uv.",
+                    "to": "Setting value",
+                    "toHelp": "What the step should show, e.g. 5-7Y laminate matt with UV protection.",
+                    "ignore": "ignore",
+                    "ignoreHelp": "Deliberately do not take the value, e.g. “no laminate”. The simulator then shows “ignored”.",
+                    "ignoredText": "is not taken",
+                    "add": "Add mapping",
+                    "remove": "Remove mapping",
+                    "incomplete": "Incomplete: choose the value in the order and the setting value (or “ignore”), otherwise the row is not saved.",
+                    "preview": "Preview: no known values | Preview: 1 known value | Preview: {n} known values",
+                    "unmappedCount": "{n} without mapping | {n} without mapping",
+                    "previewHelp": "How each configurator value is mapped. “not mapped” means: the job is created, the setting stays empty.",
+                    "results": {
+                        "mapped": "mapped",
+                        "auto": "matches",
+                        "ignored": "ignored",
+                        "unmapped": "not mapped"
+                    },
+                    "mapIt": "map"
                 }
             },
             "sim": {
@@ -524,9 +565,17 @@
                     "removeProcess": "− {process}",
                     "setSetting": "{process}: {setting} = {value}",
                     "preferStation": "prefers {station}",
-                    "excludeStation": "excludes {station}"
+                    "excludeStation": "excludes {station}",
+                    "setSettingFromOrder": "{process}: {setting} = {value} (from order, {order})",
+                    "setSettingFromOrderNone": "{process}: from order ({order})"
                 },
-                "fromRoute": "Standard"
+                "fromRoute": "Standard",
+                "orderNone": "no value",
+                "orderReasons": {
+                    "unmapped": "not mapped",
+                    "order_value_ignored": "ignored",
+                    "order_value_missing": "missing in the order"
+                }
             },
             "assign": {
                 "infoTitle": "Assign staff to stations",
@@ -799,7 +848,10 @@
                 "manual": "manual",
                 "repeat": "like previous order",
                 "repeatJob": "like previous {number}",
-                "repeatHelp": "Value taken from the previous order so the colour matches; wins over rules if the station can do it."
+                "repeatHelp": "Value taken from the previous order so the colour matches; wins over rules if the station can do it.",
+                "order": "from order: {value}",
+                "orderMaterial": "Material",
+                "orderHelp": "Taken from the order: {group} = {value} ({key})."
             },
             "autoWould": "Automatic choice would have been: {station}",
             "reasons": {

@@ -10,7 +10,8 @@ const RESULT_DESIGN = {
 
 /**
  * Einstellungen und Maschinenwahl eines Schritts (Vertrag 0.7), im Simulator und in der Akte:
- * - Einstellungen mit Herkunft (Regel, Vorgabe der Station, von Hand, 0.9: vom Vorauftrag)
+ * - Einstellungen mit Herkunft (Regel, Vorgabe der Station, von Hand, 0.9: vom Vorauftrag, 0.10: Regel mit Wert aus der
+ *   Bestellung – origin.orderSource, dann zusätzlich das Kennzeichen „aus Bestellung“)
  * - warum diese Maschine (Grund und Satz, 0.9: reason repeat = Maschine des Vorauftrags), aufklappbar alle Kandidaten
  * `manual` zeigt in der Akte, dass ein Planer die Maschine von Hand gewählt hat; dann steht die automatische Wahl
  * (Schnappschuss vom Anlegen) als „Automatik hätte gewählt“ darunter.
@@ -28,6 +29,13 @@ export default {
                 icon="regular-sliders-v"
                 :label="setting.origin.ruleName || $tc('ld-opus.machine.origin.rule')"
                 :title="$tc('ld-opus.machine.origin.rule')"
+            />
+            <lu-chip
+                v-if="setting.origin.type === 'rule' && setting.origin.orderSource"
+                color="c1"
+                icon="regular-shopping-bag"
+                :label="orderLabel(setting.origin.orderSource)"
+                :title="orderHelp(setting.origin.orderSource)"
             />
             <lu-chip
                 v-else-if="setting.origin.type === 'repeat'"
@@ -78,6 +86,16 @@ export default {
     },
 
     methods: {
+        orderLabel(source) {
+            return this.$tc('ld-opus.machine.origin.order', 0, { value: source.label || source.key });
+        },
+
+        /** z. B. „Aus der Bestellung übernommen: Laminat = 3J Laminat matt (3j-laminat-matt).“ */
+        orderHelp(source) {
+            const group = source.type === 'material' ? this.$tc('ld-opus.machine.origin.orderMaterial') : (source.groupLabel || source.group);
+            return this.$tc('ld-opus.machine.origin.orderHelp', 0, { group, value: source.label || source.key, key: source.key });
+        },
+
         design(candidate) {
             return RESULT_DESIGN[candidate.result] || 'off';
         },
