@@ -60,6 +60,10 @@ Termin und gleicher Lieferadresse warten an „Versand“ aufeinander (Sendungsg
 trotzdem freigeben), „Versand fertig“ bzw. „Abholbereit“ je Gruppe mit Versandmeldung an Vectura. Paketschein (N6b) folgt
 später. Nur erweitert.
 
+**0.12.1 (Nachtrag 05.12.2026 vom Kern, vom Benutzer freigegeben)**: „Klartext“ – `setSettingFromOrder` setzt bei einer
+Einstellung vom Typ text den Namen aus der Bestellung, sonst den Namen aus dem Vokabular (Mensura), sonst den Schlüssel;
+die Texte der Gründe nennen Namen statt Schlüssel. Form unverändert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -1301,6 +1305,20 @@ Versandkosten.
 | `admin/v012/station-versand.json`, `station-patch-shipping.json` | Station mit `shipping` |
 | `admin/v012/station-shipping-duplicate.json` | zweite Versand-Station (422) |
 | `events/v012/step-collect-waiting.json`, `shipment-pickup-ready.json`, `step-finished-shipping.json` | Ereignisse |
+
+## 0.12.1 (Nachtrag 05.12.2026 vom Kern, vom Benutzer freigegeben): Klartext statt Schlüssel
+
+Gefunden beim Nachschliff-Test des Arbeitsplatzes. Die Form bleibt gleich; nur Wert und Texte werden genauer.
+
+- **`setSettingFromOrder`, Einstellung vom Typ text** (z. B. Druck: Material): Wert ist der Name aus der Bestellung
+  (`label`), sonst der Name aus dem Vokabular (Mensura, z. B. Materialname „Fassadenfolie“), sonst wie bisher der
+  Schlüssel (`fassadenfolie`). `orderValue.label` bzw. `orderSource.label` bleiben, was die Bestellung trägt (auch
+  `null`); select, number und bool unverändert.
+- **Texte der Gründe** (`info` bei `unmapped`, `order_value_ignored`, `order_value_missing`): Gruppe und Wert mit Namen
+  aus der Bestellung, sonst aus dem Vokabular, sonst Schlüssel, z. B. „Option „Veredelung“ in der Bestellung nicht
+  gewählt – … nicht gesetzt.“ statt „Option „veredelung“ …“. Der Arbeitsplatz zeigt `info` wie bisher unverändert an.
+- Das Vokabular ist dasselbe wie in `routingConditionsResponse.vocabulary` (Mensura, wenn aktiv); ohne Mensura bleibt
+  es beim Schlüssel. Später liefert es Mensuras `VocabularyProvider` (R18-2), ohne Änderung am Vertrag.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
