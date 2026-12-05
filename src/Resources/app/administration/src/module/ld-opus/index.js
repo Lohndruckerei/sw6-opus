@@ -39,6 +39,12 @@ Shopware.Component.register('lu-checklist-editor', () => import('./component/lu-
 Shopware.Component.register('lu-repeat-of', () => import('./component/lu-repeat-of'));
 Shopware.Component.register('lu-assign-station-modal', () => import('./component/lu-assign-station-modal'));
 Shopware.Component.register('lu-reroute-modal', () => import('./component/lu-reroute-modal'));
+// 0.12 (N6a): Sammelversand – Versand-Ansicht je Bestellung
+Shopware.Component.register('lu-shipping-view', () => import('./component/lu-shipping-view'));
+Shopware.Component.register('lu-shipment-group', () => import('./component/lu-shipment-group'));
+Shopware.Component.register('lu-shipment-move-modal', () => import('./component/lu-shipment-move-modal'));
+Shopware.Component.register('lu-shipment-release-modal', () => import('./component/lu-shipment-release-modal'));
+Shopware.Component.register('lu-shipment-finish-modal', () => import('./component/lu-shipment-finish-modal'));
 // Kennzahlen (Admin-API 0.4)
 Shopware.Component.register('lu-metrics', () => import('./component/lu-metrics'));
 
@@ -50,6 +56,7 @@ const COLOR = '#0B6E79';
  *   /opus                         Stationsauswahl
  *   /opus/:stationId              Stationsansicht (wartet / in Arbeit / fertig)
  *   /opus/:stationId/job/:jobId   Job-Akte
+ *   /opus/:stationId/versand/:orderId  Versand-Ansicht einer Bestellung (0.12, Sammelversand)
  *   /opus/einrichtung/:tab?       Einrichtung: Stationen, Regeln, Simulator (Admin-API 0.2)
  *   /opus/einrichtung/regel/:ruleId  Regel bearbeiten („neu“ = anlegen)
  *   /opus/kennzahlen              Kennzahlen (Admin-API 0.4)
@@ -97,6 +104,13 @@ Shopware.Module.register('ld-opus', {
             path: '/opus/:stationId/job/:jobId',
             coreRoute: true,
             props: { default: (route) => ({ stationId: route.params.stationId, jobId: route.params.jobId }) },
+            meta: { privilege: 'ld_opus.viewer' },
+        },
+        shipping: {
+            component: 'lu-workspace',
+            path: '/opus/:stationId/versand/:orderId',
+            coreRoute: true,
+            props: { default: (route) => ({ stationId: route.params.stationId, orderId: route.params.orderId }) },
             meta: { privilege: 'ld_opus.viewer' },
         },
     },

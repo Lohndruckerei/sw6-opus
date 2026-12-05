@@ -16,6 +16,8 @@ const { Mixin } = Shopware;
  * 0.9: Kennzeichen „wie Best.-Nr. …“ im Kopf und Karte „Wie Vorauftrag“ (lu-repeat-of) mit Link zur Akte des Vorauftrags.
  * 0.11: Prüfliste am Schritt (step.checklist) – vor dem „Fertig“ die Sollwerte, danach wer wann abgehakt hat;
  * Abweichung (check_failed) mit Umleit-Vorschlag. Abhaken im Fertig-Dialog wie an der Station.
+ * 0.12 (N6a): Am Versand-Schritt die Sendungsgruppe (step.collect) mit Link zur Versand-Ansicht; „Fertig“ gibt es
+ * dort nicht (der Server liefert finish an solchen Schritten nie), versendet wird je Sendung.
  */
 export default {
     template: `
@@ -142,6 +144,13 @@ export default {
                                 <lu-checklist mode="result" :checklist="step.checklist" :can-reroute="actions(step).includes('reroute')"
                                     @reroute="rerouteFromHint(step, $event)" />
                             </details>
+                            <p v-if="step.collect" class="lu-job-file__collect">
+                                <mt-icon name="regular-truck" size="12px" />
+                                <span>
+                                    {{ collectText(step.collect) }}
+                                    <a href="#" @click.prevent="$emit('open-shipping', job.order.id)">{{ $tc('ld-opus.shipping.file.open') }}</a>
+                                </span>
+                            </p>
                             <div v-if="actions(step).length" class="lu-job-file__actions">
                                 <mt-button v-if="actions(step).includes('assignStation')" :variant="step.station ? 'secondary' : 'primary'"
                                     :size="step.station ? 'small' : 'large'" :disabled="busy" @click="openAssign(step)">
@@ -369,7 +378,7 @@ export default {
 
     mixins: [Mixin.getByName('notification')],
 
-    emits: ['loaded'],
+    emits: ['loaded', 'open-shipping'],
 
     props: {
         jobId: { type: String, required: true },
@@ -443,6 +452,16 @@ export default {
 
         actions(step) {
             return permittedActions(step.allowedActions, this.rights);
+        },
+
+        /** 0.12: „Sammelversand Sendung 1: 2 von 3 da · fehlt noch 10070-3 (Laminieren, angehalten)“ */
+        collectText(collect) {
+            const status = this.$tc(`ld-opus.shipping.status.${collect.status}`, 0, { arrived: collect.arrived, total: collect.total });
+            const missing = collect.waitingFor.map((w) => {
+                const parts = [w.station?.name, w.blocked ? this.$tc('ld-opus.shipping.card.blocked') : null].filter(Boolean);
+                return parts.length ? `${w.jobNumber} (${parts.join(', ')})` : w.jobNumber;
+            }).join(', ');
+            return this.$tc(missing ? 'ld-opus.shipping.file.textMissing' : 'ld-opus.shipping.file.text', 0, { label: collect.label, status, jobs: missing });
         },
 
         /** Station oder – ohne Maschine – der Prozess, für Titel und Meldungen. */

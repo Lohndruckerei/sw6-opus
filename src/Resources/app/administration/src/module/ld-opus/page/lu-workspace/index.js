@@ -73,12 +73,20 @@ export default {
 
         <lu-setup v-else-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="loadStations" />
 
+        <template v-else-if="orderId">
+            <mt-button class="lu-workspace__back" variant="secondary" @click="closeJob">
+                <mt-icon name="regular-chevron-left-xs" size="12px" />
+                {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
+            </mt-button>
+            <lu-shipping-view :order-id="orderId" :can-work="canWork" :can-plan="canPlan" @open-job="openJob($event, stationId)" />
+        </template>
+
         <template v-else-if="jobId">
             <mt-button class="lu-workspace__back" variant="secondary" @click="closeJob">
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
                 {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
             </mt-button>
-            <lu-job-file :job-id="jobId" :can-work="canWork" :can-plan="canPlan" />
+            <lu-job-file :job-id="jobId" :can-work="canWork" :can-plan="canPlan" @open-shipping="openShipping" />
         </template>
 
         <template v-else-if="activeStation">
@@ -100,6 +108,7 @@ export default {
                 :station="activeStation"
                 :can-work="canWork"
                 @open-job="openJob($event, activeStation.id)"
+                @open-shipping="openShipping"
                 @changed="updateStation"
             />
         </template>
@@ -144,6 +153,8 @@ export default {
     props: {
         stationId: { type: String, default: null },
         jobId: { type: String, default: null },
+        /** 0.12: Versand-Ansicht dieser Bestellung */
+        orderId: { type: String, default: null },
         setupTab: { type: String, default: null },
         ruleId: { type: String, default: null },
         metrics: { type: Boolean, default: false },
@@ -245,6 +256,9 @@ export default {
         jobId() {
             this.scrollTop();
         },
+        orderId() {
+            this.scrollTop();
+        },
         setupTab() {
             this.scrollTop();
         },
@@ -255,7 +269,7 @@ export default {
             this.scrollTop();
             this.remember(id);
             this.addRecent(id);
-            if (!this.jobId) {
+            if (!this.jobId && !this.orderId) {
                 this.loadStations();
             }
         },
@@ -287,7 +301,7 @@ export default {
                 this.processes = processes;
                 this.addRecent(this.stationId);
                 this.visibility = visibility || null;
-                if (!this.stationId && !this.jobId && !this.setupTab && !this.metrics) {
+                if (!this.stationId && !this.jobId && !this.orderId && !this.setupTab && !this.metrics) {
                     this.openLastStation();
                 }
             } catch (error) {
@@ -404,6 +418,11 @@ export default {
 
         openJob(jobId, stationId) {
             this.$router.push({ name: 'ld.opus.job', params: { stationId: this.stationId || stationId || '-', jobId } });
+        },
+
+        /** 0.12: Versand-Ansicht der Bestellung (aus Karte oder Akte); die Station bleibt für „Zurück“ in der Adresse. */
+        openShipping(orderId) {
+            this.$router.push({ name: 'ld.opus.shipping', params: { stationId: this.stationId || '-', orderId } });
         },
 
         closeJob() {

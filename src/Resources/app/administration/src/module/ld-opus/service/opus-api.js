@@ -8,6 +8,7 @@
  */
 import reroutePreviewFixture from '../../../../../../../../docs/contract/fixtures/admin/v08/reroute-preview-reprint.json';
 import rerouteTargetsFixture from '../../../../../../../../docs/contract/fixtures/admin/v081/stations-targets.json';
+import shippingViewFixture from '../../../../../../../../docs/contract/fixtures/admin/v012/shipping-view-collecting.json';
 
 const BASE = '/_action/ld-opus';
 const TICKET_TIMEOUT_MS = 180000;
@@ -188,6 +189,28 @@ export default {
         return call(
             () => { throw { status: 400, code: 'DEMO', detail: null }; },
             (h, o) => h.post(`${BASE}/step/${stepId}/reroute`, { expectedStatus, expectedRevision, toStationId, reasonCode, note, followUp }, o),
+        );
+    },
+
+    // ---------------- 0.12 (N6a Sammelversand) ----------------
+
+    /** 0.12: Versand-Ansicht einer Bestellung (shippingView). Testdaten: Beispiel „2 von 3 da“ aus dem Vertrag. */
+    shippingView(orderId) {
+        return call(
+            () => JSON.parse(JSON.stringify(shippingViewFixture)),
+            (h, o) => h.get(`${BASE}/shipping/order/${orderId}`, o),
+        );
+    },
+
+    /**
+     * 0.12: Aktion an einer Sendungsgruppe; Antwort ist die neue Versand-Ansicht.
+     * action: move ({jobIds, toGroupId, note}), release ({reasonCode, note}), finish ({trackingCodes, notifyCustomer, note}),
+     * pickup-ready ({note}); expectedRevision = revision der Gruppe. In den Testdaten nicht möglich.
+     */
+    shipmentGroup(groupId, action, body, expectedRevision) {
+        return call(
+            () => { throw { status: 400, code: 'DEMO', detail: null }; },
+            (h, o) => h.post(`${BASE}/shipment-group/${groupId}/${action}`, { ...body, expectedRevision }, o),
         );
     },
 

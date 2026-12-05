@@ -6,6 +6,7 @@
 export default {
     template: `
 <div class="lu-check-row">
+    <!-- hilfetext: nein – Haken je Prüfpunkt; Sollwert und Herkunft stehen in der Zeile, Erklärung über der Liste -->
     <mt-checkbox
         v-if="mode === 'check'"
         class="lu-check-row__box"

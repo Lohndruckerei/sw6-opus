@@ -3,7 +3,7 @@
  * außer der Arbeitsoberfläche und der Anmeldung führt sie dorthin. Das ist Bedienführung; die Daten schützt der
  * Server über die Rechte. Gleiches Muster wie Ordo (workspace-guard.js); beide Plugins bleiben unabhängig.
  */
-const OPEN_ROUTES = /^(ld\.opus\.(workspace|job|setup|setupRule|metrics)|sw\.login\.|sw\.inactivity\.login|sw\.privilege\.error)/;
+const OPEN_ROUTES = /^(ld\.opus\.(workspace|job|shipping|setup|setupRule|metrics)|sw\.login\.|sw\.inactivity\.login|sw\.privilege\.error)/;
 
 export function isOpusOnly() {
     const acl = Shopware.Service('acl');

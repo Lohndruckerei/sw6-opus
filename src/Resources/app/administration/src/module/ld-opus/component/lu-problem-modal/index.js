@@ -21,6 +21,7 @@ export default {
 
     <fieldset v-if="reasonCode === 'check_failed' && checklist" class="lu-problem__checks">
         <legend>{{ $tc('ld-opus.checklist.deviateWhich') }} <sw-help-text :text="$tc('ld-opus.checklist.deviateWhichHelp')" /></legend>
+        <!-- hilfetext: nein – Auswahlliste, Hilfetext an der Überschrift -->
         <mt-checkbox
             v-for="item in checklist.items"
             :key="item.key"
