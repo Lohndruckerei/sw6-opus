@@ -1445,3 +1445,191 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         }
     }
 }
+
+// 0.11 (N9): Prüfliste – abhaken im Fertig-Dialog, Ergebnis in der Akte, Editor im Prozess-Dialog
+.lu-checklist {
+    display: grid;
+    gap: 8px;
+
+    &__intro {
+        margin: 0;
+        font-size: 13px;
+    }
+
+    &__list {
+        display: grid;
+        gap: 4px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__item {
+        padding: 6px 10px;
+        border: 1px solid $lu-border;
+        border-radius: 8px;
+
+        &.is--checked,
+        &.is--ok {
+            border-color: color-mix(in srgb, var(--lu-ok) 45%, transparent);
+            background: color-mix(in srgb, var(--lu-ok) 7%, transparent);
+        }
+
+        &.is--failed {
+            border-color: color-mix(in srgb, var(--lu-err) 55%, transparent);
+            background: color-mix(in srgb, var(--lu-err) 7%, transparent);
+        }
+    }
+
+    &__motifs {
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: $lu-sunken;
+    }
+
+    &__motifs-head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 6px;
+    }
+
+    &__more summary {
+        margin-bottom: 6px;
+        cursor: pointer;
+    }
+
+    &__missing {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin: 0;
+        color: $lu-text2;
+        font-size: 13px;
+    }
+}
+
+.lu-check-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    min-height: 40px;
+
+    &__box {
+        flex: 1 1 200px;
+        margin: 0;
+    }
+
+    &__label {
+        flex: 1 1 160px;
+    }
+
+    &__expected {
+        font-size: 15px;
+        font-weight: 600;
+
+        &.is--empty {
+            color: $lu-text2;
+            font-weight: 400;
+        }
+    }
+
+    &__deviate {
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        color: $lu-text2;
+        font-size: 12px;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+            background: color-mix(in srgb, var(--lu-warn) 14%, transparent);
+            color: inherit;
+        }
+    }
+
+    &__source {
+        flex-basis: 100%;
+        font-size: 12px;
+    }
+}
+
+.lu-finish__checklist {
+    margin-bottom: 16px;
+}
+
+.lu-finish__checklist-title,
+.lu-process-modal__checklist-title {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 0 0 8px;
+    font-size: 15px;
+}
+
+.lu-finish__deviate {
+    margin-right: auto;
+}
+
+.lu-problem__checks {
+    display: grid;
+    gap: 2px;
+    margin: 12px 0;
+    padding: 8px 12px;
+    border: 1px solid $lu-border;
+    border-radius: 8px;
+
+    legend {
+        padding: 0 4px;
+        font-weight: 600;
+    }
+}
+
+.lu-problem__hint {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin: 6px 0 0;
+    font-size: 13px;
+}
+
+.lu-job-file__checklist {
+    margin-top: 8px;
+    font-size: 13px;
+
+    summary {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 6px;
+        cursor: pointer;
+    }
+}
+
+.lu-process-modal__checklist {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid $lu-border;
+}
+
+.lu-checklist-editor {
+    &__tools {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 24px;
+    }
+
+    &__add {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+    }
+}

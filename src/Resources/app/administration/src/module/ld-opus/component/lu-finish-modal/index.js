@@ -1,10 +1,23 @@
 /**
  * „Fertig“ bestätigen: sagt, wohin der Job weitergeht, und nimmt einen optionalen Hinweis für die nächste Station
  * auf (Vertrag: stepFinish.note, max. 1000 Zeichen). Der Hinweis landet im Protokoll und am nächsten Schritt.
+ * 0.11 (N9): Hat der Schritt eine Prüfliste, steht sie hier zum Abhaken (lu-checklist); bei Pflicht geht „Fertig“ erst,
+ * wenn alle Punkte abgehakt sind. „Abweichung“ (je Punkt oder unten) meldet statt „Fertig“ ein Problem
+ * (Ereignis deviate mit den Schlüsseln, der Aufrufer öffnet „Problem melden“ mit check_failed).
  */
 export default {
     template: `
-<sw-modal :title="$tc('ld-opus.finish.title', 0, { number: jobNumber, station: stationName })" variant="small" @modal-close="$emit('close')">
+<sw-modal :title="$tc('ld-opus.finish.title', 0, { number: jobNumber, station: stationName })" :variant="checklist ? 'large' : 'small'" @modal-close="$emit('close')">
+    <mt-loader v-if="loading" size="24px" />
+
+    <section v-if="checklist" class="lu-finish__checklist" :aria-label="$tc('ld-opus.checklist.title')">
+        <h3 class="lu-finish__checklist-title">
+            <mt-icon name="regular-check-square" size="16px" /> {{ $tc('ld-opus.checklist.title') }}
+            <lu-chip v-if="checklist.required" color="c1" :label="$tc('ld-opus.checklist.requiredChip')" :title="$tc('ld-opus.checklist.requiredHelp')" />
+        </h3>
+        <lu-checklist v-model="checked" :checklist="checklist" :step-id="stepId" :disabled="busy" @deviate="$emit('deviate', $event)" />
+    </section>
+
     <p class="lu-finish__text">
         {{ nextStation
             ? $tc('ld-opus.finish.textNext', 0, { station: nextStation.name })
@@ -17,9 +30,20 @@ export default {
         :placeholder="$tc('ld-opus.finish.notePlaceholder')"
         :maxlength="1000"
     />
+    <p v-if="error" class="lu-form__error">{{ error }}</p>
+
     <template #modal-footer>
+        <mt-button v-if="checklist" class="lu-finish__deviate" variant="secondary" size="small" :disabled="busy" @click="$emit('deviate', [])">
+            <mt-icon name="regular-exclamation-triangle" size="14px" /> {{ $tc('ld-opus.checklist.deviateButton') }}
+        </mt-button>
         <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
-        <mt-button variant="primary" size="small" :disabled="busy" @click="$emit('confirm', note.trim() || null)">
+        <mt-button
+            v-tooltip="{ message: $tc('ld-opus.checklist.finishBlocked'), disabled: !blockedByChecklist }"
+            variant="primary"
+            size="small"
+            :disabled="busy || loading || blockedByChecklist"
+            @click="confirm"
+        >
             {{ nextStation
                 ? $tc('ld-opus.finish.buttonNext', 0, { station: nextStation.name })
                 : $tc('ld-opus.finish.buttonLast') }}
@@ -27,16 +51,34 @@ export default {
     </template>
 </sw-modal>`,
 
-    emits: ['close', 'confirm'],
+    emits: ['close', 'confirm', 'deviate'],
 
     props: {
         jobNumber: { type: String, required: true },
         stationName: { type: String, required: true },
         nextStation: { type: Object, default: null },
         busy: { type: Boolean, default: false },
+        /** 0.11: step.checklist oder null; loading, solange die Station die Akte dafür lädt */
+        checklist: { type: Object, default: null },
+        loading: { type: Boolean, default: false },
+        stepId: { type: String, default: null },
+        error: { type: String, default: null },
     },
 
     data() {
-        return { note: '' };
+        return { note: '', checked: [] };
+    },
+
+    computed: {
+        blockedByChecklist() {
+            return !!this.checklist?.required && this.checklist.items.some((i) => !this.checked.includes(i.key));
+        },
+    },
+
+    methods: {
+        confirm() {
+            const checklist = this.checklist ? this.checked.map((key) => ({ key, ok: true })) : null;
+            this.$emit('confirm', this.note.trim() || null, checklist);
+        },
     },
 };

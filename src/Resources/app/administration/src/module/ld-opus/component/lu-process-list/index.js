@@ -79,6 +79,9 @@ export default {
                 <td>
                     <lu-chip v-if="process.mode === 'required'" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.processes.modes.required')" />
                     <lu-chip v-else color="c3" icon="regular-sliders-v" :label="$tc('ld-opus.setup.processes.modes.rule')" />
+                    <lu-chip v-if="process.checklist && process.checklist.length" :color="process.checklistRequired === false ? 'c4' : 'c1'" icon="regular-check-square"
+                        :label="$tc('ld-opus.checklist.chipProcess', process.checklist.length, { n: process.checklist.length })"
+                        :title="$tc(process.checklistRequired === false ? 'ld-opus.checklist.chipHelpOptional' : 'ld-opus.checklist.chipHelpRequired')" />
                 </td>
                 <td>
                     <lu-chip
@@ -131,6 +134,7 @@ export default {
         <lu-process-modal
             :process="editing"
             :stations="stationsOf(editing)"
+            :processes="processes"
             :can-admin="canAdmin"
             @close="editing = null"
             @saved="onSaved"
