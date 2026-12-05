@@ -1,4 +1,4 @@
-const s={chosen:"ok",candidate:"off",inactive:"off",capability:"warn",excluded:"err",not_preferred:"off"},l={template:`
+const l={chosen:"ok",candidate:"off",inactive:"off",capability:"warn",excluded:"err",not_preferred:"off"},s={template:`
 <div class="lu-machine-choice">
     <ul v-if="settings.length" class="lu-machine-choice__settings" :aria-label="$tc('ld-opus.machine.settingsTitle')">
         <li v-for="setting in settings" :key="setting.key">
@@ -10,6 +10,13 @@ const s={chosen:"ok",candidate:"off",inactive:"off",capability:"warn",excluded:"
                 icon="regular-sliders-v"
                 :label="setting.origin.ruleName || $tc('ld-opus.machine.origin.rule')"
                 :title="$tc('ld-opus.machine.origin.rule')"
+            />
+            <lu-chip
+                v-if="setting.origin.type === 'rule' && setting.origin.orderSource"
+                color="c1"
+                icon="regular-shopping-bag"
+                :label="orderLabel(setting.origin.orderSource)"
+                :title="orderHelp(setting.origin.orderSource)"
             />
             <lu-chip
                 v-else-if="setting.origin.type === 'repeat'"
@@ -41,4 +48,4 @@ const s={chosen:"ok",candidate:"off",inactive:"off",capability:"warn",excluded:"
             </ul>
         </details>
     </template>
-</div>`,props:{settings:{type:Array,default:()=>[]},machine:{type:Object,default:null},manual:{type:Boolean,default:!1},settingTypes:{type:Array,default:()=>[]}},computed:{chosenName(){var t;const e=(t=this.machine)==null?void 0:t.candidates.find(n=>n.result==="chosen");return e?e.station.name:this.$tc("ld-opus.machine.noneShort")}},methods:{design(e){return s[e.result]||"off"},candidateNote(e){if(e.result==="capability"&&e.settingKey){const t=this.settings.find(a=>a.key===e.settingKey),n=this.settingTypes.find(a=>a.key===e.settingKey),i=(t==null?void 0:t.label)||(n==null?void 0:n.label)||e.settingKey;return t?this.$tc("ld-opus.machine.cannotValue",0,{name:i,value:t.valueLabel}):this.$tc("ld-opus.machine.cannot",0,{name:i})}return e.ruleName?this.$tc("ld-opus.machine.byRule",0,{rule:e.ruleName}):null}}};export{l as default};
+</div>`,props:{settings:{type:Array,default:()=>[]},machine:{type:Object,default:null},manual:{type:Boolean,default:!1},settingTypes:{type:Array,default:()=>[]}},computed:{chosenName(){var t;const e=(t=this.machine)==null?void 0:t.candidates.find(i=>i.result==="chosen");return e?e.station.name:this.$tc("ld-opus.machine.noneShort")}},methods:{orderLabel(e){return this.$tc("ld-opus.machine.origin.order",0,{value:e.label||e.key})},orderHelp(e){const t=e.type==="material"?this.$tc("ld-opus.machine.origin.orderMaterial"):e.groupLabel||e.group;return this.$tc("ld-opus.machine.origin.orderHelp",0,{group:t,value:e.label||e.key,key:e.key})},design(e){return l[e.result]||"off"},candidateNote(e){if(e.result==="capability"&&e.settingKey){const t=this.settings.find(n=>n.key===e.settingKey),i=this.settingTypes.find(n=>n.key===e.settingKey),a=(t==null?void 0:t.label)||(i==null?void 0:i.label)||e.settingKey;return t?this.$tc("ld-opus.machine.cannotValue",0,{name:a,value:t.valueLabel}):this.$tc("ld-opus.machine.cannot",0,{name:a})}return e.ruleName?this.$tc("ld-opus.machine.byRule",0,{rule:e.ruleName}):null}}};export{s as default};

@@ -1,4 +1,4 @@
-import{s,f as d}from"./setup-api-xjnbzl20.js";import{a}from"./opus-api-BCtQou91.js";import{f as c}from"./format-rggefMwl.js";import"./ld-opus-CkdJA1Ij.js";const{Mixin:u}=Shopware,o=t=>JSON.parse(JSON.stringify(t)),y={template:`
+import{s,f as d}from"./setup-api-ClTN-9LW.js";import{a}from"./opus-api-CLGOd-pN.js";import{f as c}from"./format-rggefMwl.js";import"./ld-opus-C4OGX6VJ.js";const{Mixin:u}=Shopware,o=t=>JSON.parse(JSON.stringify(t)),y={template:`
 <section class="lu-rule-editor">
     <mt-button class="lu-workspace__back" variant="secondary" @click="back">
         <mt-icon name="regular-chevron-left-xs" size="12px" /> {{ $tc('ld-opus.setup.rules.back') }}
@@ -45,6 +45,7 @@ import{s,f as d}from"./setup-api-xjnbzl20.js";import{a}from"./opus-api-BCtQou91.
                         :stations="stations"
                         :processes="processes"
                         :setting-types="settingTypes"
+                        :vocabulary="vocabulary"
                         :errors="errors"
                         :path="'actions/' + index"
                         :disabled="!canAdmin"
