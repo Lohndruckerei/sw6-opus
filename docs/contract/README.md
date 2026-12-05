@@ -47,6 +47,10 @@ aktiven Stationen auch für Mitarbeiter mit Zuordnung) und `stationCounts.offRou
 `repeatOf`, sucht den Job des Vorauftrags, übernimmt markierte Einstellungen (alles, was die Farbe bestimmt) und
 bevorzugt dessen Maschine, beides vor den Regeln; `job.repeatOf` in der Akte, Kennzeichen in der Liste, Herkunft `repeat`. Nur erweitert.
 
+**0.10 (Entwurf 05.12.2026 vom Kern)**: „Einstellung aus der Bestellung“ (N11) – Regelaktion `setSettingFromOrder`
+(Optionsgruppe oder Material → Einstellung, optional `map`), Herkunft `rule` mit `orderSource`, im Ablauf `orderValue`
+und die Gründe `unmapped`, `order_value_ignored`, `order_value_missing`; Laminat und Material ohne Regel je Wert. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -61,7 +65,7 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 |---|---|
 | `admin-api.yaml` | Routen: Stationen, Liste einer Station, Job-Akte, Suche, Schritt starten, Schritt fertig melden; 0.2: Station anlegen/ändern/löschen/sortieren, Routing-Regeln, Bedingungstypen, Simulator; Rechte |
 | `schema/admin-station.schema.json` | Station mit Zählern (wartet, in Arbeit, blockiert, heute fertig, kommt noch, überfällig); 0.2: `inDefaultRoute`, `inUse`, Bodies zum Anlegen, Ändern, Sortieren; 0.8.1: `stationTargetsResponse`, `stationCounts.offRoute` |
-| `schema/admin-routing.schema.json` | 0.2: Regel (Bedingungen, Aktionen, lesbare Kurzform), Bodies, Bedingungstypen mit Auswahlhilfe, Simulator (Anfrage mit Entwurf, Route, Ablauf je Regel) |
+| `schema/admin-routing.schema.json` | 0.2: Regel (Bedingungen, Aktionen, lesbare Kurzform), Bodies, Bedingungstypen mit Auswahlhilfe, Simulator (Anfrage mit Entwurf, Route, Ablauf je Regel); 0.10: Aktion `setSettingFromOrder`, `orderValue` im Ablauf |
 | `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag; 0.8: `offRoute` am Eintrag; 0.9: `repeatOf` am Eintrag |
 | `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis; 0.8: `offRoute`, `reroute` am Schritt, Herkunft `reroute`, Vorschau `reroutePlan`; 0.9: `repeatOf` |
 | `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*`; 0.8: `stepReroute`, `stepReroutePreview` |
@@ -70,7 +74,7 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | `schema/events.schema.json` | 0.6: Werte der Ereignisse `opus.*` (für Ordo, Proba, Flow Builder); 0.8: `opus.step.rerouted` |
 | `schema/job-status.schema.json` | 0.6: Stand je Position aus `JobStatusProvider`; 0.7: `currentProcess`; 0.7.1: `blocked.stationId` nullable; 0.8: `offRoute` |
 | `schema/admin-process.schema.json` | 0.7: Prozesse, Bodies, Maschinenwahl (Gründe, Kandidaten) |
-| `schema/admin-setting.schema.json` | 0.7: Einstellungsarten, Werte, Fähigkeiten, Vorgaben, Vorlagen, Einstellung am Schritt mit Herkunft |
+| `schema/admin-setting.schema.json` | 0.7: Einstellungsarten, Werte, Fähigkeiten, Vorgaben, Vorlagen, Einstellung am Schritt mit Herkunft; 0.9: `repeat`, Herkunft `repeat`; 0.10: `orderSource` |
 | `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
 
@@ -918,6 +922,93 @@ später optional `repeatOfLineItemId` im Simulator-Body (nicht in 0.9).
 | `admin/v09/repeat-of-machine-inactive.json` | Maschine des Vorauftrags inaktiv, Einstellungen trotzdem übernommen |
 | `admin/v09/setting-type-print-mode-repeat.json` | Einstellungsart Druckmodus mit `repeat: true` |
 | `admin/v09/queue-item-repeat.json` | Listeneintrag mit Kennzeichen `repeatOf` |
+
+## 0.10 (Entwurf 05.12.2026 vom Kern, vom Benutzer freigegeben): Einstellung aus der Bestellung (N11)
+
+Entscheidung 9. Runde (docs/STATIONEN-START.md): **Laminat und Material** kommen als Einstellung aus der Bestellung an
+die Schritte, ohne eine Regel je Wert. Umsetzung nach Vorschlag des Kerns (Option C, Freigabe des Benutzers
+05.12.2026): eine neue **Regelaktion**, keine neue Herkunftsart. Nur erweitert; nichts aus 0.1–0.9 ändert sich.
+
+### Eingang (Mensura, `sw6-mensura/docs/INTEGRATION.md` Abschnitt 1)
+Payload `ldMensura` der Position: `material {id, key, name}` und `options[] {group, groupName, value, valueName}`.
+Opus liest daraus wie bisher Schlüssel und Namen (Akte `lineItem.material`, Simulator `configuration.material` bzw.
+`options[].valueLabel`). Stärke und Breite des Materials stehen nicht im Payload; dafür bräuchte es später eine
+Erweiterung bei Mensura (nicht Teil von 0.10). Mensura ändert für 0.10 nichts.
+
+### Regelaktion `setSettingFromOrder` (`admin-routing.schema.json#/$defs/action`)
+`{type: "setSettingFromOrder", processId, settingKey, source, map?}`
+
+- `source`: `{type: "option", group: "laminat"}` (gewählter Wert der Optionsgruppe) oder `{type: "material"}`
+  (Material der Position).
+- **Abbildung** in dieser Reihenfolge:
+  1. `map` hat den Schlüssel aus der Bestellung (Optionswert bzw. Material-Schlüssel): dessen Wert; `null` heißt
+     „bewusst ignorieren“ (z. B. `kein-laminat`).
+  2. sonst `select`: der Schlüssel aus der Bestellung, wenn er eine Option der Einstellungsart ist (Startdaten
+     `laminate` hat dieselben Schlüssel wie Mensura);
+     `text`: der Name aus der Bestellung (`valueName` bzw. `material.name`), ohne Namen der Schlüssel;
+     `number`/`bool`: nur über `map`.
+  3. passt nichts: nicht gesetzt (`reason unmapped`). Der Job entsteht trotzdem, nie eine Sperre.
+- **Speichern** (422 wie `setSetting`): Prozess und Einstellungsart müssen existieren, jeder Wert in `map` muss zur
+  Einstellungsart passen; `group` ist frei (Auswahlhilfe aus `routing/conditions` `vocabulary.options`).
+- **Vorrang:** wie `setSetting`. Je Prozess und Schlüssel gewinnt die zuerst angewendete Regel (Priorität absteigend,
+  dann Name); spätere melden `setting_already_set`. Eine feste Ausnahme („Platten immer Laminat X“) bekommt also eine
+  höhere Priorität als die Übernahme. Gegenüber der Vorgabe der Station (`default`) gewinnt die Regel.
+  Vorauftrag (0.9) wirkt nur auf Einstellungsarten mit `repeat: true`; `laminate` und `material` bleiben ohne
+  `repeat`, weil der Kunde Material und Laminat bei „gleiche Einstellungen wie …“ ändern darf und die neue Bestellung
+  gelten soll. Hat ein Admin trotzdem `repeat` gesetzt, gilt 0.9 unverändert (Vorauftrag vor Regel).
+- **Fähigkeit (0.7):** Der übernommene Wert zählt bei der Maschinenwahl wie ein Wert aus `setSetting`. `text` taugt
+  nicht als Fähigkeit, `material` sperrt also keine Maschine („jedes Medium geht auf jeder Maschine“).
+- Fehlt der Prozess in der Route: `process_not_in_route` wie bei `setSetting`. Die Aktion fügt keinen Prozess hinzu;
+  dafür steht `addProcess` in derselben Regel (S6).
+
+### Herkunft am Schritt (`admin-setting.schema.json#/$defs/settingOrigin`)
+Herkunft bleibt `type: "rule"` (mit `ruleId`, `ruleName`), dazu optional `orderSource` = `{type, group, groupLabel,
+key, label}` (Schnappschuss beim Routing), z. B. `{type: option, group: laminat, groupLabel: "Laminat", key:
+"3j-laminat-matt", label: "3J Laminat matt"}`. Akte, Simulator und Laufzettel zeigen damit „aus der Bestellung“.
+Bei allen anderen Herkünften fehlt das Feld oder ist `null`. Gespeichert wird es mit den übrigen Einstellungen des
+Schritts; keine Migration für die Herkunft nötig.
+
+### Ablauf und Simulator (`simulateResponse.trace[].actions[]`)
+- Aktionsart `setSettingFromOrder`; `process` und `setting` wie bei `setSetting` (abgebildeter Wert, auch wenn
+  `setting_already_set`).
+- Neu `orderValue` (nur bei dieser Aktion): der Wert aus der Bestellung als `orderSource`, auch bei `unmapped` und
+  `order_value_ignored`; `null` bei `order_value_missing`.
+- Neue Gründe (`applied false`):
+  - `unmapped`: Wert passt nicht zur Einstellungsart und steht nicht in `map`; `info` z. B. „Laminat: „Anti-Graffiti-
+    Laminat“ (anti-graffiti) aus der Bestellung passt zu keinem Wert der Einstellungsart – nicht gesetzt.“
+  - `order_value_ignored`: `map` bildet den Wert auf `null` ab.
+  - `order_value_missing`: Optionsgruppe nicht gewählt bzw. kein Material in der Position.
+- Regel-Zusammenfassung (`summary.actions`), Beispiel: „Laminieren: Laminat = Option Laminat“, „RIP: Material = Material
+  der Bestellung“.
+
+### Einstellungsart `material` (Startdaten, kein Vertragsfeld)
+`kind text`, Name „Material“, ohne `repeat`, Hilfetext mit Beispiel. Wert = Materialname der Bestellung, z. B.
+„Orafol 3551 7J weiß glänzend“; der Schlüssel steht weiter in der Akte (`lineItem.material`).
+
+### Startdaten (nach dem Kern, `.github/scripts/startdaten/`)
+- S6 „Laminieren bei Laminat“: zusätzlich `setSettingFromOrder` Laminieren · `laminate` ← Option `laminat`, `map` für
+  abweichende Schlüssel.
+- Neue Regel „Material übernehmen“ (gilt immer, Priorität 5): `material` ← Material an RIP, Druck und Laminieren.
+- `sim.py`: Fälle mit Laminat- und Materialwerten, darunter ein nicht abgebildeter Laminatwert.
+
+### Protokoll und Ereignisse
+Keine neue Protokollaktion: Regeländerungen protokolliert das Änderungsprotokoll wie bisher, die Einstellungen am
+Schritt entstehen mit dem Job (`job.created`). Ereignisse unverändert.
+
+### Umsetzung im Kern (nach dem Vertrags-Merge, `kern/bestellwerte`)
+`RoutingInput` mit Namen von Material und Optionswerten, Aktion in `RoutingEngine` (Validierung beim Speichern,
+Anwendung, Ablauf), `SettingCatalog`/`JobReader` für `orderSource`, Laufzettel mit Kennzeichen „aus Bestellung“,
+Zusammenfassung der Regel. Arbeitsplatz: Editor für die Aktion (Quelle, Gruppe mit Auswahlhilfe, Abbildungstabelle),
+Anzeige „aus Bestellung“ in Akte und Simulator.
+
+### Beispielfälle (`fixtures/admin/v010/`, nur Beispiele)
+| Datei | Fall |
+|---|---|
+| `admin/v010/rule-laminate-from-order-request.json` | S6: Prozess Laminieren + Laminat aus Option `laminat`, `map` mit `kein-laminat → null` und einem abweichenden Schlüssel |
+| `admin/v010/rule-material-from-order-request.json` | „Material übernehmen“: ohne Bedingung, Material an RIP, Druck und Laminieren |
+| `admin/v010/setting-type-material-create-request.json` | Einstellungsart `material` (text, ohne repeat) |
+| `admin/v010/simulate-from-order.json` | Simulator: Laminat und Material übernommen, Herkunft mit `orderSource` |
+| `admin/v010/simulate-from-order-unmapped.json` | Simulator: Laminatwert ohne Abbildung (`unmapped`), kein Material (`order_value_missing`) |
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

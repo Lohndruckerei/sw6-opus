@@ -1,0 +1,42 @@
+{
+  "name": "S6 Laminieren bei Laminat",
+  "description": "Laminat gewählt (nicht „kein Laminat“, kein UV-Lack) → Prozess Laminieren, Laminat = gewählter Wert der Option laminat.",
+  "priority": 20,
+  "active": true,
+  "conditions": {
+    "type": "any",
+    "conditions": [
+      {
+        "type": "option",
+        "group": "laminat",
+        "operator": "notIn",
+        "values": [
+          "kein-laminat",
+          "uv-lack-1-seitig-glanz",
+          "uv-lack-1-seitig-matt",
+          "uv-lack-2-seitig-glanz",
+          "uv-lack-2-seitig-matt"
+        ]
+      }
+    ]
+  },
+  "actions": [
+    {
+      "type": "addProcess",
+      "processId": "01960000000070008000000000007003"
+    },
+    {
+      "type": "setSettingFromOrder",
+      "processId": "01960000000070008000000000007003",
+      "settingKey": "laminate",
+      "source": {
+        "type": "option",
+        "group": "laminat"
+      },
+      "map": {
+        "kein-laminat": null,
+        "5-7j-laminat-matt-uv": "5-7j-laminat-matt-mit-uv-schutz"
+      }
+    }
+  ]
+}

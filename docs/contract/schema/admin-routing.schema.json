@@ -156,6 +156,23 @@
           }
         },
         {
+          "type": "object", "required": ["type", "processId", "settingKey", "source"], "additionalProperties": false,
+          "description": "0.10: Einstellung für einen Prozess mit dem Wert aus der Bestellung setzen (N11), z. B. Laminieren: Laminat = gewählte Option laminat, oder Druck: Material = Material der Position. Eine Regel deckt alle Werte ab. Vorrang wie setSetting (zuerst angewendete Regel gewinnt, danach setting_already_set). Abbildung: zuerst map; ohne Eintrag bei select der Schlüssel aus der Bestellung, wenn er eine Option ist, bei text der Name aus der Bestellung (sonst der Schlüssel); number und bool nur über map. Passt nichts: nicht gesetzt (reason unmapped), nie Sperre",
+          "properties": {
+            "type": { "const": "setSettingFromOrder" },
+            "processId": { "$ref": "#/$defs/id" },
+            "settingKey": { "$ref": "admin-setting.schema.json#/$defs/settingKey" },
+            "source": { "$ref": "#/$defs/orderSourceRef" },
+            "map": {
+              "type": ["object", "null"],
+              "maxProperties": 200,
+              "description": "optional: Schlüssel aus der Bestellung (Optionswert bzw. Material-Schlüssel) → Wert der Einstellung; null = Wert bewusst ignorieren (reason order_value_ignored), z. B. kein-laminat → null. Jeder Wert muss zur Einstellungsart passen (422 wie setSetting.value)",
+              "propertyNames": { "$ref": "#/$defs/key" },
+              "additionalProperties": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingValue" }, { "type": "null" }] }
+            }
+          }
+        },
+        {
           "type": "object", "required": ["type", "stationId"], "additionalProperties": false,
           "description": "0.7: Station bei der Maschinenwahl ihres Prozesses bevorzugen, ohne sie festzulegen (passt sie nicht, gilt sie nicht)",
           "properties": {
@@ -171,6 +188,14 @@
             "stationId": { "$ref": "#/$defs/id" }
           }
         }
+      ]
+    },
+
+    "orderSourceRef": {
+      "description": "0.10: woher in der Bestellung (Payload ldMensura der Position) der Wert kommt",
+      "oneOf": [
+        { "type": "object", "required": ["type", "group"], "additionalProperties": false, "properties": { "type": { "const": "option" }, "group": { "$ref": "#/$defs/key", "description": "technischer Name der Optionsgruppe, z. B. „laminat“" } } },
+        { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "material" } } }
       ]
     },
 
@@ -423,15 +448,19 @@
                   "required": ["type", "applied", "reason", "info"],
                   "additionalProperties": false,
                   "properties": {
-                    "type": { "enum": ["addStation", "removeStation", "replaceStation", "setNote", "setPriority", "addProcess", "removeProcess", "setSetting", "preferStation", "excludeStation", "unknown"] },
+                    "type": { "enum": ["addStation", "removeStation", "replaceStation", "setNote", "setPriority", "addProcess", "removeProcess", "setSetting", "setSettingFromOrder", "preferStation", "excludeStation", "unknown"] },
                     "applied": { "type": "boolean" },
                     "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] },
                     "withStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] },
                     "process": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/processBrief" }, { "type": "null" }], "description": "0.7: bei addProcess, removeProcess, setSetting" },
-                    "setting": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/stepSetting" }, { "type": "null" }], "description": "0.7: bei setSetting der gesetzte Wert" },
+                    "setting": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/stepSetting" }, { "type": "null" }], "description": "0.7: bei setSetting der gesetzte Wert; 0.10: bei setSettingFromOrder der abgebildete Wert (auch wenn nicht angewendet, z. B. setting_already_set), sonst null" },
+                    "orderValue": {
+                      "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/orderSource" }, { "type": "null" }],
+                      "description": "0.10, nur bei setSettingFromOrder: der Wert aus der Bestellung (auch bei unmapped/order_value_ignored); null bei order_value_missing und bei allen anderen Aktionen"
+                    },
                     "reason": {
-                      "enum": [null, "unknown_station", "not_in_route", "already_in_route", "note_added", "replacement_unknown", "empty_note", "missing_value", "unknown_action", "unknown_process", "process_inactive", "process_not_in_route", "unknown_setting", "invalid_value", "setting_already_set", "station_inactive"],
-                      "description": "maschinenlesbarer Grund: null = einfach angewendet; note_added = Station war schon in der Route, nur Hinweis ergänzt (applied true); die übrigen = nicht angewendet (applied false). 0.7: unknown_process/process_inactive = Prozess fehlt bzw. inaktiv; process_not_in_route = setSetting/removeProcess/preferStation/excludeStation für einen Prozess, der nicht in der Route ist; unknown_setting/invalid_value = Einstellungsart unbekannt bzw. Wert passt nicht; setting_already_set = eine Regel mit höherer Priorität hat den Schlüssel schon gesetzt; station_inactive = bevorzugte/ausgeschlossene Station ist inaktiv"
+                      "enum": [null, "unknown_station", "not_in_route", "already_in_route", "note_added", "replacement_unknown", "empty_note", "missing_value", "unknown_action", "unknown_process", "process_inactive", "process_not_in_route", "unknown_setting", "invalid_value", "setting_already_set", "station_inactive", "unmapped", "order_value_ignored", "order_value_missing"],
+                      "description": "maschinenlesbarer Grund: null = einfach angewendet; note_added = Station war schon in der Route, nur Hinweis ergänzt (applied true); die übrigen = nicht angewendet (applied false). 0.7: unknown_process/process_inactive = Prozess fehlt bzw. inaktiv; process_not_in_route = setSetting/removeProcess/preferStation/excludeStation für einen Prozess, der nicht in der Route ist; unknown_setting/invalid_value = Einstellungsart unbekannt bzw. Wert passt nicht; setting_already_set = eine Regel mit höherer Priorität hat den Schlüssel schon gesetzt; station_inactive = bevorzugte/ausgeschlossene Station ist inaktiv. 0.10 (setSettingFromOrder): unmapped = Wert aus der Bestellung passt nicht zur Einstellungsart und steht nicht in map; order_value_ignored = map bildet ihn auf null ab; order_value_missing = Optionsgruppe nicht gewählt bzw. kein Material in der Bestellung"
                     },
                     "info": { "type": ["string", "null"], "description": "derselbe Grund als Satz in der Sprache des Benutzers" }
                   }

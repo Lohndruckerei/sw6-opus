@@ -1,0 +1,33 @@
+{
+  "name": "Material übernehmen",
+  "description": "Material der Bestellung an RIP, Druck und Laminieren sichtbar machen.",
+  "priority": 5,
+  "active": true,
+  "conditions": null,
+  "actions": [
+    {
+      "type": "setSettingFromOrder",
+      "processId": "01960000000070008000000000007010",
+      "settingKey": "material",
+      "source": {
+        "type": "material"
+      }
+    },
+    {
+      "type": "setSettingFromOrder",
+      "processId": "01960000000070008000000000007002",
+      "settingKey": "material",
+      "source": {
+        "type": "material"
+      }
+    },
+    {
+      "type": "setSettingFromOrder",
+      "processId": "01960000000070008000000000007003",
+      "settingKey": "material",
+      "source": {
+        "type": "material"
+      }
+    }
+  ]
+}

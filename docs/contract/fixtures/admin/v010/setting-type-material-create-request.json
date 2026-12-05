@@ -1,0 +1,14 @@
+{
+  "key": "material",
+  "name": {
+    "de-DE": "Material",
+    "en-GB": "Material"
+  },
+  "kind": "text",
+  "help": {
+    "de-DE": "Material laut Bestellung, übernommen von der Regel „Material übernehmen“. Beispiel: Orafol 3551 7J weiß glänzend.",
+    "en-GB": "Material from the order. Example: Orafol 3551 7y white gloss."
+  },
+  "position": 5,
+  "repeat": false
+}
