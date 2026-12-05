@@ -11,9 +11,11 @@ FAELLE = [
  # 0.10 (N11): Laminat und Material aus der Bestellung
  ('N11 Orafol 7J, Laminat seidenmatt, Kontur', cfg(500, 300, mat=ORAFOL, laminat='3j-laminat-seidenmatt', schnitt='kontur', weissdruck='kein-weissdruck')),
  ('N11 Platte mit Veredelung lam-3j-glanz', cfg(1000, 700, calc='alu', mat=('alu-3mm', 'Aluverbundplatte 3 mm'), veredelung='lam-3j-glanz', zuschnitt='rechteckig-abgerundet', farbigkeit='4-0')),
+ ('N11 Platte mit Veredelung lam-antigraffiti', cfg(1000, 700, calc='alu', mat=('alu-3mm', 'Aluverbundplatte 3 mm'), veredelung='lam-antigraffiti', zuschnitt='rechteckig-abgerundet', farbigkeit='4-0')),
  ('N11 Anti-Graffiti (Runde 14: laminate=anti_graffiti)', cfg(500, 300, mat=ORAFOL, laminat='5j-anti-grafiti-laminat-hochglanz-mit-uv', schnitt='kontur', weissdruck='kein-weissdruck')),
 ]
-EXPECT = {'N11 Anti-Graffiti (Runde 14: laminate=anti_graffiti)': [('Laminieren', 'laminate', 'anti_graffiti')]}
+EXPECT = {'N11 Anti-Graffiti (Runde 14: laminate=anti_graffiti)': [('Laminieren', 'laminate', 'anti_graffiti')],
+          'N11 Platte mit Veredelung lam-antigraffiti': [('Laminieren', 'laminate', 'anti_graffiti')]}
 for name, c in FAELLE:
     r = api('POST', '/routing/simulate', {'configuration': c, 'quantity': 10})
     out = []
