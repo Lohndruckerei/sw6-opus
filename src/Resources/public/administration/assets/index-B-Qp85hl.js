@@ -1,4 +1,4 @@
-import{s as o,f as d}from"./setup-api-VSfIYURG.js";import{a as m}from"./opus-api-Ce7K8-1p.js";import"./ld-opus-wQnECu7X.js";const{Mixin:u}=Shopware;function r(e,t="option"){const s=String(e||"").toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,64);return t==="setting"?s.replace(/^[0-9_]+/,""):s}const y={template:`
+import{s as o,f as d}from"./setup-api-8LFNuL6A.js";import{a as m}from"./opus-api-CJe1PlZ_.js";import"./ld-opus-BdCRkxFB.js";const{Mixin:u}=Shopware;function r(e,t="option"){const s=String(e||"").toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,64);return t==="setting"?s.replace(/^[0-9_]+/,""):s}const y={template:`
 <sw-modal :title="isNew ? $tc('ld-opus.setup.settingTypes.create') : settingType.label" @modal-close="$emit('close')">
     <div class="lu-form">
         <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.settingTypes.fieldName')" :help-text="$tc('ld-opus.setup.settingTypes.helpName')"

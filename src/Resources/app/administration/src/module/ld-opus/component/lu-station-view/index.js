@@ -89,6 +89,7 @@ export default {
                 :key="item.stepId"
                 :item="item"
                 :can-work="canWork"
+                :shipping-held="!!item.collect && heldGroups.has(item.collect.groupId)"
                 :busy="busyStep === item.stepId"
                 @start="start"
                 @finish="askFinish"
@@ -220,6 +221,14 @@ export default {
                 empty: this.$tc(`ld-opus.station.columnsEmpty.${column.key}`),
                 items: keep(this.queue?.[column.key] || []),
             })).filter((column) => !column.hideEmpty || column.items.length);
+        },
+        /**
+         * Nachschliff N6a: Sendungen, von denen ein Versand-Schritt hier angehalten ist. Alle Versand-Schritte einer Sendung
+         * stehen in derselben Liste (Station „Versand“), darum reicht die Liste ohne Vertragsänderung; „Versand fertig“
+         * geht dann nicht (allowedActions der Gruppe), die Karte bietet nur „Sendung öffnen“.
+         */
+        heldGroups() {
+            return new Set(this.openItems.filter((i) => i.collect && i.status === 'blocked').map((i) => i.collect.groupId));
         },
         hasAnything() {
             return !!this.queue && ['waiting', 'inProgress', 'blocked', 'done'].some((key) => (this.queue[key] || []).length) || !!this.term;

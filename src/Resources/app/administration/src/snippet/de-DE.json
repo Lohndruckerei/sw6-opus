@@ -521,7 +521,9 @@
                         "ignored": "ignoriert",
                         "unmapped": "nicht abgebildet"
                     },
-                    "mapIt": "zuordnen"
+                    "mapIt": "zuordnen",
+                    "duplicate": "„{value}“ steht noch in einer weiteren Zeile weiter unten – diese Zeile gilt nicht. Bitte eine der Zeilen entfernen.",
+                    "duplicateLast": "„{value}“ steht doppelt – es gilt nur diese Zeile. Die Zeile weiter oben bitte entfernen."
                 }
             },
             "sim": {

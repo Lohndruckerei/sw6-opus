@@ -1,4 +1,4 @@
-import{a as o,o as n}from"./opus-api-Ce7K8-1p.js";import"./ld-opus-wQnECu7X.js";const{Mixin:l}=Shopware,p={move:"move",release:"release",finish:"finish",pickupReady:"pickup-ready"},d={template:`
+import{a as o,o as n}from"./opus-api-CJe1PlZ_.js";import"./ld-opus-BdCRkxFB.js";const{Mixin:l}=Shopware,p={move:"move",release:"release",finish:"finish",pickupReady:"pickup-ready"},d={template:`
 <section class="lu-shipping">
     <mt-loader v-if="isLoading && !view" size="32px" />
 

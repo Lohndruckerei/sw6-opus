@@ -12,6 +12,8 @@ const RESULT_DESIGN = {
  * (null im Vertrag). Darunter eine Vorschau aller bekannten Werte (Auswahlhilfe aus routing/conditions) mit dem
  * Ergebnis nach den Regeln des Vertrags: map → bei select gleicher Schlüssel → bei text Name aus der Bestellung →
  * sonst „nicht abgebildet“. Unvollständige Zeilen (ohne Schlüssel oder ohne Wert) kommen nicht in die Regel.
+ * Nachschliff N11: Steht derselbe Bestellwert in zwei Zeilen, warnt jede dieser Zeilen; in die Regel kommt nur die
+ * letzte (map ist je Schlüssel eindeutig).
  */
 export default {
     template: `
@@ -38,6 +40,10 @@ export default {
         </button>
         <p v-if="incomplete(row)" class="lu-order-map__incomplete">
             <mt-icon name="regular-exclamation-triangle" size="12px" /> {{ $tc('ld-opus.setup.act.map.incomplete') }}
+        </p>
+        <p v-else-if="duplicates.has(row.from)" class="lu-order-map__incomplete">
+            <mt-icon name="regular-exclamation-triangle" size="12px" />
+            {{ $tc(isLastOf(row, index) ? 'ld-opus.setup.act.map.duplicateLast' : 'ld-opus.setup.act.map.duplicate', 0, { value: fromLabel(row.from) }) }}
         </p>
     </div>
 
@@ -100,6 +106,13 @@ export default {
                 return auto === null ? { ...v, result: 'unmapped', valueLabel: null } : { ...v, result: 'auto', valueLabel: auto };
             });
         },
+        /** Bestellwerte, die in mehr als einer vollständigen Zeile stehen */
+        duplicates() {
+            const seen = new Set();
+            const twice = new Set();
+            this.rows.filter((r) => !this.incomplete(r)).forEach((r) => (seen.has(r.from) ? twice.add(r.from) : seen.add(r.from)));
+            return twice;
+        },
         unmappedCount() {
             return this.preview.filter((e) => e.result === 'unmapped').length;
         },
@@ -146,6 +159,16 @@ export default {
             } else {
                 delete this.action.map;
             }
+        },
+
+        /** letzte vollständige Zeile mit diesem Bestellwert – nur sie gilt */
+        isLastOf(row, index) {
+            return !this.rows.slice(index + 1).some((r) => !this.incomplete(r) && r.from === row.from);
+        },
+
+        fromLabel(key) {
+            const known = this.known.find((v) => v.key === key);
+            return known ? `${known.label} (${key})` : key;
         },
 
         fromOptionsFor(row) {
