@@ -1,0 +1,48 @@
+{
+  "id": "0196000000007000800000000000b701",
+  "position": 7,
+  "station": {
+    "id": "01960000000070008000000000005108",
+    "name": "Versand",
+    "shortName": "VS",
+    "color": null,
+    "icon": "regular-truck"
+  },
+  "process": {
+    "id": "01960000000070008000000000007006",
+    "label": "Versand"
+  },
+  "settings": [],
+  "checklist": null,
+  "collect": {
+    "groupId": "0196000000007000800000000000f701",
+    "label": "Sendung 1",
+    "status": "ready",
+    "arrived": 3,
+    "total": 3,
+    "pickup": false,
+    "waitingFor": []
+  },
+  "status": "waiting",
+  "ready": true,
+  "origin": {
+    "type": "route",
+    "ruleId": null,
+    "ruleName": null
+  },
+  "waitingSince": "2026-12-05T09:40:00+01:00",
+  "startedAt": null,
+  "startedBy": null,
+  "finishedAt": null,
+  "finishedBy": null,
+  "note": null,
+  "blockReason": null,
+  "allowedActions": [
+    "start",
+    "block",
+    "skip",
+    "move",
+    "reroute"
+  ],
+  "blockReasonCode": null
+}

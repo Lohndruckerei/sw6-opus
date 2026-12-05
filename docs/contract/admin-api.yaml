@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.11.0
+  version: 0.12.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -45,6 +45,11 @@ info:
     **0.11 (Entwurf 05.12.2026 vom Kern, N9, vom Benutzer entschieden):** Prüfliste je Prozess – `checklist`/`checklistRequired`
     am Prozess, `step.checklist` mit Sollwerten (Stückzahl je Motiv), `stepFinish.checklist`, `stepBlock` mit `check_failed`
     und `checkKeys`, Fehler `OPUS__CHECKLIST_INCOMPLETE`. Nur erweitert (README 0.11).
+    **0.12 (Entwurf 05.12.2026 vom Kern, N6a, vom Benutzer entschieden, mit Vectura abgestimmt):** Sammelversand an
+    „Versand“ – Station `shipping`, Sendungsgruppen (`shipping/order/{orderId}`, `shipment-group/{groupId}/move`,
+    `…/release`, `…/finish`, `…/pickup-ready`), `step.collect`/`queueItem.collect`, Ereignisse
+    `opus.step.collect_waiting` und `opus.shipment.pickup_ready`, Versandmeldung an Vectura. „Fertig“ am Versand-Schritt
+    nur noch je Gruppe (409 `OPUS__SHIPPING_VIA_GROUP`). Nur erweitert (README 0.12).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -1102,6 +1107,192 @@ paths:
               examples:
                 ungueltig: { externalValue: 'fixtures/admin/v08/reroute-invalid.json' }
 
+  /_action/ld-opus/shipping/order/{orderId}:
+    get:
+      summary: Versand-Ansicht einer Bestellung (0.12)
+      description: |
+        Sendungsgruppen der internen Positionen mit Jobs, wer schon an „Versand“ ist und wo die fehlenden gerade sind,
+        Abholung, ob Vectura da ist. Opus bildet die Gruppen beim Anlegen der Jobs (Bestellung, Termin, Lieferadresse,
+        README 0.12). Rechte: ld_opus.viewer; Aktionen in `allowedActions` nach Rechten und Zuordnung zur Station „Versand“.
+      operationId: opusShippingView
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Versand-Ansicht
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/shippingView' }
+              examples:
+                wartet: { externalValue: 'fixtures/admin/v012/shipping-view-collecting.json' }
+                teillieferung: { externalValue: 'fixtures/admin/v012/shipping-view-released.json' }
+                versendet: { externalValue: 'fixtures/admin/v012/shipping-view-done.json' }
+                abholung: { externalValue: 'fixtures/admin/v012/shipping-view-pickup.json' }
+                ohneVectura: { externalValue: 'fixtures/admin/v012/shipping-view-no-vectura.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /_action/ld-opus/shipment-group/{groupId}/move:
+    post:
+      summary: Jobs in eine andere oder neue Sendungsgruppe verschieben (0.12)
+      description: |
+        Nur offene Gruppen derselben Bestellung (nicht done). `toGroupId` null = neue Gruppe (origin manual). Danach prüft
+        Opus beide Gruppen: vollständige werden dran (`opus.step.ready`), unvollständige warten (wieder). Protokoll
+        `shipment.moved` je Job.
+      operationId: opusShipmentGroupMove
+      x-acl: ld_opus.worker (Station „Versand“ zugeordnet) oder ld_opus.planner
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/groupMove' }
+            examples:
+              neueGruppe: { externalValue: 'fixtures/admin/v012/group-move-request.json' }
+      responses:
+        '200':
+          description: neue Versand-Ansicht
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/shippingView' }
+              examples:
+                geteilt: { externalValue: 'fixtures/admin/v012/shipping-view-released.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Gruppe geändert (`OPUS__SHIPMENT_GROUP_CHANGED`, meta.shipping)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                geaendert: { externalValue: 'fixtures/admin/v012/shipment-group-changed.json' }
+        '422':
+          description: toGroupId unbekannt bzw. andere Bestellung, Job nicht in der Gruppe
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+  /_action/ld-opus/shipment-group/{groupId}/release:
+    post:
+      summary: Unvollständige Gruppe trotzdem freigeben (0.12)
+      description: |
+        Nur ld_opus.planner, nur status collecting. Die angekommenen Jobs bilden eine neue Gruppe (origin release, ready),
+        die fehlenden warten weiter. Grund Pflicht (`partial_delivery` = Teillieferung oder `other` mit Hinweis). Protokoll
+        `shipment.released` je Job.
+      operationId: opusShipmentGroupRelease
+      x-acl: ld_opus.planner
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/groupRelease' }
+            examples:
+              teillieferung: { externalValue: 'fixtures/admin/v012/group-release-request.json' }
+      responses:
+        '200':
+          description: neue Versand-Ansicht
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/shippingView' }
+              examples:
+                teillieferung: { externalValue: 'fixtures/admin/v012/shipping-view-released.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Gruppe geändert (`OPUS__SHIPMENT_GROUP_CHANGED`, meta.shipping)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                geaendert: { externalValue: 'fixtures/admin/v012/shipment-group-changed.json' }
+        '422':
+          description: Grund fehlt bei `other`
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                ungueltig: { externalValue: 'fixtures/admin/v012/release-invalid.json' }
+  /_action/ld-opus/shipment-group/{groupId}/finish:
+    post:
+      summary: „Versand fertig“ für eine Sendungsgruppe (0.12)
+      description: |
+        Nur status ready, nicht bei Abholung. Meldet die Sendung zuerst an Vectura (`registerExternal`, source/origin
+        `internal`, `externalId opus:<groupId>`, groupKey, Positionen, Sendungsnummern, notifyCustomer); lehnt Vectura ab,
+        ändert sich nichts (422 `OPUS__SHIPMENT_REPORT_FAILED`). Danach erledigt Opus alle Versand-Schritte der Gruppe
+        (`opus.step.finished` je Job mit shipmentGroup) und setzt die Gruppe auf done. Ohne Vectura nur der Opus-Teil.
+      operationId: opusShipmentGroupFinish
+      x-acl: ld_opus.worker (Station „Versand“ zugeordnet)
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/groupFinish' }
+            examples:
+              mitNummern: { externalValue: 'fixtures/admin/v012/group-finish-request.json' }
+              ohneNummer: { externalValue: 'fixtures/admin/v012/group-finish-no-tracking-request.json' }
+      responses:
+        '200':
+          description: neue Versand-Ansicht; Warnungen von Vectura in warnings (die Meldung gilt trotzdem)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/shippingView' }
+              examples:
+                versendet: { externalValue: 'fixtures/admin/v012/shipping-view-done.json' }
+                mitWarnung: { externalValue: 'fixtures/admin/v012/shipping-view-finish-warning.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Gruppe geändert (`OPUS__SHIPMENT_GROUP_CHANGED`) bzw. unvollständig (`OPUS__SHIPMENT_GROUP_INCOMPLETE`), meta.shipping
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                geaendert: { externalValue: 'fixtures/admin/v012/shipment-group-changed.json' }
+                unvollstaendig: { externalValue: 'fixtures/admin/v012/shipment-group-incomplete.json' }
+        '422':
+          description: Vectura lehnt ab (`OPUS__SHIPMENT_REPORT_FAILED`)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                abgelehnt: { externalValue: 'fixtures/admin/v012/shipment-report-failed.json' }
+  /_action/ld-opus/shipment-group/{groupId}/pickup-ready:
+    post:
+      summary: „Abholbereit“ für eine Sendungsgruppe (0.12)
+      description: |
+        Nur status ready, nur bei Abholung. Erledigt alle Versand-Schritte der Gruppe, Ereignis `opus.shipment.pickup_ready`
+        (einmal je Gruppe), keine Meldung an Vectura.
+      operationId: opusShipmentGroupPickupReady
+      x-acl: ld_opus.worker (Station „Versand“ zugeordnet)
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/groupPickupReady' }
+            examples:
+              abholbereit: { externalValue: 'fixtures/admin/v012/group-pickup-ready-request.json' }
+      responses:
+        '200':
+          description: neue Versand-Ansicht
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/shippingView' }
+              examples:
+                abholung: { externalValue: 'fixtures/admin/v012/shipping-view-pickup.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Gruppe geändert (`OPUS__SHIPMENT_GROUP_CHANGED`, meta.shipping)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                geaendert: { externalValue: 'fixtures/admin/v012/shipment-group-changed.json' }
+
 components:
   schemas:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }
@@ -1116,7 +1307,7 @@ components:
           examples:
             nichtZugeordnet: { externalValue: 'fixtures/admin/v05/station-not-assigned.json' }
     NotFound:
-      description: Station, Job, Schritt, Regel oder Benutzer unbekannt (`OPUS__STATION_NOT_FOUND`, `OPUS__JOB_NOT_FOUND`, `OPUS__STEP_NOT_FOUND`, `OPUS__RULE_NOT_FOUND`, 0.5 `OPUS__USER_NOT_FOUND`, 0.7 `OPUS__PROCESS_NOT_FOUND`, `OPUS__SETTING_TYPE_NOT_FOUND`)
+      description: Station, Job, Schritt, Regel oder Benutzer unbekannt (`OPUS__STATION_NOT_FOUND`, `OPUS__JOB_NOT_FOUND`, `OPUS__STEP_NOT_FOUND`, `OPUS__RULE_NOT_FOUND`, 0.5 `OPUS__USER_NOT_FOUND`, 0.7 `OPUS__PROCESS_NOT_FOUND`, `OPUS__SETTING_TYPE_NOT_FOUND`, 0.12 `OPUS__SHIPMENT_GROUP_NOT_FOUND`)
       content:
         application/json:
           schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }

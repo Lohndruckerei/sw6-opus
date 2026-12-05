@@ -141,9 +141,10 @@
                   "OPUS__STEP_BLOCKED_BY_EXCHANGE", "OPUS__JOB_CHANGED",
                   "OPUS__STATION_NOT_ASSIGNED", "OPUS__USER_NOT_FOUND", "OPUS__ASSIGNMENT_CHANGED",
                   "OPUS__PROCESS_NOT_FOUND", "OPUS__PROCESS_IN_USE", "OPUS__SETTING_TYPE_NOT_FOUND", "OPUS__SETTING_TYPE_IN_USE", "OPUS__STEP_STATION_MISSING",
-                  "OPUS__CHECKLIST_INCOMPLETE"
+                  "OPUS__CHECKLIST_INCOMPLETE",
+                  "OPUS__SHIPMENT_GROUP_NOT_FOUND", "OPUS__SHIPMENT_GROUP_CHANGED", "OPUS__SHIPMENT_GROUP_INCOMPLETE", "OPUS__SHIPPING_VIA_GROUP", "OPUS__SHIPMENT_REPORT_FAILED"
                 ],
-                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision). 0.5 neu: STATION_NOT_ASSIGNED (403, Station dem Benutzer nicht zugeordnet; meta.stationId), USER_NOT_FOUND (404, meta.userId), ASSIGNMENT_CHANGED (409, Zuordnung inzwischen geändert; meta.assignment). 0.11 neu: CHECKLIST_INCOMPLETE (422, „Fertig“ ohne alle Punkte der Pflicht-Prüfliste; meta.missing, meta.job)"
+                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision). 0.5 neu: STATION_NOT_ASSIGNED (403, Station dem Benutzer nicht zugeordnet; meta.stationId), USER_NOT_FOUND (404, meta.userId), ASSIGNMENT_CHANGED (409, Zuordnung inzwischen geändert; meta.assignment). 0.11 neu: CHECKLIST_INCOMPLETE (422, „Fertig“ ohne alle Punkte der Pflicht-Prüfliste; meta.missing, meta.job). 0.12 neu: SHIPMENT_GROUP_NOT_FOUND (404, meta.groupId), SHIPMENT_GROUP_CHANGED (409, expectedRevision veraltet bzw. Gruppe inzwischen done; meta.groupId, meta.expectedRevision, meta.currentRevision, meta.shipping), SHIPMENT_GROUP_INCOMPLETE (409, „Versand fertig“/„Abholbereit“ bei collecting bzw. release ohne angekommenen Job; meta.groupId, meta.shipping), SHIPPING_VIA_GROUP (409, „Fertig“ am Versand-Schritt – geht nur je Gruppe; meta.stepId, meta.groupId), SHIPMENT_REPORT_FAILED (422, Vectura hat die Versandmeldung abgelehnt, nichts geändert; meta.groupId, meta.vecturaErrors)"
               },
               "title": { "type": "string" },
               "detail": { "type": "string", "description": "Satz in der Sprache des Benutzers: was los ist und was zu tun ist" },
@@ -153,6 +154,9 @@
                 "properties": {
                   "stepId": { "$ref": "admin-job.schema.json#/$defs/id" },
                   "missing": { "type": "array", "items": { "type": "string" }, "description": "0.11, CHECKLIST_INCOMPLETE (422): Schlüssel der Punkte, die nicht abgehakt sind" },
+                  "groupId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "0.12: Sendungsgruppe" },
+                  "shipping": { "$ref": "admin-shipping.schema.json#/$defs/shippingView", "description": "0.12: aktuelle Versand-Ansicht der Bestellung (SHIPMENT_GROUP_CHANGED, SHIPMENT_GROUP_INCOMPLETE)" },
+                  "vecturaErrors": { "type": "array", "items": { "type": "object", "required": ["code", "detail"], "additionalProperties": false, "properties": { "code": { "type": "string" }, "detail": { "type": "string" } } }, "description": "0.12, SHIPMENT_REPORT_FAILED: Fehler aus Vecturas registerExternal, unverändert" },
                   "expectedStatus": { "$ref": "admin-job.schema.json#/$defs/stepStatus" },
                   "currentStatus": { "$ref": "admin-job.schema.json#/$defs/stepStatus" },
                   "job": { "$ref": "admin-job.schema.json#/$defs/job" },
@@ -175,8 +179,8 @@
                   "processId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "0.7, PROCESS_NOT_FOUND / PROCESS_IN_USE" },
                   "settingTypeId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "0.7, SETTING_TYPE_NOT_FOUND / SETTING_TYPE_IN_USE" },
                   "stationCount": { "type": "integer", "minimum": 0, "description": "0.7, PROCESS_IN_USE / SETTING_TYPE_IN_USE: Stationen, die ihn nennen" },
-                  "expectedRevision": { "type": "integer", "description": "0.3, JOB_CHANGED: gesendeter Stand" },
-                  "currentRevision": { "type": "integer", "description": "0.3, JOB_CHANGED: aktueller Stand" },
+                  "expectedRevision": { "type": "integer", "description": "0.3, JOB_CHANGED: gesendeter Stand; 0.12 auch SHIPMENT_GROUP_CHANGED" },
+                  "currentRevision": { "type": "integer", "description": "0.3, JOB_CHANGED: aktueller Stand; 0.12 auch SHIPMENT_GROUP_CHANGED" },
                   "rules": {
                     "type": "array",
                     "description": "0.2, STATION_IN_USE: Routing-Regeln, die die Station in einer Aktion nennen",

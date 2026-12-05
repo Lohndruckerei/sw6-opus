@@ -1,0 +1,44 @@
+{
+  "name": "opus.shipment.pickup_ready",
+  "occurredAt": "2026-12-06T11:00:00+01:00",
+  "actor": {
+    "type": "user",
+    "name": "Test Versand",
+    "userId": "0196000000007000800000000000e010"
+  },
+  "jobId": "0196000000007000800000000000a701",
+  "jobNumber": "10070-1",
+  "orderId": "0196000000007000800000000000c070",
+  "lineItemId": "0196000000007000800000000000d701",
+  "lineItemLabel": "Folie 500 × 300 mm, 50 Stück, matt laminiert",
+  "jobStatus": "done",
+  "stepId": "0196000000007000800000000000b701",
+  "stationId": "01960000000070008000000000005108",
+  "stationName": "Versand",
+  "statusKey": "pickup_ready",
+  "statusLabel": "Abholbereit",
+  "blockReason": null,
+  "blockReasonCode": null,
+  "customerActionRequired": null,
+  "note": "Liegt im Regal Abholung, Fach 3",
+  "skipReason": null,
+  "cancelReason": null,
+  "cancelReasonCode": null,
+  "haltedStepId": null,
+  "processId": "01960000000070008000000000007006",
+  "processName": "Versand",
+  "eventId": "0196000000007000800000000000ee02",
+  "shipmentGroup": {
+    "groupId": "0196000000007000800000000000f703",
+    "groupKey": "opus-1",
+    "label": "Sendung 1",
+    "status": "done",
+    "arrived": 2,
+    "total": 2,
+    "pickup": true,
+    "lineItemIds": [
+      "0196000000007000800000000000d701",
+      "0196000000007000800000000000d702"
+    ]
+  }
+}
