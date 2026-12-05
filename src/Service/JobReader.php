@@ -417,6 +417,26 @@ class JobReader
     }
 
     /**
+     * 0.10: orderSource in Vertragsform (Schnappschuss am Schritt, nur bekannte Felder).
+     *
+     * @param array<string, mixed> $source
+     *
+     * @return array{type: string, group: ?string, groupLabel: ?string, key: string, label: ?string}
+     */
+    private static function orderSource(array $source): array
+    {
+        $text = static fn (mixed $v) => \is_string($v) ? $v : null;
+
+        return [
+            'type' => ($source['type'] ?? null) === 'material' ? 'material' : 'option',
+            'group' => $text($source['group'] ?? null),
+            'groupLabel' => $text($source['groupLabel'] ?? null),
+            'key' => (string) ($source['key'] ?? ''),
+            'label' => $text($source['label'] ?? null),
+        ];
+    }
+
+    /**
      * 0.7: Einstellungen am Schritt lesbar (admin-setting.schema.json#/$defs/stepSetting).
      *
      * @param list<mixed> $settings gespeichert: [{key, value, origin}]
@@ -444,6 +464,7 @@ class JobReader
                     'ruleName' => $origin['ruleName'] ?? null,
                 ] + (isset($origin['draft']) ? ['draft' => (bool) $origin['draft']] : [])
                   + (($origin['type'] ?? null) === 'repeat' ? ['repeatJobNumber' => \is_string($origin['repeatJobNumber'] ?? null) ? $origin['repeatJobNumber'] : null] : []),
+                  + ((($origin['type'] ?? 'rule') === 'rule') && \is_array($origin['orderSource'] ?? null) ? ['orderSource' => self::orderSource($origin['orderSource'])] : []),
             ];
         }
 

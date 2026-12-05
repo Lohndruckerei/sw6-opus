@@ -15,6 +15,8 @@ final class RoutingInput
      * @param array<string, mixed>  $raw     Roh-Payload aus Mensura (für eigene Bedingungen)
      * @param array{jobNumber: string, processes: array<string, array{stationId: ?string, stationName: ?string, settings: array<string, mixed>}>}|null $repeat
      *        0.9: Vorauftrag (gefundener Job): je Prozess Station und Einstellungen des maßgeblichen Schritts
+     * @param array<string, array{groupLabel: ?string, valueLabel: ?string}> $optionLabels
+     *        0.10: Namen aus der Bestellung je Gruppe (nur für setSettingFromOrder; Bedingungen sehen sie nicht)
      */
     public function __construct(
         public readonly ?string $calculation,
@@ -27,6 +29,8 @@ final class RoutingInput
         public readonly bool $express,
         public readonly array $raw = [],
         public readonly ?array $repeat = null,
+        public readonly ?string $materialLabel = null,
+        public readonly array $optionLabels = [],
     ) {
     }
 
@@ -37,7 +41,7 @@ final class RoutingInput
      */
     public function withRepeat(?array $repeat): self
     {
-        return new self($this->calculation, $this->material, $this->options, $this->widthMm, $this->heightMm, $this->quantity, $this->motifs, $this->express, $this->raw, $repeat);
+        return new self($this->calculation, $this->material, $this->options, $this->widthMm, $this->heightMm, $this->quantity, $this->motifs, $this->express, $this->raw, $repeat, $this->materialLabel, $this->optionLabels);
     }
 
     /**
@@ -47,9 +51,12 @@ final class RoutingInput
     {
         $configuration ??= [];
         $options = [];
+        $optionLabels = [];
+        $text = static fn (mixed $v) => \is_string($v) && trim($v) !== '' ? $v : null;
         foreach ($configuration['options'] ?? [] as $option) {
             if (\is_array($option) && isset($option['group'], $option['value'])) {
                 $options[(string) $option['group']] = (string) $option['value'];
+                $optionLabels[(string) $option['group']] = ['groupLabel' => $text($option['groupLabel'] ?? null), 'valueLabel' => $text($option['valueLabel'] ?? null)];
             }
         }
         $format = \is_array($configuration['format'] ?? null) ? $configuration['format'] : [];
@@ -64,6 +71,9 @@ final class RoutingInput
             isset($configuration['motifs']) ? (int) $configuration['motifs'] : null,
             $express,
             \is_array($configuration['mensura'] ?? null) ? $configuration['mensura'] : [],
+            null,
+            $text($configuration['material']['label'] ?? null),
+            $optionLabels,
         );
     }
 
