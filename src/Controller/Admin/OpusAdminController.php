@@ -151,7 +151,13 @@ class OpusAdminController extends AbstractController
             throw RoutingException::invalidRequestParameter('note');
         }
 
-        return new JsonResponse($this->stepService->finish($stepId, $expected, $note, $context));
+        // 0.11: abgehakte Punkte der Prüfliste [{key, ok}] (Prüfung im Dienst; ohne Prüfliste ignoriert)
+        $checklist = $request->request->all()['checklist'] ?? null;
+        if ($checklist !== null && (!\is_array($checklist) || !array_is_list($checklist) || \count($checklist) > 1100)) {
+            throw RoutingException::invalidRequestParameter('checklist');
+        }
+
+        return new JsonResponse($this->stepService->finish($stepId, $expected, $note, $context, $checklist));
     }
 
     // ---------------------------------------------------------------------------------------------------------------

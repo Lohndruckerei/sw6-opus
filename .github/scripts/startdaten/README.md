@@ -4,7 +4,8 @@ Legen die Startstationen aus `docs/STATIONEN-START.md` (8. Runde) über die Admi
 Was schon da ist (gleicher Schlüssel, Kurzname bzw. Regelname), wird übersprungen.
 Die Anmeldung kommt aus `../docker/zugaenge.md`; die Skripte sind nur für LD-DEV gedacht.
 
-1. `startstationen.py`: Einstellungsarten, Prozesse, Stationen, Standardstationen
+1. `startstationen.py`: Einstellungsarten, Prozesse, Stationen, Standardstationen; 0.11: Prüfliste für Verpacken (Stückzahl und Material → Umleiten
+   nach Druck, Laminat „kein Laminat“, Schnittart „kein Schnitt (auf Rolle)“), nur wenn Verpacken noch keine hat
 2. `regeln.py`: Startregeln S1–S17; 0.10 ergänzt eine bestehende S6 um „Laminat aus der Bestellung“ (Option `laminat`
    bzw. `veredelung`, PATCH nur, wenn noch keine `setSettingFromOrder`-Aktion da ist) und legt S17 „Material übernehmen“ an
 3. `zuordnung.py`: Testbenutzer zu Stationen

@@ -24,7 +24,12 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class ProcessService
 {
-    private const FIELDS = ['name', 'position', 'mode', 'defaultStationId', 'active'];
+    private const FIELDS = ['name', 'position', 'mode', 'defaultStationId', 'active', 'checklist', 'checklistRequired'];
+
+    /** 0.11: Arten der Prüfpunkte (admin-process.schema.json#/$defs/checklistItemDef) */
+    public const CHECK_TYPES = ['quantity', 'setting', 'option', 'material', 'text'];
+
+    private const CHECK_FIELDS = ['key', 'type', 'settingKey', 'group', 'label', 'emptyLabel', 'hideIfEmpty', 'rerouteProcessId'];
 
     public function __construct(
         private readonly Connection $connection,
@@ -40,7 +45,7 @@ class ProcessService
     {
         $german = $this->actorResolver->resolve($context)->german;
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, name_en, position, mode, LOWER(HEX(default_station_id)) AS default_station_id, active
+            'SELECT LOWER(HEX(id)) AS id, name, name_en, position, mode, LOWER(HEX(default_station_id)) AS default_station_id, active, checklist, checklist_required
              FROM ld_opus_process' . ($includeInactive ? '' : ' WHERE active = 1') . ' ORDER BY position, name'
         );
 
@@ -65,7 +70,7 @@ class ProcessService
     public function create(array $data, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $data += ['mode' => OpusProcessDefinition::MODE_REQUIRED, 'defaultStationId' => null, 'active' => true];
+        $data += ['mode' => OpusProcessDefinition::MODE_REQUIRED, 'defaultStationId' => null, 'active' => true, 'checklist' => [], 'checklistRequired' => true];
         $errors = $this->validate($data, null, true, $actor->german);
         if ($errors !== []) {
             throw OpusException::validationFailed($errors, $actor->german);
@@ -77,6 +82,8 @@ class ProcessService
             'mode' => $data['mode'],
             'defaultStationId' => null,
             'active' => (bool) $data['active'],
+            'checklist' => self::checklist($data['checklist']),
+            'checklistRequired' => (bool) $data['checklistRequired'],
         ];
         $this->connection->transactional(function () use ($id, $values, $actor): void {
             $this->connection->insert('ld_opus_process', self::columns($values) + ['id' => Uuid::fromHexToBytes($id), 'created_at' => self::now()]);
@@ -98,7 +105,7 @@ class ProcessService
             $unique = mb_substr($base, 0, 250) . ' ' . $i;
         }
         $id = Uuid::randomHex();
-        $values = ['name' => ['de-DE' => $unique, 'en-GB' => null], 'position' => max(0, $position), 'mode' => $required ? OpusProcessDefinition::MODE_REQUIRED : OpusProcessDefinition::MODE_RULE, 'defaultStationId' => null, 'active' => $active];
+        $values = ['name' => ['de-DE' => $unique, 'en-GB' => null], 'position' => max(0, $position), 'mode' => $required ? OpusProcessDefinition::MODE_REQUIRED : OpusProcessDefinition::MODE_RULE, 'defaultStationId' => null, 'active' => $active, 'checklist' => [], 'checklistRequired' => true];
         $this->connection->insert('ld_opus_process', self::columns($values) + ['id' => Uuid::fromHexToBytes($id), 'created_at' => self::now()]);
         $this->changeLog->record(ChangeLog::PROCESS, $id, 'created', null, $values, $actor);
 
@@ -145,6 +152,7 @@ class ProcessService
                 $after[$field] = match ($field) {
                     'name' => self::translated($data['name']),
                     'defaultStationId' => \is_string($data['defaultStationId']) ? strtolower($data['defaultStationId']) : null,
+                    'checklist' => self::checklist($data['checklist']),
                     default => $data[$field],
                 };
             }
@@ -304,6 +312,8 @@ class ProcessService
                 'active' => (bool) $row['active'],
                 'stationIds' => $stations[$row['id']] ?? [],
                 'inUse' => $u['stationCount'] > 0 || $u['stepCount'] > 0 || $u['rules'] !== [],
+                'checklist' => self::decodeChecklist($row['checklist'] ?? null),
+                'checklistRequired' => (bool) ($row['checklist_required'] ?? true),
                 'counts' => ['withoutStation' => $u['withoutStation']],
             ];
         }, $rows);
@@ -357,8 +367,129 @@ class ProcessService
                 $add('defaultStationId', 'Standardstation: eine Station dieses Prozesses oder keine.', 'Default station: a station of this process or none.');
             }
         }
+        if (\array_key_exists('checklistRequired', $data) && !\is_bool($data['checklistRequired'])) {
+            $add('checklistRequired', 'Ja oder nein.', 'Yes or no.');
+        }
+        if (\array_key_exists('checklist', $data)) {
+            $this->validateChecklist($data['checklist'], $add);
+        }
 
         return $errors;
+    }
+
+    /**
+     * 0.11: Prüfliste prüfen (admin-process.schema.json#/$defs/checklistDef), Pfade checklist/<i>/<feld>.
+     *
+     * @param callable(string, string, string): void $add
+     */
+    private function validateChecklist(mixed $list, callable $add): void
+    {
+        if (!\is_array($list) || !array_is_list($list) || \count($list) > 20) {
+            $add('checklist', 'Prüfliste: Liste mit höchstens 20 Punkten.', 'Checklist: list with at most 20 items.');
+
+            return;
+        }
+        $settingKeys = array_flip($this->connection->fetchFirstColumn('SELECT `key` FROM ld_opus_setting_type'));
+        $processIds = array_flip($this->connection->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_process'));
+        $keys = [];
+        foreach ($list as $i => $item) {
+            $path = 'checklist/' . $i;
+            if (!\is_array($item) || array_is_list($item)) {
+                $add($path, 'Prüfpunkt: Objekt mit key und type.', 'Check item: object with key and type.');
+                continue;
+            }
+            foreach (array_keys($item) as $field) {
+                if (!\in_array($field, self::CHECK_FIELDS, true)) {
+                    $add($path . '/' . $field, 'Unbekanntes Feld.', 'Unknown field.');
+                }
+            }
+            $key = $item['key'] ?? null;
+            if (!\is_string($key) || preg_match('/^[a-z][a-z0-9_]{0,31}$/', $key) !== 1) {
+                $add($path . '/key', 'Schlüssel: klein, Ziffern und _, bis 32 Zeichen, z. B. „laminate“.', 'Key: lower case, digits and _, up to 32 characters, e.g. “laminate”.');
+            } elseif (isset($keys[$key])) {
+                $add($path . '/key', \sprintf('Den Schlüssel „%s“ gibt es in der Liste schon.', $key), \sprintf('The key “%s” is already in the list.', $key));
+            } else {
+                $keys[$key] = true;
+            }
+            $type = $item['type'] ?? null;
+            if (!\in_array($type, self::CHECK_TYPES, true)) {
+                $add($path . '/type', 'Art: Stückzahl, Einstellung, Option, Material oder Prüfsatz.', 'Type: quantity, setting, option, material or text.');
+            }
+            $settingKey = $item['settingKey'] ?? null;
+            if ($type === 'setting' && (!\is_string($settingKey) || !isset($settingKeys[$settingKey]))) {
+                $add($path . '/settingKey', 'Einstellung wählen (vorhandene Einstellungsart).', 'Choose a setting (existing setting type).');
+            } elseif ($type !== 'setting' && $settingKey !== null) {
+                $add($path . '/settingKey', 'Nur bei Art Einstellung.', 'Only for type setting.');
+            }
+            $group = $item['group'] ?? null;
+            if ($type === 'option' && (!\is_string($group) || trim($group) === '' || mb_strlen($group) > 100)) {
+                $add($path . '/group', 'Optionsgruppe der Bestellung angeben, z. B. „schnitt“.', 'Enter the option group of the order, e.g. “schnitt”.');
+            } elseif ($type !== 'option' && $group !== null) {
+                $add($path . '/group', 'Nur bei Art Option.', 'Only for type option.');
+            }
+            foreach (['label', 'emptyLabel'] as $field) {
+                $value = $item[$field] ?? null;
+                if ($value !== null && !self::validTranslated($value)) {
+                    $add($path . '/' . $field, 'Text je Sprache: de-DE Pflicht (bis 255 Zeichen), en-GB optional.', 'Text per language: de-DE required (up to 255 characters), en-GB optional.');
+                }
+            }
+            if ($type === 'text' && ($item['label'] ?? null) === null) {
+                $add($path . '/label', 'Prüfsatz angeben, z. B. „Druckbild ohne Streifen“.', 'Enter the check, e.g. “Print without stripes”.');
+            }
+            if (\array_key_exists('hideIfEmpty', $item) && !\is_bool($item['hideIfEmpty'])) {
+                $add($path . '/hideIfEmpty', 'Ja oder nein.', 'Yes or no.');
+            }
+            $reroute = $item['rerouteProcessId'] ?? null;
+            if ($reroute !== null && (!\is_string($reroute) || !isset($processIds[strtolower($reroute)]))) {
+                $add($path . '/rerouteProcessId', 'Umleiten nach: ein vorhandener Prozess oder keiner.', 'Reroute to: an existing process or none.');
+            }
+        }
+    }
+
+    private static function validTranslated(mixed $value): bool
+    {
+        if (!\is_array($value) || array_diff(array_keys($value), ['de-DE', 'en-GB']) !== []) {
+            return false;
+        }
+        $de = $value['de-DE'] ?? null;
+        $en = $value['en-GB'] ?? null;
+
+        return \is_string($de) && trim($de) !== '' && mb_strlen($de) <= 255 && ($en === null || (\is_string($en) && mb_strlen($en) <= 255));
+    }
+
+    /**
+     * 0.11: Prüfliste in Vertragsform (alle Felder, Vorgaben gesetzt).
+     *
+     * @param list<array<string, mixed>> $list geprüft
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function checklist(array $list): array
+    {
+        $text = static fn (mixed $v): ?array => \is_array($v) && \is_string($v['de-DE'] ?? null) && trim($v['de-DE']) !== ''
+            ? ['de-DE' => trim($v['de-DE']), 'en-GB' => \is_string($v['en-GB'] ?? null) && trim($v['en-GB']) !== '' ? trim($v['en-GB']) : null]
+            : null;
+
+        return array_values(array_map(static fn (array $i): array => [
+            'key' => (string) $i['key'],
+            'type' => (string) $i['type'],
+            'settingKey' => $i['type'] === 'setting' ? (string) $i['settingKey'] : null,
+            'group' => $i['type'] === 'option' ? trim((string) $i['group']) : null,
+            'label' => $text($i['label'] ?? null),
+            'emptyLabel' => $text($i['emptyLabel'] ?? null),
+            'hideIfEmpty' => (bool) ($i['hideIfEmpty'] ?? false),
+            'rerouteProcessId' => \is_string($i['rerouteProcessId'] ?? null) ? strtolower($i['rerouteProcessId']) : null,
+        ], array_filter($list, '\is_array')));
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function decodeChecklist(mixed $json): array
+    {
+        $list = \is_string($json) ? json_decode($json, true) : null;
+
+        return \is_array($list) && array_is_list($list) ? self::checklist(array_values(array_filter($list, static fn ($i) => \is_array($i) && isset($i['key'], $i['type'])))) : [];
     }
 
     private function nameTaken(string $name, ?string $ownId): bool
@@ -378,7 +509,7 @@ class ProcessService
             return null;
         }
         $row = $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, name_en, position, mode, LOWER(HEX(default_station_id)) AS default_station_id, active FROM ld_opus_process WHERE id = :id',
+            'SELECT LOWER(HEX(id)) AS id, name, name_en, position, mode, LOWER(HEX(default_station_id)) AS default_station_id, active, checklist, checklist_required FROM ld_opus_process WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($processId)],
         );
 
@@ -398,6 +529,8 @@ class ProcessService
             'mode' => (string) $row['mode'],
             'defaultStationId' => $row['default_station_id'] ?: null,
             'active' => (bool) $row['active'],
+            'checklist' => self::decodeChecklist($row['checklist'] ?? null),
+            'checklistRequired' => (bool) ($row['checklist_required'] ?? true),
         ];
     }
 
@@ -415,6 +548,8 @@ class ProcessService
             'mode' => $values['mode'],
             'default_station_id' => $values['defaultStationId'] !== null ? Uuid::fromHexToBytes($values['defaultStationId']) : null,
             'active' => (int) (bool) $values['active'],
+            'checklist' => ($values['checklist'] ?? []) === [] ? null : json_encode($values['checklist'], \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR),
+            'checklist_required' => (int) (bool) ($values['checklistRequired'] ?? true),
         ];
     }
 

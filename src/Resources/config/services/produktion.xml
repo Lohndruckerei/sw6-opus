@@ -69,6 +69,7 @@
         <service id="Lohndruckerei\Opus\Routing\SettingCatalog" public="true"/>
         <service id="Lohndruckerei\Opus\Routing\MachineChooser"/>
         <service id="Lohndruckerei\Opus\Service\ProcessService" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\ChecklistResolver" public="true"/>
         <service id="Lohndruckerei\Opus\Service\SettingTypeService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\JobReader" public="true">
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>

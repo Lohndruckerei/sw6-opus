@@ -18,6 +18,8 @@ final class BlockReason
     public const EXCHANGE = 'exchange';
     /** 0.6: lief, als der Job abgebrochen wurde (nur Opus, nicht freizugeben) */
     public const JOB_CANCELLED = 'job_cancelled';
+    /** 0.11: Abweichung in der Prüfliste (intern zu lösen, Vorschlag zum Umleiten) */
+    public const CHECK_FAILED = 'check_failed';
 
     /**
      * 0.6: muss der Kunde etwas tun? Festlegung je Code (events.schema.json#/$defs/customerActionByReason).
@@ -31,10 +33,11 @@ final class BlockReason
         self::MACHINE_DEFECT => false,
         self::OTHER => false,
         self::JOB_CANCELLED => false,
+        self::CHECK_FAILED => false,
     ];
 
     /** von Hand meldbar */
-    public const MANUAL = [self::DATA_ERROR, self::MATERIAL_MISSING, self::MISPRINT, self::MACHINE_DEFECT, self::OTHER];
+    public const MANUAL = [self::DATA_ERROR, self::MATERIAL_MISSING, self::MISPRINT, self::MACHINE_DEFECT, self::OTHER, self::CHECK_FAILED];
 
     private const LABELS = [
         self::DATA_ERROR => ['Datenfehler', 'Data error'],
@@ -44,6 +47,7 @@ final class BlockReason
         self::OTHER => ['Sonstiges', 'Other'],
         self::EXCHANGE => ['Datentausch', 'Artwork exchange'],
         self::JOB_CANCELLED => ['Auftrag abgebrochen', 'Job cancelled'],
+        self::CHECK_FAILED => ['Prüfung', 'Check'],
     ];
 
     private function __construct()
