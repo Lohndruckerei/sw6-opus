@@ -1258,7 +1258,10 @@
             "started": "gestartet",
             "finished": "fertig",
             "blocked": "angehalten",
-            "unblocked": "fortgesetzt"
+            "unblocked": "fortgesetzt",
+            "shipment": "Sendung",
+            "collectWaiting": "wartet auf andere Positionen",
+            "pickupReady": "abholbereit"
         }
     }
 }

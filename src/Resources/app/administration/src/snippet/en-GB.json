@@ -1258,7 +1258,10 @@
             "started": "started",
             "finished": "finished",
             "blocked": "on hold",
-            "unblocked": "resumed"
+            "unblocked": "resumed",
+            "shipment": "Shipment",
+            "collectWaiting": "waiting for other line items",
+            "pickupReady": "ready for pickup"
         }
     }
 }
