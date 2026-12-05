@@ -230,7 +230,7 @@ export default {
         async run() {
             this.isRunning = true;
             try {
-                this.result = await setupApi.simulate(this.request);
+                this.result = this.withNames(await setupApi.simulate(this.request));
                 this.draftErrors = null;
             } catch (error) {
                 const { status, detail } = apiError(error);
@@ -243,6 +243,41 @@ export default {
             } finally {
                 this.isRunning = false;
             }
+        },
+
+        /**
+         * Nachschliff N11: Im Simulator ohne echten Job kennt der Server zu Werten aus der Bestellung nur den Schlüssel
+         * (orderValue.label, origin.orderSource.label null). Die Namen stehen im Vokabular (routing/conditions, seit Kern
+         * 0.10.1 aus Mensura), z. B. „Laminat: 5J Anti-Graffiti“ statt „laminat: anti_graffiti“. Fehlende Namen hier ergänzen;
+         * Namen vom Server haben Vorrang.
+         */
+        withNames(result) {
+            const named = (value) => {
+                if (!value || !value.key) {
+                    return value;
+                }
+                if (value.type === 'material') {
+                    const material = (this.vocabulary.material || []).find((m) => m.key === value.key);
+                    return { ...value, label: value.label || material?.label || null };
+                }
+                const group = (this.vocabulary.options || []).find((g) => g.group === value.group);
+                const option = group?.values.find((v) => v.key === value.key);
+                return { ...value, groupLabel: value.groupLabel || group?.label || null, label: value.label || option?.label || null };
+            };
+            (result.trace || []).forEach((entry) => (entry.actions || []).forEach((action) => {
+                if (action.orderValue) {
+                    action.orderValue = named(action.orderValue);
+                }
+                if (action.setting?.origin?.orderSource) {
+                    action.setting.origin.orderSource = named(action.setting.origin.orderSource);
+                }
+            }));
+            (result.steps || []).forEach((step) => (step.settings || []).forEach((setting) => {
+                if (setting.origin?.orderSource) {
+                    setting.origin.orderSource = named(setting.origin.orderSource);
+                }
+            }));
+            return result;
         },
 
         stepKey(step, index) {

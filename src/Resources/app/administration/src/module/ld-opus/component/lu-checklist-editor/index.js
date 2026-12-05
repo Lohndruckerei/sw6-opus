@@ -216,9 +216,14 @@ export default {
             item.key = key;
         },
 
+        /**
+         * Nachschliff N9: Vorbelegung eines neuen Punkts mit der ersten Art, die noch kein Punkt prüft – Stückzahl, dann
+         * Material –, sonst „Text“. Material gilt auch als geprüft, wenn ein Punkt die Einstellung „material“ prüft
+         * (z. B. Verpacken: „Material – erwartet Aluverbund 3 mm“ als Einstellung).
+         */
         add() {
-            const used = new Set(this.items.map((i) => i.type));
-            const type = ['quantity', 'material'].find((t) => !used.has(t)) || 'setting';
+            const covered = new Set(this.items.map((i) => (i.type === 'setting' && i.settingKey === 'material' ? 'material' : i.type)));
+            const type = ['quantity', 'material'].find((t) => !covered.has(t)) || 'text';
             const item = { key: '', type, label: null, emptyLabel: null, hideIfEmpty: false, rerouteProcessId: null, [FRESH]: true };
             this.items.push(item);
             this.autoKey(this.items[this.items.length - 1]);

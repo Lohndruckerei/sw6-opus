@@ -171,6 +171,8 @@ export default {
     props: {
         item: { type: Object, required: true },
         canWork: { type: Boolean, default: false },
+        /** Nachschliff N6a: ein Versand-Schritt derselben Sendung ist angehalten (aus der Stationsliste) */
+        shippingHeld: { type: Boolean, default: false },
         busy: { type: Boolean, default: false },
     },
 
@@ -207,7 +209,7 @@ export default {
         },
         /** Sendung vollständig und dieser Schritt nicht angehalten: „Sendung abschließen“ als Hauptknopf (Recht Mitarbeiter) */
         shippingReady() {
-            return this.item.collect?.status === 'ready' && this.item.status !== 'blocked' && this.canWork;
+            return this.item.collect?.status === 'ready' && this.item.status !== 'blocked' && !this.shippingHeld && this.canWork;
         },
         /** Versand-Ansicht: an jedem offenen Versand-Schritt mit Sendungsgruppe (auch nur zum Ansehen) */
         openShipping() {

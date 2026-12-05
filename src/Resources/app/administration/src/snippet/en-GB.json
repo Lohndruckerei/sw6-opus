@@ -521,7 +521,9 @@
                         "ignored": "ignored",
                         "unmapped": "not mapped"
                     },
-                    "mapIt": "map"
+                    "mapIt": "map",
+                    "duplicate": "“{value}” also appears in another row further down – this row does not apply. Please remove one of the rows.",
+                    "duplicateLast": "“{value}” appears twice – only this row applies. Please remove the row further up."
                 }
             },
             "sim": {
