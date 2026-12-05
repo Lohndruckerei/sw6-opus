@@ -22,7 +22,7 @@ use Symfony\Contracts\EventDispatcher\Event;
 /**
  * Ereignis der Produktion (KONZEPT 5, Vertrag 0.6 schema/events.schema.json): opus.job.created, opus.job.started,
  * opus.job.finished, opus.job.cancelled, opus.step.ready, opus.step.started, opus.step.finished, opus.step.skipped,
- * opus.step.blocked, opus.step.unblocked, opus.step.problem_reported; 0.8: opus.step.rerouted.
+ * opus.step.blocked, opus.step.unblocked, opus.step.problem_reported; 0.8: opus.step.rerouted; 0.12: opus.step.collect_waiting, opus.shipment.pickup_ready.
  *
  * - 0.8: jedes Ereignis trägt eine eigene eventId (bei erneuter Zustellung desselben Objekts dieselbe).
  *
@@ -57,6 +57,10 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
     public const STEP_PROBLEM_REPORTED = 'opus.step.problem_reported';
     /** 0.8: umgeleitet bzw. verschoben (Ausgangsschritt; Ziel in reroute) */
     public const STEP_REROUTED = 'opus.step.rerouted';
+    /** 0.12: Job an „Versand“ angekommen, seine Sendungsgruppe ist noch unvollständig (statusKey collect_waiting) */
+    public const STEP_COLLECT_WAITING = 'opus.step.collect_waiting';
+    /** 0.12: Sendung abholbereit (einmal je Gruppe, statusKey pickup_ready, alle Positionen in shipmentGroup.lineItemIds) */
+    public const SHIPMENT_PICKUP_READY = 'opus.shipment.pickup_ready';
 
     public const CLASSES = [
         self::JOB_CREATED => JobCreatedEvent::class,
@@ -71,6 +75,8 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         self::STEP_SKIPPED => StepSkippedEvent::class,
         self::STEP_PROBLEM_REPORTED => StepProblemReportedEvent::class,
         self::STEP_REROUTED => StepReroutedEvent::class,
+        self::STEP_COLLECT_WAITING => StepCollectWaitingEvent::class,
+        self::SHIPMENT_PICKUP_READY => ShipmentPickupReadyEvent::class,
     ];
 
     /** Felder aus $details, die getValues() weitergibt (events.schema.json) */
@@ -81,6 +87,8 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         'processId', 'processName',
         // 0.8: nur bei opus.step.rerouted (sonst null)
         'reroute',
+        // 0.12: Sendungsgruppe (collect_waiting, pickup_ready, ready/started/finished an „Versand“; sonst null)
+        'shipmentGroup',
     ];
 
     private readonly string $eventId;

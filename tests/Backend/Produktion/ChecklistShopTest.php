@@ -58,10 +58,11 @@ $events = [];
 $dispatcher = new EventDispatcher();
 $dispatcher->addListener(OpusStepEvent::STEP_PROBLEM_REPORTED, function ($e) use (&$events) { $events[] = $e; });
 $originalJobs = $c->get(JobService::class);
-$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($originalJobs, 'actorResolver'), $conn, new EventDispatcher(), $c->get(\Lohndruckerei\Opus\Routing\RoutingEngine::class));
+$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($originalJobs, 'actorResolver'), $conn, new EventDispatcher(), $c->get(\Lohndruckerei\Opus\Routing\RoutingEngine::class), $prop($originalJobs, 'shipmentGroupKeeper'));
 $o = $c->get(StepService::class);
 $steps = new StepService($c->get('ld_opus_job_step.repository'), $c->get('ld_opus_job.repository'), $c->get('ld_opus_log.repository'), $reader,
-    $prop($o, 'actorResolver'), $conn, $dispatcher, $prop($o, 'stationAccess'), $prop($o, 'routingEngine'), $prop($o, 'machineChooser'), $resolver);
+    $prop($o, 'actorResolver'), $conn, $dispatcher, $prop($o, 'stationAccess'), $prop($o, 'routingEngine'), $prop($o, 'machineChooser'), $resolver,
+    $prop($o, 'shipments'), $prop($o, 'shipmentReader'), $prop($o, 'eventBuilder'));
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
 $adminSource = new AdminApiSource($adminId);

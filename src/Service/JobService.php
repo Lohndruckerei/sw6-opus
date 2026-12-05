@@ -46,6 +46,7 @@ class JobService
         private readonly Connection $connection,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly RoutingEngine $routingEngine,
+        private readonly ShipmentGroupKeeper $shipmentGroupKeeper,
     ) {
     }
 
@@ -205,6 +206,15 @@ class JobService
                     ] + $details),
                     OpusStepEvent::STEP_READY,
                 );
+            }
+            // 0.12: Job mit Versand-Schritt in seine Sendungsgruppe (macht eine vollständige Gruppe wieder unvollständig)
+            $groupEvents = $this->connection->transactional(function () use ($jobId, $actor, $context): array {
+                $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
+
+                return $context->scope(Context::SYSTEM_SCOPE, fn () => $this->shipmentGroupKeeper->afterChange($jobId, [], $actor, $context));
+            });
+            foreach ($groupEvents as $event) {
+                $this->eventDispatcher->dispatch($event, $event->getName());
             }
         }
 

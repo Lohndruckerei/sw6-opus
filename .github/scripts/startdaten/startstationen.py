@@ -156,4 +156,9 @@ if not pack.get('checklist'):
         {'key': 'cut_type', 'type': 'setting', 'settingKey': 'cut_type', 'emptyLabel': tr('kein Schnitt (auf Rolle)', 'no cut (on roll)')},
     ]})
     print('Prüfliste Verpacken')
+# 0.12 (N6a): „Versand“ ist die Versand-Station (Sammelversand), nur wenn noch keine gesetzt ist
+stations = {s['shortName']: s for s in api('GET', '/stations?inactive=1')['stations']}
+if 'VERS' in stations and not any(s.get('shipping') for s in stations.values()):
+    api('PATCH', '/station/' + stations['VERS']['id'], {'shipping': True})
+    print('Versand-Station VERS')
 print('fertig:', len(SETTINGS), 'Einstellungsarten,', len(PROCESSES), 'Prozesse,', len(stations), 'Stationen')

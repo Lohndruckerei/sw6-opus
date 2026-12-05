@@ -54,7 +54,7 @@ $engine = $c->get(RoutingEngine::class);
 // JobService mit eigenem Dispatcher: keine opus.*-Ereignisse an Ordo/Proba (fremde Daten bleiben unberührt)
 $original = $c->get(JobService::class);
 $prop = fn (object $o, string $p) => (fn () => $this->$p)->call($o);
-$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($original, 'actorResolver'), $conn, new EventDispatcher(), $engine);
+$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($original, 'actorResolver'), $conn, new EventDispatcher(), $engine, $prop($original, 'shipmentGroupKeeper'));
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
 $adminSource = new AdminApiSource($adminId);

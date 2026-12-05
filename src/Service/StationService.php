@@ -12,6 +12,7 @@ use Lohndruckerei\Opus\Routing\SettingCatalog;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Stationen pflegen (Admin-API 0.2): anlegen, ändern, löschen, sortieren. Ergebnisse in Vertragsform
@@ -29,7 +30,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class StationService
 {
-    private const FIELDS = ['name', 'shortName', 'position', 'color', 'icon', 'active', 'inDefaultRoute', 'capacity', 'dataCheck', 'statusOnStart', 'statusOnFinish', 'processId', 'capabilities', 'defaults', 'presets'];
+    private const FIELDS = ['name', 'shortName', 'position', 'color', 'icon', 'active', 'inDefaultRoute', 'capacity', 'dataCheck', 'shipping', 'statusOnStart', 'statusOnFinish', 'processId', 'capabilities', 'defaults', 'presets'];
 
     /**
      * @param EntityRepository<OpusStationCollection> $ldOpusStationRepository
@@ -42,6 +43,8 @@ class StationService
         private readonly Connection $connection,
         private readonly ProcessService $processService,
         private readonly SettingCatalog $settingCatalog,
+        private readonly ShipmentGroupKeeper $shipmentGroupKeeper,
+        private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -53,7 +56,7 @@ class StationService
     public function create(array $data, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'color' => null, 'icon' => null, 'capacity' => null, 'statusOnStart' => null, 'statusOnFinish' => null,
+        $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'shipping' => false, 'color' => null, 'icon' => null, 'capacity' => null, 'statusOnStart' => null, 'statusOnFinish' => null,
             'capabilities' => [], 'defaults' => [], 'presets' => []];
         $errors = $this->validate($data, null, true, $actor->german);
         if ($errors !== []) {
@@ -65,7 +68,7 @@ class StationService
         $values = [
             'name' => trim($data['name']), 'shortName' => trim($data['shortName']), 'position' => $position,
             'color' => $data['color'], 'icon' => $data['icon'], 'active' => (bool) $data['active'],
-            'inDefaultRoute' => (bool) $data['inDefaultRoute'], 'capacity' => $data['capacity'], 'dataCheck' => (bool) $data['dataCheck'],
+            'inDefaultRoute' => (bool) $data['inDefaultRoute'], 'capacity' => $data['capacity'], 'dataCheck' => (bool) $data['dataCheck'], 'shipping' => (bool) $data['shipping'],
             'statusOnStart' => StatusMark::normalize($data['statusOnStart']), 'statusOnFinish' => StatusMark::normalize($data['statusOnFinish']),
             'processId' => \is_string($data['processId'] ?? null) ? strtolower($data['processId']) : null,
             'capabilities' => $data['capabilities'], 'defaults' => $data['defaults'], 'presets' => self::presets($data['presets'], []),
@@ -78,12 +81,15 @@ class StationService
             if ($own) {
                 $values['processId'] = $this->processService->createOwn($values['name'], $values['position'], (bool) $values['inDefaultRoute'], (bool) $values['active'], $actor);
             }
-            $this->write([['id' => $id] + $this->entityFields($values) + ['code' => $this->code($values['shortName'], $values['dataCheck'], null)]], $context);
+            $this->write([['id' => $id] + $this->entityFields($values) + ['code' => $this->code($values['shortName'], $values['dataCheck'], null, $values['shipping'])]], $context);
             $this->changeLog->record(ChangeLog::STATION, $id, 'created', null, $values, $actor);
             if ($own) {
                 $this->processService->apply($values['processId'], ['defaultStationId' => $id], $actor);
             }
         });
+        if ($values['shipping']) {
+            $this->groupShipments($actor, $context);
+        }
 
         return $this->stationReader->station($id, $context) ?? [];
     }
@@ -116,7 +122,7 @@ class StationService
         [$old, $new] = ChangeLog::diff($current['values'], $after);
         if ($new !== []) {
             $this->connection->transactional(function () use ($current, $after, $old, $new, $data, $actor, $context): void {
-                $this->write([['id' => $current['id']] + $this->entityFields($after) + ['code' => $this->code($after['shortName'], (bool) $after['dataCheck'], $current)]], $context);
+                $this->write([['id' => $current['id']] + $this->entityFields($after) + ['code' => $this->code($after['shortName'], (bool) $after['dataCheck'], $current, (bool) $after['shipping'])]], $context);
                 $this->changeLog->record(ChangeLog::STATION, $current['id'], 'updated', $old, $new, $actor);
                 $before = $current['values']['processId'];
                 if ($before !== null && $before !== $after['processId']) {
@@ -130,6 +136,9 @@ class StationService
                     $this->legacyRoute($current['id'], $after['processId'], (bool) $after['inDefaultRoute'], $actor);
                 }
             });
+            if ($after['shipping'] && !$current['values']['shipping']) {
+                $this->groupShipments($actor, $context);
+            }
         }
 
         return $this->stationReader->station($current['id'], $context) ?? [];
@@ -257,7 +266,7 @@ class StationService
         if (\array_key_exists('icon', $data) && $data['icon'] !== null && StationReader::icon(\is_string($data['icon']) ? $data['icon'] : null) === null) {
             $add('icon', 'Icon aus dem Admin-Design, z. B. regular-printer.', 'Icon from the admin design, e.g. regular-printer.');
         }
-        foreach (['active', 'inDefaultRoute', 'dataCheck'] as $flag) {
+        foreach (['active', 'inDefaultRoute', 'dataCheck', 'shipping'] as $flag) {
             if (\array_key_exists($flag, $data) && !\is_bool($data[$flag])) {
                 $add($flag, 'Ja oder nein.', 'Yes or no.');
             }
@@ -279,6 +288,23 @@ class StationService
             if (\is_string($other)) {
                 $add('dataCheck', \sprintf('Die Datenprüfung ist schon „%s“. Es kann nur eine geben.', $other), \sprintf('“%s” is already the data check station. There can only be one.', $other));
             }
+        }
+        // 0.12: höchstens eine Station „Versand“; nicht zugleich Datenprüfung; abwählen nur ohne offene Sendungsgruppen
+        if (($data['shipping'] ?? false) === true) {
+            $other = $this->connection->fetchOne(
+                'SELECT name FROM ld_opus_station WHERE code = :code' . ($ownId !== null ? ' AND id <> :id' : ''),
+                ['code' => StationCode::SHIPPING] + ($ownId !== null ? ['id' => Uuid::fromHexToBytes($ownId)] : []),
+            );
+            if (\is_string($other)) {
+                $add('shipping', \sprintf('Die Versand-Station ist schon „%s“. Es kann nur eine geben.', $other), \sprintf('“%s” is already the shipping station. There can only be one.', $other));
+            } elseif (($data['dataCheck'] ?? false) === true || ($ownId !== null && !\array_key_exists('dataCheck', $data) && $this->connection->fetchOne('SELECT code FROM ld_opus_station WHERE id = :id', ['id' => Uuid::fromHexToBytes($ownId)]) === StationCode::DATA_CHECK)) {
+                $add('shipping', 'Eine Station ist entweder Datenprüfung oder Versand.', 'A station is either data check or shipping.');
+            }
+        } elseif (($data['shipping'] ?? null) === false && $ownId !== null && $this->connection->fetchOne(
+            'SELECT 1 FROM ld_opus_shipment_group g WHERE g.status <> :done AND EXISTS (SELECT 1 FROM ld_opus_station s WHERE s.id = :id AND s.code = :code) LIMIT 1',
+            ['done' => 'done', 'id' => Uuid::fromHexToBytes($ownId), 'code' => StationCode::SHIPPING],
+        ) !== false) {
+            $add('shipping', 'Es gibt noch offene Sendungen an „Versand“. Erst versenden oder auflösen, dann abwählen.', 'There are still open shipments at shipping. Ship or dissolve them first.');
         }
 
         return $errors;
@@ -303,6 +329,7 @@ class StationService
             'color' => $row['color'], 'icon' => $row['icon'], 'active' => (bool) $row['active'],
             'inDefaultRoute' => (bool) $row['in_default_route'], 'capacity' => $row['capacity'] !== null ? (int) $row['capacity'] : null,
             'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
+            'shipping' => $row['code'] === StationCode::SHIPPING,
             'statusOnStart' => StatusMark::normalize($row['status_on_start']), 'statusOnFinish' => StatusMark::normalize($row['status_on_finish']),
             'processId' => $row['process_id'] ?: null,
             'capabilities' => StationReader::jsonMap($row['capabilities']), 'defaults' => StationReader::jsonMap($row['defaults']),
@@ -505,16 +532,19 @@ class StationService
      *
      * @param array{id: string, code: string}|null $current
      */
-    private function code(string $shortName, bool $dataCheck, ?array $current): string
+    private function code(string $shortName, bool $dataCheck, ?array $current, bool $shipping = false): string
     {
         if ($dataCheck) {
             return StationCode::DATA_CHECK;
         }
-        if ($current !== null && $current['code'] !== StationCode::DATA_CHECK && $current['code'] !== '') {
+        if ($shipping) {
+            return StationCode::SHIPPING;
+        }
+        if ($current !== null && !\in_array($current['code'], [StationCode::DATA_CHECK, StationCode::SHIPPING, ''], true)) {
             return $current['code'];
         }
         $base = strtolower(trim((string) preg_replace('/[^a-z0-9]+/i', '_', strtr($shortName, ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'Ä' => 'ae', 'Ö' => 'oe', 'Ü' => 'ue', 'ß' => 'ss'])), '_'));
-        $base = $base === '' || $base === StationCode::DATA_CHECK ? 'station' : mb_substr($base, 0, 24);
+        $base = $base === '' || \in_array($base, [StationCode::DATA_CHECK, StationCode::SHIPPING], true) ? 'station' : mb_substr($base, 0, 24);
         $code = $base;
         for ($i = 2; $this->connection->fetchOne(
             'SELECT 1 FROM ld_opus_station WHERE code = :c' . ($current !== null ? ' AND id <> :id' : ''),
@@ -533,9 +563,19 @@ class StationService
      */
     private function entityFields(array $values): array
     {
-        unset($values['dataCheck']);
+        unset($values['dataCheck'], $values['shipping']);
 
         return $values;
+    }
+
+    /**
+     * 0.12: Station ist „Versand“ geworden – offene Jobs mit Schritt dort in Sendungsgruppen einordnen.
+     */
+    private function groupShipments(Actor $actor, Context $context): void
+    {
+        foreach ($this->shipmentGroupKeeper->groupAll($actor, $context) as $event) {
+            $this->eventDispatcher->dispatch($event, $event->getName());
+        }
     }
 
     /**
