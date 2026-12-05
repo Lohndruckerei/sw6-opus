@@ -11,9 +11,10 @@
       "enum": [
         "opus.job.created", "opus.job.started", "opus.job.finished", "opus.job.cancelled",
         "opus.step.ready", "opus.step.started", "opus.step.finished", "opus.step.skipped", "opus.step.blocked", "opus.step.unblocked",
-        "opus.step.problem_reported", "opus.step.rerouted"
+        "opus.step.problem_reported", "opus.step.rerouted",
+        "opus.step.collect_waiting", "opus.shipment.pickup_ready"
       ],
-      "description": "0.6 neu: opus.job.cancelled, opus.step.ready, opus.step.skipped, opus.step.problem_reported (nur „Problem melden“ am Arbeitsplatz, direkt nach dem zugehörigen opus.step.blocked; nicht beim Datentausch und nicht beim Abbruch – darauf hört die Flow-Vorlage „Problem gemeldet → Kundenservice“, entschieden vom Benutzer 03.12.2026). Reihenfolge innerhalb einer Aktion: siehe README 0.6. 0.8 neu: opus.step.rerouted (Umleiten/Verschieben, README 0.8)."
+      "description": "0.6 neu: opus.job.cancelled, opus.step.ready, opus.step.skipped, opus.step.problem_reported (nur „Problem melden“ am Arbeitsplatz, direkt nach dem zugehörigen opus.step.blocked; nicht beim Datentausch und nicht beim Abbruch – darauf hört die Flow-Vorlage „Problem gemeldet → Kundenservice“, entschieden vom Benutzer 03.12.2026). Reihenfolge innerhalb einer Aktion: siehe README 0.6. 0.8 neu: opus.step.rerouted (Umleiten/Verschieben, README 0.8). 0.12 neu (N6a, README 0.12): opus.step.collect_waiting (Job an „Versand“ angekommen, Gruppe noch unvollständig; je Job einmal je Ankunft, statusKey collect_waiting) und opus.shipment.pickup_ready (Gruppe „Abholbereit“, einmal je Gruppe; jobId/lineItemId = erster Job der Gruppe, alle Positionen in shipmentGroup.lineItemIds)."
     },
     "cancelReasonCode": {
       "enum": ["target_changed", "position_cancelled"],
@@ -55,6 +56,13 @@
         "cancelReasonCode": { "oneOf": [{ "$ref": "#/$defs/cancelReasonCode" }, { "type": "null" }], "description": "0.6: nur bei opus.job.cancelled" },
         "haltedStepId": { "$ref": "#/$defs/nullableId", "description": "0.6: nur bei opus.job.cancelled: Schritt, der beim Abbruch lief und angehalten wurde (blockReasonCode job_cancelled); null = keiner lief" },
         "eventId": { "$ref": "#/$defs/id", "description": "0.8: eindeutige ID dieses Ereignisses (UUID, 32 Hex-Zeichen klein, ohne Bindestriche; bei erneuter Zustellung dieselbe), damit Empfänger doppelte Zustellung erkennen; ab 0.8 bei allen opus.* mitgeliefert (fehlt vor 0.8), bei opus.step.rerouted Pflicht" },
+        "shipmentGroup": {
+          "oneOf": [
+            { "type": "object", "required": ["groupId", "groupKey", "label", "status", "arrived", "total", "pickup", "lineItemIds"], "additionalProperties": false, "properties": { "groupId": { "$ref": "#/$defs/id" }, "groupKey": { "type": "string" }, "label": { "type": "string" }, "status": { "$ref": "admin-shipping.schema.json#/$defs/groupStatus" }, "arrived": { "type": "integer", "minimum": 0 }, "total": { "type": "integer", "minimum": 1 }, "pickup": { "type": "boolean" }, "lineItemIds": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "Positionen aller Jobs der Gruppe" } } },
+            { "type": "null" }
+          ],
+          "description": "0.12: Sendungsgruppe bei opus.step.collect_waiting, opus.shipment.pickup_ready sowie opus.step.ready, opus.step.started und opus.step.finished an der Station „Versand“; sonst null bzw. fehlt (vor 0.12)"
+        },
         "reroute": { "oneOf": [{ "type": "object", "required": ["fromStepId", "toStepId", "toStationId", "toStationName", "toProcessId", "toProcessName", "fromStatusKey", "toStatusKey", "reasonCode", "reason", "toDataCheck", "versionId", "newStepIds", "skippedStepIds"], "additionalProperties": false, "properties": { "fromStepId": { "$ref": "#/$defs/id", "description": "Ausgangsschritt (gleich stepId)" }, "toStepId": { "$ref": "#/$defs/id" }, "toStationId": { "$ref": "#/$defs/id" }, "toStationName": { "type": "string" }, "toProcessId": { "$ref": "#/$defs/nullableId" }, "toProcessName": { "type": ["string", "null"] }, "fromStatusKey": { "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$", "description": "statusOnStart.key der Ausgangsstation" }, "toStatusKey": { "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$", "description": "statusOnStart.key der Zielstation" }, "reasonCode": { "$ref": "admin-job.schema.json#/$defs/rerouteReasonCode" }, "reason": { "type": "string" }, "toDataCheck": { "type": "boolean", "description": "true = zurück zur Datenprüfung; Proba setzt dann die Druckdaten wieder in Prüfung" }, "versionId": { "$ref": "#/$defs/nullableId", "description": "Proba-Version aus dem letzten proba.artwork.released, mit der Opus gearbeitet hat; null = unbekannt. Proba setzt bei toDataCheck nur zurück, wenn sie noch aktuell ist" }, "newStepIds": { "type": "array", "items": { "$ref": "#/$defs/id" } }, "skippedStepIds": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "beim Verschieben nach vorn übersprungene Schritte (ohne den Ausgangsschritt)" } } }, { "type": "null" }], "description": "0.8: nur bei opus.step.rerouted, sonst null bzw. fehlt; stepId/stationId sind der Ausgangsschritt" }
       },
       "allOf": [
@@ -74,7 +82,7 @@
           "else": { "properties": { "skipReason": { "type": "null" } } }
         },
         {
-          "if": { "properties": { "name": { "enum": ["opus.step.started", "opus.step.finished", "opus.job.started"] } } },
+          "if": { "properties": { "name": { "enum": ["opus.step.started", "opus.step.finished", "opus.job.started", "opus.step.collect_waiting", "opus.shipment.pickup_ready"] } } },
           "else": { "properties": { "statusKey": { "type": "null" }, "statusLabel": { "type": "null" } } }
         },
         {
@@ -90,6 +98,9 @@
         },
         { "description": "0.8: reroute nur bei opus.step.rerouted", "if": { "properties": { "name": { "const": "opus.step.rerouted" } } }, "then": { "required": ["reroute", "eventId"], "properties": { "reroute": { "type": "object" } } }, "else": { "properties": { "reroute": { "type": "null" } } } },
         { "if": { "properties": { "name": { "const": "opus.step.unblocked" } } }, "then": { "properties": { "customerActionRequired": { "const": false } } } },
+        { "description": "0.12: shipmentGroup Pflicht bei den beiden neuen Ereignissen; collect_waiting mit festem Stand", "if": { "properties": { "name": { "enum": ["opus.step.collect_waiting", "opus.shipment.pickup_ready"] } } }, "then": { "required": ["shipmentGroup", "eventId"], "properties": { "shipmentGroup": { "type": "object" } } } },
+        { "if": { "properties": { "name": { "const": "opus.step.collect_waiting" } } }, "then": { "properties": { "statusKey": { "const": "collect_waiting" }, "shipmentGroup": { "properties": { "status": { "const": "collecting" } } } } } },
+        { "if": { "properties": { "name": { "const": "opus.shipment.pickup_ready" } } }, "then": { "properties": { "statusKey": { "const": "pickup_ready" }, "shipmentGroup": { "properties": { "status": { "const": "done" }, "pickup": { "const": true } } } } } },
         { "if": { "properties": { "name": { "const": "opus.step.problem_reported" } } }, "then": { "properties": { "blockReasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "check_failed"] } } } },
         { "if": { "properties": { "name": { "enum": ["opus.step.blocked", "opus.step.problem_reported"] }, "blockReasonCode": { "enum": ["data_error", "exchange"] } } }, "then": { "properties": { "customerActionRequired": { "const": true } } } },
         { "if": { "properties": { "name": { "enum": ["opus.step.blocked", "opus.step.problem_reported"] }, "blockReasonCode": { "enum": ["material_missing", "misprint", "machine_defect", "other", "job_cancelled", "check_failed"] } } }, "then": { "properties": { "customerActionRequired": { "const": false } } } }

@@ -27,7 +27,7 @@
         "currentProcess": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/processBrief" }, { "type": "null" }], "description": "0.7: Prozess des aktuellen Schritts (auch ohne Maschine, dann currentStation null); fehlt vor 0.7" },
         "statusKey": {
           "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
-          "description": "0.6: zuletzt gemeldeter Stand – der statusKey des jüngsten opus.step.started bzw. opus.step.finished dieses Jobs, der einen trug (so, wie er im Ereignis stand). null = noch keiner. Damit kann Ordo nachlesen, ohne Ereignisse zu speichern"
+          "description": "0.6: zuletzt gemeldeter Stand – der statusKey des jüngsten opus.step.started bzw. opus.step.finished (0.12 auch opus.step.collect_waiting und opus.shipment.pickup_ready) dieses Jobs, der einen trug (so, wie er im Ereignis stand). null = noch keiner. Damit kann Ordo nachlesen, ohne Ereignisse zu speichern"
         },
         "statusLabel": { "type": ["string", "null"], "maxLength": 255, "description": "0.6: Text zum statusKey; null genau dann, wenn statusKey null ist" },
         "blocked": {

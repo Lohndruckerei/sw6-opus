@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-shipping.schema.json",
+  "title": "0.12: Sammelversand an der Station „Versand“ (N6a)",
+  "description": "README 0.12. Interne Positionen einer Bestellung mit gleichem Termin und gleicher Lieferadresse bilden eine Sendungsgruppe; ihr Versand-Schritt ist erst dran, wenn alle Jobs der Gruppe an „Versand“ angekommen sind. Gruppen speichert Opus; an „Versand“ lassen sie sich ändern. „Versand fertig“ gilt je Gruppe und meldet die Sendung an Vectura (wenn vorhanden). Keine Preise, keine Versandkosten.",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "groupStatus": {
+      "enum": ["collecting", "ready", "done"],
+      "description": "collecting = es fehlen noch Jobs an „Versand“; ready = alle da, Versand-Schritte dran; done = „Versand fertig“ bzw. „Abholbereit“ gemeldet (Gruppe fest)"
+    },
+    "groupOrigin": {
+      "enum": ["rule", "manual", "release"],
+      "description": "rule = von Opus gebildet (Bestellung, Termin, Lieferadresse; später Vecturas Vorschlag); manual = an „Versand“ neu gebildet (Jobs verschoben); release = beim „Trotzdem freigeben“ abgeteilt"
+    },
+    "groupAction": {
+      "enum": ["move", "release", "finish", "pickupReady"],
+      "description": "move = Jobs in eine andere bzw. neue Gruppe verschieben (ld_opus.worker an „Versand“ oder ld_opus.planner; nicht bei done); release = unvollständige Gruppe trotzdem freigeben (nur ld_opus.planner, nur collecting); finish = „Versand fertig“ (ld_opus.worker an „Versand“, nur ready, nicht bei Abholung); pickupReady = „Abholbereit“ (wie finish, nur bei Abholung)"
+    },
+    "releaseReasonCode": {
+      "enum": ["partial_delivery", "other"],
+      "description": "partial_delivery = Teillieferung (vorgegebener Grund, Entscheidung des Benutzers 05.12.2026); other = Sonstiges (note Pflicht)"
+    },
+    "trackingCode": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\s]+$", "description": "Sendungsnummer, wie auf dem Paketschein (ohne Leerzeichen)" },
+    "groupJob": {
+      "type": "object",
+      "required": ["jobId", "jobNumber", "lineItemId", "lineItemLabel", "quantity", "jobStatus", "stepId", "arrived", "currentStation"],
+      "additionalProperties": false,
+      "properties": {
+        "jobId": { "$ref": "#/$defs/id" },
+        "jobNumber": { "type": "string" },
+        "lineItemId": { "$ref": "#/$defs/id" },
+        "lineItemLabel": { "type": "string" },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "jobStatus": { "$ref": "admin-job.schema.json#/$defs/jobStatus" },
+        "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Versand-Schritt des Jobs (offen oder zuletzt erledigt); null = Route ohne „Versand“ (dann nicht in einer Gruppe)" },
+        "arrived": { "type": "boolean", "description": "true = alle Schritte vor „Versand“ erledigt bzw. übersprungen (Ware liegt im Versand)" },
+        "currentStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wo der Job gerade ist (für „fehlt noch: …“); null = angekommen oder fertig" }
+      }
+    },
+    "shipmentGroup": {
+      "type": "object",
+      "required": ["id", "orderId", "groupKey", "label", "origin", "status", "dueDate", "pickup", "arrived", "total", "jobs", "trackingCodes", "notifyCustomer", "vecturaShipmentId", "release", "finishedAt", "finishedBy", "revision", "allowedActions"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "orderId": { "$ref": "#/$defs/id" },
+        "groupKey": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$", "description": "von Opus vergeben, je Bestellung eindeutig, z. B. „opus-1“; geht als groupKey an Vectura" },
+        "label": { "type": "string", "description": "Anzeige, z. B. „Sendung 1“" },
+        "origin": { "$ref": "#/$defs/groupOrigin" },
+        "status": { "$ref": "#/$defs/groupStatus" },
+        "dueDate": { "type": ["string", "null"], "format": "date", "description": "gemeinsamer Termin der Jobs (Y-m-d); null = ohne Termin" },
+        "pickup": { "type": "boolean", "description": "Selbstabholung (order.customFields.ld_vectura_pickup): statt „Versand fertig“ gibt es „Abholbereit“, keine Versandmeldung an Vectura" },
+        "arrived": { "type": "integer", "minimum": 0, "description": "Jobs, die an „Versand“ angekommen sind" },
+        "total": { "type": "integer", "minimum": 0, "description": "Jobs der Gruppe (ohne abgebrochene)" },
+        "jobs": { "type": "array", "items": { "$ref": "#/$defs/groupJob" }, "description": "nach Positionsnummer" },
+        "trackingCodes": { "type": "array", "items": { "$ref": "#/$defs/trackingCode" }, "description": "bei done die gemeldeten Sendungsnummern (auch leer), sonst leer" },
+        "notifyCustomer": { "type": ["boolean", "null"], "description": "bei done: ob Vectura den Kunden benachrichtigen sollte; sonst null" },
+        "vecturaShipmentId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Sendung bei Vectura nach der Meldung; null = nicht gemeldet (ohne Vectura, Abholung, noch offen)" },
+        "release": {
+          "oneOf": [
+            { "type": "object", "required": ["reasonCode", "reason", "at", "by", "fromGroupId"], "additionalProperties": false, "properties": { "reasonCode": { "$ref": "#/$defs/releaseReasonCode" }, "reason": { "type": "string" }, "at": { "type": "string", "format": "date-time" }, "by": { "$ref": "admin-job.schema.json#/$defs/actor" }, "fromGroupId": { "$ref": "#/$defs/id" } } },
+            { "type": "null" }
+          ],
+          "description": "nur bei origin release: warum und von wem trotzdem freigegeben, aus welcher Gruppe abgeteilt"
+        },
+        "finishedAt": { "oneOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] },
+        "finishedBy": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/actor" }, { "type": "null" }] },
+        "revision": { "type": "integer", "minimum": 1, "description": "zählt bei jeder Änderung der Gruppe hoch (Jobs, Status); für expectedRevision" },
+        "allowedActions": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/groupAction" }, "description": "nach Status, Abholung und Rechten des Benutzers gefiltert" }
+      }
+    },
+    "groupBrief": {
+      "type": "object",
+      "required": ["groupId", "label", "status", "arrived", "total", "pickup", "waitingFor"],
+      "additionalProperties": false,
+      "description": "Kurzform an Schritt (step.collect) und Listeneintrag (queueItem.collect)",
+      "properties": {
+        "groupId": { "$ref": "#/$defs/id" },
+        "label": { "type": "string" },
+        "status": { "$ref": "#/$defs/groupStatus" },
+        "arrived": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 1 },
+        "pickup": { "type": "boolean" },
+        "waitingFor": {
+          "type": "array",
+          "items": { "type": "object", "required": ["jobId", "jobNumber", "station"], "additionalProperties": false, "properties": { "jobId": { "$ref": "#/$defs/id" }, "jobNumber": { "type": "string" }, "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] } } },
+          "description": "Jobs, die noch nicht an „Versand“ sind, mit aktueller Station; leer bei ready/done"
+        }
+      }
+    },
+    "shippingView": {
+      "type": "object",
+      "required": ["order", "pickup", "vectura", "groups", "externalLineItems"],
+      "additionalProperties": false,
+      "description": "Versand-Ansicht einer Bestellung (GET shipping/order/{orderId})",
+      "properties": {
+        "order": { "$ref": "admin-job.schema.json#/$defs/order" },
+        "pickup": { "type": "boolean", "description": "Selbstabholung" },
+        "vectura": { "type": "boolean", "description": "Vectura installiert und aktiv: „Versand fertig“ meldet die Sendung dorthin (Kundenmail). false = nur Opus (Ordo zeigt „Übergabe an Versand“)" },
+        "groups": { "type": "array", "items": { "$ref": "#/$defs/shipmentGroup" }, "description": "offene zuerst, dann nach groupKey" },
+        "externalLineItems": { "type": "integer", "minimum": 0, "description": "Positionen der Bestellung, die nicht intern gefertigt werden (Lieferanten, eigene Sendungen) – nur zur Information" }
+      }
+    },
+    "groupMove": {
+      "type": "object",
+      "required": ["jobIds", "toGroupId", "expectedRevision"],
+      "additionalProperties": false,
+      "description": "Jobs aus dieser Gruppe in eine andere offene Gruppe derselben Bestellung verschieben (toGroupId) oder eine neue Gruppe bilden (toGroupId null, origin manual). Beide Gruppen dürfen nicht done sein. Leert sich die Quelle, entfällt sie. Danach prüft Opus beide Gruppen auf vollständig (Versand-Schritte werden dran bzw. warten wieder)",
+      "properties": {
+        "jobIds": { "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "toGroupId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "expectedRevision": { "type": "integer", "minimum": 1, "description": "revision der Quellgruppe; abweichend → 409 OPUS__SHIPMENT_GROUP_CHANGED" },
+        "note": { "type": ["string", "null"], "maxLength": 1000 }
+      }
+    },
+    "groupRelease": {
+      "type": "object",
+      "required": ["reasonCode", "expectedRevision"],
+      "additionalProperties": false,
+      "description": "Unvollständige Gruppe trotzdem freigeben (ld_opus.planner): die angekommenen Jobs bilden eine neue Gruppe (origin release, status ready), die fehlenden bleiben in dieser Gruppe und warten weiter. Ohne angekommenen Job → 409 OPUS__SHIPMENT_GROUP_INCOMPLETE",
+      "properties": {
+        "reasonCode": { "$ref": "#/$defs/releaseReasonCode" },
+        "note": { "type": ["string", "null"], "maxLength": 1000, "description": "Pflicht bei other, sonst Ergänzung" },
+        "expectedRevision": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "groupFinish": {
+      "type": "object",
+      "required": ["expectedRevision"],
+      "additionalProperties": false,
+      "description": "„Versand fertig“ (nur ready, nicht bei Abholung): erledigt alle Versand-Schritte der Gruppe (Start mit, falls noch wartend) und meldet die Sendung an Vectura (README 0.12). Sendungsnummern von Hand, auch mehrere oder keine",
+      "properties": {
+        "expectedRevision": { "type": "integer", "minimum": 1 },
+        "trackingCodes": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/trackingCode" }, "default": [] },
+        "notifyCustomer": { "type": "boolean", "default": true, "description": "Häkchen „Kunden benachrichtigen“ (Vorgabe an); Opus reicht es an Vectura durch, auch ohne Sendungsnummer" },
+        "note": { "type": ["string", "null"], "maxLength": 1000, "description": "Hinweis, steht im Protokoll" }
+      }
+    },
+    "groupPickupReady": {
+      "type": "object",
+      "required": ["expectedRevision"],
+      "additionalProperties": false,
+      "description": "„Abholbereit“ (nur ready, nur bei Abholung): erledigt alle Versand-Schritte der Gruppe, Ereignis opus.shipment.pickup_ready, keine Meldung an Vectura",
+      "properties": {
+        "expectedRevision": { "type": "integer", "minimum": 1 },
+        "note": { "type": ["string", "null"], "maxLength": 1000 }
+      }
+    }
+  }
+}

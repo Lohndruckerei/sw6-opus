@@ -1,0 +1,60 @@
+{
+  "order": {
+    "id": "0196000000007000800000000000c070",
+    "orderNumber": "10070",
+    "orderDate": "2026-12-03T11:20:00+01:00",
+    "adminUrl": "#/sw/order/detail/0196000000007000800000000000c070"
+  },
+  "pickup": true,
+  "vectura": true,
+  "groups": [
+    {
+      "id": "0196000000007000800000000000f703",
+      "orderId": "0196000000007000800000000000c070",
+      "groupKey": "opus-1",
+      "label": "Sendung 1",
+      "origin": "rule",
+      "status": "ready",
+      "dueDate": "2026-12-08",
+      "pickup": true,
+      "arrived": 2,
+      "total": 2,
+      "jobs": [
+        {
+          "jobId": "0196000000007000800000000000a701",
+          "jobNumber": "10070-1",
+          "lineItemId": "0196000000007000800000000000d701",
+          "lineItemLabel": "Folie 500 × 300 mm, 50 Stück, matt laminiert",
+          "quantity": 50,
+          "jobStatus": "in_progress",
+          "stepId": "0196000000007000800000000000b701",
+          "arrived": true,
+          "currentStation": null
+        },
+        {
+          "jobId": "0196000000007000800000000000a702",
+          "jobNumber": "10070-2",
+          "lineItemId": "0196000000007000800000000000d702",
+          "lineItemLabel": "Folie 1000 × 700 mm, 10 Stück, glänzend",
+          "quantity": 10,
+          "jobStatus": "in_progress",
+          "stepId": "0196000000007000800000000000b702",
+          "arrived": true,
+          "currentStation": null
+        }
+      ],
+      "trackingCodes": [],
+      "notifyCustomer": null,
+      "vecturaShipmentId": null,
+      "release": null,
+      "finishedAt": null,
+      "finishedBy": null,
+      "revision": 1,
+      "allowedActions": [
+        "move",
+        "pickupReady"
+      ]
+    }
+  ],
+  "externalLineItems": 0
+}

@@ -1,0 +1,19 @@
+{
+  "errors": [
+    {
+      "status": "422",
+      "code": "OPUS__SHIPMENT_REPORT_FAILED",
+      "title": "Versandmeldung abgelehnt",
+      "detail": "Vectura hat die Sendung nicht angenommen: Die Lieferadresse ist unvollständig. Nichts wurde geändert – bitte Adresse in der Bestellung prüfen.",
+      "meta": {
+        "groupId": "0196000000007000800000000000f702",
+        "vecturaErrors": [
+          {
+            "code": "address_invalid",
+            "detail": "Die Lieferadresse ist unvollständig."
+          }
+        ]
+      }
+    }
+  ]
+}

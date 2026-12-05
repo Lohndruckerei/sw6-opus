@@ -1,0 +1,30 @@
+{
+  "id": "01960000000070008000000000005108",
+  "name": "Versand",
+  "shortName": "VS",
+  "position": 70,
+  "color": null,
+  "icon": "regular-truck",
+  "active": true,
+  "capacity": null,
+  "counts": {
+    "waiting": 1,
+    "inProgress": 0,
+    "blocked": 0,
+    "doneToday": 3,
+    "upcoming": 2,
+    "overdue": 0
+  },
+  "inDefaultRoute": true,
+  "inUse": true,
+  "dataCheck": false,
+  "statusOnStart": {
+    "key": "shipping_started",
+    "label": "Wird versendet"
+  },
+  "statusOnFinish": {
+    "key": "shipping_ready",
+    "label": "Versandbereit"
+  },
+  "shipping": true
+}

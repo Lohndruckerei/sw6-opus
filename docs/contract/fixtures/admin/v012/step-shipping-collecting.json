@@ -1,0 +1,57 @@
+{
+  "id": "0196000000007000800000000000b701",
+  "position": 7,
+  "station": {
+    "id": "01960000000070008000000000005108",
+    "name": "Versand",
+    "shortName": "VS",
+    "color": null,
+    "icon": "regular-truck"
+  },
+  "process": {
+    "id": "01960000000070008000000000007006",
+    "label": "Versand"
+  },
+  "settings": [],
+  "checklist": null,
+  "collect": {
+    "groupId": "0196000000007000800000000000f701",
+    "label": "Sendung 1",
+    "status": "collecting",
+    "arrived": 2,
+    "total": 3,
+    "pickup": false,
+    "waitingFor": [
+      {
+        "jobId": "0196000000007000800000000000a703",
+        "jobNumber": "10070-3",
+        "station": {
+          "id": "01960000000070008000000000005104",
+          "name": "Laminieren",
+          "shortName": "LA",
+          "color": "c3",
+          "icon": "regular-layer-group"
+        }
+      }
+    ]
+  },
+  "status": "waiting",
+  "ready": false,
+  "origin": {
+    "type": "route",
+    "ruleId": null,
+    "ruleName": null
+  },
+  "waitingSince": null,
+  "startedAt": null,
+  "startedBy": null,
+  "finishedAt": null,
+  "finishedBy": null,
+  "note": null,
+  "blockReason": null,
+  "allowedActions": [
+    "skip",
+    "move"
+  ],
+  "blockReasonCode": null
+}

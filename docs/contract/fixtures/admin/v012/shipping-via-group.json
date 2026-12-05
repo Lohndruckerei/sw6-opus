@@ -1,0 +1,14 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "OPUS__SHIPPING_VIA_GROUP",
+      "title": "Versand je Sendung",
+      "detail": "An „Versand“ geht „Fertig“ nur für die ganze Sendung: bitte in der Versand-Ansicht „Versand fertig“ wählen.",
+      "meta": {
+        "stepId": "0196000000007000800000000000b701",
+        "groupId": "0196000000007000800000000000f701"
+      }
+    }
+  ]
+}
