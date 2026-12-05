@@ -43,7 +43,7 @@ $check = function (bool $cond, string $msg, mixed $detail = null) use (&$ok, &$b
     $cond ? $ok++ : $bad++;
 };
 $fails = function (callable $fn): ?array {
-    try { $fn(); } catch (\Shopware\Core\Framework\HttpException $e) { return ['code' => $e->getErrorCode(), 'status' => $e->getStatusCode(), 'params' => $e->getParameters()]; }
+    try { $fn(); } catch (\Lohndruckerei\Opus\Service\OpusException $e) { return ['code' => $e->getErrorCode(), 'status' => $e->getStatusCode(), 'params' => $e->getMeta()]; }
     return null;
 };
 
@@ -183,7 +183,7 @@ try {
     $t = $item($pack, 'sauber');
     $check($t['type'] === 'text' && $t['expected'] === null && $t['expectedLabel'] === '' && $t['label'] === 'Ware sauber, ohne Kratzer', 'Prüfsatz ohne Sollwert', $t);
     $check($pack['checklist']['required'] === true && $pack['checklist']['checkedAt'] === null && $pack['checklist']['checkedBy'] === null, 'Pflicht, noch nicht geprüft');
-    $check($lamStep['checklist'] === null && ($stepAt($job, 'ZPDR2')['checklist'] ?? 'x') === null, 'Schritte ohne Prüfliste: null');
+    $check($lamStep['checklist'] === null && array_key_exists('checklist', $stepAt($job, 'ZPDR2') ?? []) && $stepAt($job, 'ZPDR2')['checklist'] === null, 'Schritte ohne Prüfliste: null', array_map(fn ($s) => [$s['station']['shortName'] ?? null, $s['checklist'] === null], $job['steps']));
 
     // Teilmenge (16 Stk bei 3 Motiven)
     $conn->executeStatement('UPDATE ld_opus_job SET quantity = 16 WHERE id = UNHEX(?)', [$jobId]);
@@ -221,7 +221,7 @@ try {
     $bl = array_values(array_filter($job['log'], fn ($x) => $x['action'] === 'step.blocked'))[0] ?? null;
     $check(($bl['newValue']['checkKeys'] ?? null) === ['lam', 'quantity.2'] && ($bl['newValue']['checklist'][0]['ok'] ?? null) === false && $bl['reason'] === 'Glänzend statt matt', 'Protokoll step.blocked mit checkKeys und Punkten', $bl);
     $ev = $events[0] ?? null;
-    $vals = $ev?->getValues() ?? [];
+    $vals = $ev?->getValues()['opus'] ?? [];
     $check(($vals['blockReasonCode'] ?? null) === 'check_failed' && ($vals['customerActionRequired'] ?? null) === false, 'Ereignis opus.step.problem_reported: check_failed, keine Kundenaktion', $vals);
     $check(\Lohndruckerei\Opus\Core\Content\JobStep\BlockReason::customerActionRequired('check_failed') === false, 'check_failed: keine Kundenaktion');
 
