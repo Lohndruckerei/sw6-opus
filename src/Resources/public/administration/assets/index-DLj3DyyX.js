@@ -1,0 +1,55 @@
+import{J as t}from"./constants-DwCn9dwO.js";import{r as a}from"./format-rggefMwl.js";const s={applied:"ok",capability:"warn",not_in_route:"off"},l={chosen:"ok",inactive:"off",deleted:"off",other_process:"off",capability:"warn",excluded:"err",pinned:"off"},r={template:`
+<div class="lu-repeat-of">
+    <p class="lu-repeat-of__head">
+        <lu-chip color="c2" icon="regular-repeat" :label="headLabel" />
+        <lu-chip v-if="repeatOf.source === 'reorder'" color="c4" icon="regular-undo" :label="$tc('ld-opus.repeat.sourceReorder')" :title="$tc('ld-opus.repeat.sourceReorderHelp')" />
+    </p>
+    <p v-if="repeatOf.lineItemLabel" class="lu-repeat-of__label">{{ repeatOf.lineItemLabel }}</p>
+
+    <p v-if="repeatOf.found && repeatOf.jobId" class="lu-repeat-of__job">
+        <a href="#" @click.prevent="$emit('open-job', repeatOf.jobId)">
+            {{ $tc('ld-opus.repeat.openJob', 0, { number: repeatOf.jobNumber }) }}
+        </a>
+        <lu-status v-if="repeatOf.jobStatus" :state="jobDesign" :label="$tc('ld-opus.jobStatus.' + repeatOf.jobStatus)" />
+    </p>
+    <p v-else class="lu-repeat-of__notfound">
+        <mt-icon name="regular-info-circle" size="12px" />
+        <span>{{ repeatOf.info || $tc('ld-opus.repeat.notFound') }}</span>
+    </p>
+
+    <p v-if="repeatOf.found && repeatOf.info" class="lu-muted lu-repeat-of__info">{{ repeatOf.info }}</p>
+
+    <template v-if="repeatOf.settings.length">
+        <h3 class="lu-repeat-of__title">{{ $tc('ld-opus.repeat.settingsTitle') }}</h3>
+        <ul class="lu-repeat-of__list">
+            <li v-for="setting in repeatOf.settings" :key="setting.processId + setting.key">
+                <lu-status :state="settingDesign(setting)" :label="$tc('ld-opus.repeat.settingResults.' + setting.result)" />
+                <span><span class="lu-muted">{{ setting.processLabel }} · {{ setting.label }}:</span> <strong>{{ setting.valueLabel }}</strong></span>
+            </li>
+        </ul>
+    </template>
+
+    <template v-if="repeatOf.machines.length">
+        <h3 class="lu-repeat-of__title">{{ $tc('ld-opus.repeat.machinesTitle') }}</h3>
+        <ul class="lu-repeat-of__list">
+            <li v-for="machine in repeatOf.machines" :key="machine.processId">
+                <lu-status :state="machineDesign(machine)" :label="$tc('ld-opus.repeat.machineResults.' + machine.result)" />
+                <span><span class="lu-muted">{{ machine.processLabel }}:</span> <strong>{{ machine.station ? machine.station.name : '–' }}</strong></span>
+            </li>
+        </ul>
+    </template>
+
+    <template v-if="repeatOf.files.length || repeatOf.filesReused">
+        <h3 class="lu-repeat-of__title">{{ $tc('ld-opus.repeat.filesTitle') }}</h3>
+        <p v-if="repeatOf.filesReused" class="lu-muted lu-repeat-of__reused">{{ $tc('ld-opus.repeat.filesReused') }}</p>
+        <ul v-if="repeatOf.files.length" class="lu-repeat-of__list">
+            <li v-for="file in repeatOf.files" :key="file.name + file.versionNumber">
+                <mt-icon name="regular-file-text" size="12px" />
+                <span>
+                    {{ file.name }}
+                    <span class="lu-muted">· {{ $tc('ld-opus.repeat.fileVersion', 0, { version: file.versionNumber }) }}<template v-if="file.pageCount"> · {{ $tc('ld-opus.repeat.filePages', file.pageCount, { n: file.pageCount }) }}</template></span>
+                </span>
+            </li>
+        </ul>
+    </template>
+</div>`,emits:["open-job"],props:{repeatOf:{type:Object,required:!0}},computed:{headLabel(){return a(this.repeatOf,this.$tc.bind(this))},jobDesign(){return t[this.repeatOf.jobStatus]||"off"}},methods:{settingDesign(e){return s[e.result]||"off"},machineDesign(e){return l[e.result]||"off"}}};export{r as default};
