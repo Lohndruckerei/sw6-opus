@@ -58,7 +58,7 @@ $simulator = $c->get(RoutingSimulator::class);
 $ruleService = $c->get(RoutingRuleService::class);
 $original = $c->get(JobService::class);
 $prop = fn (object $o, string $p) => (fn () => $this->$p)->call($o);
-$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($original, 'actorResolver'), $conn, new EventDispatcher(), $engine);
+$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($original, 'actorResolver'), $conn, new EventDispatcher(), $engine, $prop($original, 'shipmentGroupKeeper'));
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
 $adminSource = new AdminApiSource($adminId);

@@ -20,6 +20,13 @@
             </call>
         </service>
 
+        <!-- Admin-API 0.12: Sammelversand an „Versand“ (ShipmentActionService des Kerns) -->
+        <service id="Lohndruckerei\Opus\Controller\Admin\OpusShippingController" public="true">
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <!-- Admin-API 0.4: Kennzahlen (MetricsService des Kerns) -->
         <service id="Lohndruckerei\Opus\Controller\Admin\OpusMetricsController" public="true">
             <call method="setContainer">
