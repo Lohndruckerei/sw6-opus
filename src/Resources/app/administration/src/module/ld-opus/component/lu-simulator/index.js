@@ -8,6 +8,8 @@ const { Mixin } = Shopware;
  * Maschine“), Einstellungen mit Herkunft und aufklappbar die Kandidaten der Maschinenwahl. Eingabe als Konfiguration (Kalkulation, Material,
  * Format, Optionen, Menge, Express) oder per Jobnummer (dann mit gespeicherter Route zum Vergleich). Im Regel-Editor
  * (draftRule) rechnet er automatisch mit dem ungespeicherten Stand nach. Ändert nichts.
+ * 0.10: Aktion „Einstellung aus der Bestellung“ im Ablauf mit dem Wert aus der Bestellung (orderValue) und den Gründen
+ * unmapped (Warnung), order_value_ignored und order_value_missing; die Einstellungen am Schritt zeigen „aus Bestellung“.
  */
 export default {
     template: `
@@ -82,8 +84,10 @@ export default {
                     <span class="lu-muted">· {{ $tc('ld-opus.setup.rules.columnPriority') }} {{ entry.priority }}</span>
                     <ul v-if="entry.actions.length">
                         <li v-for="(action, i) in entry.actions" :key="i">
-                            <mt-icon :name="action.applied ? 'regular-checkmark-s' : 'regular-times-circle'" size="12px" />
+                            <mt-icon :name="actionIcon(action)" size="12px" />
                             {{ actionText(action) }}
+                            <lu-status v-if="action.reason && orderReasons.includes(action.reason)" :state="action.reason === 'unmapped' ? 'warn' : 'off'"
+                                :label="$tc('ld-opus.setup.sim.orderReasons.' + action.reason)" />
                             <span v-if="action.info" class="lu-muted"> – {{ action.info }}</span>
                         </li>
                     </ul>
@@ -112,6 +116,7 @@ export default {
             draftErrors: null,
             isRunning: false,
             timer: null,
+            orderReasons: ['unmapped', 'order_value_ignored', 'order_value_missing'],
         };
     },
 
@@ -244,7 +249,30 @@ export default {
             return `${index}-${step.station?.id || ''}-${step.process?.id || ''}`;
         },
 
+        actionIcon(action) {
+            if (action.reason === 'unmapped') {
+                return 'regular-exclamation-triangle';
+            }
+            return action.applied ? 'regular-checkmark-s' : 'regular-times-circle';
+        },
+
+        /** 0.10: Wert aus der Bestellung (orderValue), z. B. „Laminat: 3J Laminat matt“ bzw. „Material: Orafol 3551“. */
+        orderText(value) {
+            if (!value) {
+                return this.$tc('ld-opus.setup.sim.orderNone');
+            }
+            const group = value.type === 'material' ? this.$tc('ld-opus.machine.origin.orderMaterial') : (value.groupLabel || value.group);
+            return `${group}: ${value.label || value.key}`;
+        },
+
         actionText(action) {
+            if (action.type === 'setSettingFromOrder') {
+                const process = action.process?.label || '?';
+                const order = this.orderText(action.orderValue);
+                return action.setting
+                    ? this.$tc('ld-opus.setup.sim.actions.setSettingFromOrder', 0, { process, setting: action.setting.label, value: action.setting.valueLabel, order })
+                    : this.$tc('ld-opus.setup.sim.actions.setSettingFromOrderNone', 0, { process, order });
+            }
             const key = `ld-opus.setup.sim.actions.${action.type}`;
             const text = this.$tc(key, 0, {
                 station: action.station?.name || '?',

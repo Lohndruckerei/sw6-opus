@@ -1377,3 +1377,71 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         }
     }
 }
+
+// 0.10 (N11): Zuordnungstabelle der Aktion „Einstellung aus der Bestellung“
+.lu-action__fields > .lu-action__map {
+    flex-basis: 100%;
+}
+
+.lu-order-map {
+    margin-top: 4px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: $lu-sunken;
+    font-size: 13px;
+
+    &__title {
+        margin: 0 0 8px;
+    }
+
+    &__row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        align-items: flex-start;
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid $lu-border;
+
+        > *:not(.lu-cond__remove, .lu-order-map__incomplete) {
+            flex: 1 1 180px;
+        }
+
+        > .lu-cond__remove {
+            margin-top: 28px;
+        }
+    }
+
+    &__ignored {
+        margin: 30px 0 0;
+    }
+
+    &__incomplete {
+        flex-basis: 100%;
+        margin: 0;
+        color: var(--lu-warn);
+        font-size: 12px;
+    }
+
+    &__preview {
+        margin-top: 8px;
+
+        summary {
+            cursor: pointer;
+        }
+
+        ul {
+            margin: 6px 0 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        li {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            padding: 2px 0;
+        }
+    }
+}
