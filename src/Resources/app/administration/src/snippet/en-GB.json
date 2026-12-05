@@ -1019,7 +1019,7 @@
             },
             "rerouteTo": "Reroute to {target}",
             "source": "Target value from {process} · {station}",
-            "hint": "on deviation back to {target}",
+            "hint": "On deviation back to {target}",
             "requiredChip": "Required",
             "requiredHelp": "All items must be ticked before the step can be reported done.",
             "finishBlocked": "Tick all checklist items first – or “Report deviation”.",

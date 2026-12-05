@@ -1019,7 +1019,7 @@
             },
             "rerouteTo": "Umleiten nach {target}",
             "source": "Sollwert aus {process} · {station}",
-            "hint": "bei Abweichung zurück zu {target}",
+            "hint": "Bei Abweichung zurück zu {target}",
             "requiredChip": "Pflicht",
             "requiredHelp": "Alle Punkte müssen abgehakt sein, bevor der Schritt fertig gemeldet werden kann.",
             "finishBlocked": "Erst alle Punkte der Prüfliste abhaken – oder „Abweichung melden“.",
