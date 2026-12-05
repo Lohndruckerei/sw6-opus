@@ -1,4 +1,4 @@
-import{s as a,f as n}from"./setup-api-VSfIYURG.js";import{a as o}from"./opus-api-Ce7K8-1p.js";import"./ld-opus-wQnECu7X.js";const{Mixin:l}=Shopware,u={template:`
+import{s as a,f as n}from"./setup-api-8LFNuL6A.js";import{a as o}from"./opus-api-CJe1PlZ_.js";import"./ld-opus-BdCRkxFB.js";const{Mixin:l}=Shopware,u={template:`
 <sw-modal :title="$tc('ld-opus.setup.assign.modalTitle', 0, { name: user.name })" @modal-close="$emit('close')">
     <mt-banner v-if="user.seesAll" variant="info">
         {{ $tc('ld-opus.setup.assign.seesAllHint') }}
