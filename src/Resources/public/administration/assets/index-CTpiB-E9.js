@@ -1,4 +1,4 @@
-import{p as a,U as i}from"./constants-DRDmYo6g.js";import{f as o,a as s,s as l,r}from"./format-rggefMwl.js";const u={template:`
+import{p as i,U as a}from"./constants-DRDmYo6g.js";import{f as s,a as o,s as l,r as c}from"./format-rggefMwl.js";const u={template:`
 <article
     class="lu-job-card"
     :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done', 'is--blocked': item.status === 'blocked' }"
@@ -22,6 +22,13 @@ import{p as a,U as i}from"./constants-DRDmYo6g.js";import{f as o,a as s,s as l,r
             icon="regular-repeat"
             :label="repeatChip"
             :title="item.repeatOf.found ? $tc('ld-opus.repeat.chipHelpJob', 0, { number: item.repeatOf.jobNumber }) : $tc('ld-opus.repeat.chipHelpNotFound')"
+        />
+        <lu-chip
+            v-if="item.checklist"
+            :color="item.checklist.required ? 'c1' : 'c4'"
+            icon="regular-check-square"
+            :label="$tc('ld-opus.checklist.chip', item.checklist.count, { n: item.checklist.count })"
+            :title="$tc(item.checklist.required ? 'ld-opus.checklist.chipHelpRequired' : 'ld-opus.checklist.chipHelpOptional')"
         />
         <lu-chip
             v-if="item.offRoute"
@@ -126,4 +133,4 @@ import{p as a,U as i}from"./constants-DRDmYo6g.js";import{f as o,a as s,s as l,r
             {{ $tc('ld-opus.actions.reroute') }}
         </mt-button>
     </footer>
-</article>`,emits:["start","finish","open","block","unblock","reroute"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{repeatChip(){return r(this.item.repeatOf,this.$tc.bind(this))},job(){return this.item.job},urgencyState(){return i[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return a(this.item.allowedActions,{canWork:this.canWork}).filter(t=>["start","finish","block","unblock","reroute"].includes(t))}},methods:{formatDate:s,formatTime:o,since(t){return l(t,(...e)=>this.$tc(...e))}}};export{u as default};
+</article>`,emits:["start","finish","open","block","unblock","reroute"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{repeatChip(){return c(this.item.repeatOf,this.$tc.bind(this))},job(){return this.item.job},urgencyState(){return a[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return i(this.item.allowedActions,{canWork:this.canWork}).filter(e=>["start","finish","block","unblock","reroute"].includes(e))}},methods:{formatDate:o,formatTime:s,since(e){return l(e,(...t)=>this.$tc(...t))}}};export{u as default};
