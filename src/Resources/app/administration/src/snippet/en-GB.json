@@ -1261,7 +1261,11 @@
             "unblocked": "resumed",
             "shipment": "Shipment",
             "collectWaiting": "waiting for other line items",
-            "pickupReady": "ready for pickup"
+            "pickupReady": "ready for pickup",
+            "ready": "ready",
+            "skipped": "skipped",
+            "problemReported": "problem reported",
+            "rerouted": "rerouted"
         }
     }
 }

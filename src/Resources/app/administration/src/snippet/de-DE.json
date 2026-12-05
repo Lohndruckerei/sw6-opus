@@ -1261,7 +1261,11 @@
             "unblocked": "fortgesetzt",
             "shipment": "Sendung",
             "collectWaiting": "wartet auf andere Positionen",
-            "pickupReady": "abholbereit"
+            "pickupReady": "abholbereit",
+            "ready": "dran",
+            "skipped": "übersprungen",
+            "problemReported": "Problem gemeldet",
+            "rerouted": "umgeleitet"
         }
     }
 }
