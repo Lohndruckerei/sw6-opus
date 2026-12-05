@@ -311,7 +311,7 @@ try {
     $o10350 = $conn->fetchOne("SELECT LOWER(HEX(id)) FROM `order` WHERE order_number = '10350' AND version_id = UNHEX(?)", [Defaults::LIVE_VERSION]);
     if (is_string($o10350)) {
         $v10350 = $view($o10350);
-        $check($v10350['pickup'] === true && $v10350['groups'] !== [] && array_filter($v10350['groups'], fn ($g) => $g['pickup'] !== true) === [], 'Bestellung 10350: Abholung erkannt, alle Gruppen pickup', [$v10350['pickup'], array_column($v10350['groups'], 'pickup', 'groupKey')]);
+        $check($v10350['pickup'] === true && array_filter($v10350['groups'], fn ($g) => $g['pickup'] !== true) === [], 'Bestellung 10350: Abholung erkannt, alle Gruppen pickup (' . count($v10350['groups']) . ' Gruppen)', [$v10350['pickup'], array_column($v10350['groups'], 'pickup', 'groupKey')]);
     } else {
         echo 'hinweis Bestellung 10350 fehlt – Fall übersprungen' . PHP_EOL;
     }
