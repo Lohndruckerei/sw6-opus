@@ -31,7 +31,8 @@
           "shortName": "LA",
           "color": "c3",
           "icon": "regular-layer-group"
-        }
+        },
+        "blocked": true
       }
     ]
   },
@@ -50,8 +51,10 @@
   "note": null,
   "blockReason": null,
   "allowedActions": [
+    "block",
     "skip",
-    "move"
+    "move",
+    "reroute"
   ],
   "blockReasonCode": null
 }

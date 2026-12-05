@@ -28,6 +28,18 @@
               "status": "collecting",
               "dueDate": "2026-12-08",
               "pickup": false,
+              "address": {
+                "name": "Ben Kunde",
+                "company": "Kunde & Co. KG",
+                "street": "Musterstraße 12",
+                "zipcode": "70173",
+                "city": "Stuttgart",
+                "countryIso": "DE"
+              },
+              "shippingMethod": {
+                "id": "0196000000007000800000000000e701",
+                "name": "DHL Paket"
+              },
               "arrived": 2,
               "total": 3,
               "jobs": [
@@ -40,7 +52,8 @@
                   "jobStatus": "in_progress",
                   "stepId": "0196000000007000800000000000b701",
                   "arrived": true,
-                  "currentStation": null
+                  "currentStation": null,
+                  "blocked": null
                 },
                 {
                   "jobId": "0196000000007000800000000000a702",
@@ -51,7 +64,8 @@
                   "jobStatus": "in_progress",
                   "stepId": "0196000000007000800000000000b702",
                   "arrived": true,
-                  "currentStation": null
+                  "currentStation": null,
+                  "blocked": null
                 },
                 {
                   "jobId": "0196000000007000800000000000a703",
@@ -68,6 +82,10 @@
                     "shortName": "LA",
                     "color": "c3",
                     "icon": "regular-layer-group"
+                  },
+                  "blocked": {
+                    "reasonCode": "material_missing",
+                    "reason": "Material fehlt: Laminat matt kommt morgen"
                   }
                 }
               ],

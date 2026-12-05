@@ -113,6 +113,9 @@
     "admin/v012/release-invalid.json": "admin-action.schema.json#/$defs/errors",
     "admin/v012/station-versand.json": "admin-station.schema.json#/$defs/station",
     "admin/v012/station-patch-shipping.json": "admin-station.schema.json#/$defs/stationPatch",
+    "admin/v012/step-shipping-ready.json": "admin-job.schema.json#/$defs/step",
+    "admin/v012/shipping-view-finish-warning.json": "admin-shipping.schema.json#/$defs/shippingView",
+    "admin/v012/station-shipping-duplicate.json": "admin-action.schema.json#/$defs/errors",
     "events/v012/step-collect-waiting.json": "events.schema.json",
     "events/v012/shipment-pickup-ready.json": "events.schema.json",
     "events/v012/step-finished-shipping.json": "events.schema.json"

@@ -22,9 +22,32 @@
       "description": "partial_delivery = Teillieferung (vorgegebener Grund, Entscheidung des Benutzers 05.12.2026); other = Sonstiges (note Pflicht)"
     },
     "trackingCode": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\s]+$", "description": "Sendungsnummer, wie auf dem Paketschein (ohne Leerzeichen)" },
+    "jobBlock": {
+      "type": "object",
+      "required": ["reasonCode", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "reasonCode": { "$ref": "admin-job.schema.json#/$defs/blockReasonCode" },
+        "reason": { "type": "string", "description": "lesbarer Grund wie step.blockReason („<Grund>: <Hinweis>“)" }
+      }
+    },
+    "address": {
+      "type": "object",
+      "required": ["name", "company", "street", "zipcode", "city", "countryIso"],
+      "additionalProperties": false,
+      "description": "Lieferadresse der Gruppe (heute die der Lieferung der Bestellung; gibt es später Adressen je Position, die der Gruppe)",
+      "properties": {
+        "name": { "type": "string", "description": "Vor- und Nachname" },
+        "company": { "type": ["string", "null"] },
+        "street": { "type": "string", "description": "Straße und Hausnummer, bei Bedarf mit Adresszusatz („, “ getrennt)" },
+        "zipcode": { "type": "string" },
+        "city": { "type": "string" },
+        "countryIso": { "type": "string", "pattern": "^[A-Z]{2}$" }
+      }
+    },
     "groupJob": {
       "type": "object",
-      "required": ["jobId", "jobNumber", "lineItemId", "lineItemLabel", "quantity", "jobStatus", "stepId", "arrived", "currentStation"],
+      "required": ["jobId", "jobNumber", "lineItemId", "lineItemLabel", "quantity", "jobStatus", "stepId", "arrived", "currentStation", "blocked"],
       "additionalProperties": false,
       "properties": {
         "jobId": { "$ref": "#/$defs/id" },
@@ -35,12 +58,13 @@
         "jobStatus": { "$ref": "admin-job.schema.json#/$defs/jobStatus" },
         "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Versand-Schritt des Jobs (offen oder zuletzt erledigt); null = Route ohne „Versand“ (dann nicht in einer Gruppe)" },
         "arrived": { "type": "boolean", "description": "true = alle Schritte vor „Versand“ erledigt bzw. übersprungen (Ware liegt im Versand)" },
-        "currentStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wo der Job gerade ist (für „fehlt noch: …“); null = angekommen oder fertig" }
+        "currentStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wo der Job gerade ist (für „fehlt noch: …“); null = angekommen oder fertig" },
+        "blocked": { "oneOf": [{ "$ref": "#/$defs/jobBlock" }, { "type": "null" }], "description": "Rückmeldung Arbeitsplatz: der offene Schritt des Jobs (vor oder an „Versand“) ist angehalten – „fehlt noch: 10070-3 · Laminieren · angehalten (Material fehlt)“; null = nicht angehalten" }
       }
     },
     "shipmentGroup": {
       "type": "object",
-      "required": ["id", "orderId", "groupKey", "label", "origin", "status", "dueDate", "pickup", "arrived", "total", "jobs", "trackingCodes", "notifyCustomer", "vecturaShipmentId", "release", "finishedAt", "finishedBy", "revision", "allowedActions"],
+      "required": ["id", "orderId", "groupKey", "label", "origin", "status", "dueDate", "pickup", "address", "shippingMethod", "arrived", "total", "jobs", "trackingCodes", "notifyCustomer", "vecturaShipmentId", "release", "finishedAt", "finishedBy", "revision", "allowedActions"],
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
@@ -51,9 +75,11 @@
         "status": { "$ref": "#/$defs/groupStatus" },
         "dueDate": { "type": ["string", "null"], "format": "date", "description": "gemeinsamer Termin der Jobs (Y-m-d); null = ohne Termin" },
         "pickup": { "type": "boolean", "description": "Selbstabholung (order.customFields.ld_vectura_pickup): statt „Versand fertig“ gibt es „Abholbereit“, keine Versandmeldung an Vectura" },
+        "address": { "oneOf": [{ "$ref": "#/$defs/address" }, { "type": "null" }], "description": "Rückmeldung Arbeitsplatz: wohin die Sendung geht; null bei Abholung oder ohne Lieferung" },
+        "shippingMethod": { "oneOf": [{ "type": "object", "required": ["id", "name"], "additionalProperties": false, "properties": { "id": { "$ref": "#/$defs/id" }, "name": { "type": "string" } } }, { "type": "null" }], "description": "Versandart der Lieferung (ohne Preis); null = ohne Lieferung" },
         "arrived": { "type": "integer", "minimum": 0, "description": "Jobs, die an „Versand“ angekommen sind" },
         "total": { "type": "integer", "minimum": 0, "description": "Jobs der Gruppe (ohne abgebrochene)" },
-        "jobs": { "type": "array", "items": { "$ref": "#/$defs/groupJob" }, "description": "nach Positionsnummer" },
+        "jobs": { "type": "array", "items": { "$ref": "#/$defs/groupJob" }, "description": "nach Positionsnummer; abgebrochene Jobs bleiben mit jobStatus cancelled sichtbar (Anzeige „storniert“), zählen aber weder bei arrived noch bei total" },
         "trackingCodes": { "type": "array", "items": { "$ref": "#/$defs/trackingCode" }, "description": "bei done die gemeldeten Sendungsnummern (auch leer), sonst leer" },
         "notifyCustomer": { "type": ["boolean", "null"], "description": "bei done: ob Vectura den Kunden benachrichtigen sollte; sonst null" },
         "vecturaShipmentId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Sendung bei Vectura nach der Meldung; null = nicht gemeldet (ohne Vectura, Abholung, noch offen)" },
@@ -67,7 +93,7 @@
         "finishedAt": { "oneOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] },
         "finishedBy": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/actor" }, { "type": "null" }] },
         "revision": { "type": "integer", "minimum": 1, "description": "zählt bei jeder Änderung der Gruppe hoch (Jobs, Status); für expectedRevision" },
-        "allowedActions": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/groupAction" }, "description": "nach Status, Abholung und Rechten des Benutzers gefiltert" }
+        "allowedActions": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/groupAction" }, "description": "nach Status, Abholung und Rechten des Benutzers gefiltert; finish/pickupReady nicht, solange ein Versand-Schritt der Gruppe angehalten ist" }
       }
     },
     "groupBrief": {
@@ -84,7 +110,7 @@
         "pickup": { "type": "boolean" },
         "waitingFor": {
           "type": "array",
-          "items": { "type": "object", "required": ["jobId", "jobNumber", "station"], "additionalProperties": false, "properties": { "jobId": { "$ref": "#/$defs/id" }, "jobNumber": { "type": "string" }, "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] } } },
+          "items": { "type": "object", "required": ["jobId", "jobNumber", "station", "blocked"], "additionalProperties": false, "properties": { "jobId": { "$ref": "#/$defs/id" }, "jobNumber": { "type": "string" }, "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] }, "blocked": { "type": "boolean", "description": "Rückmeldung Arbeitsplatz: der Job steht dort angehalten (Grund in der Versand-Ansicht, groupJob.blocked)" } } },
           "description": "Jobs, die noch nicht an „Versand“ sind, mit aktueller Station; leer bei ready/done"
         }
       }
@@ -99,7 +125,8 @@
         "pickup": { "type": "boolean", "description": "Selbstabholung" },
         "vectura": { "type": "boolean", "description": "Vectura installiert und aktiv: „Versand fertig“ meldet die Sendung dorthin (Kundenmail). false = nur Opus (Ordo zeigt „Übergabe an Versand“)" },
         "groups": { "type": "array", "items": { "$ref": "#/$defs/shipmentGroup" }, "description": "offene zuerst, dann nach groupKey" },
-        "externalLineItems": { "type": "integer", "minimum": 0, "description": "Positionen der Bestellung, die nicht intern gefertigt werden (Lieferanten, eigene Sendungen) – nur zur Information" }
+        "externalLineItems": { "type": "integer", "minimum": 0, "description": "Positionen der Bestellung, die nicht intern gefertigt werden (Lieferanten, eigene Sendungen) – nur zur Information" },
+        "warnings": { "type": "array", "items": { "type": "object", "required": ["code", "detail"], "additionalProperties": false, "properties": { "code": { "type": "string" }, "detail": { "type": "string" } } }, "description": "Rückmeldung Arbeitsplatz: nur in der Antwort auf finish – Warnungen aus Vecturas registerExternal (z. B. duplicate_tracking), unverändert; die Meldung gilt trotzdem. Fehlt sonst" }
       }
     },
     "groupMove": {
@@ -110,7 +137,7 @@
       "properties": {
         "jobIds": { "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
         "toGroupId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
-        "expectedRevision": { "type": "integer", "minimum": 1, "description": "revision der Quellgruppe; abweichend → 409 OPUS__SHIPMENT_GROUP_CHANGED" },
+        "expectedRevision": { "type": "integer", "minimum": 1, "description": "revision der Quellgruppe; abweichend, oder Zielgruppe inzwischen done bzw. entfallen → 409 OPUS__SHIPMENT_GROUP_CHANGED (meta.shipping); Zielgruppe einer anderen Bestellung → 422 OPUS__VALIDATION_FAILED (Pfad toGroupId)" },
         "note": { "type": ["string", "null"], "maxLength": 1000 }
       }
     },

@@ -17,6 +17,11 @@
       "status": "ready",
       "dueDate": "2026-12-08",
       "pickup": true,
+      "address": null,
+      "shippingMethod": {
+        "id": "0196000000007000800000000000e702",
+        "name": "Selbstabholung"
+      },
       "arrived": 2,
       "total": 2,
       "jobs": [
@@ -29,7 +34,8 @@
           "jobStatus": "in_progress",
           "stepId": "0196000000007000800000000000b701",
           "arrived": true,
-          "currentStation": null
+          "currentStation": null,
+          "blocked": null
         },
         {
           "jobId": "0196000000007000800000000000a702",
@@ -40,7 +46,8 @@
           "jobStatus": "in_progress",
           "stepId": "0196000000007000800000000000b702",
           "arrived": true,
-          "currentStation": null
+          "currentStation": null,
+          "blocked": null
         }
       ],
       "trackingCodes": [],

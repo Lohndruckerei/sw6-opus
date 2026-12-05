@@ -1234,12 +1234,13 @@ paths:
               ohneNummer: { externalValue: 'fixtures/admin/v012/group-finish-no-tracking-request.json' }
       responses:
         '200':
-          description: neue Versand-Ansicht
+          description: neue Versand-Ansicht; Warnungen von Vectura in warnings (die Meldung gilt trotzdem)
           content:
             application/json:
               schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/shippingView' }
               examples:
                 versendet: { externalValue: 'fixtures/admin/v012/shipping-view-done.json' }
+                mitWarnung: { externalValue: 'fixtures/admin/v012/shipping-view-finish-warning.json' }
         '403': { $ref: '#/components/responses/NotAssigned' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':

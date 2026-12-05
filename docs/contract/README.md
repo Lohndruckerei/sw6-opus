@@ -1134,6 +1134,8 @@ Teillieferung, Grund Pflicht); jetzt N6a, Paketschein und Carrier (N6b) später;
 Paket für mehrere Positionen; Kundenmail bei „Versand fertig“ auch ohne Sendungsnummer, Nummern vorher von Hand
 eintragbar; bei Abholung „Abholbereit“ mit eigenem Ereignis. Grundlage: INTEGRATION.md „Opus → Vectura“, Auskunft Ordo
 (main 7ec1fa6) und Vectura (main c3fc017), Vectura hat den Vorschlag am 05.12. gegengelesen. Nur erweitert.
+Fassung 2 (05.12.): Rückmeldungen von Vectura (actor, Ablehnung per Ausnahme, Wiederholung) und Arbeitsplatz (Warnungen,
+Adresse/Versandart, angehaltene Jobs, Aktionen am Versand-Schritt, stornierte Jobs) eingearbeitet.
 
 ### Station „Versand“
 - Neu `station.shipping` (lesen, anlegen, ändern), höchstens eine Station, wie `dataCheck`. Opus erkennt „Versand“
@@ -1146,6 +1148,10 @@ eintragbar; bei Abholung „Abholbereit“ mit eigenem Ereignis. Grundlage: INTE
   später Adressen je Position, deren Schlüssel). Externe Positionen (Lieferanten) gehören nie dazu
   (`externalLineItems` nur zur Info). Liefert Vectura später Gruppen (`packaging`, N6b), übernimmt Opus deren interne
   Gruppen (`sourceType internal`).
+- **Anzeige je Gruppe:** Lieferadresse (`address`, null bei Abholung) und Versandart (`shippingMethod`, ohne Preis),
+  damit an „Versand“ das Ziel sichtbar ist. Fehlt ein Job und steht er angehalten an seiner Station, trägt
+  `groupJob.blocked` Grund und Text, `waitingFor[].blocked` true („fehlt noch: 10070-3 · Laminieren · angehalten (Material
+  fehlt)“).
 - `groupKey` vergibt Opus je Bestellung (`opus-1`, `opus-2` …), Anzeige „Sendung 1“. `origin` rule, manual (an
   „Versand“ neu gebildet), release (beim Freigeben abgeteilt).
 - **Status:** `collecting` (es fehlen Jobs an „Versand“), `ready` (alle da), `done` (Versand fertig bzw. abholbereit;
@@ -1157,6 +1163,12 @@ eintragbar; bei Abholung „Abholbereit“ mit eigenem Ereignis. Grundlage: INTE
 - Der Versand-Schritt eines Jobs ist `ready` erst, wenn seine Gruppe `ready` ist. Bis dahin: status `waiting`,
   `ready` false, `step.collect`/`queueItem.collect` mit `arrived`/`total` und `waitingFor` (Job und aktuelle Station),
   `allowedActions` ohne start/finish. Die Liste zeigt ihn in „wartet“ mit Chip „Sammelversand 2 von 3 da“.
+- **Aktionen am Versand-Schritt** (Rückmeldung Arbeitsplatz): `finish` gibt es an Schritten mit `collect` nie; der
+  Arbeitsplatz bietet stattdessen „Sendung öffnen“ bzw. „Versand fertig …“ (Versand-Ansicht über `job.order.id`). Sonst
+  wie bisher: `block` („Problem melden“ an der Ware im Versand), `reroute`, `skip`, `move`, bei ready auch `start`.
+  Ein angehaltener Versand-Schritt hält die Gruppe an: kein finish/pickupReady in `allowedActions` (sonst 409
+  `OPUS__SHIPMENT_GROUP_INCOMPLETE`), bis er freigegeben ist. **Überspringen** des Versand-Schritts nimmt den Job aus der
+  Gruppe (Protokoll `shipment.removed`, er wird nicht über Opus versendet); danach wird die Gruppe neu bewertet.
 - Kommt ein Job an „Versand“ an und die Gruppe ist noch unvollständig: Ereignis `opus.step.collect_waiting`
   (statusKey `collect_waiting`, „Wartet auf andere Positionen“) – Ordo braucht nur den Katalogeintrag.
 - Wird die Gruppe vollständig (letzter Job kommt an, Job abgebrochen, verschoben, freigegeben): alle Versand-Schritte
@@ -1172,13 +1184,16 @@ eintragbar; bei Abholung „Abholbereit“ mit eigenem Ereignis. Grundlage: INTE
   „Teillieferung“ (vorgegeben) oder `other` mit Hinweis. Die angekommenen Jobs bilden eine neue Gruppe (origin release,
   ready), die fehlenden warten in der alten weiter. Protokoll `shipment.released` je Job.
 - Jede Änderung erhöht `revision`; `expectedRevision` veraltet → 409 `OPUS__SHIPMENT_GROUP_CHANGED` mit aktueller
-  Versand-Ansicht (`meta.shipping`).
+  Versand-Ansicht (`meta.shipping`). Beim Verschieben gilt das auch, wenn die Zielgruppe inzwischen `done` oder entfallen
+  ist (ihre Revision wird nicht mitgeschickt); Zielgruppe einer anderen Bestellung → 422 `OPUS__VALIDATION_FAILED`
+  (Pfad `toGroupId`).
 
 ### Versand fertig und Abholbereit
 - **„Versand fertig“** (`…/finish`, ld_opus.worker an „Versand“, nur ready, nicht bei Abholung): Feld für
   Sendungsnummern (von Hand, mehrere oder keine) und Häkchen „Kunden benachrichtigen“ (Vorgabe an). Ablauf:
   1. Mit Vectura: zuerst Meldung an Vectura (unten). Lehnt Vectura ab → 422 `OPUS__SHIPMENT_REPORT_FAILED`
-     (`meta.vecturaErrors`), nichts geändert. Warnungen (z. B. `duplicate_tracking`) sind kein Fehler.
+     (`meta.vecturaErrors`), nichts geändert. Warnungen (z. B. `duplicate_tracking`) sind kein Fehler; sie kommen in
+     `warnings` der Antwort (nur bei finish), der Arbeitsplatz zeigt sie als Hinweis.
   2. Alle Versand-Schritte der Gruppe erledigt (wartende mit Start zur selben Zeit), `opus.step.finished` je Job
      mit `statusOnFinish` (z. B. `shipping_ready`) und `shipmentGroup`; Gruppe `done` mit Nummern, `notifyCustomer`,
      `vecturaShipmentId`. Protokoll `shipment.finished` je Job.
@@ -1198,17 +1213,31 @@ HTTP-Route:
 | `source` / `origin` | `internal` (neu bei Vectura; Vorgabe `notifyCustomer` true, Opus gibt es immer ausdrücklich mit) |
 | `externalId` | `opus:<groupId>` – Idempotenz; „Trotzdem freigeben“ ergibt eine neue Gruppe und damit eine neue ID |
 | `groupKey` | `groupKey` der Gruppe (neu, optional bei Vectura; dort gespeichert und in `getShipments` zurück) |
-| `orderId`, Positionen | Bestellung und `lineItems[{orderLineItemId, quantity}]` aller Jobs der Gruppe |
-| `trackingCodes` | die von Hand eingetragenen Nummern, auch leer (Mail ohne Tracking-Link) |
+| `orderId`, Positionen | Bestellung und `lineItems[{orderLineItemId, quantity}]` aller Jobs der Gruppe (ohne abgebrochene); `quantity` immer ausdrücklich = Menge des Jobs (nie null – bei Vectura hieße das „ganze offene Menge“) |
+| `trackingCodes` | die von Hand eingetragenen Nummern, auch leer (Pflichtfeld, leere Liste erlaubt; Mail ohne Block mit Sendungsnummern, Ereignisse mit leeren Listen) |
 | `notifyCustomer` | Häkchen „Kunden benachrichtigen“ |
+| `actor` | Pflicht: `{type: 'user', userId, name}` des Mitarbeiters, der „Versand fertig“ drückt |
+| `occurredAt` | Zeitpunkt von „Versand fertig“ (ISO 8601) |
+
+**Ablehnung:** Vectura wirft `Lohndruckerei\Vectura\Service\ShipmentException` (erbt von `\RuntimeException`). Opus bindet
+keine Vectura-Klassen fest ein: Es fängt `\RuntimeException`, liest den Code über `method_exists($e, 'getErrorCode')`
+(`invalid_input`, `order_not_found`, `line_item_not_found`, `delivery_not_found`; sonst `unknown`) und den Text aus
+`getMessage()` → `meta.vecturaErrors[{code, detail}]`. Warnungen stehen in `warnings[]` der normalen Antwort (neben
+`created`).
+
+**Reihenfolge und Wiederholung:** zuerst Vectura, danach ändert Opus seine Daten (eine Transaktion). Scheitert Opus nach
+erfolgreicher Meldung, liefert ein erneuter „Versand fertig“ mit derselben `externalId` dieselbe Sendung (`created`
+false, keine zweite Mail); Opus speichert die `vecturaShipmentId` auch dann. `externalId` bleibt deshalb streng stabil
+(`opus:<groupId>`, nie neu vergeben) – ohne Sendungsnummern ist sie der einzige Schutz vor doppelten Sendungen.
 
 Vectura legt die Sendung an und löst `ld_vectura.shipment.shipped` aus (eine Sendung, eine Mail, auch mit mehreren
 Nummern); Ordo setzt daraus „Versendet“. Die Prüfung auf doppelte Nummern (Vectura sendungen.md 5.3) gilt unverändert.
 In N6b kommt `labelReference` dazu (vorbereitete Sendung aus dem Label wird versendet).
 
 ### Sonderfälle
-- **Abbruch/Teilstorno** (opus.job.cancelled, auch Ordo „cancelled“ bzw. Position extern): Job verlässt die Gruppe
-  sofort; sind danach alle übrigen da, wird die Gruppe ready.
+- **Abbruch/Teilstorno** (opus.job.cancelled, auch Ordo „cancelled“ bzw. Position extern): Job zählt sofort nicht mehr
+  mit (bleibt in `jobs` mit jobStatus `cancelled`, Anzeige „storniert“, wird nicht an Vectura gemeldet); sind danach alle
+  übrigen da, wird die Gruppe ready.
 - **Umleiten:** Ein Job, der von „Versand“ (oder davor) zurückgeleitet wird, ist nicht mehr angekommen – eine `ready`
   Gruppe wird wieder `collecting`, die übrigen warten (gestartete Versand-Schritte bleiben in Arbeit, „Versand fertig“
   geht erst wieder bei ready). Gruppen `done` bleiben unverändert; ein danach neu angelegter Versand-Schritt bekommt
@@ -1221,7 +1250,8 @@ In N6b kommt `labelReference` dazu (vorbereitete Sendung aus dem Label wird vers
 - Neu `opus.step.collect_waiting`, `opus.shipment.pickup_ready`; neues Feld `shipmentGroup` {groupId, groupKey, label,
   status, arrived, total, pickup, lineItemIds} bei diesen und bei opus.step.ready/started/finished an „Versand“.
 - Protokoll (Job): `shipment.grouped` (beim Anlegen), `shipment.moved`, `shipment.released`, `shipment.finished`
-  (newValue: groupKey, trackingCodes, notifyCustomer, vecturaShipmentId), `shipment.pickup_ready`, `shipment.waiting`
+  (newValue: groupKey, trackingCodes, notifyCustomer, vecturaShipmentId), `shipment.pickup_ready`, `shipment.removed`
+  (Versand-Schritt übersprungen), `shipment.waiting`
   (Gruppe wieder unvollständig).
 - `JobStatusProvider.statusKey` nimmt auch `collect_waiting` und `pickup_ready`.
 
@@ -1236,12 +1266,15 @@ Versandkosten.
   finished_by_type/_id/_name, revision, created_at, updated_at; eindeutig (order_id, group_key).
 - `ld_opus_job.shipment_group_id` BINARY(16) NULL (ohne Fremdschlüssel nach außen; abgebrochene Jobs behalten den Verweis
   zur Nachverfolgung, zählen aber nicht mit).
-- `ld_opus_station.code` `shipping` (neben `data_check`), gesetzt über `station.shipping`.
+- `ld_opus_station.code` `shipping` (neben `data_check`), gesetzt über `station.shipping`; zweite Station → 422
+  `OPUS__VALIDATION_FAILED` (Pfad `shipping`, wie `dataCheck`).
 - Bestehende offene Jobs: beim Update einmal gruppieren (gleiche Regel); Startdaten setzen `shipping` an „Versand“.
 
 ### Abstimmung
 - **Vectura** (bestätigt 05.12.): `registerExternal` mit `source internal`, `origin internal`, optional `groupKey`,
-  leere `trackingCodes` erlaubt – eigene Vertragserweiterung bei Vectura, vor dem Opus-Kern zu bauen. N6b (Packvorschlag,
+  Vorgabe `notifyCustomer` true bei `internal`; leere `trackingCodes` gehen schon heute; keine `packages` in N6a (kommen
+  mit `packaging`/`createLabel` in N6b). Vectura baut das als eigenen Vertrag `contract/sendung-intern` nach der Freigabe
+  von N6a, vor dem Opus-Kern. N6b (Packvorschlag,
   Label, `prepared`, `labelReference`, Carrier) später.
 - **Ordo:** Katalogeintrag `collect_waiting` → „Wartet auf andere Positionen“ (optional `pickup_ready` → „Abholbereit“);
   „Versendet“ bleibt `ld_vectura.shipment.shipped`. Sonst nichts.
@@ -1251,7 +1284,7 @@ Versandkosten.
 ### Beispielfälle (`fixtures/admin/v012/`, `fixtures/events/v012/`, nur Beispiele)
 | Datei | Fall |
 |---|---|
-| `admin/v012/shipping-view-collecting.json` | Bestellung 10070: 2 von 3 da, die Platte noch am Laminieren, eine externe Position |
+| `admin/v012/shipping-view-collecting.json` | Bestellung 10070: 2 von 3 da, die Platte angehalten am Laminieren, ein stornierter Job, eine externe Position |
 | `admin/v012/shipping-view-released.json` | nach „Trotzdem freigeben“ (Teillieferung): Sendung 2 ready, Sendung 1 wartet auf die Platte |
 | `admin/v012/shipping-view-done.json` | Sendung 2 versendet mit zwei Nummern, Vectura-Sendung |
 | `admin/v012/shipping-view-pickup.json` | Abholung: „Abholbereit“ statt „Versand fertig“ |
@@ -1260,10 +1293,13 @@ Versandkosten.
 | `admin/v012/group-release-request.json` | Freigeben mit Teillieferung |
 | `admin/v012/group-finish-request.json` / `group-finish-no-tracking-request.json` | Versand fertig mit bzw. ohne Nummer |
 | `admin/v012/group-pickup-ready-request.json` | Abholbereit |
-| `admin/v012/step-shipping-collecting.json` | Versand-Schritt wartet (`collect`) |
+| `admin/v012/step-shipping-collecting.json` | Versand-Schritt wartet (`collect`), fehlender Job angehalten |
+| `admin/v012/step-shipping-ready.json` | Versand-Schritt dran, `allowedActions` ohne finish |
+| `admin/v012/shipping-view-finish-warning.json` | Antwort auf „Versand fertig“ mit Warnung `duplicate_tracking` |
 | `admin/v012/queue-item-collecting.json` | Listeneintrag mit Chip |
 | `admin/v012/shipment-group-incomplete.json`, `shipment-group-changed.json`, `shipping-via-group.json`, `shipment-report-failed.json`, `release-invalid.json` | Fehler |
 | `admin/v012/station-versand.json`, `station-patch-shipping.json` | Station mit `shipping` |
+| `admin/v012/station-shipping-duplicate.json` | zweite Versand-Station (422) |
 | `events/v012/step-collect-waiting.json`, `shipment-pickup-ready.json`, `step-finished-shipping.json` | Ereignisse |
 
 ## Abgestimmte Punkte (0.1)
