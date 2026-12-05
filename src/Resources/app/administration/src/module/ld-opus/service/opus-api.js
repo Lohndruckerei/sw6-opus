@@ -108,19 +108,21 @@ export default {
         );
     },
 
-    finish(stepId, expectedStatus, note = null) {
+    /** 0.11: checklist = abgehakte Punkte [{key, ok: true}] (stepFinish.checklist); null = Schritt ohne Prüfliste. */
+    finish(stepId, expectedStatus, note = null, checklist = null) {
         return call(
             (d) => d.finish(stepId, expectedStatus, note, currentActor()),
-            (h, o) => h.post(`${BASE}/step/${stepId}/finish`, { expectedStatus, note }, o),
+            (h, o) => h.post(`${BASE}/step/${stepId}/finish`, { expectedStatus, note, ...(checklist ? { checklist } : {}) }, o),
         );
     },
 
     // ---------------- 0.3 ----------------
 
-    block(stepId, expectedStatus, reasonCode, note = null) {
+    /** 0.11: checkKeys nur bei reasonCode check_failed (abweichende Punkte der Prüfliste). */
+    block(stepId, expectedStatus, reasonCode, note = null, checkKeys = null) {
         return call(
             (d) => d.block(stepId, expectedStatus, reasonCode, note, currentActor()),
-            (h, o) => h.post(`${BASE}/step/${stepId}/block`, { expectedStatus, reasonCode, note }, o),
+            (h, o) => h.post(`${BASE}/step/${stepId}/block`, { expectedStatus, reasonCode, note, ...(checkKeys ? { checkKeys } : {}) }, o),
         );
     },
 

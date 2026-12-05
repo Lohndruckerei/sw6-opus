@@ -1,6 +1,7 @@
 import opusApi, { apiError } from '../../service/opus-api';
 import { COLUMNS, REFRESH_MS } from '../../constants';
 import { formatTime } from '../../format';
+import { clearChecklistDraft } from '../lu-checklist';
 
 const { Mixin } = Shopware;
 
@@ -8,6 +9,8 @@ const { Mixin } = Shopware;
  * Stationsansicht (KONZEPT 3): drei Spalten „wartet / in Arbeit / fertig heute“ aus POST station/{id}/queue.
  * Sortierung macht der Server (überfällig, heute, Express/Priorität, Termin, Wartezeit). Gruppieren nach Material
  * (Sammeldruck) über die Filterchips. Lädt alle 30 s neu, solange das Fenster sichtbar ist.
+ * 0.11 (N9): Karten mit Prüfliste (queueItem.checklist) laden für „Fertig“ und „Problem melden“ die Punkte aus der Akte;
+ * eine Abweichung hält den Schritt an (check_failed) und bietet danach das Umleiten zum Vorschlag an.
  */
 export default {
     template: `
@@ -88,7 +91,7 @@ export default {
                 :busy="busyStep === item.stepId"
                 @start="start"
                 @finish="askFinish"
-                @block="blocking = $event"
+                @block="openBlock"
                 @unblock="unblocking = $event"
                 @reroute="rerouting = $event"
                 @open="$emit('open-job', $event.job.id)"
@@ -107,8 +110,13 @@ export default {
             :station-name="station.name"
             :next-station="finishing.nextStation"
             :busy="busyStep === finishing.stepId"
-            @close="finishing = null"
+            :checklist="stepChecklist"
+            :loading="checklistLoading"
+            :step-id="finishing.stepId"
+            :error="modalError"
+            @close="finishing = null; modalError = null"
             @confirm="finish"
+            @deviate="deviate"
         />
     </div>
 
@@ -118,7 +126,9 @@ export default {
             :station-name="station.name"
             :busy="busyStep === blocking.stepId"
             :error="modalError"
-            @close="blocking = null; modalError = null"
+            :checklist="stepChecklist"
+            :preset-keys="presetKeys"
+            @close="blocking = null; modalError = null; presetKeys = null"
             @confirm="block"
         />
     </div>
@@ -142,7 +152,10 @@ export default {
             :job-id="rerouting.job.id"
             :step-id="rerouting.stepId"
             :job-number="rerouting.job.jobNumber"
-            @close="rerouting = null"
+            :preset-station-id="reroutePreset ? reroutePreset.stationId : null"
+            :preset-reason="reroutePreset ? reroutePreset.reason : null"
+            :preset-note="reroutePreset ? reroutePreset.note : null"
+            @close="rerouting = null; reroutePreset = null"
             @done="rerouted"
             @conflict="rerouteConflict"
         />
@@ -171,6 +184,11 @@ export default {
             unblocking: null,
             rerouting: null,
             modalError: null,
+            // 0.11: Prüfliste des Schritts im Dialog (aus der Akte), vorgewählte Abweichungen, Umleit-Vorschlag
+            stepChecklist: null,
+            checklistLoading: false,
+            presetKeys: null,
+            reroutePreset: null,
             timer: null,
             termTimer: null,
         };
@@ -265,38 +283,96 @@ export default {
         },
 
         askFinish(item) {
+            this.modalError = null;
             this.finishing = item;
+            this.loadChecklist(item);
         },
 
-        async finish(note) {
+        openBlock(item) {
+            this.modalError = null;
+            this.presetKeys = null;
+            this.loadChecklist(item).then(() => {
+                this.blocking = item;
+            });
+        },
+
+        /** 0.11: Punkte der Prüfliste stehen nur in der Akte (step.checklist); queueItem.checklist sagt nur, dass es sie gibt. */
+        async loadChecklist(item) {
+            this.stepChecklist = null;
+            if (!item.checklist) {
+                return;
+            }
+            this.checklistLoading = true;
+            try {
+                const job = await opusApi.job(item.job.id);
+                this.stepChecklist = job.steps.find((s) => s.id === item.stepId)?.checklist || null;
+            } catch (error) {
+                this.showError(error, 'ld-opus.errors.load');
+            } finally {
+                this.checklistLoading = false;
+            }
+        },
+
+        /** Abweichung aus dem Fertig-Dialog: erst den Dialog schließen, dann „Problem melden“ mit check_failed öffnen. */
+        async deviate(keys) {
+            const item = this.finishing;
+            this.finishing = null;
+            this.modalError = null;
+            await this.$nextTick();
+            this.presetKeys = keys;
+            this.blocking = item;
+        },
+
+        async finish(note, checklist) {
             const item = this.finishing;
             this.busyStep = item.stepId;
             try {
-                await opusApi.finish(item.stepId, item.status, note);
+                await opusApi.finish(item.stepId, item.status, note, checklist);
+                clearChecklistDraft(item.stepId);
                 this.createNotificationSuccess({
                     message: item.nextStation
                         ? this.$tc('ld-opus.notify.finishedNext', 0, { number: item.job.jobNumber, station: item.nextStation.name })
                         : this.$tc('ld-opus.notify.finishedLast', 0, { number: item.job.jobNumber }),
                 });
             } catch (error) {
+                const { code, meta, detail } = apiError(error);
+                if (code === 'OPUS__CHECKLIST_INCOMPLETE') {
+                    // Liste hat sich geändert oder fehlte: Dialog bleibt offen, Punkte aus meta.job
+                    const step = meta?.job?.steps?.find((s) => s.id === item.stepId);
+                    if (step?.checklist) {
+                        this.stepChecklist = step.checklist;
+                    }
+                    this.modalError = detail;
+                    this.busyStep = null;
+                    return;
+                }
                 this.showError(error, 'ld-opus.errors.action');
-            } finally {
-                this.busyStep = null;
-                this.finishing = null;
-                this.load();
             }
+            this.busyStep = null;
+            this.finishing = null;
+            this.load();
         },
 
-        async block({ reasonCode, note }) {
+        async block({ reasonCode, note, checkKeys, rerouteHint }) {
             const item = this.blocking;
             this.busyStep = item.stepId;
             this.modalError = null;
             try {
-                await opusApi.block(item.stepId, item.status, reasonCode, note);
+                await opusApi.block(item.stepId, item.status, reasonCode, note, checkKeys);
                 this.createNotificationWarning({
                     message: this.$tc('ld-opus.notify.blocked', 0, { number: item.job.jobNumber, station: this.station.name }),
                 });
                 this.blocking = null;
+                this.presetKeys = null;
+                if (checkKeys) {
+                    clearChecklistDraft(item.stepId);
+                }
+                if (rerouteHint?.station) {
+                    // 0.11: Umleit-Vorschlag gleich anbieten; Abbrechen lässt den Schritt angehalten
+                    await this.$nextTick();
+                    this.reroutePreset = { stationId: rerouteHint.station.id, reason: 'reprint', note };
+                    this.rerouting = { ...item, status: 'blocked' };
+                }
             } catch (error) {
                 const { status, meta, detail } = apiError(error);
                 if (status === 422) {

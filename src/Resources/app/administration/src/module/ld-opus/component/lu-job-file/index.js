@@ -1,6 +1,7 @@
 import opusApi, { apiError } from '../../service/opus-api';
 import { JOB_DESIGN, STEP_DESIGN, URGENCY_DESIGN, permittedActions } from '../../constants';
 import { formatDate, formatTime, repeatLabel } from '../../format';
+import { clearChecklistDraft } from '../lu-checklist';
 
 const { Mixin } = Shopware;
 
@@ -13,6 +14,8 @@ const { Mixin } = Shopware;
  * 0.8: Umleiten vom Schritt, an dem der Job ist (lu-reroute-modal); Kennzeichen „verlässt den geplanten Weg“ im Kopf,
  * „umgeleitet von …“ und „Vorschlag“ an den neuen Schritten, Ziel und Grund am Ausgangsschritt.
  * 0.9: Kennzeichen „wie Best.-Nr. …“ im Kopf und Karte „Wie Vorauftrag“ (lu-repeat-of) mit Link zur Akte des Vorauftrags.
+ * 0.11: Prüfliste am Schritt (step.checklist) – vor dem „Fertig“ die Sollwerte, danach wer wann abgehakt hat;
+ * Abweichung (check_failed) mit Umleit-Vorschlag. Abhaken im Fertig-Dialog wie an der Station.
  */
 export default {
     template: `
@@ -129,6 +132,16 @@ export default {
                                 :machine="step.machine || null"
                                 :manual="isManualMachine(step)"
                             />
+                            <details v-if="step.checklist && step.checklist.items.length" class="lu-job-file__checklist"
+                                :open="step.checklist.items.some((i) => i.ok === false) || ['in_progress', 'waiting', 'blocked'].includes(step.status) && step.ready">
+                                <summary>
+                                    <mt-icon name="regular-check-square" size="12px" />
+                                    {{ $tc('ld-opus.checklist.title') }}
+                                    <lu-status :state="checklistState(step)" :label="checklistSummary(step)" />
+                                </summary>
+                                <lu-checklist mode="result" :checklist="step.checklist" :can-reroute="actions(step).includes('reroute')"
+                                    @reroute="rerouteFromHint(step, $event)" />
+                            </details>
                             <div v-if="actions(step).length" class="lu-job-file__actions">
                                 <mt-button v-if="actions(step).includes('assignStation')" :variant="step.station ? 'secondary' : 'primary'"
                                     :size="step.station ? 'small' : 'large'" :disabled="busy" @click="openAssign(step)">
@@ -263,8 +276,12 @@ export default {
             :station-name="stepName(finishing)"
             :next-station="nextOf(finishing)"
             :busy="busy"
-            @close="finishing = null"
+            :checklist="finishing.checklist || null"
+            :step-id="finishing.id"
+            :error="modalError"
+            @close="finishing = null; modalError = null"
             @confirm="finish"
+            @deviate="deviate"
         />
     </div>
 
@@ -274,7 +291,9 @@ export default {
             :station-name="stepName(blocking)"
             :busy="busy"
             :error="modalError"
-            @close="blocking = null; modalError = null"
+            :checklist="blocking.checklist || null"
+            :preset-keys="presetKeys"
+            @close="blocking = null; modalError = null; presetKeys = null"
             @confirm="block"
         />
     </div>
@@ -326,7 +345,10 @@ export default {
             :job-id="job.id"
             :step-id="rerouting.id"
             :job-number="job.jobNumber"
-            @close="rerouting = null"
+            :preset-station-id="reroutePreset ? reroutePreset.stationId : null"
+            :preset-reason="reroutePreset ? reroutePreset.reason : null"
+            :preset-note="reroutePreset ? reroutePreset.note : null"
+            @close="rerouting = null; reroutePreset = null"
             @done="rerouted"
             @conflict="rerouteConflict"
         />
@@ -360,6 +382,7 @@ export default {
             job: null, isLoading: false, busy: false, finishing: null,
             blocking: null, unblocking: null, skipping: null, adding: false,
             modalError: null, addErrors: {}, stations: [], assigning: null, rerouting: null,
+            presetKeys: null, reroutePreset: null,
         };
     },
 
@@ -515,12 +538,21 @@ export default {
             }
         },
 
-        async block({ reasonCode, note }) {
+        async block({ reasonCode, note, checkKeys, rerouteHint }) {
             const step = this.blocking;
-            const result = await this.run(() => opusApi.block(step.id, step.status, reasonCode, note));
+            const result = await this.run(() => opusApi.block(step.id, step.status, reasonCode, note, checkKeys));
             if (result === true) {
                 this.blocking = null;
+                this.presetKeys = null;
                 this.createNotificationWarning({ message: this.$tc('ld-opus.notify.blocked', 0, { number: this.job.jobNumber, station: this.stepName(step) }) });
+                if (checkKeys) {
+                    clearChecklistDraft(step.id);
+                }
+                const fresh = this.job.steps.find((s) => s.id === step.id);
+                if (rerouteHint?.station && fresh && this.actions(fresh).includes('reroute')) {
+                    await this.$nextTick();
+                    this.rerouteFromHint(fresh, rerouteHint, note);
+                }
             } else if (result) {
                 const { meta, detail } = apiError(result);
                 this.modalError = (meta?.errors || []).map((e) => e.message).join(' ') || detail;
@@ -640,18 +672,63 @@ export default {
             }
         },
 
-        async finish(note) {
+        async finish(note, checklist) {
             const step = this.finishing;
             this.busy = true;
             try {
-                this.setJob(await opusApi.finish(step.id, step.status, note));
+                this.setJob(await opusApi.finish(step.id, step.status, note, checklist));
+                clearChecklistDraft(step.id);
                 this.finishing = null;
             } catch (error) {
-                this.finishing = null;
-                this.handleError(error);
+                const { code, meta, detail } = apiError(error);
+                if (code === 'OPUS__CHECKLIST_INCOMPLETE' && meta?.job) {
+                    // Liste hat sich geändert: neue Akte übernehmen, Dialog mit der aktuellen Liste offen lassen
+                    this.setJob(meta.job);
+                    this.finishing = meta.job.steps.find((s) => s.id === step.id) || null;
+                    this.modalError = detail;
+                } else {
+                    this.finishing = null;
+                    this.handleError(error);
+                }
             } finally {
                 this.busy = false;
             }
+        },
+
+        /** 0.11: Abweichung aus dem Fertig-Dialog → „Problem melden“ mit check_failed und den gewählten Punkten. */
+        async deviate(keys) {
+            const step = this.finishing;
+            this.finishing = null;
+            this.modalError = null;
+            await this.$nextTick();
+            this.presetKeys = keys;
+            this.blocking = step;
+        },
+
+        /** 0.11: Umleiten zum Vorschlag der Prüfliste (rerouteHint), Grund „neu drucken“ vorbelegt. */
+        rerouteFromHint(step, hint, note = null) {
+            this.reroutePreset = { stationId: hint.station?.id || null, reason: 'reprint', note };
+            this.rerouting = step;
+        },
+
+        checklistState(step) {
+            const items = step.checklist.items;
+            if (items.some((i) => i.ok === false)) {
+                return 'err';
+            }
+            return items.every((i) => i.ok === true) ? 'ok' : 'off';
+        },
+
+        checklistSummary(step) {
+            const items = step.checklist.items;
+            const failed = items.filter((i) => i.ok === false).length;
+            if (failed) {
+                return this.$tc('ld-opus.checklist.summaryFailed', failed, { n: failed });
+            }
+            const done = items.filter((i) => i.ok === true).length;
+            return done === items.length
+                ? this.$tc('ld-opus.checklist.summaryDone', items.length, { n: items.length })
+                : this.$tc('ld-opus.checklist.summaryOpen', items.length, { n: items.length, done });
         },
 
         handleError(error) {

@@ -4,7 +4,7 @@ import { formatDate, formatTime, repeatLabel, since } from '../../format';
 /**
  * Karte eines Arbeitsschritts in der Stationsansicht (queueItem aus dem Vertrag). Große Knöpfe (KONZEPT 3, E10):
  * „Start“ und „Fertig“ nur, wenn der Schritt sie erlaubt und der Benutzer das Recht ld_opus.worker hat.
- * Keine Preise – der Vertrag liefert keine.
+ * Keine Preise – der Vertrag liefert keine. 0.11: Kennzeichen „Prüfliste (n)“ (queueItem.checklist).
  */
 export default {
     template: `
@@ -31,6 +31,13 @@ export default {
             icon="regular-repeat"
             :label="repeatChip"
             :title="item.repeatOf.found ? $tc('ld-opus.repeat.chipHelpJob', 0, { number: item.repeatOf.jobNumber }) : $tc('ld-opus.repeat.chipHelpNotFound')"
+        />
+        <lu-chip
+            v-if="item.checklist"
+            :color="item.checklist.required ? 'c1' : 'c4'"
+            icon="regular-check-square"
+            :label="$tc('ld-opus.checklist.chip', item.checklist.count, { n: item.checklist.count })"
+            :title="$tc(item.checklist.required ? 'ld-opus.checklist.chipHelpRequired' : 'ld-opus.checklist.chipHelpOptional')"
         />
         <lu-chip
             v-if="item.offRoute"

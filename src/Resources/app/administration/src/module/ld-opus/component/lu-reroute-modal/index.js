@@ -13,6 +13,7 @@ const KIND_DESIGN = { new_target: 'ok', new_follow_up: 'ok', reused_target: 'ok'
  * 3. Vorschau aus reroute-preview: neue, vorgeschlagene, wiederverwendete und übersprungene Schritte, Maschinenwahl der
  *    Folgeschritte; „Vorschlag übernehmen | keiner“ lädt die Vorschau neu
  * 4. Häkchen „Ich habe die Vorschau geprüft“, erst dann „Umleiten“ (reroute)
+ * 0.11: Aus einer Abweichung der Prüfliste kommt er mit Vorschlag (presetStationId, presetReason reprint, Hinweis).
  *
  * Lädt die Akte selbst (expectedRevision, Status des Schritts), damit er von der Station (queueItem ohne revision)
  * und aus der Akte gleich arbeitet. 422 markiert die Felder; 409 reicht er als `conflict` an den Aufrufer weiter.
@@ -137,12 +138,16 @@ export default {
         stepId: { type: String, required: true },
         /** für den Titel, bevor die Akte geladen ist */
         jobNumber: { type: String, default: '' },
+        /** 0.11 (N9): Umleit-Vorschlag der Prüfliste – Ziel und Grund vorbelegt, beides bleibt änderbar */
+        presetStationId: { type: String, default: null },
+        presetReason: { type: String, default: null },
+        presetNote: { type: String, default: null },
     },
 
     data() {
         return {
             job: null, loading: false, targets: [],
-            toStationId: null, reasonCode: null, note: '', followUp: 'recommended',
+            toStationId: null, reasonCode: this.presetReason, note: this.presetNote || '', followUp: 'recommended',
             plan: null, previewLoading: false, previewError: null,
             confirmed: false, busy: false, error: null, errors: {},
         };
@@ -202,6 +207,9 @@ export default {
                 const [job, targets] = await Promise.all([opusApi.job(this.jobId), opusApi.rerouteTargets()]);
                 this.job = job;
                 this.targets = targets.targets || [];
+                if (this.presetStationId && this.targetItems.some((t) => t.name === this.presetStationId)) {
+                    this.selectTarget(this.presetStationId);
+                }
             } catch (error) {
                 this.error = apiError(error).detail || this.$tc('ld-opus.errors.load');
             } finally {
