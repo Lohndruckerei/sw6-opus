@@ -463,7 +463,7 @@ class JobReader
                     'ruleId' => $origin['ruleId'] ?? null,
                     'ruleName' => $origin['ruleName'] ?? null,
                 ] + (isset($origin['draft']) ? ['draft' => (bool) $origin['draft']] : [])
-                  + (($origin['type'] ?? null) === 'repeat' ? ['repeatJobNumber' => \is_string($origin['repeatJobNumber'] ?? null) ? $origin['repeatJobNumber'] : null] : []),
+                  + (($origin['type'] ?? null) === 'repeat' ? ['repeatJobNumber' => \is_string($origin['repeatJobNumber'] ?? null) ? $origin['repeatJobNumber'] : null] : [])
                   + ((($origin['type'] ?? 'rule') === 'rule') && \is_array($origin['orderSource'] ?? null) ? ['orderSource' => self::orderSource($origin['orderSource'])] : []),
             ];
         }
