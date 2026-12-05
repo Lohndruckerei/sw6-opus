@@ -1232,6 +1232,33 @@
                 "finished": "{label}: shipped.",
                 "finishedNotified": "{label}: shipped, the customer will be notified.",
                 "pickupReady": "{label}: ready for pickup."
+            },
+            "vectura": {
+                "carrier_unknown": {
+                    "text": "Carrier of a tracking number not recognised – the customer email has no tracking link. The shipment has still been reported.",
+                    "withData": "Carrier of {trackingCode} not recognised – the customer email has no tracking link. The shipment has still been reported."
+                },
+                "tracking_code_invalid": {
+                    "text": "A tracking number is invalid and was skipped. The shipment has been reported without it.",
+                    "withData": "Tracking number {trackingCode} is invalid and was skipped. The shipment has been reported without it."
+                },
+                "quantity_exceeded": {
+                    "text": "More was reported than ordered (over-delivery). The shipment has still been reported – please check that this is correct.",
+                    "withData": "More was reported than ordered: {reported} instead of {ordered} (over-delivery). The shipment has still been reported."
+                },
+                "duplicate_tracking": {
+                    "text": "The tracking number has already been reported. Vectura created no new shipment and sent no second email; missing items are now added to the existing shipment.",
+                    "withData": "Tracking number {trackingCodes} has already been reported. Vectura created no new shipment and sent no second email; missing items are now added to the existing shipment."
+                },
+                "order_not_found": {
+                    "text": "Vectura cannot find the order."
+                },
+                "line_item_not_found": {
+                    "text": "According to Vectura, an item of this shipment does not belong to the order."
+                },
+                "delivery_not_found": {
+                    "text": "The order has no delivery Vectura could attach the shipment to."
+                }
             }
         }
     },

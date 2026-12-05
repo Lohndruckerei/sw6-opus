@@ -1,4 +1,4 @@
-import { TRACKING_MAX, TRACKING_MAX_LENGTH, parseTrackingCodes } from '../../constants';
+import { TRACKING_MAX, TRACKING_MAX_LENGTH, parseTrackingCodes, vecturaText } from '../../constants';
 
 /**
  * 0.12 (N6a): „Versand fertig“ (groupFinish) bzw. bei Abholung „Abholbereit“ (groupPickupReady) für eine ganze
@@ -64,7 +64,7 @@ export default {
     <mt-banner v-if="error" variant="critical" :title="$tc('ld-opus.shipping.finish.failedTitle')">
         {{ error }}
         <ul v-if="vecturaErrors.length" class="lu-shipment-modal__errors">
-            <li v-for="(e, index) in vecturaErrors" :key="index">{{ e.detail }} <code class="lu-muted">{{ e.code }}</code></li>
+            <li v-for="(e, index) in vecturaErrors" :key="index">{{ errorText(e) }} <code v-if="errorText(e) !== e.code" class="lu-muted">{{ e.code }}</code></li>
         </ul>
     </mt-banner>
 
@@ -112,6 +112,11 @@ export default {
     },
 
     methods: {
+        /** Ablehnung von Vectura: unser Text je Code, Vecturas Grund (detail) dahinter */
+        errorText(error) {
+            return vecturaText(this.$tc.bind(this), error);
+        },
+
         submit() {
             const note = this.note.trim() || null;
             if (this.pickup) {
