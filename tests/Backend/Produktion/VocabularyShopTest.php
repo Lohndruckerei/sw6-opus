@@ -29,7 +29,7 @@ $check = function (bool $cond, string $msg, mixed $detail = null) use (&$ok, &$b
     $cond ? $ok++ : $bad++;
 };
 $catalog = $c->get(RoutingConditionCatalog::class);
-$setPrefix = fn (string $prefix) => (function () use ($prefix) { $this->mensuraTables = $prefix; })->call($catalog);
+$setPrefix = fn (string $prefix) => (function () use ($prefix) { $this->tables = $prefix; })->call($c->get(Lohndruckerei\Opus\Routing\MensuraVocabulary::class));
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
 $adminSource = new AdminApiSource($adminId);

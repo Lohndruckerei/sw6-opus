@@ -36,6 +36,7 @@ $classLoader = require '/var/www/html/vendor/autoload.php';
 $kernel = KernelFactory::create('prod', false, $classLoader);
 $kernel->boot();
 $c = $kernel->getContainer();
+$lamName = $c->get(Lohndruckerei\Opus\Routing\MensuraVocabulary::class)->read(true)[2]['laminat']['label'] ?? 'laminat';
 $conn = $c->get(Doctrine\DBAL\Connection::class);
 
 $ok = 0; $bad = 0;
@@ -140,7 +141,12 @@ try {
     // 4. fehlt in der Bestellung → order_value_missing
     $r = $run($cfg([], null), $base);
     $a = $act($r, 'ZN Laminat', 2);
-    $check($a['reason'] === 'order_value_missing' && $a['orderValue'] === null && str_contains((string) $a['info'], 'Option „laminat“'), 'Option nicht gewählt: order_value_missing', $a);
+    $check($a['reason'] === 'order_value_missing' && $a['orderValue'] === null && str_contains((string) $a['info'], 'Option „' . $lamName . '“'), 'Option nicht gewählt: order_value_missing, Gruppe mit Namen aus dem Vokabular', $a);
+    // 0.12.1: Bestellung ohne Namen → Namen aus dem Vokabular (Mensura), sonst Schlüssel
+    $noLabels = $cfg([]); $noLabels['options'] = [['group' => 'laminat', 'value' => 'anti']];
+    $r = $run($noLabels, $base);
+    $a = $act($r, 'ZN Laminat', 2);
+    $check($a['reason'] === 'unmapped' && str_contains((string) $a['info'], 'Option „' . $lamName . '“ = „anti“') && $a['orderValue']['label'] === null, 'unmapped ohne Namen: Gruppe aus dem Vokabular, Wert als Schlüssel', $a['info'] ?? $a);
     $a = $act($r, 'ZN Material', 0);
     $check($a['reason'] === 'order_value_missing' && str_contains((string) $a['info'], 'Kein Material'), 'kein Material: order_value_missing', $a);
 

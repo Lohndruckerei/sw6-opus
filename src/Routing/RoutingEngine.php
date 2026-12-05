@@ -45,7 +45,7 @@ class RoutingEngine
     /**
      * @param iterable<RoutingConditionInterface> $conditions getaggt mit opus.routing_condition
      */
-    public function __construct(iterable $conditions, private readonly Connection $connection, private readonly MachineChooser $machineChooser)
+    public function __construct(iterable $conditions, private readonly Connection $connection, private readonly MachineChooser $machineChooser, private readonly MensuraVocabulary $mensuraVocabulary)
     {
         foreach ($conditions as $condition) {
             $this->conditions[$condition->type()] = $condition;
@@ -137,7 +137,7 @@ class RoutingEngine
         $trace = [];
         $deferred = [];
         $intents = [];
-        $ctx = ['stations' => $stations, 'processes' => $processes, 'types' => $types, 'german' => $german, 'input' => $input];
+        $ctx = ['stations' => $stations, 'processes' => $processes, 'types' => $types, 'german' => $german, 'input' => $input, 'vocabulary' => $this->lazyVocabulary($german)];
 
         foreach ($rules ?? $this->storedRules() as $r => $rule) {
             $matched = $this->group($rule['conditions'], $input);
@@ -242,6 +242,50 @@ class RoutingEngine
         }
 
         return ['steps' => $steps, 'priority' => $priority, 'rules' => $applied, 'trace' => $trace, 'stations' => $stations, 'processes' => $processes, 'settingTypes' => $types, 'repeat' => $repeatSummary];
+    }
+
+    /**
+     * 0.12.1: Namen aus dem Mensura-Vokabular für Begründungen, nur bei Bedarf geladen (einmal je Lauf).
+     *
+     * @return \Closure(): array{0: array<string, string>, 1: array<string, string>, 2: array<string, array{label: string, values: array<string, string>}>}
+     */
+    private function lazyVocabulary(bool $german): \Closure
+    {
+        $loaded = null;
+
+        return function () use (&$loaded, $german): array {
+            return $loaded ??= ($this->mensuraVocabulary->read($german) ?? [[], [], []]);
+        };
+    }
+
+    /**
+     * 0.12.1: Name eines Werts aus der Bestellung – Name aus der Bestellung, sonst aus dem Vokabular, sonst null.
+     *
+     * @param array{type: string, group: ?string, groupLabel: ?string, key: string, label: ?string} $orderValue
+     * @param array<string, mixed> $ctx
+     */
+    private static function valueName(array $orderValue, array $ctx): ?string
+    {
+        if ($orderValue['label'] !== null) {
+            return $orderValue['label'];
+        }
+        $vocabulary = ($ctx['vocabulary'])();
+
+        return $orderValue['type'] === 'material'
+            ? ($vocabulary[1][$orderValue['key']] ?? null)
+            : ($vocabulary[2][(string) $orderValue['group']]['values'][$orderValue['key']] ?? null);
+    }
+
+    /**
+     * 0.12.1: Name einer Optionsgruppe – aus der Bestellung, sonst aus dem Vokabular, sonst der Schlüssel.
+     *
+     * @param array<string, mixed> $ctx
+     */
+    private static function groupName(string $group, array $ctx): string
+    {
+        $fromOrder = $ctx['input']->optionLabels[$group]['groupLabel'] ?? null;
+
+        return $fromOrder ?? (($ctx['vocabulary'])()[2][$group]['label'] ?? $group);
     }
 
     /**
@@ -673,9 +717,13 @@ class RoutingEngine
         $orderValue = $base['orderValue'] ?? null;
         $source = $base['source'] ?? null;
         unset($base['previous'], $base['settingKey'], $base['source']);
+        $valueName = \is_array($orderValue) ? self::valueName($orderValue, $ctx) : null;
         $orderText = \is_array($orderValue)
-            ? ($orderValue['label'] !== null && $orderValue['label'] !== $orderValue['key'] ? \sprintf('„%s“ (%s)', $orderValue['label'], $orderValue['key']) : \sprintf('„%s“', $orderValue['key']))
+            ? ($valueName !== null && $valueName !== $orderValue['key'] ? \sprintf('„%s“ (%s)', $valueName, $orderValue['key']) : \sprintf('„%s“', $orderValue['key']))
             : '';
+        if (\is_array($orderValue) && $orderValue['type'] === 'option' && \in_array($reason, ['unmapped', 'order_value_ignored'], true)) {
+            $orderText = \sprintf($german ? 'Option „%s“ = %s' : 'option “%s” = %s', self::groupName((string) $orderValue['group'], $ctx), $orderText);
+        }
         $base['info'] = match ($reason) {
             'unknown_process' => $german ? 'Den Prozess gibt es nicht.' : 'The process does not exist.',
             'process_inactive' => $german ? \sprintf('Der Prozess %s ist inaktiv.', $processName($base['processId'])) : \sprintf('The process %s is inactive.', $processName($base['processId'])),
@@ -693,7 +741,7 @@ class RoutingEngine
                 : \sprintf('%s: %s from the order is ignored by the rule.', $settingLabel, $orderText),
             'order_value_missing' => ($source['type'] ?? null) === 'material'
                 ? ($german ? \sprintf('Kein Material in der Bestellung – %s nicht gesetzt.', $settingLabel) : \sprintf('No material in the order – %s not set.', $settingLabel))
-                : ($german ? \sprintf('Option „%s“ in der Bestellung nicht gewählt – %s nicht gesetzt.', (string) ($source['group'] ?? ''), $settingLabel) : \sprintf('Option “%s” not chosen in the order – %s not set.', (string) ($source['group'] ?? ''), $settingLabel)),
+                : ($german ? \sprintf('Option „%s“ in der Bestellung nicht gewählt – %s nicht gesetzt.', self::groupName((string) ($source['group'] ?? ''), $ctx), $settingLabel) : \sprintf('Option “%s” not chosen in the order – %s not set.', self::groupName((string) ($source['group'] ?? ''), $ctx), $settingLabel)),
             'station_inactive' => $german ? \sprintf('Die Station %s ist inaktiv.', $stationName($base['stationId'])) : \sprintf('The station %s is inactive.', $stationName($base['stationId'])),
             'already_in_route' => $base['processId'] !== null && $base['stationId'] === null
                 ? ($german ? \sprintf('%s ist schon in der Route.', $processName($base['processId'])) : \sprintf('%s is already in the route.', $processName($base['processId'])))
