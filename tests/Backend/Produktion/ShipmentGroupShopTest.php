@@ -142,6 +142,10 @@ try {
             $payload['ldDeliveryDate'] = $dates[$i];
             $conn->executeStatement('UPDATE order_line_item SET payload = ? WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [json_encode($payload), $row['id'], Defaults::LIVE_VERSION]);
             $jobs[] = $ids[] = $jobService->createForLineItem($row['id'], Context::createDefaultContext(), 'ZS Test', 'Test Sammelversand');
+            // Schritte der Standard-Route (RIP, Verpacken …) gelten als erledigt; getestet wird ZS Druck → ZS Versand
+            $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'done', s.finished_at = NOW(3)
+                WHERE s.job_id = UNHEX(?) AND st.short_name NOT LIKE 'ZS%'", [end($ids)]);
+            $conn->executeStatement("UPDATE ld_opus_job_step SET status = 'done', finished_at = NOW(3) WHERE job_id = UNHEX(?) AND station_id IS NULL", [end($ids)]);
         }
 
         return $ids;
