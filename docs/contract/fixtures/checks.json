@@ -77,5 +77,10 @@
     "admin/v09/repeat-of-not-found.json": "admin-job.schema.json#/$defs/repeatOf",
     "admin/v09/repeat-of-machine-inactive.json": "admin-job.schema.json#/$defs/repeatOf",
     "admin/v09/setting-type-print-mode-repeat.json": "admin-setting.schema.json#/$defs/settingType",
-    "admin/v09/queue-item-repeat.json": "admin-queue.schema.json#/$defs/queueItem"
+    "admin/v09/queue-item-repeat.json": "admin-queue.schema.json#/$defs/queueItem",
+    "admin/v010/rule-laminate-from-order-request.json": "admin-routing.schema.json#/$defs/ruleWrite",
+    "admin/v010/rule-material-from-order-request.json": "admin-routing.schema.json#/$defs/ruleWrite",
+    "admin/v010/setting-type-material-create-request.json": "admin-setting.schema.json#/$defs/settingTypeWrite",
+    "admin/v010/simulate-from-order.json": "admin-routing.schema.json#/$defs/simulateResponse",
+    "admin/v010/simulate-from-order-unmapped.json": "admin-routing.schema.json#/$defs/simulateResponse"
 }

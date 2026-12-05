@@ -1,0 +1,264 @@
+{
+  "steps": [
+    {
+      "station": {
+        "id": "01960000000070008000000000005110",
+        "name": "RIP",
+        "shortName": "RIP",
+        "color": "c1",
+        "icon": "regular-desktop"
+      },
+      "process": {
+        "id": "01960000000070008000000000007010",
+        "label": "RIP"
+      },
+      "settings": [],
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005110",
+              "name": "RIP",
+              "shortName": "RIP",
+              "color": "c1",
+              "icon": "regular-desktop"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": null
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005111",
+        "name": "Mimaki A",
+        "shortName": "MA",
+        "color": "c2",
+        "icon": "regular-printer"
+      },
+      "process": {
+        "id": "01960000000070008000000000007002",
+        "label": "Druck"
+      },
+      "settings": [],
+      "machine": {
+        "reason": "default",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005111",
+              "name": "Mimaki A",
+              "shortName": "MA",
+              "color": "c2",
+              "icon": "regular-printer"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": null
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005120",
+        "name": "Laminieren",
+        "shortName": "LAM",
+        "color": "c3",
+        "icon": "regular-layer-group"
+      },
+      "process": {
+        "id": "01960000000070008000000000007003",
+        "label": "Laminieren"
+      },
+      "settings": [],
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005120",
+              "name": "Laminieren",
+              "shortName": "LAM",
+              "color": "c3",
+              "icon": "regular-layer-group"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": null
+      },
+      "origin": {
+        "type": "rule",
+        "ruleId": "0196000000007000800000000000e006",
+        "ruleName": "S6 Laminieren bei Laminat"
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005130",
+        "name": "Verpacken",
+        "shortName": "VP",
+        "color": "c4",
+        "icon": "regular-package"
+      },
+      "process": {
+        "id": "01960000000070008000000000007005",
+        "label": "Verpacken"
+      },
+      "settings": [],
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005130",
+              "name": "Verpacken",
+              "shortName": "VP",
+              "color": "c4",
+              "icon": "regular-package"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": null
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    }
+  ],
+  "priority": 0,
+  "express": false,
+  "rules": [
+    {
+      "id": "0196000000007000800000000000e006",
+      "name": "S6 Laminieren bei Laminat"
+    }
+  ],
+  "trace": [
+    {
+      "ruleId": "0196000000007000800000000000e006",
+      "name": "S6 Laminieren bei Laminat",
+      "priority": 20,
+      "matched": true,
+      "actions": [
+        {
+          "type": "addProcess",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007003",
+            "label": "Laminieren"
+          },
+          "setting": null,
+          "reason": null,
+          "info": null
+        },
+        {
+          "type": "setSettingFromOrder",
+          "applied": false,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007003",
+            "label": "Laminieren"
+          },
+          "setting": null,
+          "reason": "unmapped",
+          "info": "Laminat: „Anti-Graffiti-Laminat“ (anti-graffiti) aus der Bestellung passt zu keinem Wert der Einstellungsart – nicht gesetzt. Wert in der Regel abbilden oder als Option ergänzen.",
+          "orderValue": {
+            "type": "option",
+            "group": "laminat",
+            "groupLabel": "Laminat",
+            "key": "anti-graffiti",
+            "label": "Anti-Graffiti-Laminat"
+          }
+        }
+      ]
+    },
+    {
+      "ruleId": "0196000000007000800000000000e020",
+      "name": "Material übernehmen",
+      "priority": 5,
+      "matched": true,
+      "actions": [
+        {
+          "type": "setSettingFromOrder",
+          "applied": false,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007010",
+            "label": "RIP"
+          },
+          "setting": null,
+          "reason": "order_value_missing",
+          "info": "Kein Material in der Bestellung – Material nicht gesetzt.",
+          "orderValue": null
+        },
+        {
+          "type": "setSettingFromOrder",
+          "applied": false,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007002",
+            "label": "Druck"
+          },
+          "setting": null,
+          "reason": "order_value_missing",
+          "info": "Kein Material in der Bestellung – Material nicht gesetzt.",
+          "orderValue": null
+        },
+        {
+          "type": "setSettingFromOrder",
+          "applied": false,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007003",
+            "label": "Laminieren"
+          },
+          "setting": null,
+          "reason": "order_value_missing",
+          "info": "Kein Material in der Bestellung – Material nicht gesetzt.",
+          "orderValue": null
+        }
+      ]
+    }
+  ],
+  "job": null,
+  "actualRoute": null,
+  "actualSteps": null
+}

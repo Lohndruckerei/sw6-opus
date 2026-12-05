@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -39,6 +39,9 @@ info:
     **0.9 (Entwurf 04.12.2026 vom Kern, N3, vom Benutzer entschieden):** „Einstellungen wie eine frühere Bestellung“ – `repeatOf` in der Akte
     und am Listeneintrag, Herkunft `repeat` an Einstellungen, Maschinenwahl `reason repeat`, `repeat` an der
     Einstellungsart, Protokoll `job.repeat_of`. Nur erweitert (README 0.9).
+    **0.10 (Entwurf 05.12.2026 vom Kern, N11, vom Benutzer freigegeben):** Einstellung aus der Bestellung – Regelaktion
+    `setSettingFromOrder` (Optionsgruppe oder Material → Einstellung, optional `map`), `settingOrigin.orderSource`,
+    im Ablauf `orderValue` und die Gründe `unmapped`, `order_value_ignored`, `order_value_missing`. Nur erweitert (README 0.10).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in

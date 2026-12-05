@@ -1,0 +1,429 @@
+{
+  "steps": [
+    {
+      "station": {
+        "id": "01960000000070008000000000005110",
+        "name": "RIP",
+        "shortName": "RIP",
+        "color": "c1",
+        "icon": "regular-desktop"
+      },
+      "process": {
+        "id": "01960000000070008000000000007010",
+        "label": "RIP"
+      },
+      "settings": [
+        {
+          "key": "material",
+          "label": "Material",
+          "value": "Orafol 3551 7J weiß glänzend",
+          "valueLabel": "Orafol 3551 7J weiß glänzend",
+          "origin": {
+            "type": "rule",
+            "ruleId": "0196000000007000800000000000e020",
+            "ruleName": "Material übernehmen",
+            "orderSource": {
+              "type": "material",
+              "group": null,
+              "groupLabel": null,
+              "key": "folie-7j-orafol-3551",
+              "label": "Orafol 3551 7J weiß glänzend"
+            }
+          }
+        }
+      ],
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005110",
+              "name": "RIP",
+              "shortName": "RIP",
+              "color": "c1",
+              "icon": "regular-desktop"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": null
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005111",
+        "name": "Mimaki A",
+        "shortName": "MA",
+        "color": "c2",
+        "icon": "regular-printer"
+      },
+      "process": {
+        "id": "01960000000070008000000000007002",
+        "label": "Druck"
+      },
+      "settings": [
+        {
+          "key": "material",
+          "label": "Material",
+          "value": "Orafol 3551 7J weiß glänzend",
+          "valueLabel": "Orafol 3551 7J weiß glänzend",
+          "origin": {
+            "type": "rule",
+            "ruleId": "0196000000007000800000000000e020",
+            "ruleName": "Material übernehmen",
+            "orderSource": {
+              "type": "material",
+              "group": null,
+              "groupLabel": null,
+              "key": "folie-7j-orafol-3551",
+              "label": "Orafol 3551 7J weiß glänzend"
+            }
+          }
+        }
+      ],
+      "machine": {
+        "reason": "default",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005111",
+              "name": "Mimaki A",
+              "shortName": "MA",
+              "color": "c2",
+              "icon": "regular-printer"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": null
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005120",
+        "name": "Laminieren",
+        "shortName": "LAM",
+        "color": "c3",
+        "icon": "regular-layer-group"
+      },
+      "process": {
+        "id": "01960000000070008000000000007003",
+        "label": "Laminieren"
+      },
+      "settings": [
+        {
+          "key": "laminate",
+          "label": "Laminat",
+          "value": "3j-laminat-matt",
+          "valueLabel": "3J Laminat matt",
+          "origin": {
+            "type": "rule",
+            "ruleId": "0196000000007000800000000000e006",
+            "ruleName": "S6 Laminieren bei Laminat",
+            "orderSource": {
+              "type": "option",
+              "group": "laminat",
+              "groupLabel": "Laminat",
+              "key": "3j-laminat-matt",
+              "label": "3J Laminat matt"
+            }
+          }
+        },
+        {
+          "key": "material",
+          "label": "Material",
+          "value": "Orafol 3551 7J weiß glänzend",
+          "valueLabel": "Orafol 3551 7J weiß glänzend",
+          "origin": {
+            "type": "rule",
+            "ruleId": "0196000000007000800000000000e020",
+            "ruleName": "Material übernehmen",
+            "orderSource": {
+              "type": "material",
+              "group": null,
+              "groupLabel": null,
+              "key": "folie-7j-orafol-3551",
+              "label": "Orafol 3551 7J weiß glänzend"
+            }
+          }
+        }
+      ],
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005120",
+              "name": "Laminieren",
+              "shortName": "LAM",
+              "color": "c3",
+              "icon": "regular-layer-group"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": null
+      },
+      "origin": {
+        "type": "rule",
+        "ruleId": "0196000000007000800000000000e006",
+        "ruleName": "S6 Laminieren bei Laminat"
+      },
+      "note": null
+    },
+    {
+      "station": {
+        "id": "01960000000070008000000000005130",
+        "name": "Verpacken",
+        "shortName": "VP",
+        "color": "c4",
+        "icon": "regular-package"
+      },
+      "process": {
+        "id": "01960000000070008000000000007005",
+        "label": "Verpacken"
+      },
+      "settings": [],
+      "machine": {
+        "reason": "only",
+        "candidates": [
+          {
+            "station": {
+              "id": "01960000000070008000000000005130",
+              "name": "Verpacken",
+              "shortName": "VP",
+              "color": "c4",
+              "icon": "regular-package"
+            },
+            "result": "chosen",
+            "settingKey": null,
+            "ruleId": null,
+            "ruleName": null
+          }
+        ],
+        "info": null
+      },
+      "origin": {
+        "type": "route",
+        "ruleId": null,
+        "ruleName": null
+      },
+      "note": null
+    }
+  ],
+  "priority": 0,
+  "express": false,
+  "rules": [
+    {
+      "id": "0196000000007000800000000000e006",
+      "name": "S6 Laminieren bei Laminat"
+    },
+    {
+      "id": "0196000000007000800000000000e020",
+      "name": "Material übernehmen"
+    }
+  ],
+  "trace": [
+    {
+      "ruleId": "0196000000007000800000000000e006",
+      "name": "S6 Laminieren bei Laminat",
+      "priority": 20,
+      "matched": true,
+      "actions": [
+        {
+          "type": "addProcess",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007003",
+            "label": "Laminieren"
+          },
+          "setting": null,
+          "reason": null,
+          "info": null
+        },
+        {
+          "type": "setSettingFromOrder",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007003",
+            "label": "Laminieren"
+          },
+          "setting": {
+            "key": "laminate",
+            "label": "Laminat",
+            "value": "3j-laminat-matt",
+            "valueLabel": "3J Laminat matt",
+            "origin": {
+              "type": "rule",
+              "ruleId": "0196000000007000800000000000e006",
+              "ruleName": "S6 Laminieren bei Laminat",
+              "orderSource": {
+                "type": "option",
+                "group": "laminat",
+                "groupLabel": "Laminat",
+                "key": "3j-laminat-matt",
+                "label": "3J Laminat matt"
+              }
+            }
+          },
+          "reason": null,
+          "info": null,
+          "orderValue": {
+            "type": "option",
+            "group": "laminat",
+            "groupLabel": "Laminat",
+            "key": "3j-laminat-matt",
+            "label": "3J Laminat matt"
+          }
+        }
+      ]
+    },
+    {
+      "ruleId": "0196000000007000800000000000e020",
+      "name": "Material übernehmen",
+      "priority": 5,
+      "matched": true,
+      "actions": [
+        {
+          "type": "setSettingFromOrder",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007010",
+            "label": "RIP"
+          },
+          "setting": {
+            "key": "material",
+            "label": "Material",
+            "value": "Orafol 3551 7J weiß glänzend",
+            "valueLabel": "Orafol 3551 7J weiß glänzend",
+            "origin": {
+              "type": "rule",
+              "ruleId": "0196000000007000800000000000e020",
+              "ruleName": "Material übernehmen",
+              "orderSource": {
+                "type": "material",
+                "group": null,
+                "groupLabel": null,
+                "key": "folie-7j-orafol-3551",
+                "label": "Orafol 3551 7J weiß glänzend"
+              }
+            }
+          },
+          "reason": null,
+          "info": null,
+          "orderValue": {
+            "type": "material",
+            "group": null,
+            "groupLabel": null,
+            "key": "folie-7j-orafol-3551",
+            "label": "Orafol 3551 7J weiß glänzend"
+          }
+        },
+        {
+          "type": "setSettingFromOrder",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007002",
+            "label": "Druck"
+          },
+          "setting": {
+            "key": "material",
+            "label": "Material",
+            "value": "Orafol 3551 7J weiß glänzend",
+            "valueLabel": "Orafol 3551 7J weiß glänzend",
+            "origin": {
+              "type": "rule",
+              "ruleId": "0196000000007000800000000000e020",
+              "ruleName": "Material übernehmen",
+              "orderSource": {
+                "type": "material",
+                "group": null,
+                "groupLabel": null,
+                "key": "folie-7j-orafol-3551",
+                "label": "Orafol 3551 7J weiß glänzend"
+              }
+            }
+          },
+          "reason": null,
+          "info": null,
+          "orderValue": {
+            "type": "material",
+            "group": null,
+            "groupLabel": null,
+            "key": "folie-7j-orafol-3551",
+            "label": "Orafol 3551 7J weiß glänzend"
+          }
+        },
+        {
+          "type": "setSettingFromOrder",
+          "applied": true,
+          "station": null,
+          "withStation": null,
+          "process": {
+            "id": "01960000000070008000000000007003",
+            "label": "Laminieren"
+          },
+          "setting": {
+            "key": "material",
+            "label": "Material",
+            "value": "Orafol 3551 7J weiß glänzend",
+            "valueLabel": "Orafol 3551 7J weiß glänzend",
+            "origin": {
+              "type": "rule",
+              "ruleId": "0196000000007000800000000000e020",
+              "ruleName": "Material übernehmen",
+              "orderSource": {
+                "type": "material",
+                "group": null,
+                "groupLabel": null,
+                "key": "folie-7j-orafol-3551",
+                "label": "Orafol 3551 7J weiß glänzend"
+              }
+            }
+          },
+          "reason": null,
+          "info": null,
+          "orderValue": {
+            "type": "material",
+            "group": null,
+            "groupLabel": null,
+            "key": "folie-7j-orafol-3551",
+            "label": "Orafol 3551 7J weiß glänzend"
+          }
+        }
+      ]
+    }
+  ],
+  "job": null,
+  "actualRoute": null,
+  "actualSteps": null
+}

@@ -174,16 +174,30 @@
       }
     },
 
+    "orderSource": {
+      "type": "object",
+      "required": ["type", "group", "key", "label"],
+      "additionalProperties": false,
+      "description": "0.10: ein Wert aus der Bestellung (Payload ldMensura der Position), Schnappschuss beim Routing",
+      "properties": {
+        "type": { "enum": ["option", "material"] },
+        "group": { "type": ["string", "null"], "maxLength": 100, "description": "Optionsgruppe (technisch), null bei material" },
+        "groupLabel": { "type": ["string", "null"], "description": "Name der Gruppe aus der Bestellung, z. B. „Laminat“; bei material null" },
+        "key": { "type": "string", "maxLength": 100, "description": "Optionswert bzw. Material-Schlüssel aus der Bestellung, z. B. „3j-laminat-matt“, „alu-3mm“" },
+        "label": { "type": ["string", "null"], "description": "Name aus der Bestellung, z. B. „3J Laminat matt“, „Aluverbundplatte 3 mm“; null, wenn die Bestellung keinen trägt (Simulator ohne label)" }
+      }
+    },
     "settingOrigin": {
       "type": "object",
       "required": ["type", "ruleId", "ruleName"],
       "additionalProperties": false,
-      "description": "Woher eine Einstellung am Schritt kommt: rule = Regel „Einstellung setzen“, default = Vorgabe der gewählten Station, manual = von Hand (ab Stufe 2); 0.9: repeat = vom Vorauftrag übernommen (repeatJobNumber)",
+      "description": "Woher eine Einstellung am Schritt kommt: rule = Regel „Einstellung setzen“, default = Vorgabe der gewählten Station, manual = von Hand (ab Stufe 2); 0.9: repeat = vom Vorauftrag übernommen (repeatJobNumber); 0.10: rule mit orderSource = Regel „Einstellung aus der Bestellung“ (setSettingFromOrder)",
       "properties": {
         "type": { "enum": ["rule", "default", "manual", "repeat"] },
         "repeatJobNumber": { "type": ["string", "null"], "description": "0.9: nur bei repeat – Job des Vorauftrags, z. B. „10042-1“" },
         "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
         "ruleName": { "type": ["string", "null"], "description": "Name zum Zeitpunkt der Anlage (Schnappschuss)" },
+        "orderSource": { "oneOf": [{ "$ref": "#/$defs/orderSource" }, { "type": "null" }], "description": "0.10: nur bei type rule aus setSettingFromOrder – welcher Wert der Bestellung übernommen wurde; fehlt oder null bei allen anderen" },
         "draft": { "type": "boolean", "description": "nur im Simulator: aus draftRule" }
       }
     },
