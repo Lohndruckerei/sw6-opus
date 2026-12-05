@@ -1086,7 +1086,10 @@
                 "openSteps": "Checklist changes apply immediately to all steps of this process that are not done yet. Finished steps keep their result.",
                 "warnOptional": "The checklist becomes a hint: workers can report done without ticking everything.",
                 "warnRemoved": "All items removed: open steps of this process will no longer have a checklist."
-            }
+            },
+            "checkHelpExpected": "Tick when the goods match “{expected}”. If not, choose “Deviation”.",
+            "checkHelp": "Tick when this item is done, e.g. “Delivery note enclosed”. If something is wrong, choose “Deviation”.",
+            "deviateItemHelp": "Tick if this item is wrong, e.g. gloss laminate instead of matt."
         },
         "shipping": {
             "title": "Shipping · order {number}",
@@ -1179,7 +1182,8 @@
                 "note": "Note",
                 "noteHelp": "Written to the jobs' log, e.g. “Large foil ships as a separate roll”.",
                 "notePlaceholder": "Why are the jobs moved?",
-                "button": "Move {n} job | Move {n} jobs"
+                "button": "Move {n} job | Move {n} jobs",
+                "jobHelp": "Tick if this job goes to the target shipment, e.g. the large foil that is sent as a separate roll."
             },
             "release": {
                 "title": "Release {label} anyway",

@@ -6,13 +6,13 @@
 export default {
     template: `
 <div class="lu-check-row">
-    <!-- hilfetext: nein – Haken je Prüfpunkt; Sollwert und Herkunft stehen in der Zeile, Erklärung über der Liste -->
     <mt-checkbox
         v-if="mode === 'check'"
         class="lu-check-row__box"
         :checked="checked"
         :disabled="disabled"
         :label="item.label"
+        :help-text="item.expectedLabel ? $tc('ld-opus.checklist.checkHelpExpected', 0, { expected: item.expectedLabel }) : $tc('ld-opus.checklist.checkHelp')"
         @update:checked="$emit('toggle', $event)"
     />
     <template v-else>

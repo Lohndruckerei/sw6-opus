@@ -10,12 +10,12 @@ export default {
 
     <fieldset class="lu-shipment-modal__jobs">
         <legend>{{ $tc('ld-opus.shipping.move.jobs') }} <sw-help-text :text="$tc('ld-opus.shipping.move.jobsHelp')" /></legend>
-        <!-- hilfetext: nein – Auswahlliste, Hilfetext an der Überschrift -->
         <mt-checkbox
             v-for="job in movable"
             :key="job.jobId"
             :checked="jobIds.includes(job.jobId)"
             :label="job.jobNumber + ' · ' + job.lineItemLabel"
+            :help-text="$tc('ld-opus.shipping.move.jobHelp')"
             :disabled="busy"
             @update:checked="toggle(job.jobId, $event)"
         />

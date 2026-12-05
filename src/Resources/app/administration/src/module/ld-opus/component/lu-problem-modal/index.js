@@ -21,12 +21,12 @@ export default {
 
     <fieldset v-if="reasonCode === 'check_failed' && checklist" class="lu-problem__checks">
         <legend>{{ $tc('ld-opus.checklist.deviateWhich') }} <sw-help-text :text="$tc('ld-opus.checklist.deviateWhichHelp')" /></legend>
-        <!-- hilfetext: nein – Auswahlliste, Hilfetext an der Überschrift -->
         <mt-checkbox
             v-for="item in checklist.items"
             :key="item.key"
             :checked="checkKeys.includes(item.key)"
             :label="item.type === 'text' ? item.label : item.label + ': ' + (item.expectedLabel || '–')"
+            :help-text="$tc('ld-opus.checklist.deviateItemHelp')"
             @update:checked="toggleKey(item.key, $event)"
         />
         <p v-if="hints.length" class="lu-problem__hint">

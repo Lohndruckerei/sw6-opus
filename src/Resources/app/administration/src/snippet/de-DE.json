@@ -1086,7 +1086,10 @@
                 "openSteps": "Änderungen an der Prüfliste gelten sofort für alle Schritte dieses Prozesses, die noch nicht fertig sind. Fertige behalten ihr Ergebnis.",
                 "warnOptional": "Die Prüfliste wird zum Hinweis: Mitarbeiter können fertig melden, ohne alles abzuhaken.",
                 "warnRemoved": "Alle Punkte entfernt: Offene Schritte dieses Prozesses haben danach keine Prüfliste mehr."
-            }
+            },
+            "checkHelpExpected": "Haken setzen, wenn die Ware „{expected}“ entspricht. Stimmt es nicht, „Abweichung“ wählen.",
+            "checkHelp": "Haken setzen, wenn dieser Punkt erledigt ist, z. B. „Lieferschein beigelegt“. Stimmt etwas nicht, „Abweichung“ wählen.",
+            "deviateItemHelp": "Anhaken, wenn dieser Punkt nicht stimmt, z. B. Laminat glänzend statt matt."
         },
         "shipping": {
             "title": "Versand · Bestellung {number}",
@@ -1179,7 +1182,8 @@
                 "note": "Hinweis",
                 "noteHelp": "Steht im Protokoll der Jobs, z. B. „Große Folie geht als eigene Rolle“.",
                 "notePlaceholder": "Warum wird verschoben?",
-                "button": "{n} Job verschieben | {n} Jobs verschieben"
+                "button": "{n} Job verschieben | {n} Jobs verschieben",
+                "jobHelp": "Anhaken, wenn dieser Job in die Zielsendung geht, z. B. die große Folie, die als eigene Rolle verschickt wird."
             },
             "release": {
                 "title": "{label} trotzdem freigeben",
