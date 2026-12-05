@@ -14,7 +14,7 @@ def from_order(proc, k, source, m=None):  # 0.10 (N11): Einstellung aus der Best
 # Laminat: Mensura-Schlüssel = Optionen von laminate; nicht abgebildete Werte zeigt der Ablauf als „unmapped“ (Planer ergänzt Optionen)
 LAM_MAP = {'5j-anti-grafiti-laminat-hochglanz-mit-uv': 'anti_graffiti', 'kein-laminat': None, 'uv-lack-1-seitig-glanz': None, 'uv-lack-1-seitig-matt': None, 'uv-lack-2-seitig-glanz': None, 'uv-lack-2-seitig-matt': None}
 VER_MAP = {'keine': None, 'uv-1': None, 'uv-2': None, 'lam-3j-matt': '3j-laminat-matt', 'lam-3j-seidenmatt': '3j-laminat-seidenmatt',
-           'lam-3j-glanz': '3j-laminat-glanz', 'lam-uv-matt': '5-7j-laminat-matt-mit-uv-schutz'}
+           'lam-3j-glanz': '3j-laminat-glanz', 'lam-uv-matt': '5-7j-laminat-matt-mit-uv-schutz', 'lam-antigraffiti': 'anti_graffiti'}
 S6_ACTIONS = [{'type': 'addProcess', 'processId': P['Laminieren']},
               from_order('Laminieren', 'laminate', {'type': 'option', 'group': 'laminat'}, LAM_MAP),
               from_order('Laminieren', 'laminate', {'type': 'option', 'group': 'veredelung'}, VER_MAP)]
@@ -63,13 +63,17 @@ for r in api('GET', '/routing-rules').get('rules', []):
         api('PATCH', '/routing-rule/' + r['id'], {'description': s6[1], 'actions': s6[4], 'expectedUpdatedAt': r['updatedAt']})
         print('Regel', r['name'], '+ Laminat aus der Bestellung')
     elif r['name'].startswith('S6 '):
-        # Runde 14: fehlende Zuordnungen von LAM_MAP in die Aktion der Gruppe laminat ergänzen (vorhandene bleiben)
+        # Runde 14: fehlende Zuordnungen von LAM_MAP bzw. VER_MAP in die Aktion der Gruppe laminat bzw. veredelung
+        # ergänzen (vorhandene bleiben unverändert)
         actions, added = [], []
         for a in r['actions']:
-            if a.get('type') == 'setSettingFromOrder' and a.get('settingKey') == 'laminate' and (a.get('source') or {}).get('group') == 'laminat':
+            group = (a.get('source') or {}).get('group')
+            want = {'laminat': LAM_MAP, 'veredelung': VER_MAP}.get(group)
+            if a.get('type') == 'setSettingFromOrder' and a.get('settingKey') == 'laminate' and want is not None:
                 m = dict(a.get('map') or {})
-                added = [k for k in LAM_MAP if k not in m]
-                m.update({k: LAM_MAP[k] for k in added})
+                new = [k for k in want if k not in m]
+                m.update({k: want[k] for k in new})
+                added += [f'{group}:{k}' for k in new]
                 a = dict(a, map=m)
             actions.append(a)
         if added:
