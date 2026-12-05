@@ -31,7 +31,14 @@
         "source": null,
         "rerouteHint": {
           "processId": "01960000000070008000000000007002",
-          "processLabel": "Druck"
+          "processLabel": "Druck",
+          "station": {
+            "id": "01960000000070008000000000005103",
+            "name": "Druck",
+            "shortName": "DR",
+            "color": "c2",
+            "icon": "regular-printer"
+          }
         },
         "ok": null
       },
@@ -50,7 +57,14 @@
         "source": null,
         "rerouteHint": {
           "processId": "01960000000070008000000000007002",
-          "processLabel": "Druck"
+          "processLabel": "Druck",
+          "station": {
+            "id": "01960000000070008000000000005103",
+            "name": "Druck",
+            "shortName": "DR",
+            "color": "c2",
+            "icon": "regular-printer"
+          }
         },
         "ok": null
       },
@@ -69,7 +83,14 @@
         "source": null,
         "rerouteHint": {
           "processId": "01960000000070008000000000007002",
-          "processLabel": "Druck"
+          "processLabel": "Druck",
+          "station": {
+            "id": "01960000000070008000000000005103",
+            "name": "Druck",
+            "shortName": "DR",
+            "color": "c2",
+            "icon": "regular-printer"
+          }
         },
         "ok": null
       },
@@ -88,7 +109,14 @@
         },
         "rerouteHint": {
           "processId": "01960000000070008000000000007002",
-          "processLabel": "Druck"
+          "processLabel": "Druck",
+          "station": {
+            "id": "01960000000070008000000000005103",
+            "name": "Druck",
+            "shortName": "DR",
+            "color": "c2",
+            "icon": "regular-printer"
+          }
         },
         "ok": null
       },
@@ -107,7 +135,14 @@
         },
         "rerouteHint": {
           "processId": "01960000000070008000000000007003",
-          "processLabel": "Laminieren"
+          "processLabel": "Laminieren",
+          "station": {
+            "id": "01960000000070008000000000005104",
+            "name": "Laminieren",
+            "shortName": "LA",
+            "color": "c3",
+            "icon": "regular-layer-group"
+          }
         },
         "ok": null
       },
@@ -126,7 +161,14 @@
         },
         "rerouteHint": {
           "processId": "01960000000070008000000000007004",
-          "processLabel": "Schneiden"
+          "processLabel": "Schneiden",
+          "station": {
+            "id": "01960000000070008000000000005105",
+            "name": "Schneiden (Plotter)",
+            "shortName": "SP",
+            "color": "c4",
+            "icon": "regular-crop"
+          }
         },
         "ok": null
       }

@@ -1057,8 +1057,13 @@ Umleiten. Nur erweitert; nichts aus 0.1–0.10.1 ändert sich.
 - `checklist`: `stepChecklist` {`required`, `items[]`, `checkedAt`, `checkedBy`} oder null (Prozess ohne Prüfliste).
 - `items[]` = `checkItem` {`key`, `itemKey`, `type`, `label`, `expected`, `expectedLabel`, `motif`, `source`, `rerouteHint`, `ok`}.
   `rerouteHint` = Vorschlag für das Umleiten: `rerouteProcessId` des Punkts, sonst bei `setting` der Prozess aus `source`,
-  sonst null. `ok` null vor dem „Fertig“, true danach, false für Punkte einer gemeldeten Abweichung.
-- Abgehakt wird im Gerät (Arbeitsplatz); verbindlich ist das „Fertig“. Nach dem „Fertig“ sind Sollwerte, `ok`,
+  sonst null; mit `station` (stationBrief oder null) = Ziel für `stepReroute.toStationId`: Standardstation des Prozesses,
+  wenn aktiv, sonst erste aktive nach Reihenfolge, null ohne aktive Station (Mitarbeiter wählt).
+  `ok` null vor dem „Fertig“, true danach, false für Punkte einer gemeldeten Abweichung.
+- Arbeitsliste (`admin-queue.schema.json#/$defs/queueItem`): `checklist` {`required`, `count`} oder null, fehlt vor 0.11.
+  `count` = abzuhakende Zeilen (mit Zeilen je Motiv) für das Kennzeichen „Prüfliste (n)“; die Punkte selbst nur in der Akte.
+- Abgehakt wird im Gerät (Arbeitsplatz, abgestimmt 05.12.2026): Haken lokal je `stepId` (sessionStorage), ab zwei
+  Motiven „alle Motive abhaken“ als Bedienhilfe (geschickt wird trotzdem jeder Schlüssel einzeln). Verbindlich ist das „Fertig“. Nach dem „Fertig“ sind Sollwerte, `ok`,
   `checkedAt` und `checkedBy` eingefroren (gespeichert am Schritt).
 
 ### Fertig (`stepFinish.checklist`)
@@ -1075,7 +1080,8 @@ Umleiten. Nur erweitert; nichts aus 0.1–0.10.1 ändert sich.
   setzt `ok` false an diesen Punkten, Ereignis `opus.step.problem_reported` mit `blockReasonCode check_failed`,
   `customerActionRequired` false (intern zu lösen; `customerActionByReason` ergänzt).
 - Weiter wie bisher: freigeben (`stepUnblock`, Punkte wieder `ok` null) oder Umleiten (0.8, z. B. „Neu drucken“); der
-  Arbeitsplatz bietet `rerouteHint` der gemeldeten Punkte als Ziel an. Opus leitet nicht selbst um.
+  Arbeitsplatz bietet `rerouteHint` (Prozess und `station`) der gemeldeten Punkte als Ziel an und belegt `reasonCode`
+  mit `reprint` vor. Opus leitet nicht selbst um.
 - Ordo: neuer `blockReasonCode` `check_failed` (bisher unbekannte Codes zeigt Ordo mit dem Text `blockReason`).
 
 ### Protokoll und Ereignisse
@@ -1110,7 +1116,8 @@ Schnittart mit „kein Schnitt (auf Rolle)“).
 | `admin/v011/step-checklist-split.json` | zwei Motive mit freier Aufteilung (`expected` null) |
 | `admin/v011/step-finish-checklist-request.json` | „Fertig“ mit allen Haken |
 | `admin/v011/step-block-check-failed-request.json` | Abweichung Laminat (`check_failed`, `checkKeys`) |
-| `admin/v011/checklist-incomplete.json` | 422 `OPUS__CHECKLIST_INCOMPLETE` mit `meta.missing` |
+| `admin/v011/checklist-incomplete.json` | 422 `OPUS__CHECKLIST_INCOMPLETE` mit `meta.missing` und `meta.job` (Verpacken in Arbeit) |
+| `admin/v011/queue-item-checklist.json` | Eintrag der Arbeitsliste mit `checklist` {`required`, `count`} |
 | `events/v011/step-problem-reported-check-failed.json` | `opus.step.problem_reported` mit `check_failed` |
 
 ## Abgestimmte Punkte (0.1)

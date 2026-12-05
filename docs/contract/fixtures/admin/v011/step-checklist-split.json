@@ -31,7 +31,14 @@
         "source": null,
         "rerouteHint": {
           "processId": "01960000000070008000000000007002",
-          "processLabel": "Druck"
+          "processLabel": "Druck",
+          "station": {
+            "id": "01960000000070008000000000005103",
+            "name": "Druck",
+            "shortName": "DR",
+            "color": "c2",
+            "icon": "regular-printer"
+          }
         },
         "ok": null
       },
@@ -50,7 +57,14 @@
         "source": null,
         "rerouteHint": {
           "processId": "01960000000070008000000000007002",
-          "processLabel": "Druck"
+          "processLabel": "Druck",
+          "station": {
+            "id": "01960000000070008000000000005103",
+            "name": "Druck",
+            "shortName": "DR",
+            "color": "c2",
+            "icon": "regular-printer"
+          }
         },
         "ok": null
       }

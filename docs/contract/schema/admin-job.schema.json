@@ -200,10 +200,10 @@
         },
         "rerouteHint": {
           "oneOf": [
-            { "type": "object", "required": ["processId", "processLabel"], "additionalProperties": false, "properties": { "processId": { "$ref": "#/$defs/id" }, "processLabel": { "type": "string" } } },
+            { "type": "object", "required": ["processId", "processLabel", "station"], "additionalProperties": false, "properties": { "processId": { "$ref": "#/$defs/id" }, "processLabel": { "type": "string" }, "station": { "oneOf": [{ "$ref": "#/$defs/stationBrief" }, { "type": "null" }], "description": "Ziel für stepReroute.toStationId: Standardstation des Prozesses (aktiv), sonst erste aktive nach Reihenfolge; null = keine aktive Station, der Mitarbeiter wählt selbst" } } },
             { "type": "null" }
           ],
-          "description": "Vorschlag für das Umleiten bei Abweichung (rerouteProcessId, sonst Prozess von source); null = kein Vorschlag"
+          "description": "Vorschlag für das Umleiten bei Abweichung (rerouteProcessId, sonst Prozess von source) mit Zielstation; null = kein Vorschlag"
         },
         "ok": { "type": ["boolean", "null"], "description": "null = noch nicht bestätigt (vor „Fertig“); true = beim „Fertig“ abgehakt; false = als Abweichung gemeldet (check_failed), solange der Schritt angehalten ist; nach dem Freigeben wieder null (Verlauf im Protokoll)" }
       }
