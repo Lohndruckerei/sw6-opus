@@ -144,4 +144,16 @@ for de, en, mode, default in PROCESSES:
 for p in api('GET', '/processes?inactive=1')['processes']:
     want = dict((d, m) for d, e, m, _ in PROCESSES)[p['name']['de-DE']]
     if p['mode'] != want: api('PATCH', '/process/' + p['id'], {'mode': want})
+# 0.11 (N9): Prüfliste für Verpacken (Pflicht), nur wenn der Prozess noch keine hat
+procs = {p['name']['de-DE']: p for p in api('GET', '/processes?inactive=1')['processes']}
+pack = procs['Verpacken']
+if not pack.get('checklist'):
+    druck = procs['Druck']['id']
+    api('PATCH', '/process/' + pack['id'], {'checklistRequired': True, 'checklist': [
+        {'key': 'quantity', 'type': 'quantity', 'rerouteProcessId': druck},
+        {'key': 'material', 'type': 'setting', 'settingKey': 'material', 'rerouteProcessId': druck},
+        {'key': 'laminate', 'type': 'setting', 'settingKey': 'laminate', 'emptyLabel': tr('kein Laminat', 'no laminate')},
+        {'key': 'cut_type', 'type': 'setting', 'settingKey': 'cut_type', 'emptyLabel': tr('kein Schnitt (auf Rolle)', 'no cut (on roll)')},
+    ]})
+    print('Prüfliste Verpacken')
 print('fertig:', len(SETTINGS), 'Einstellungsarten,', len(PROCESSES), 'Prozesse,', len(stations), 'Stationen')

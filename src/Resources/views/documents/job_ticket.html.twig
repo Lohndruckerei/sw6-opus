@@ -24,6 +24,7 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
         .lo-ticket .lo-express { font-size: 14pt; font-weight: bold; border: 0.6mm solid #000; padding: 1mm 3mm; display: inline-block; }
         .lo-ticket .lo-qr img { width: 32mm; height: 32mm; }
         .lo-ticket .lo-small { font-size: 7.5pt; color: #444; }
+        .lo-ticket .lo-check { font-size: 8.5pt; margin-top: 0.6mm; }
         .lo-ticket .lo-route td.lo-box { width: 8mm; text-align: center; font-size: 12pt; }
         .lo-ticket .lo-route td.lo-pos { width: 8mm; }
         .lo-ticket .lo-route td.lo-short { width: 14mm; font-weight: bold; }
@@ -80,6 +81,11 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
                             {{ step.name }}
                             {% if step.note %}<div class="lo-note">{{ step.note|nl2br }}</div>{% endif %}
                             {% if step.settings is not empty %}<div class="lo-small">{{ step.settings|join(' · ') }}</div>{% endif %}
+                            {% block ld_opus_job_ticket_route_checks %}
+                                {% for check in step.checks %}
+                                    <div class="lo-check">{% if check.ok %}&#9746;{% else %}&#9744;{% endif %} {{ check.label }}{% if check.expected %}: <strong>{{ check.expected }}</strong>{% endif %}</div>
+                                {% endfor %}
+                            {% endblock %}
                         </td>
                         <td style="width: 38mm;" class="lo-small">{{ step.finished ?: step.status }}</td>
                     </tr>

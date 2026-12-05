@@ -39,6 +39,7 @@ class JobReader
         private readonly Connection $connection,
         private readonly StationAccess $stationAccess,
         private readonly SettingCatalog $settingCatalog,
+        private readonly ChecklistResolver $checklistResolver,
     ) {
     }
 
@@ -116,7 +117,7 @@ class JobReader
                     ++$upcoming;
                 }
                 if ($column !== null) {
-                    $columns[$column][] = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()));
+                    $columns[$column][] = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted));
                 }
             }
         }
@@ -231,7 +232,7 @@ class JobReader
      *
      * @return array<string, mixed>
      */
-    private function queueItem(OpusJobStepEntity $step, array $sorted, int $index, bool $ready, array $brief, string $jobStatus, bool $offRoute, ?array $repeatOf = null): array
+    private function queueItem(OpusJobStepEntity $step, array $sorted, int $index, bool $ready, array $brief, string $jobStatus, bool $offRoute, ?array $repeatOf = null, ?array $checklist = null): array
     {
         // woher: letzter erledigter Schritt davor; wohin: nächster offener Schritt danach
         $previous = null;
@@ -262,6 +263,7 @@ class JobReader
             'allowedActions' => StepFlow::allowedActions($step, $ready, $jobStatus),
             'offRoute' => $offRoute, // 0.8
             'repeatOf' => $repeatOf, // 0.9: Kennzeichen „wie Best.-Nr. … Pos. …“
+            'checklist' => $checklist, // 0.11: Kennzeichen „Prüfliste (n)“
         ];
     }
 
@@ -372,6 +374,8 @@ class JobReader
         $steps = [];
         foreach ($sorted as $index => $step) {
             $formatted = $this->formatStep($step, $index + 1, $ready[$step->getId()], $job->getStatus(), $german);
+            // 0.11: Prüfliste mit Sollwerten aus dem Job (nach den Einstellungen, wie im Vertrag)
+            $formatted = \array_slice($formatted, 0, 5, true) + ['checklist' => $this->checklistResolver->forStep($job, $step, $sorted, $german)] + $formatted;
             if ($visible !== null && $step->getStationId() !== null && !\in_array(strtolower($step->getStationId()), $visible, true)) {
                 $formatted['allowedActions'] = array_values(array_diff($formatted['allowedActions'], self::STATION_WORK_ACTIONS));
             }

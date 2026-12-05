@@ -35,7 +35,7 @@ class OpusStepController extends AbstractController
 {
     private const PREFIX = '/api/_action/ld-opus';
     private const MAX_TEXT = 1000;
-    private const REASONS = ['data_error', 'material_missing', 'misprint', 'machine_defect', 'other'];
+    private const REASONS = ['data_error', 'material_missing', 'misprint', 'machine_defect', 'other', 'check_failed'];
     /** 0.8: admin-job.schema.json#/$defs/rerouteReasonCode */
     private const REROUTE_REASONS = ['reprint', 'data_error', 'other_machine', 'packing_error', 'other'];
     private const FOLLOW_UP = ['recommended', 'none'];
@@ -55,7 +55,13 @@ class OpusStepController extends AbstractController
         $expected = $this->choice($body, 'expectedStatus', ['waiting', 'in_progress']);
         $reason = $this->choice($body, 'reasonCode', self::REASONS);
 
-        return $this->job($this->stepService->block($this->stepId($stepId, $context), $expected, $reason, $this->text($body, 'note'), $context), $context);
+        // 0.11: abweichende Punkte der Prüfliste (nur und Pflicht bei check_failed; Prüfung im Dienst)
+        $checkKeys = $body['checkKeys'] ?? null;
+        if ($checkKeys !== null && (!\is_array($checkKeys) || !array_is_list($checkKeys) || \count($checkKeys) > 50)) {
+            throw RoutingException::invalidRequestParameter('checkKeys');
+        }
+
+        return $this->job($this->stepService->block($this->stepId($stepId, $context), $expected, $reason, $this->text($body, 'note'), $context, $checkKeys), $context);
     }
 
     #[Route(path: self::PREFIX . '/step/{stepId}/unblock', name: 'api.action.ld-opus.step.unblock', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]
