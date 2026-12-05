@@ -47,7 +47,8 @@ SETTINGS = [
          help=tr('Ungefähre Leistung, Grundlage für die spätere Auslastung (Stufe 3). Beispiel: 4C ca. 2,5 m²/h, Weiß und Lack ca. 1,25 m²/h.', 'Approximate output, basis for load planning (stage 3). Example: 4C approx. 2.5 m²/h, white and varnish approx. 1.25 m²/h.')),
     dict(key='laminate', name=tr('Laminat', 'Laminate'), kind='select', options=[
         opt('3j-laminat-glanz', '3J Laminat glänzend', '3y laminate gloss'), opt('3j-laminat-matt', '3J Laminat matt', '3y laminate matt'),
-        opt('3j-laminat-seidenmatt', '3J Laminat seidenmatt', '3y laminate satin'), opt('5-7j-laminat-matt-mit-uv-schutz', '5-7J Laminat matt mit UV-Schutz', '5-7y laminate matt UV')],
+        opt('3j-laminat-seidenmatt', '3J Laminat seidenmatt', '3y laminate satin'), opt('5-7j-laminat-matt-mit-uv-schutz', '5-7J Laminat matt mit UV-Schutz', '5-7y laminate matt UV'),
+        opt('anti_graffiti', 'Anti-Graffiti-Laminat', 'Anti-graffiti laminate')],  # Runde 14 (opus-antigraffiti a), S6 ordnet den Mensura-Wert zu
          help=tr('Laminat laut Bestellung (Mensura-Option „laminat“). Beispiel: 3J Laminat matt. Weitere Werte ergänzt der Planer, sobald Mensura die doppelten Schlüssel bereinigt hat.', 'Laminate from the order (Mensura option “laminat”). Example: 3y laminate matt.')),
     dict(key='cut_type', name=tr('Schnittart', 'Cut type'), kind='select', options=[
         opt('kiss_cut', 'Anschnitt nach Kontur', 'Kiss cut along contour'), opt('through_cut_contour', 'Durchschnitt nach Kontur', 'Through cut along contour'),
@@ -108,6 +109,13 @@ for i, sdef in enumerate(SETTINGS):
         # 0.9: repeat nachziehen (nur wenn der Kern es schon kennt und es abweicht)
         if 'repeat' in st[sdef['key']] and st[sdef['key']]['repeat'] != (sdef['key'] in REPEAT):
             api('PATCH', '/setting-type/' + st[sdef['key']]['id'], {'repeat': sdef['key'] in REPEAT}); print('Einstellungsart', sdef['key'], 'repeat')
+        # Auswahlwerte nachziehen: fehlende anhängen, vorhandene (auch vom Planer ergänzte) unverändert lassen
+        have_opts = st[sdef['key']].get('options') or []
+        missing = [o for o in sdef.get('options', []) if o['key'] not in {x['key'] for x in have_opts}]
+        if missing:
+            keep = [{'key': x['key'], 'name': {k: v for k, v in x['name'].items() if v}, 'active': x.get('active', True)} for x in have_opts]
+            api('PATCH', '/setting-type/' + st[sdef['key']]['id'], {'options': keep + missing})
+            print('Einstellungsart', sdef['key'], '+ Optionen', ', '.join(o['key'] for o in missing))
         continue
     body = dict(sdef, position=(i + 1) * 10, repeat=sdef['key'] in REPEAT)
     if 'unit' in body and body['unit'] is None: del body['unit']

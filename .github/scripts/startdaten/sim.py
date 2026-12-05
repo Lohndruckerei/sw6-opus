@@ -11,8 +11,9 @@ FAELLE = [
  # 0.10 (N11): Laminat und Material aus der Bestellung
  ('N11 Orafol 7J, Laminat seidenmatt, Kontur', cfg(500, 300, mat=ORAFOL, laminat='3j-laminat-seidenmatt', schnitt='kontur', weissdruck='kein-weissdruck')),
  ('N11 Platte mit Veredelung lam-3j-glanz', cfg(1000, 700, calc='alu', mat=('alu-3mm', 'Aluverbundplatte 3 mm'), veredelung='lam-3j-glanz', zuschnitt='rechteckig-abgerundet', farbigkeit='4-0')),
- ('N11 Anti-Graffiti (nicht abgebildet)', cfg(500, 300, mat=ORAFOL, laminat='5j-anti-grafiti-laminat-hochglanz-mit-uv', schnitt='kontur', weissdruck='kein-weissdruck')),
+ ('N11 Anti-Graffiti (Runde 14: laminate=anti_graffiti)', cfg(500, 300, mat=ORAFOL, laminat='5j-anti-grafiti-laminat-hochglanz-mit-uv', schnitt='kontur', weissdruck='kein-weissdruck')),
 ]
+EXPECT = {'N11 Anti-Graffiti (Runde 14: laminate=anti_graffiti)': [('Laminieren', 'laminate', 'anti_graffiti')]}
 for name, c in FAELLE:
     r = api('POST', '/routing/simulate', {'configuration': c, 'quantity': 10})
     out = []
@@ -24,3 +25,7 @@ for name, c in FAELLE:
     # 0.10: nicht übernommene Bestellwerte (unmapped) sichtbar machen
     miss = [a['info'] for t in r['trace'] for a in t['actions'] if a['type'] == 'setSettingFromOrder' and a['reason'] == 'unmapped']
     if miss: print('    !', ' | '.join(miss))
+    # Erwartung je Fall (Prozess, Schlüssel, Wert)
+    for proc, key, val in EXPECT.get(name, []):
+        got = [x.get('value') for s in r['steps'] if (s.get('process') or {}).get('label') == proc for x in s.get('settings', []) if x['key'] == key]
+        print('    ' + ('ok ' if got == [val] else 'FEHLER ') + f'{proc}: {key}={val}' + ('' if got == [val] else f' (ist {got})'))
