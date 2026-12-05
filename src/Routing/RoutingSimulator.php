@@ -134,7 +134,7 @@ class RoutingSimulator
                 ] + (\in_array($a['type'], [...RoutingEngine::PROCESS_ACTIONS, 'preferStation', 'excludeStation'], true) ? [
                     'process' => $process($a['processId'] ?? null),
                     'setting' => \is_array($a['setting'] ?? null) ? ($this->jobReader->stepSettings([$a['setting']], $german)[0] ?? null) : null,
-                ] : []) + [
+                ] : []) + ($a['type'] === 'setSettingFromOrder' ? ['orderValue' => $a['orderValue'] ?? null] : []) + [
                     'reason' => $a['reason'],
                     'info' => $a['info'],
                 ], $t['actions']),

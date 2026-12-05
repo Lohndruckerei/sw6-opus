@@ -68,6 +68,9 @@ SETTINGS = [
     dict(key='rip_white', name=tr('Weiß', 'White'), kind='select', options=[
         opt('area', 'Fläche', 'Full area'), opt('file', 'aus Datei', 'From file'), opt('where_color', 'wo Farbe', 'Where colour'), opt('where_no_color', 'wo keine Farbe', 'Where no colour')],
          help=tr('Wie das Weiß erzeugt wird. Beispiel: Weiß nur unter farbigen Flächen = „wo Farbe“.', 'How white is generated. Example: white only under coloured areas = “where colour”.')),
+    # 0.10 (N11): Material aus der Bestellung, gesetzt von der Regel „S17 Material übernehmen“; kein repeat
+    dict(key='material', name=tr('Material', 'Material'), kind='text',
+         help=tr('Material laut Bestellung, übernommen von der Regel „S17 Material übernehmen“ (RIP, Druck, Laminieren). Beispiel: „Orafol 3551 7J weiß glänzend“.', 'Material from the order, set by the rule “S17 Material übernehmen” (RIP, print, lamination). Example: “Orafol 3551 7y white gloss”.')),
 ]
 # 0.9: bei Folgeaufträgen vom Vorauftrag übernehmen (alles, was die Farbe bestimmt)
 REPEAT = {'print_mode', 'rip_preset', 'rip_customer_profile', 'rip_no_cm', 'rip_pure_color', 'rip_white', 'layers'}

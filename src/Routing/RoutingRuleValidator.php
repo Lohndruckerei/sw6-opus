@@ -134,6 +134,7 @@ class RoutingRuleValidator
                 'addProcess' => ['type', 'processId', 'note'],
                 'removeProcess' => ['type', 'processId'],
                 'setSetting' => ['type', 'processId', 'settingKey', 'value'],
+                'setSettingFromOrder' => ['type', 'processId', 'settingKey', 'source', 'map'],
                 'preferStation', 'excludeStation' => ['type', 'stationId'],
                 default => ['type', 'value'],
             };
@@ -159,6 +160,10 @@ class RoutingRuleValidator
                 } elseif (!\array_key_exists('value', $action) || !SettingCatalog::validValue($types[$key], $action['value'])) {
                     $add($path . '/value', \sprintf('Wert für „%s“ wählen bzw. eingeben.', $types[$key]['name']), \sprintf('Choose or enter a value for “%s”.', $types[$key]['nameEn'] ?? $types[$key]['name']));
                 }
+            }
+            if ($type === 'setSettingFromOrder') {
+                $types ??= $this->settingCatalog->types();
+                $this->fromOrder($action, $path, $types, $add);
             }
             if (\in_array($type, ['preferStation', 'excludeStation'], true)) {
                 $this->station($action['stationId'] ?? null, $path . '/stationId', $known, $errors, $german, $type === 'preferStation'
@@ -233,6 +238,46 @@ class RoutingRuleValidator
      * @param list<array{path: string, message: string}> $errors
      * @param array{0: string, 1: string}                $missing Text wenn leer (de, en)
      */
+    /**
+     * 0.10: setSettingFromOrder – Einstellungsart, Quelle {type: option, group} | {type: material}, optional map
+     * (Schlüssel aus der Bestellung → Wert passend zur Einstellungsart oder null = ignorieren).
+     *
+     * @param array<string, mixed>        $action
+     * @param array<string, array<string, mixed>> $types
+     */
+    private function fromOrder(array $action, string $path, array $types, \Closure $add): void
+    {
+        $key = $action['settingKey'] ?? null;
+        $type = \is_string($key) ? ($types[$key] ?? null) : null;
+        if ($type === null) {
+            $add($path . '/settingKey', 'Einstellung wählen, z. B. Laminat.', 'Choose a setting, e.g. laminate.');
+        }
+        $source = $action['source'] ?? null;
+        $spec = RoutingEngine::orderSourceSpec($source);
+        $extra = \is_array($source) ? array_diff(array_keys($source), ['type', 'group']) : [];
+        if ($spec === null || $extra !== [] || ($spec['type'] === 'material' && \array_key_exists('group', $source))
+            || ($spec['type'] === 'option' && mb_strlen((string) $spec['group']) > 100)) {
+            $add($path . '/source', 'Quelle wählen: Option (mit Gruppe, z. B. laminat) oder Material.', 'Choose the source: option (with group, e.g. laminat) or material.');
+        }
+        if (!\array_key_exists('map', $action) || $action['map'] === null) {
+            return;
+        }
+        $map = $action['map'];
+        if (!\is_array($map) || ($map !== [] && array_is_list($map)) || \count($map) > 200) {
+            $add($path . '/map', 'Abbildung als Liste „Wert aus der Bestellung → Wert der Einstellung“ angeben (höchstens 200).', 'Give the mapping as “value from the order → setting value” (at most 200).');
+
+            return;
+        }
+        foreach ($map as $from => $to) {
+            $from = (string) $from;
+            if ($from === '' || mb_strlen($from) > 100) {
+                $add($path . '/map', 'Schlüssel aus der Bestellung angeben (1–100 Zeichen).', 'Give the key from the order (1–100 characters).');
+            } elseif ($to !== null && $type !== null && !SettingCatalog::validValue($type, $to)) {
+                $add($path . '/map/' . $from, \sprintf('Wert für „%s“ wählen bzw. eingeben (oder leer = ignorieren).', $type['name']), \sprintf('Choose or enter a value for “%s” (or empty = ignore).', $type['nameEn'] ?? $type['name']));
+            }
+        }
+    }
+
     private function station(mixed $id, string $path, array $known, array &$errors, bool $german, array $missing): void
     {
         if (!\is_string($id) || !Uuid::isValid($id)) {

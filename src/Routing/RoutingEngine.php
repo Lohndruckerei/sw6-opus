@@ -31,12 +31,13 @@ use Lohndruckerei\Opus\Service\JobService;
 class RoutingEngine
 {
     public const REASONS = ['unknown_station', 'not_in_route', 'already_in_route', 'note_added', 'replacement_unknown', 'empty_note', 'missing_value', 'unknown_action',
-        'unknown_process', 'process_inactive', 'process_not_in_route', 'unknown_setting', 'invalid_value', 'setting_already_set', 'station_inactive'];
-    public const ACTIONS = ['addStation', 'removeStation', 'replaceStation', 'setNote', 'setPriority', 'addProcess', 'removeProcess', 'setSetting', 'preferStation', 'excludeStation'];
+        'unknown_process', 'process_inactive', 'process_not_in_route', 'unknown_setting', 'invalid_value', 'setting_already_set', 'station_inactive',
+        'unmapped', 'order_value_ignored', 'order_value_missing'];
+    public const ACTIONS = ['addStation', 'removeStation', 'replaceStation', 'setNote', 'setPriority', 'addProcess', 'removeProcess', 'setSetting', 'setSettingFromOrder', 'preferStation', 'excludeStation'];
     /** Aktionen wie vor 0.7 (Phase 3, nach der Maschinenwahl) */
     public const STATION_ACTIONS = ['addStation', 'removeStation', 'replaceStation', 'setNote'];
     /** 0.7: Aktionen mit Prozess (Phase 1) */
-    public const PROCESS_ACTIONS = ['addProcess', 'removeProcess', 'setSetting'];
+    public const PROCESS_ACTIONS = ['addProcess', 'removeProcess', 'setSetting', 'setSettingFromOrder'];
 
     /** @var array<string, RoutingConditionInterface> */
     private array $conditions = [];
@@ -136,7 +137,7 @@ class RoutingEngine
         $trace = [];
         $deferred = [];
         $intents = [];
-        $ctx = ['stations' => $stations, 'processes' => $processes, 'types' => $types, 'german' => $german];
+        $ctx = ['stations' => $stations, 'processes' => $processes, 'types' => $types, 'german' => $german, 'input' => $input];
 
         foreach ($rules ?? $this->storedRules() as $r => $rule) {
             $matched = $this->group($rule['conditions'], $input);
@@ -401,6 +402,8 @@ class RoutingEngine
                 $intents[] = [$r, $a, $pid, 'setting', $setting];
 
                 return $done(true, null, ['setting' => $setting]);
+            case 'setSettingFromOrder':
+                return $this->applyFromOrder($action, $pid, $origin, $ctx, $intents, $r, $a, $done);
             case 'preferStation':
             case 'excludeStation':
                 if ($sid === null) {
@@ -426,6 +429,106 @@ class RoutingEngine
             default:
                 return $done(false, 'unknown_action');
         }
+    }
+
+    /**
+     * 0.10 (N11): Einstellung mit dem Wert aus der Bestellung (Optionsgruppe oder Material). Abbildung: map, sonst
+     * select = Schlüssel (wenn Option), text = Name aus der Bestellung (sonst Schlüssel), number/bool nur über map.
+     * Vorrang wie setSetting (erste angewendete Regel gewinnt).
+     *
+     * @param array<string, mixed> $action
+     * @param array<string, mixed> $origin
+     * @param array<string, mixed> $ctx
+     * @param list<array{0: int, 1: int, 2: string, 3: string, 4: array<string, mixed>}> $intents
+     *
+     * @return array<string, mixed>
+     */
+    private function applyFromOrder(array $action, ?string $pid, array $origin, array $ctx, array &$intents, int $r, int $a, \Closure $done): array
+    {
+        $key = \is_string($action['settingKey'] ?? null) ? $action['settingKey'] : null;
+        $source = self::orderSourceSpec($action['source'] ?? null);
+        if ($pid === null || $key === null || $source === null) {
+            return $done(false, 'missing_value', ['orderValue' => null, 'settingKey' => $key]);
+        }
+        if (!isset($ctx['processes'][$pid])) {
+            return $done(false, 'unknown_process', ['orderValue' => null, 'settingKey' => $key]);
+        }
+        $settingType = $ctx['types'][$key] ?? null;
+        if ($settingType === null) {
+            return $done(false, 'unknown_setting', ['orderValue' => null, 'setting' => ['key' => $key, 'value' => null, 'origin' => $origin]]);
+        }
+        $orderValue = self::orderValue($source, $ctx['input']);
+        if ($orderValue === null) {
+            return $done(false, 'order_value_missing', ['orderValue' => null, 'settingKey' => $key, 'source' => $source]);
+        }
+        $map = \is_array($action['map'] ?? null) ? $action['map'] : [];
+        if (\array_key_exists($orderValue['key'], $map)) {
+            $value = $map[$orderValue['key']];
+            if ($value === null) {
+                return $done(false, 'order_value_ignored', ['orderValue' => $orderValue, 'settingKey' => $key]);
+            }
+        } else {
+            $value = match ($settingType['kind']) {
+                'select' => $orderValue['key'],
+                'text' => mb_substr($orderValue['label'] ?? $orderValue['key'], 0, 255),
+                default => null,
+            };
+        }
+        if ($value === null || !SettingCatalog::validValue($settingType, $value)) {
+            return $done(false, 'unmapped', ['orderValue' => $orderValue, 'settingKey' => $key]);
+        }
+        $setting = ['key' => $key, 'value' => $value, 'origin' => $origin + ['orderSource' => $orderValue]];
+        foreach ($intents as $intent) {
+            if ($intent[2] === $pid && $intent[3] === 'setting' && $intent[4]['key'] === $key) {
+                return $done(false, 'setting_already_set', ['setting' => $setting, 'orderValue' => $orderValue, 'previous' => $intent[4]]);
+            }
+        }
+        $intents[] = [$r, $a, $pid, 'setting', $setting];
+
+        return $done(true, null, ['setting' => $setting, 'orderValue' => $orderValue]);
+    }
+
+    /**
+     * 0.10: {type: option, group} | {type: material}, sonst null.
+     *
+     * @return array{type: string, group: ?string}|null
+     */
+    public static function orderSourceSpec(mixed $source): ?array
+    {
+        if (!\is_array($source)) {
+            return null;
+        }
+        if (($source['type'] ?? null) === 'material') {
+            return ['type' => 'material', 'group' => null];
+        }
+        if (($source['type'] ?? null) === 'option' && \is_string($source['group'] ?? null) && trim($source['group']) !== '') {
+            return ['type' => 'option', 'group' => trim($source['group'])];
+        }
+
+        return null;
+    }
+
+    /**
+     * 0.10: der Wert aus der Bestellung als orderSource (Vertrag admin-setting#/$defs/orderSource), null = nicht gewählt.
+     *
+     * @param array{type: string, group: ?string} $source
+     *
+     * @return array{type: string, group: ?string, groupLabel: ?string, key: string, label: ?string}|null
+     */
+    private static function orderValue(array $source, RoutingInput $input): ?array
+    {
+        if ($source['type'] === 'material') {
+            return $input->material !== null && $input->material !== ''
+                ? ['type' => 'material', 'group' => null, 'groupLabel' => null, 'key' => $input->material, 'label' => $input->materialLabel]
+                : null;
+        }
+        $group = (string) $source['group'];
+        $key = $input->options[$group] ?? null;
+        if ($key === null || $key === '') {
+            return null;
+        }
+
+        return ['type' => 'option', 'group' => $group, 'groupLabel' => $input->optionLabels[$group]['groupLabel'] ?? null, 'key' => $key, 'label' => $input->optionLabels[$group]['valueLabel'] ?? null];
     }
 
     /**
@@ -563,10 +666,16 @@ class RoutingEngine
         $stationName = static fn (?string $sid) => $sid !== null && isset($ctx['stations'][$sid]) ? (string) $ctx['stations'][$sid]['name'] : ($german ? 'unbekannte Station' : 'unknown station');
         $processName = static fn (?string $pid) => $pid !== null && isset($ctx['processes'][$pid]) ? self::processLabel($ctx['processes'][$pid], $german) : ($german ? 'unbekannter Prozess' : 'unknown process');
         $setting = $base['setting'];
-        $type = \is_array($setting) ? ($ctx['types'][$setting['key']] ?? null) : null;
-        $settingLabel = \is_array($setting) ? SettingCatalog::label($type, (string) $setting['key'], $german) : '';
+        $labelKey = \is_array($setting) ? (string) $setting['key'] : (\is_string($base['settingKey'] ?? null) ? $base['settingKey'] : null);
+        $type = $labelKey !== null ? ($ctx['types'][$labelKey] ?? null) : null;
+        $settingLabel = $labelKey !== null ? SettingCatalog::label($type, $labelKey, $german) : '';
         $previous = $base['previous'] ?? null;
-        unset($base['previous']);
+        $orderValue = $base['orderValue'] ?? null;
+        $source = $base['source'] ?? null;
+        unset($base['previous'], $base['settingKey'], $base['source']);
+        $orderText = \is_array($orderValue)
+            ? ($orderValue['label'] !== null && $orderValue['label'] !== $orderValue['key'] ? \sprintf('„%s“ (%s)', $orderValue['label'], $orderValue['key']) : \sprintf('„%s“', $orderValue['key']))
+            : '';
         $base['info'] = match ($reason) {
             'unknown_process' => $german ? 'Den Prozess gibt es nicht.' : 'The process does not exist.',
             'process_inactive' => $german ? \sprintf('Der Prozess %s ist inaktiv.', $processName($base['processId'])) : \sprintf('The process %s is inactive.', $processName($base['processId'])),
@@ -576,6 +685,15 @@ class RoutingEngine
             'setting_already_set' => $german
                 ? \sprintf('%s ist schon gesetzt (%s von „%s“).', $settingLabel, SettingCatalog::valueLabel($type, $previous['value'] ?? null, true), (string) ($previous['origin']['ruleName'] ?? ''))
                 : \sprintf('%s is already set (%s by “%s”).', $settingLabel, SettingCatalog::valueLabel($type, $previous['value'] ?? null, false), (string) ($previous['origin']['ruleName'] ?? '')),
+            'unmapped' => $german
+                ? \sprintf('%s: %s aus der Bestellung passt zu keinem Wert der Einstellungsart – nicht gesetzt. Wert in der Regel abbilden oder als Option ergänzen.', $settingLabel, $orderText)
+                : \sprintf('%s: %s from the order does not match any value of the setting type – not set. Map the value in the rule or add it as an option.', $settingLabel, $orderText),
+            'order_value_ignored' => $german
+                ? \sprintf('%s: %s aus der Bestellung wird laut Regel ignoriert.', $settingLabel, $orderText)
+                : \sprintf('%s: %s from the order is ignored by the rule.', $settingLabel, $orderText),
+            'order_value_missing' => ($source['type'] ?? null) === 'material'
+                ? ($german ? \sprintf('Kein Material in der Bestellung – %s nicht gesetzt.', $settingLabel) : \sprintf('No material in the order – %s not set.', $settingLabel))
+                : ($german ? \sprintf('Option „%s“ in der Bestellung nicht gewählt – %s nicht gesetzt.', (string) ($source['group'] ?? ''), $settingLabel) : \sprintf('Option “%s” not chosen in the order – %s not set.', (string) ($source['group'] ?? ''), $settingLabel)),
             'station_inactive' => $german ? \sprintf('Die Station %s ist inaktiv.', $stationName($base['stationId'])) : \sprintf('The station %s is inactive.', $stationName($base['stationId'])),
             'already_in_route' => $base['processId'] !== null && $base['stationId'] === null
                 ? ($german ? \sprintf('%s ist schon in der Route.', $processName($base['processId'])) : \sprintf('%s is already in the route.', $processName($base['processId'])))

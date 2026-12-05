@@ -39,7 +39,7 @@ final class RoutingRuleSummary
             'conditions' => $conditions === null || $conditions === [] || ($conditions['conditions'] ?? null) === []
                 ? ($german ? 'immer' : 'always')
                 : self::node($conditions, self::labels($vocabulary), $german, true),
-            'actions' => self::actions(\is_array($actions) ? $actions : [], $stationNames, $german, $processNames, $settingTypes),
+            'actions' => self::actions(\is_array($actions) ? $actions : [], $stationNames, $german, $processNames, $settingTypes, self::labels($vocabulary)['groups']),
         ];
     }
 
@@ -98,8 +98,20 @@ final class RoutingRuleSummary
      * @param array<string, string> $processNames
      * @param array<string, array<string, mixed>> $settingTypes
      */
-    private static function actions(array $actions, array $stationNames, bool $german, array $processNames = [], array $settingTypes = []): string
+    private static function actions(array $actions, array $stationNames, bool $german, array $processNames = [], array $settingTypes = [], array $groups = []): string
     {
+        // 0.10: „Laminieren: Laminat = Option Laminat“, „RIP: Material = Material der Bestellung“
+        $fromOrder = static function (array $action) use ($settingTypes, $groups, $german): string {
+            $key = \is_string($action['settingKey'] ?? null) ? $action['settingKey'] : '?';
+            $source = RoutingEngine::orderSourceSpec($action['source'] ?? null);
+            $what = match ($source['type'] ?? null) {
+                'material' => $german ? 'Material der Bestellung' : 'material of the order',
+                'option' => ($german ? 'Option ' : 'option ') . ($groups[$source['group']]['label'] ?? $source['group']),
+                default => '?',
+            };
+
+            return SettingCatalog::label($settingTypes[$key] ?? null, $key, $german) . ' = ' . $what;
+        };
         $process = static fn (mixed $id) => \is_string($id) ? ($processNames[strtolower($id)] ?? ($german ? 'unbekannter Prozess' : 'unknown process')) : '?';
         $setting = static function (array $action) use ($settingTypes, $german): string {
             $key = \is_string($action['settingKey'] ?? null) ? $action['settingKey'] : '?';
@@ -124,6 +136,7 @@ final class RoutingRuleSummary
                 'addProcess' => '+ ' . $process($action['processId'] ?? null) . ($hasNote ? $withNote : ''),
                 'removeProcess' => '− ' . $process($action['processId'] ?? null),
                 'setSetting' => $process($action['processId'] ?? null) . ': ' . $setting($action),
+                'setSettingFromOrder' => $process($action['processId'] ?? null) . ': ' . $fromOrder($action),
                 'preferStation' => ($german ? 'bevorzugt ' : 'prefer ') . $name($action['stationId'] ?? null),
                 'excludeStation' => ($german ? 'ohne ' : 'not ') . $name($action['stationId'] ?? null),
                 default => (string) ($action['type'] ?? '?'),

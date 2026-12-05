@@ -167,10 +167,16 @@ class SettingTypeService
         foreach ($this->connection->fetchAllAssociative('SELECT LOWER(HEX(id)) AS id, name, actions FROM ld_opus_routing_rule ORDER BY name') as $rule) {
             $named = [];
             foreach (self::decode($rule['actions']) as $action) {
-                if (\is_array($action) && ($action['type'] ?? null) === 'setSetting' && \is_string($action['settingKey'] ?? null) && isset($result[$action['settingKey']])) {
+                if (\is_array($action) && \in_array($action['type'] ?? null, ['setSetting', 'setSettingFromOrder'], true) && \is_string($action['settingKey'] ?? null) && isset($result[$action['settingKey']])) {
                     $named[$action['settingKey']] = true;
                     if (\is_string($action['value'] ?? null)) {
                         $result[$action['settingKey']]['values'][$action['value']] = true;
+                    }
+                    // 0.10: Zielwerte der Abbildung zählen wie feste Werte (Option nicht löschen, solange eine Regel sie nutzt)
+                    foreach (\is_array($action['map'] ?? null) ? $action['map'] : [] as $to) {
+                        if (\is_string($to)) {
+                            $result[$action['settingKey']]['values'][$to] = true;
+                        }
                     }
                 }
             }
