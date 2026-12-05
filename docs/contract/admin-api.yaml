@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.12.0
+  version: 0.12.1
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -50,6 +50,8 @@ info:
     `…/release`, `…/finish`, `…/pickup-ready`), `step.collect`/`queueItem.collect`, Ereignisse
     `opus.step.collect_waiting` und `opus.shipment.pickup_ready`, Versandmeldung an Vectura. „Fertig“ am Versand-Schritt
     nur noch je Gruppe (409 `OPUS__SHIPPING_VIA_GROUP`). Nur erweitert (README 0.12).
+    **0.12.1 (Nachtrag 05.12.2026 vom Kern, vom Benutzer freigegeben):** `setSettingFromOrder` bei text: Name aus der
+    Bestellung, sonst aus dem Vokabular (Mensura), sonst der Schlüssel; Begründungen nennen Namen statt Schlüssel (README 0.12.1).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in

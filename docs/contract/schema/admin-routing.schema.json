@@ -157,7 +157,7 @@
         },
         {
           "type": "object", "required": ["type", "processId", "settingKey", "source"], "additionalProperties": false,
-          "description": "0.10: Einstellung für einen Prozess mit dem Wert aus der Bestellung setzen (N11), z. B. Laminieren: Laminat = gewählte Option laminat, oder Druck: Material = Material der Position. Eine Regel deckt alle Werte ab. Vorrang wie setSetting (zuerst angewendete Regel gewinnt, danach setting_already_set). Abbildung: zuerst map; ohne Eintrag bei select der Schlüssel aus der Bestellung, wenn er eine Option ist, bei text der Name aus der Bestellung (sonst der Schlüssel); number und bool nur über map. Passt nichts: nicht gesetzt (reason unmapped), nie Sperre",
+          "description": "0.10: Einstellung für einen Prozess mit dem Wert aus der Bestellung setzen (N11), z. B. Laminieren: Laminat = gewählte Option laminat, oder Druck: Material = Material der Position. Eine Regel deckt alle Werte ab. Vorrang wie setSetting (zuerst angewendete Regel gewinnt, danach setting_already_set). Abbildung: zuerst map; ohne Eintrag bei select der Schlüssel aus der Bestellung, wenn er eine Option ist, bei text der Name aus der Bestellung, sonst der Name aus dem Vokabular (Mensura), sonst der Schlüssel (0.12.1); number und bool nur über map. Passt nichts: nicht gesetzt (reason unmapped), nie Sperre",
           "properties": {
             "type": { "const": "setSettingFromOrder" },
             "processId": { "$ref": "#/$defs/id" },
