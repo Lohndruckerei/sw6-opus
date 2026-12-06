@@ -70,6 +70,19 @@ $foreign = fn () => [
 $before = $foreign();
 
 $ty = []; $st = []; $pr = []; $jobs = []; $payloads = [];
+// Sendungsgruppen, die dieser Test über den JobService erzeugt (Versand-Station vorhanden): vorher merken, danach nur
+// neue, leere Gruppen löschen – bestehende Gruppen echter Bestellungen bleiben unberührt. Eine Gruppe einer echten
+// Bestellung ist nie leer (der Keeper legt sie nur mit einem Job an und entfernt leere selbst).
+$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
+$cleanGroups = function () use ($conn, $groupsBefore): int {
+    $empty = static fn () => $conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)');
+    foreach (array_diff($empty(), $groupsBefore) as $id) {
+        $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$id]);
+    }
+
+    return count(array_diff($empty(), $groupsBefore));
+};
+
 try {
     // --- Einstellungsart repeat (Anlegen, Ändern, Prüfung, Änderungsprotokoll)
     $t = $types->create(['key' => 'zr_mode', 'name' => ['de-DE' => 'ZR Modus', 'en-GB' => 'ZR mode'], 'kind' => 'select', 'repeat' => true,
@@ -268,6 +281,7 @@ try {
         $restored = $restored && $conn->fetchOne('SELECT payload FROM order_line_item WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$id, \Shopware\Core\Defaults::LIVE_VERSION]) === $payload;
     }
     $check($restored, 'Payload der Bestellpositionen wie vorher', array_keys($payloads));
+    $left += $cleanGroups();
     echo 'Aufgeräumt, Reste: ' . $left . PHP_EOL;
 }
 echo "--- $ok ok, $bad Fehler" . PHP_EOL;

@@ -99,6 +99,19 @@ $groupOf = fn (array $v, string $jobId) => array_values(array_filter($v['groups'
 $logs = fn (string $jobId, string $action) => $conn->fetchAllAssociative('SELECT action, old_value, new_value, reason FROM ld_opus_log WHERE job_id = UNHEX(?) AND action = ? ORDER BY created_at', [$jobId, $action]);
 $paths = fn (?array $err) => array_column($err['meta']['errors'] ?? [], 'path');
 
+// Sendungsgruppen, die dieser Test über den JobService erzeugt (Versand-Station vorhanden): vorher merken, danach nur
+// neue, leere Gruppen löschen – bestehende Gruppen echter Bestellungen bleiben unberührt. Eine Gruppe einer echten
+// Bestellung ist nie leer (der Keeper legt sie nur mit einem Job an und entfernt leere selbst).
+$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
+$cleanGroups = function () use ($conn, $groupsBefore): int {
+    $empty = static fn () => $conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)');
+    foreach (array_diff($empty(), $groupsBefore) as $id) {
+        $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$id]);
+    }
+
+    return count(array_diff($empty(), $groupsBefore));
+};
+
 try {
     // --- Aufbau: Prozesse Druck und Versand, Stationen, Versand-Station
     $parked = $conn->fetchAssociative("SELECT LOWER(HEX(id)) id, name FROM ld_opus_station WHERE code = 'shipping'");
@@ -351,9 +364,7 @@ try {
     foreach ($jobs as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
     }
-    foreach ($orders ?? [] as $orderId) {
-        $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE order_id = UNHEX(?)', [$orderId]);
-    }
+    $left = $cleanGroups(); // nur neue, leere Gruppen (alle Jobs sind gelöscht)
     $ruleIds = $conn->fetchFirstColumn("SELECT LOWER(HEX(id)) FROM ld_opus_routing_rule WHERE name LIKE 'ZS %'");
     $conn->executeStatement("DELETE FROM ld_opus_routing_rule WHERE name LIKE 'ZS %'");
     $conn->executeStatement('UPDATE ld_opus_process SET default_station_id = NULL WHERE name LIKE \'ZS %\'');
@@ -366,7 +377,7 @@ try {
     foreach ([...array_values($st), ...array_values($pr), ...$ruleIds] as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_change_log WHERE subject_id = UNHEX(?)', [$id]);
     }
-    $left = (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_station WHERE short_name LIKE 'ZS%'") + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_process WHERE name LIKE 'ZS %'")
+    $left += (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_station WHERE short_name LIKE 'ZS%'") + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_process WHERE name LIKE 'ZS %'")
         + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_routing_rule WHERE name LIKE 'ZS %'");
     foreach ($jobs as $id) { $left += (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job WHERE id = UNHEX(?)', [$id]); }
     foreach ($orders ?? [] as $orderId) { $left += (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_shipment_group WHERE order_id = UNHEX(?)', [$orderId]); }
