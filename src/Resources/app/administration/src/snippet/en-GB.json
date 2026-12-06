@@ -160,7 +160,9 @@
                 "created": "Job created",
                 "finished": "Job done",
                 "ticket": "Job ticket created",
-                "repeat_of": "Previous order checked"
+                "repeat_of": "Previous order checked",
+                "cancelled": "Job cancelled",
+                "cancel_ignored": "Cancellation ignored (job already finished)"
             },
             "step": {
                 "started": "Started",
@@ -179,6 +181,17 @@
                 "declined": "Artwork exchange declined",
                 "accepted": "Artwork exchange accepted",
                 "completed": "New artwork taken over"
+            },
+            "shipment": {
+                "grouped": "Assigned to shipment",
+                "moved": "Moved to another shipment",
+                "released": "Shipment released anyway",
+                "finished": "Shipped",
+                "pickup_ready": "Ready for pickup",
+                "removed": "Removed from shipment",
+                "waiting": "Shipment waiting for line items again",
+                "collect_waiting": "Waiting for other line items",
+                "regrouped": "Shipment updated"
             }
         },
         "time": {

@@ -160,7 +160,9 @@
                 "created": "Job angelegt",
                 "finished": "Job fertig",
                 "ticket": "Laufzettel erzeugt",
-                "repeat_of": "Vorauftrag geprüft"
+                "repeat_of": "Vorauftrag geprüft",
+                "cancelled": "Job abgebrochen",
+                "cancel_ignored": "Abbruch ignoriert (Job schon fertig)"
             },
             "step": {
                 "started": "Gestartet",
@@ -179,6 +181,17 @@
                 "declined": "Datentausch abgelehnt",
                 "accepted": "Datentausch angenommen",
                 "completed": "Neue Daten übernommen"
+            },
+            "shipment": {
+                "grouped": "Sendung zugeordnet",
+                "moved": "In andere Sendung verschoben",
+                "released": "Sendung trotzdem freigegeben",
+                "finished": "Versand fertig gemeldet",
+                "pickup_ready": "Abholbereit gemeldet",
+                "removed": "Aus Sendung genommen",
+                "waiting": "Sendung wartet wieder auf Positionen",
+                "collect_waiting": "Wartet auf andere Positionen",
+                "regrouped": "Sendung angepasst"
             }
         },
         "time": {
