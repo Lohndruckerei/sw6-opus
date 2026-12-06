@@ -1,0 +1,57 @@
+{
+  "name": "opus.step.finished",
+  "occurredAt": "2026-12-06T10:40:00+01:00",
+  "actor": {
+    "type": "user",
+    "name": "Test Versand",
+    "userId": "0196000000007000800000000000e010"
+  },
+  "jobId": "0196000000007000800000000000a171",
+  "jobNumber": "REKLA_10070 - 2",
+  "orderId": "0196000000007000800000000000c070",
+  "lineItemId": "0196000000007000800000000000d701",
+  "lineItemLabel": "Folie 500 × 300 mm, 50 Stück, matt laminiert",
+  "jobStatus": "done",
+  "stepId": "0196000000007000800000000000b701",
+  "stationId": "01960000000070008000000000005108",
+  "stationName": "Versand",
+  "statusKey": "shipping_ready",
+  "statusLabel": "Versandbereit",
+  "blockReason": null,
+  "blockReasonCode": null,
+  "customerActionRequired": null,
+  "note": null,
+  "skipReason": null,
+  "cancelReason": null,
+  "cancelReasonCode": null,
+  "haltedStepId": null,
+  "processId": "01960000000070008000000000007006",
+  "processName": "Versand",
+  "eventId": "0196000000007000800000000000e171",
+  "shipmentGroup": {
+    "groupId": "0196000000007000800000000000f702",
+    "groupKey": "opus-rekla-1",
+    "label": "Ersatz REKLA_10070 - 2",
+    "status": "done",
+    "arrived": 1,
+    "total": 1,
+    "pickup": false,
+    "lineItemIds": [
+      "0196000000007000800000000000d701"
+    ],
+    "lineItems": [
+      {
+        "orderLineItemId": "0196000000007000800000000000d701",
+        "quantity": 20
+      }
+    ],
+    "origin": "complaint",
+    "complaintId": "0196000000007000800000000000f171",
+    "complaintNumber": "REKLA_10070 - 1"
+  },
+  "baseNumber": "10070 - 2",
+  "kind": "REKLA",
+  "counter": null,
+  "complaintId": "0196000000007000800000000000f171",
+  "version": 1
+}

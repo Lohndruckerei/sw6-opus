@@ -1,0 +1,77 @@
+[
+  {
+    "lineItemId": "0196000000007000800000000000d061",
+    "jobId": "0196000000007000800000000000a001",
+    "jobNumber": "10061 - 1",
+    "status": "blocked",
+    "started": true,
+    "currentStation": {
+      "id": "01960000000070008000000000005104",
+      "name": "Laminieren",
+      "shortName": "LA"
+    },
+    "startedAt": "2026-11-28T13:05:00+01:00",
+    "statusKey": "lamination_started",
+    "statusLabel": "Wird laminiert",
+    "blocked": {
+      "stepId": "0196000000007000800000000000b104",
+      "stationId": "01960000000070008000000000005104",
+      "blockReasonCode": "data_error",
+      "blockReason": "Datenfehler: Schnittkontur fehlt",
+      "customerActionRequired": true,
+      "blockedAt": "2026-11-30T10:50:00+01:00"
+    },
+    "cancelled": null,
+    "finishedAt": null,
+    "updatedAt": "2026-11-30T10:50:00+01:00",
+    "baseNumber": "10061 - 1",
+    "kind": null,
+    "counter": null,
+    "complaintId": null,
+    "version": 1
+  },
+  {
+    "lineItemId": "0196000000007000800000000000d062",
+    "jobId": "0196000000007000800000000000a005",
+    "jobNumber": "10061 - 2",
+    "status": "done",
+    "started": true,
+    "currentStation": null,
+    "startedAt": "2026-11-28T13:40:00+01:00",
+    "statusKey": "shipping_ready",
+    "statusLabel": "Versandbereit",
+    "blocked": null,
+    "cancelled": null,
+    "finishedAt": "2026-11-30T09:20:00+01:00",
+    "updatedAt": "2026-11-30T09:20:00+01:00",
+    "baseNumber": "10061 - 2",
+    "kind": null,
+    "counter": null,
+    "complaintId": null,
+    "version": null
+  },
+  {
+    "lineItemId": "0196000000007000800000000000d063",
+    "jobId": "0196000000007000800000000000a006",
+    "jobNumber": "10061 - 3",
+    "status": "cancelled",
+    "started": false,
+    "currentStation": null,
+    "startedAt": null,
+    "statusKey": null,
+    "statusLabel": null,
+    "blocked": null,
+    "cancelled": {
+      "cancelReasonCode": "position_cancelled",
+      "cancelReason": "Position storniert",
+      "cancelledAt": "2026-11-29T16:02:00+01:00"
+    },
+    "finishedAt": null,
+    "updatedAt": "2026-11-29T16:02:00+01:00",
+    "baseNumber": "10061 - 3",
+    "kind": null,
+    "counter": null,
+    "complaintId": null,
+    "version": null
+  }
+]

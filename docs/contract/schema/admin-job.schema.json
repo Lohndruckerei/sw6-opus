@@ -25,12 +25,12 @@
       "description": "Aktionen am Schritt. 0.1: start, finish (ld_opus.worker). 0.3: block, unblock (ld_opus.worker; unblock nicht bei Datentausch), skip, move (ld_opus.planner). 0.7: assignStation (ld_opus.planner) = Maschine wählen bzw. ändern, nur waiting; ohne Maschine gibt es kein start/finish/block. Berücksichtigt Status, ready und die Rechte des Benutzers – die Oberfläche blendet alles andere aus. 0.8: reroute = Umleiten/Verschieben vom Schritt, an dem der Job ist (ready; waiting, in_progress oder blocked außer Datentausch; nicht ohne Maschine) – ld_opus.worker an zugeordneter Station oder ld_opus.planner."
     },
     "jobAction": {
-      "enum": ["addStep", "ticket"],
-      "description": "0.3: Aktionen am Job – addStep (ld_opus.planner, solange der Job nicht fertig/storniert ist), ticket = Laufzettel erzeugen (ld_opus.worker)."
+      "enum": ["addStep", "ticket", "replacement"],
+      "description": "0.3: Aktionen am Job – addStep (ld_opus.planner, solange der Job nicht fertig/storniert ist), ticket = Laufzettel erzeugen (ld_opus.worker). 0.14: replacement = „Ersatz produzieren“ (ld_opus.planner, nicht bei cancelled)."
     },
     "blockReasonCode": {
-      "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange", "job_cancelled", "check_failed", null],
-      "description": "0.3: maschinenlesbarer Grund des Anhaltens. exchange = Datentausch mit Proba (nur durch Proba, nicht von Hand freizugeben); die übrigen aus „Problem melden“. null = nicht angehalten oder Grund unbekannt (vor 0.3). 0.6: job_cancelled = lief, als der Job abgebrochen wurde (nur durch Opus, kein „Problem melden“, nicht freizugeben). 0.11: check_failed = Abweichung in der Prüfliste („Problem melden“ mit checkKeys), intern zu lösen"
+      "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange", "job_cancelled", "check_failed", "data_missing", null],
+      "description": "0.3: maschinenlesbarer Grund des Anhaltens. exchange = Datentausch mit Proba (nur durch Proba, nicht von Hand freizugeben); die übrigen aus „Problem melden“. null = nicht angehalten oder Grund unbekannt (vor 0.3). 0.6: job_cancelled = lief, als der Job abgebrochen wurde (nur durch Opus, kein „Problem melden“, nicht freizugeben). 0.11: check_failed = Abweichung in der Prüfliste („Problem melden“ mit checkKeys), intern zu lösen. 0.14: data_missing = Ersatz-Job (ND, REKLA) ohne freigegebene Druckdaten der Position (nur durch Opus, kein „Problem melden“, customerActionRequired false); gibt Proba Daten der Position frei (proba.artwork.released), gibt Opus den Schritt selbst frei (Automatik), sonst von Hand („Problem gelöst“)"
     },
     "ticket": {
       "type": "object",
@@ -160,7 +160,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "jobNumber": { "type": "string", "description": "{Bestellnummer}-{Position}, steht auf dem Laufzettel" },
+        "jobNumber": { "type": "string", "description": "steht auf dem Laufzettel. Bis 0.13 „{Bestellnummer}-{Position}“ (Nachdruck mit Zähler „-2“); ab 0.14 „[ART[n]_]<Best.-Nr.> - <Pos.>“, z. B. „270001 - 1“, „ND_270001 - 1“, „REKLA2_270001 - 1“ (README 0.14). Ab 0.14 eindeutig unter den nicht abgebrochenen Jobs: ein abgebrochener Job behält seine Nummer, ein neuer normaler Job derselben Position bekommt dieselbe" },
         "status": { "$ref": "#/$defs/jobStatus" },
         "order": { "$ref": "#/$defs/order" },
         "customer": { "$ref": "#/$defs/customer" },
@@ -169,7 +169,11 @@
         "urgency": { "$ref": "#/$defs/urgency" },
         "express": { "type": "boolean" },
         "priority": { "type": "integer", "description": "höher = dringender; Standard 0, Express 10, Regeln können ändern" },
-        "currentStation": { "oneOf": [{ "$ref": "#/$defs/stationBrief" }, { "type": "null" }], "description": "wo der Job gerade liegt (Schritt in Arbeit, sonst erster wartender); null wenn fertig" }
+        "currentStation": { "oneOf": [{ "$ref": "#/$defs/stationBrief" }, { "type": "null" }], "description": "wo der Job gerade liegt (Schritt in Arbeit, sonst erster wartender); null wenn fertig" },
+        "baseNumber": { "type": "string", "pattern": "^\\S.* - [0-9]+$", "description": "0.14: Grundnummer „<Best.-Nr.> - <Pos.>“ (Leerzeichen-Bindestrich-Leerzeichen, Pos. = order_line_item.position der obersten Position, F27), ohne Art, Zähler und Version, z. B. „270001 - 1“. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "kind": { "oneOf": [{ "$ref": "#/$defs/jobKindCode" }, { "type": "null" }], "description": "0.14: Art des Jobs (Kürzel ohne Zähler und „_“): null = normale Produktion, „ND“ = Nachdruck/Ersatz von Hand, „REKLA“ = Ersatz aus einer Reklamation (Ordo), sonst eine eigene Art aus der Einstellung „Job-Arten“. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "counter": { "type": ["integer", "null"], "minimum": 2, "description": "0.14: Zähler im Präfix (zweiter, dritter … Job derselben Art an derselben Position, z. B. 2 bei „ND2_270001 - 1“); null beim ersten bzw. ohne Art. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "complaintId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "0.14: nur bei kind REKLA die Reklamation in Ordo (complaintId aus ordo.complaint.replacement_requested), sonst null. Fehlt vor 0.14, ab 0.14 immer gesetzt" }
       }
     },
     "checkItem": {
@@ -269,7 +273,7 @@
       "properties": {
         "action": {
           "type": "string",
-          "description": "z. B. job.created, step.started, step.finished, job.finished; Datentausch mit Proba: step.blocked, step.unblocked, step.block_reason, exchange.requested, exchange.declined, exchange.accepted, exchange.completed (Akteur integration „Proba“); später step.skipped, step.added, step.moved. 0.7: step.station_assigned (Maschine gewählt bzw. geändert, alt/neu Station). Unbekannte Aktionen zeigt die Oberfläche mit ihrem Namen an. 0.8: step.rerouted (am Ausgangsschritt; newValue mit toStation, newSteps, skipped), dazu step.added je neuem und step.skipped je beim Verschieben übersprungenem Schritt. 0.12: shipment.grouped, shipment.moved, shipment.released, shipment.finished, shipment.pickup_ready, shipment.removed, shipment.waiting, shipment.collect_waiting. 0.13.1: shipment.regrouped (Abholung, Versandart oder Lieferadresse geändert; Akteur Automatik).",
+          "description": "z. B. job.created, step.started, step.finished, job.finished; Datentausch mit Proba: step.blocked, step.unblocked, step.block_reason, exchange.requested, exchange.declined, exchange.accepted, exchange.completed (Akteur integration „Proba“); später step.skipped, step.added, step.moved. 0.7: step.station_assigned (Maschine gewählt bzw. geändert, alt/neu Station). Unbekannte Aktionen zeigt die Oberfläche mit ihrem Namen an. 0.8: step.rerouted (am Ausgangsschritt; newValue mit toStation, newSteps, skipped), dazu step.added je neuem und step.skipped je beim Verschieben übersprungenem Schritt. 0.12: shipment.grouped, shipment.moved, shipment.released, shipment.finished, shipment.pickup_ready, shipment.removed, shipment.waiting, shipment.collect_waiting. 0.13.1: shipment.regrouped (Abholung, Versandart oder Lieferadresse geändert; Akteur Automatik). 0.14: job.created am Ersatz-Job mit newValue {kind, counter, replacement}; job.replacement_created am ursprünglichen Job (newValue {jobId, jobNumber, kind, quantity, reason}); job.renumbered (einmalige Umstellung der Jobnummer durch die Migration, alt/neu jobNumber, Akteur Automatik); complaint.replacement_cancelled (Ordo nimmt den Ersatz zurück; newValue {result: cancelled|warning}, Akteur integration „Ordo“).",
           "examples": ["job.created", "step.started", "step.finished", "job.finished"]
         },
         "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
@@ -303,6 +307,12 @@
         "revision": { "type": "integer", "minimum": 0, "description": "0.3: Stand der Route; steigt bei jeder Änderung an Schritten (Start, Fertig, Anhalten, Hinzufügen, Verschieben, Überspringen). add/move schicken ihn als expectedRevision mit. 0.8: auch reroute schickt ihn mit." },
         "offRoute": { "oneOf": [{ "$ref": "#/$defs/offRoute" }, { "type": "null" }], "description": "0.8: „verlässt den geplanten Weg“; null = nie umgeleitet; fehlt vor 0.8" },
         "repeatOf": { "oneOf": [{ "$ref": "#/$defs/repeatOf" }, { "type": "null" }], "description": "0.9: „Einstellungen wie eine frühere Bestellung“ (Mensura repeatOf); null = kein Bezug; fehlt vor 0.9" },
+        "baseNumber": { "type": "string", "pattern": "^\\S.* - [0-9]+$", "description": "0.14: Grundnummer „<Best.-Nr.> - <Pos.>“ (Leerzeichen-Bindestrich-Leerzeichen, Pos. = order_line_item.position der obersten Position, F27), ohne Art, Zähler und Version, z. B. „270001 - 1“. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "kind": { "oneOf": [{ "$ref": "#/$defs/jobKindCode" }, { "type": "null" }], "description": "0.14: Art des Jobs (Kürzel ohne Zähler und „_“): null = normale Produktion, „ND“ = Nachdruck/Ersatz von Hand, „REKLA“ = Ersatz aus einer Reklamation (Ordo), sonst eine eigene Art aus der Einstellung „Job-Arten“. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "counter": { "type": ["integer", "null"], "minimum": 2, "description": "0.14: Zähler im Präfix (zweiter, dritter … Job derselben Art an derselben Position, z. B. 2 bei „ND2_270001 - 1“); null beim ersten bzw. ohne Art. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "complaintId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "0.14: nur bei kind REKLA die Reklamation in Ordo (complaintId aus ordo.complaint.replacement_requested), sonst null. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "version": { "type": ["integer", "null"], "minimum": 1, "description": "0.14: Datenversion der Druckdaten, mit der gedruckt wird (Feld version aus dem letzten proba.artwork.released des Jobs, ab Proba 0.9), null = unbekannt. Nicht Teil der Jobnummer" },
+        "replacement": { "oneOf": [{ "$ref": "#/$defs/replacement" }, { "type": "null" }], "description": "0.14: Ersatz-Job (Ersatz von Hand bzw. Reklamation): Grund, Menge, ursprünglicher Job; null = normaler Job. Fehlt vor 0.14" },
         "allowedActions": { "type": "array", "items": { "$ref": "#/$defs/jobAction" }, "uniqueItems": true, "description": "0.3: Aktionen am Job, nach Rechten gefiltert" },
         "ticket": { "oneOf": [{ "$ref": "#/$defs/ticket" }, { "type": "null" }], "description": "0.3: zuletzt erzeugter Laufzettel" },
         "steps": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "nach position sortiert" },
@@ -377,8 +387,43 @@
         "steps": { "type": "array", "items": { "$ref": "#/$defs/plannedStep" }, "description": "neue, wiederverwendete und übersprungene Schritte in der Reihenfolge nach dem Umleiten" },
         "info": { "type": "string", "description": "Satz in der Sprache des Benutzers, z. B. „Druck an Mimaki A, danach neu Laminieren; dann weiter wie geplant“" }
       }
-    }
-,
+    },
+    "jobKindCode": { "type": "string", "pattern": "^[A-Z]{2,6}$", "description": "0.14: Kürzel einer Job-Art (2–6 Großbuchstaben), in der Jobnummer mit optionalem Zähler und „_“ davor: Muster ^([A-Z]{2,6})([2-9]|[1-9][0-9]+)?_" },
+    "replacement": {
+      "type": "object",
+      "required": ["source", "reason", "quantity", "originalJob", "complaint", "requestedAt", "requestedBy", "summary", "cancelRequested"],
+      "additionalProperties": false,
+      "description": "0.14: Herkunft eines Ersatz-Jobs. Schnappschuss beim Anlegen, ändert sich danach nicht",
+      "properties": {
+        "source": { "enum": ["manual", "complaint"], "description": "manual = „Ersatz produzieren“ in Opus (kind ND oder eigene Art); complaint = ordo.complaint.replacement_requested (kind REKLA)" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "Pflicht-Grund (von Hand) bzw. reason aus Ordo" },
+        "quantity": { "type": "integer", "minimum": 1, "description": "Menge des Ersatzes in Stück (auch eine Teilmenge), gleich der Menge des Jobs" },
+        "originalJob": {
+          "oneOf": [
+            { "type": "object", "required": ["jobId", "jobNumber", "status"], "additionalProperties": false, "properties": { "jobId": { "$ref": "#/$defs/id" }, "jobNumber": { "type": "string" }, "status": { "$ref": "#/$defs/jobStatus" } } },
+            { "type": "null" }
+          ],
+          "description": "Job der Position, von dem Route, Maschine und Farbeinstellungen übernommen wurden (neuester nicht abgebrochene Job ohne Art, sonst der neueste); null = es gab keinen (nur bei complaint möglich)"
+        },
+        "complaint": {
+          "oneOf": [
+            { "type": "object", "required": ["complaintId", "complaintNumber", "problemType"], "additionalProperties": false, "properties": { "complaintId": { "$ref": "#/$defs/id" }, "complaintNumber": { "type": ["string", "null"], "description": "Ordos Nummer der Reklamation (complaintNumber aus ordo.complaint.replacement_requested, unverändert; bei Ordo die Referenz der kleinsten betroffenen Position), z. B. „REKLA_270001 - 1“. Kann von der jobNumber des REKLA-Jobs (= reference je Position) abweichen, wenn die Reklamation mehrere Positionen umfasst" }, "problemType": { "type": ["string", "null"], "description": "Ordos Art des Problems, z. B. print_error, transport_damage (Liste führt Ordo)" } } },
+            { "type": "null" }
+          ],
+          "description": "nur bei source complaint"
+        },
+        "requestedAt": { "$ref": "#/$defs/dateTime", "description": "complaint: requestedAt aus Ordo; manual: Zeitpunkt der Aktion" },
+        "requestedBy": { "$ref": "#/$defs/actor", "description": "manual: der Benutzer; complaint: integration „Ordo“" },
+        "summary": { "type": "string", "description": "Hinweiszeile in der Sprache des Benutzers für Akte, Warteschlange und Laufzettel, z. B. „Ersatz für 270001 - 1: Druckfehler, 50 Stück“" },
+        "cancelRequested": {
+          "oneOf": [
+            { "type": "object", "required": ["at", "reason", "result", "warning"], "additionalProperties": false, "properties": { "at": { "$ref": "#/$defs/dateTime" }, "reason": { "type": ["string", "null"] }, "result": { "enum": ["cancelled", "warning"], "description": "cancelled = Job war noch nicht begonnen und wurde abgebrochen (cancelReasonCode complaint_cancelled); warning = Job lief schon, er läuft weiter" }, "warning": { "type": ["string", "null"], "description": "bei warning die Warnzeile für die Akte in der Sprache des Benutzers, z. B. „Ordo hat den Ersatz zurückgenommen (Kunde verzichtet) – der Job läuft schon, bitte klären“" } } },
+            { "type": "null" }
+          ],
+          "description": "0.14: Ordo hat den Ersatz zurückgenommen (ordo.complaint.replacement_cancelled); null = nein bzw. bei source manual"
+        }
+      }
+    },
     "repeatOf": {
       "type": "object",
       "required": ["lineItemId", "orderNumber", "position", "source", "filesReused", "found", "jobId", "jobNumber", "jobStatus", "lineItemLabel", "settings", "machines", "files", "info"],

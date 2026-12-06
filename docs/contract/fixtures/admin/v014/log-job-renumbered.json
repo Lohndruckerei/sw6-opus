@@ -1,0 +1,21 @@
+{
+  "action": "job.renumbered",
+  "stepId": null,
+  "stationName": null,
+  "actor": {
+    "type": "system",
+    "name": "Automatik",
+    "userId": null
+  },
+  "oldValue": {
+    "jobNumber": "10061-1-2"
+  },
+  "newValue": {
+    "jobNumber": "ND_10061 - 1",
+    "baseNumber": "10061 - 1",
+    "kind": "ND",
+    "counter": null
+  },
+  "reason": "Nummernschema 0.14: „Best.-Nr. - Pos.“, Zähler-Jobs als Nachdruck",
+  "createdAt": "2026-12-08T06:00:00+01:00"
+}

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contract.ld-opus.local/schema/job-status.schema.json",
   "title": "0.6: Stand der Produktion je Position (JobStatusProvider, lesend für Ordo und Proba)",
-  "description": "`Lohndruckerei\\Opus\\Service\\JobStatusProvider` (public, Service-ID = Klassenname): forLineItem(string $lineItemId, Context): ?entry · forOrder(string $orderId, Context): list<entry> (nach Position der Bestellung) · forLineItems(list<string> $ids, Context): array<lineItemId, entry>. Je Position zählt der neueste nicht abgebrochene Job, gibt es nur abgebrochene, der neueste davon. Keine Preise. Felder vor 0.6 (lineItemId, jobId, jobNumber, status, started, currentStation, startedAt) bleiben unverändert.",
+  "description": "`Lohndruckerei\\Opus\\Service\\JobStatusProvider` (public, Service-ID = Klassenname): forLineItem(string $lineItemId, Context): ?entry · forOrder(string $orderId, Context): list<entry> (nach Position der Bestellung) · forLineItems(list<string> $ids, Context): array<lineItemId, entry>. Je Position zählt der neueste nicht abgebrochene Job, gibt es nur abgebrochene, der neueste davon. 0.14: Ersatz-Jobs (replacement gesetzt: „Ersatz produzieren“, Reklamation) zählen hier nicht – der Stand der Position bleibt der der normalen Produktion; Ersatz-Jobs melden sich nur über die Ereignisse (mit kind). Keine Preise. Felder vor 0.6 (lineItemId, jobId, jobNumber, status, started, currentStation, startedAt) bleiben unverändert.",
   "$defs": {
     "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
     "nullableDateTime": { "type": ["string", "null"], "format": "date-time" },
@@ -17,6 +17,11 @@
         "lineItemId": { "$ref": "#/$defs/id" },
         "jobId": { "$ref": "#/$defs/id" },
         "jobNumber": { "type": "string" },
+        "baseNumber": { "type": "string", "pattern": "^\\S.* - [0-9]+$", "description": "0.14: Grundnummer „<Best.-Nr.> - <Pos.>“ (Leerzeichen-Bindestrich-Leerzeichen, Pos. = order_line_item.position der obersten Position, F27), ohne Art, Zähler und Version, z. B. „270001 - 1“. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "kind": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/jobKindCode" }, { "type": "null" }], "description": "0.14: Art des Jobs (Kürzel ohne Zähler und „_“): null = normale Produktion, „ND“ = Nachdruck/Ersatz von Hand, „REKLA“ = Ersatz aus einer Reklamation (Ordo), sonst eine eigene Art aus der Einstellung „Job-Arten“. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "counter": { "type": ["integer", "null"], "minimum": 2, "description": "0.14: Zähler im Präfix (zweiter, dritter … Job derselben Art an derselben Position, z. B. 2 bei „ND2_270001 - 1“); null beim ersten bzw. ohne Art. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "complaintId": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/id" }, { "type": "null" }], "description": "0.14: nur bei kind REKLA die Reklamation in Ordo (complaintId aus ordo.complaint.replacement_requested), sonst null. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
+        "version": { "type": ["integer", "null"], "minimum": 1, "description": "0.14: Datenversion der Druckdaten, mit der gedruckt wird (Feld version aus dem letzten proba.artwork.released des Jobs, ab Proba 0.9), null = unbekannt. Nicht Teil der Jobnummer" },
         "status": { "$ref": "admin-job.schema.json#/$defs/jobStatus", "description": "waiting, in_progress, blocked, done, cancelled" },
         "started": { "type": "boolean", "description": "erster Schritt nach der Datenprüfung begonnen (wie opus.job.started)" },
         "currentStation": {

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/inbound.schema.json",
+  "title": "0.14: Ereignisse anderer Plugins, auf die Opus hört (Erwartung von Opus)",
+  "description": "Opus hört lose auf den Namen und liest nur die hier genannten Felder; weitere Felder übergeht es. Maßgeblich ist der Vertrag des sendenden Plugins, diese Datei hält fest, was Opus davon braucht.",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-fA-F]{32}$" },
+    "ordoReplacementRequested": {
+      "type": "object",
+      "description": "ordo.complaint.replacement_requested (Ordo-Vertrag 1.10, 5.7.9), Werte je Position in getValues()['replacement']. Opus legt bei target internal genau einen REKLA_-Job je complaintId und orderLineItemId an (doppelte Zustellung legt nichts doppelt an); andere target übergeht Opus still",
+      "required": ["complaintId", "orderId", "orderLineItemId", "baseNumber", "reference", "quantity", "reason", "target"],
+      "properties": {
+        "complaintId": { "$ref": "#/$defs/id" },
+        "complaintNumber": { "type": ["string", "null"], "description": "Nummer der Reklamation (bei Ordo die Referenz der kleinsten betroffenen Position), z. B. „REKLA_270001 - 1“. Opus übernimmt sie unverändert nach job.replacement.complaint.complaintNumber, shipmentGroup.complaintNumber und registerExternal; sie kann von reference (jobNumber) abweichen" },
+        "orderId": { "$ref": "#/$defs/id" },
+        "orderLineItemId": { "$ref": "#/$defs/id" },
+        "positionNumber": { "type": ["integer", "null"], "minimum": 1 },
+        "baseNumber": { "type": "string", "description": "„<Best.-Nr.> - <Pos.>“; Opus bildet sie selbst nach F27 und vergleicht nur (Abweichung → Opus nimmt die eigene, Hinweis im Shopware-Log)" },
+        "reference": { "type": "string", "pattern": "^REKLA([2-9]|[1-9][0-9]+)?_\\S.* - [0-9]+$", "description": "Nummer des Ersatzes, von Ordo gezählt über alle Reklamationen der Position (auch beim Lieferanten): „REKLA_270001 - 1“, „REKLA2_270001 - 1“. Opus übernimmt sie unverändert als jobNumber und liest counter daraus" },
+        "counter": { "type": ["integer", "null"], "minimum": 1, "description": "Ordos Zähler der Reklamationsposition (1, 2, …). Opus liest seinen counter aus reference (1 → null, 2 → 2); bei Abweichung gilt reference" },
+        "quantity": { "type": "integer", "minimum": 1, "description": "Menge des Ersatzes in Stück, auch eine Teilmenge" },
+        "reason": { "type": "string", "minLength": 1, "description": "Grund als Text, z. B. „Druckfehler: Farbe verschoben“" },
+        "problemType": { "type": ["string", "null"] },
+        "target": { "enum": ["internal", "supplier"], "description": "internal → Opus legt an; supplier → Opus übergeht das Ereignis (Ordo bestellt beim Lieferanten). Andere Werte übergeht Opus ebenfalls" },
+        "requestedAt": { "type": ["string", "null"], "format": "date-time" },
+        "dueDate": { "type": ["string", "null"], "format": "date", "description": "optionaler Wunschtermin → due_at des Jobs; fehlt/null = Termin der Originalposition (Liefertermin der Position)" },
+        "eventId": { "$ref": "#/$defs/id", "description": "von Ordo mitgeliefert (doppelte Zustellung); die Eindeutigkeit sichert Opus zusätzlich über complaintId und orderLineItemId" }
+      }
+    },
+    "ordoReplacementCancelled": {
+      "type": "object",
+      "description": "ordo.complaint.replacement_cancelled (Ordo-Vertrag 1.10), Werte in getValues()['replacement']. Opus sucht den REKLA-Job über complaintId und orderLineItemId: noch nicht begonnen → abbrechen (opus.job.cancelled, cancelReasonCode complaint_cancelled); läuft schon oder fertig → nur Warnung in der Akte (replacement.cancelRequested, Protokoll). Ohne Job → nichts. Doppelt zugestellt → nichts Neues",
+      "required": ["complaintId", "orderLineItemId", "reason"],
+      "properties": {
+        "complaintId": { "$ref": "#/$defs/id" },
+        "orderLineItemId": { "$ref": "#/$defs/id" },
+        "reference": { "type": ["string", "null"] },
+        "reason": { "type": ["string", "null"], "description": "Grund als Text, z. B. „Kunde verzichtet auf Ersatz“" },
+        "eventId": { "$ref": "#/$defs/id" }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "OPUS__REPLACEMENT_NOT_ALLOWED",
+      "title": "Ersatz nicht möglich",
+      "detail": "10061 - 1 ist abgebrochen. Ersatz geht nur von einem laufenden oder fertigen Job – bitte den Job der Position wählen.",
+      "meta": {
+        "jobId": "0196000000007000800000000000a001"
+      }
+    }
+  ]
+}
