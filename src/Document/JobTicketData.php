@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Document;
 
+use Lohndruckerei\Opus\Service\JobReader;
+
 /**
  * Inhalt des Laufzettels für die Vorlage `@LdOpus/documents/job_ticket.html.twig` (Variable `ldOpus`).
  * Baut aus der Job-Akte (JobReader::format, Vertragsform) die Zeilen; nie Preise, EK oder Marge.
@@ -19,7 +21,7 @@ final class JobTicketData
             'route' => 'Route', 'station' => 'Station', 'note' => 'Hinweis', 'done' => 'erledigt', 'by' => 'von',
             'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie Best.-Nr. %s%s (Job %s)', 'repeat_position' => ' Pos. %s',
             'repeat_not_found' => 'Best.-Nr. %s%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag', 'order_setting' => 'aus Bestellung',
-            'replacement' => 'Ersatz', 'version' => 'Datenversion',
+            'version' => 'Datenversion',
             'attachment' => 'Anlage', 'job_sheet' => 'Auftragsblatt Druckdaten', 'no_job_sheet' => 'kein Auftragsblatt aus Proba',
             'scan' => 'QR-Code = Job-ID (Suche im Arbeitsplatz)', 'printed' => 'gedruckt', 'pieces' => 'Stück',
             'status' => ['waiting' => 'offen', 'in_progress' => 'in Arbeit', 'done' => 'fertig', 'blocked' => 'gesperrt', 'skipped' => 'übersprungen'],
@@ -31,7 +33,7 @@ final class JobTicketData
             'route' => 'Route', 'station' => 'Station', 'note' => 'Note', 'done' => 'done', 'by' => 'by',
             'repeat' => 'Previous order', 'repeat_line' => 'As order no. %s%s (job %s)', 'repeat_position' => ' item %s',
             'repeat_not_found' => 'Order no. %s%s not produced in-house', 'repeat_setting' => 'as previous order', 'order_setting' => 'from order',
-            'replacement' => 'Replacement', 'version' => 'Artwork version',
+            'version' => 'Artwork version',
             'attachment' => 'Attachment', 'job_sheet' => 'Artwork job sheet', 'no_job_sheet' => 'no job sheet from Proba',
             'scan' => 'QR code = job ID (search in the workplace)', 'printed' => 'printed', 'pieces' => 'pcs',
             'status' => ['waiting' => 'open', 'in_progress' => 'in progress', 'done' => 'done', 'blocked' => 'blocked', 'skipped' => 'skipped'],
@@ -45,10 +47,11 @@ final class JobTicketData
     /**
      * @param array<string, mixed>      $job      Akte in Vertragsform (JobReader::format)
      * @param array<string, mixed>|null $jobSheet {documentNumber, documentId} von Probas Auftragsblatt
+     * @param array{code: string, label: string, color: string}|null $kind 0.14: Job-Art für den Chip
      *
      * @return array<string, mixed>
      */
-    public static function build(array $job, ?array $jobSheet, ?string $qrDataUri, string $locale, \DateTimeInterface $printedAt): array
+    public static function build(array $job, ?array $jobSheet, ?string $qrDataUri, string $locale, \DateTimeInterface $printedAt, ?array $kind = null): array
     {
         $de = str_starts_with(strtolower($locale), 'de');
         $labels = self::LABELS[$de ? 'de' : 'en'];
@@ -65,10 +68,7 @@ final class JobTicketData
                 ? \sprintf($labels['repeat_line'], $repeat['orderNumber'] ?? '?', $position, $repeat['jobNumber'])
                 : \sprintf($labels['repeat_not_found'], $repeat['orderNumber'] ?? '?', $position)];
         }
-        // 0.14: Ersatz-Job (Hinweiszeile wie in der Akte) und Datenversion (nicht Teil der Jobnummer)
-        if (\is_array($job['replacement'] ?? null)) {
-            $configuration[] = ['label' => $labels['replacement'] . (($job['kind'] ?? null) !== null ? ' ' . $job['kind'] : ''), 'value' => (string) $job['replacement']['summary']];
-        }
+        // 0.14: Datenversion (nicht Teil der Jobnummer); Chip und Hinweiszeile stehen im Kopf
         if (($job['version'] ?? null) !== null) {
             $configuration[] = ['label' => $labels['version'], 'value' => (string) $job['version']];
         }
@@ -115,6 +115,9 @@ final class JobTicketData
             'title' => $labels['title'],
             'jobId' => $job['id'],
             'jobNumber' => $job['jobNumber'],
+            // 0.14: Chip der Art und Hinweiszeile des Ersatzes in der Sprache des Laufzettels
+            'kind' => $kind,
+            'replacementSummary' => \is_array($job['replacement'] ?? null) ? JobReader::replacement($job['replacement'], $job['baseNumber'] ?? null, $de)['summary'] ?? null : null,
             'qr' => $qrDataUri,
             'order' => [
                 'number' => $job['order']['orderNumber'] ?? '',

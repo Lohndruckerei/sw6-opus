@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Opus\Document;
 
 use Lohndruckerei\Opus\Migration\Migration1796000400OpusJobTicket;
+use Lohndruckerei\Opus\Service\JobKindService;
 use Lohndruckerei\Opus\Service\JobReader;
 use Shopware\Core\Checkout\Document\Renderer\AbstractDocumentRenderer;
 use Shopware\Core\Checkout\Document\Renderer\DocumentRendererConfig;
@@ -38,6 +39,7 @@ class JobTicketRenderer extends AbstractDocumentRenderer
         private readonly DocumentConfigLoader $documentConfigLoader,
         private readonly NumberRangeValueGeneratorInterface $numberRangeValueGenerator,
         private readonly DocumentFileRendererRegistry $fileRendererRegistry,
+        private readonly JobKindService $jobKinds,
     ) {
     }
 
@@ -114,6 +116,17 @@ class JobTicketRenderer extends AbstractDocumentRenderer
         }
         $job = $this->jobReader->format($entity, $context);
 
-        return JobTicketData::build($job, $this->sheetFinder->forJob($jobId), QrCode::dataUri($jobId), $locale, new \DateTimeImmutable());
+        // 0.14: Chip der Job-Art (Name in der Sprache des Laufzettels, Farbe aus der Einstellung „Job-Arten“)
+        $kind = null;
+        if (($job['kind'] ?? null) !== null) {
+            $row = $this->jobKinds->get((string) $job['kind']);
+            $kind = [
+                'code' => (string) $job['kind'],
+                'label' => $row !== null ? $this->jobKinds->label($row, str_starts_with(strtolower($locale), 'de')) : (string) $job['kind'],
+                'color' => $row !== null ? (string) $row['color'] : '#000000',
+            ];
+        }
+
+        return JobTicketData::build($job, $this->sheetFinder->forJob($jobId), QrCode::dataUri($jobId), $locale, new \DateTimeImmutable(), $kind);
     }
 }

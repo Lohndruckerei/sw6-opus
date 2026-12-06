@@ -382,6 +382,13 @@ try {
     $rj = $reader->job($rk, $admin);
     $cr = $rj['replacement']['cancelRequested'] ?? null;
     $check(($cr['result'] ?? null) === 'warning' && str_contains((string) $cr['warning'], 'Kunde verzichtet') && $rj['status'] !== 'cancelled', 'cancelRequested warning in der Akte, Job läuft weiter', $cr);
+    $rb = $reader->brief($reader->load($rk, $admin), $admin);
+    $check($rb['cancelRequested'] === true && $rb['replacementSummary'] === 'Ersatz für ' . $base2 . ': Druckfehler: Farbe verschoben, 20 Stück', '0.14.1: jobBrief mit cancelRequested und replacementSummary', $rb);
+    $j2b = $reader->brief($reader->load($j2, $admin), $admin);
+    $check($j2b['cancelRequested'] === false && $j2b['replacementSummary'] === null, '0.14.1: normaler Job ohne Hinweiszeile');
+    $td = $c->get(\Lohndruckerei\Opus\Document\JobTicketRenderer::class)->data($rk, 'de-DE', $admin);
+    $check(($td['kind']['code'] ?? null) === 'REKLA' && $td['kind']['label'] === 'Reklamation' && preg_match('/^#[0-9a-f]{6}$/', $td['kind']['color']) === 1
+        && $td['replacementSummary'] === $rb['replacementSummary'], 'Laufzettel: Chip der Art und Hinweiszeile', [$td['kind'] ?? null, $td['replacementSummary'] ?? null]);
     $l = $logOf($rk, 'complaint.replacement_cancelled');
     $check($l !== false && $l['actor_name'] === 'Ordo', 'Protokoll complaint.replacement_cancelled (Ordo)');
     $check($replacements->complaintCancelled($cancelValues($complaint), Context::createDefaultContext()) === null, 'zweite Rücknahme: nichts');

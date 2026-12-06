@@ -143,11 +143,6 @@
         <!-- 0.14: Job-Arten, Ersatz produzieren, REKLA-Jobs aus Ordos Reklamation -->
         <service id="Lohndruckerei\Opus\Service\JobKindService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\ReplacementService" public="true"/>
-        <service id="Lohndruckerei\Opus\Controller\Admin\OpusJobKindController" public="true">
-            <call method="setContainer">
-                <argument type="service" id="service_container"/>
-            </call>
-        </service>
         <service id="Lohndruckerei\Opus\Subscriber\OrdoComplaintSubscriber">
             <tag name="kernel.event_subscriber"/>
         </service>

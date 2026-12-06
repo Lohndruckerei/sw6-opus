@@ -21,6 +21,8 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
         .lo-ticket h2 { font-size: 11pt; margin: 5mm 0 1.5mm; }
         .lo-ticket .lo-head td { border: none; vertical-align: middle; }
         .lo-ticket .lo-number { font-size: 26pt; font-weight: bold; letter-spacing: 0.5mm; }
+        .lo-ticket .lo-kind { font-size: 12pt; font-weight: bold; color: #fff; padding: 1mm 3mm; display: inline-block; margin-right: 2mm; }
+        .lo-ticket .lo-replacement { font-size: 9.5pt; font-weight: bold; margin: 1mm 0; }
         .lo-ticket .lo-express { font-size: 14pt; font-weight: bold; border: 0.6mm solid #000; padding: 1mm 3mm; display: inline-block; }
         .lo-ticket .lo-qr img { width: 32mm; height: 32mm; }
         .lo-ticket .lo-small { font-size: 7.5pt; color: #444; }
@@ -36,7 +38,9 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
                 <tr>
                     <td>
                         <div class="lo-number">{{ ldOpus.jobNumber }}</div>
+                        {% if ldOpus.kind %}<div class="lo-kind" style="background-color: {{ ldOpus.kind.color }};">{{ ldOpus.kind.label }}</div>{% endif %}
                         {% if ldOpus.express %}<div class="lo-express">{{ l.express }}</div>{% endif %}
+                        {% if ldOpus.replacementSummary %}<div class="lo-replacement">{{ ldOpus.replacementSummary }}</div>{% endif %}
                         <div>{{ l.due }}: <strong>{{ ldOpus.dueDate ?: '–' }}</strong> · {{ l.priority }} {{ ldOpus.priority }}</div>
                     </td>
                     <td class="lo-qr" style="text-align: right; width: 36mm;">

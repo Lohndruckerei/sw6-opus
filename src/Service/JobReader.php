@@ -225,6 +225,9 @@ class JobReader
             'currentStation' => $current?->getStation() ? $this->stationBrief($current->getStation()) : null,
             // 0.14
             ...JobNumber::fields($job->getBaseNumber(), $job->getKind(), $job->getCounter(), $job->getComplaintId()),
+            // 0.14.1: Hinweiszeile und Warnung „von Ordo zurückgenommen, läuft schon“ für Warteschlange und Suche
+            'replacementSummary' => self::replacement($job->getReplacement(), $job->getBaseNumber(), $this->actorResolver->resolve($context)->german)['summary'] ?? null,
+            'cancelRequested' => ($job->getReplacement()['cancelRequested']['result'] ?? null) === 'warning',
         ];
     }
 
