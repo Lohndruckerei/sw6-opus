@@ -72,7 +72,7 @@ $steps = new StepService($c->get('ld_opus_job_step.repository'), $c->get('ld_opu
 $originalJobs = $c->get(JobService::class);
 $jobService = new JobService($c->get('ld_opus_job.repository'), $prop($originalJobs, 'actorResolver'), $conn, $dispatcher, $c->get(\Lohndruckerei\Opus\Routing\RoutingEngine::class), $keeper);
 $a = $c->get(ShipmentActionService::class);
-$actions = new ShipmentActionService($conn, $groupReader, $keeper, $steps, $prop($a, 'actorResolver'), $builder, $reader, $dispatcher, $prop($a, 'container'));
+$actions = new ShipmentActionService($conn, $groupReader, $keeper, $steps, $prop($a, 'actorResolver'), $builder, $reader, $dispatcher, $prop($a, 'container'), $prop($a, 'checklistResolver'));
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
 $adminSource = new AdminApiSource($adminId);
@@ -236,7 +236,7 @@ try {
     $check($rel !== null && $rel['origin'] === 'release' && $rel['status'] === 'ready' && $rel['groupKey'] === 'opus-2' && ($rel['release']['reasonCode'] ?? null) === 'partial_delivery'
         && $rel['release']['reason'] === 'Teillieferung: Rest folgt' && $rel['release']['fromGroupId'] === $g['id'] && $rel['release']['by']['type'] === 'user', 'Freigabe: neue Gruppe (release, ready) mit Grund', $rel);
     $check($old !== null && $old['id'] === $g['id'] && $old['status'] === 'collecting' && $old['total'] === 1 && $old['arrived'] === 0, 'alte Gruppe wartet auf J2', $old);
-    $check($rel['allowedActions'] === ['move', 'finish'], 'Aktionen ready: move, finish', $rel['allowedActions']);
+    $check($rel['allowedActions'] === ['move', 'start', 'finish'], 'Aktionen ready: move, start (0.13), finish', $rel['allowedActions']);
     $ready = $named(OpusStepEvent::STEP_READY, $j1);
     $check(count($ready) === 1 && $opus($ready[0])['shipmentGroup']['status'] === 'ready' && $opus($ready[0])['shipmentGroup']['groupId'] === $rel['id'], 'opus.step.ready mit shipmentGroup', $ready ? $opus($ready[0]) : null);
     $vsStep = $stepAt($reader->job($j1, $admin), 'ZSVS');
@@ -334,7 +334,7 @@ try {
     $gk = $groupOf($vw, $k1);
     $check($vw['pickup'] === true && $gk['pickup'] === true && (int) $conn->fetchOne('SELECT pickup FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$gk['id']]) === 0,
         'Abholung aus der Bestellung (Vectura-Form) auch für schon angelegte Gruppe', [$vw['pickup'], $gk['pickup']]);
-    $check($gk['allowedActions'] === ['move', 'pickupReady'] && $gk['address'] === null, 'Abholung: pickupReady statt finish, keine Adresse', $gk);
+    $check($gk['allowedActions'] === ['move', 'start', 'pickupReady'] && $gk['address'] === null, 'Abholung: pickupReady statt finish, keine Adresse', $gk);
     $check($paths($fails(fn () => $actions->finish($gk['id'], ['expectedRevision' => $gk['revision']], $admin))) === [''], 'Versand fertig bei Abholung → 422');
     $events = [];
     $vk = $actions->pickupReady($gk['id'], ['note' => 'Regal 3', 'expectedRevision' => $gk['revision']], $admin);

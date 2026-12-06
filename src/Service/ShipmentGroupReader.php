@@ -19,6 +19,10 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * 0.12 (README „Sammelversand“): liest Sendungsgruppen (Tabelle ld_opus_shipment_group) und den Stand ihrer Jobs.
  * Ändert nichts. „Angekommen“ = alle Schritte vor dem Versand-Schritt erledigt oder übersprungen; Versand-Schritt =
  * der letzte nicht übersprungene Schritt an der Station mit code shipping.
+ *
+ * 0.13 (N6c): Teilmengen. Eine fertige Gruppe hält Menge und Prüfliste je Job fest (quantities, checklists); ein Job
+ * mit Restmenge läuft in der Restgruppe (origin partial) weiter, gehört aber über quantities weiter zur fertigen Gruppe.
+ * groupQuantity = festgehaltene Menge bzw. bestellt minus schon versendet; shippedQuantity = mit anderen fertigen Gruppen.
  */
 class ShipmentGroupReader
 {
@@ -49,7 +53,7 @@ class ShipmentGroupReader
      *
      * @return array<string, array{groupId: string, stepId: ?string, held: bool, open: bool, collect: array<string, mixed>}>
      */
-    public function forJobs(array $jobIds): array
+    public function forJobs(array $jobIds, ?Context $context = null): array
     {
         $jobIds = array_values(array_filter($jobIds, [Uuid::class, 'isValid']));
         if ($jobIds === []) {
@@ -62,7 +66,7 @@ class ShipmentGroupReader
         );
         $result = [];
         foreach ($this->groups($groupIds) as $group) {
-            $brief = $this->brief($group);
+            $brief = $this->brief($group, $context);
             foreach ($group['members'] as $member) {
                 if (!\in_array($member['jobId'], $jobIds, true)) {
                     continue;
@@ -97,6 +101,7 @@ class ShipmentGroupReader
             'SELECT LOWER(HEX(g.id)) AS id, LOWER(HEX(g.order_id)) AS order_id, LOWER(HEX(g.order_version_id)) AS order_version_id, g.group_key, g.label, g.origin,
                     g.status, g.due_date, g.address_key, g.pickup, g.tracking_codes, g.notify_customer, LOWER(HEX(g.vectura_shipment_id)) AS vectura_shipment_id,
                     g.release_info, g.finished_at, g.finished_by_type, LOWER(HEX(g.finished_by_id)) AS finished_by_id, g.finished_by_name, g.revision,
+                    g.quantities, g.checklists, LOWER(HEX(g.from_group_id)) AS from_group_id,
                     o.id IS NOT NULL AS order_found, o.custom_fields AS order_custom_fields
              FROM ld_opus_shipment_group g
              LEFT JOIN `order` o ON o.id = g.order_id AND o.version_id = :live
@@ -104,12 +109,42 @@ class ShipmentGroupReader
             ['ids' => Uuid::fromHexToBytesList($groupIds), 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
             ['ids' => ArrayParameterType::BINARY],
         );
-        $members = $this->members(array_column($rows, 'id'), $german);
+        // 0.13: Mitglieder fertiger Teilsendungen (quantities) gehören dazu, auch wenn der Job weitergezogen ist
+        $snapshots = [];
+        foreach ($rows as $row) {
+            $quantities = self::jsonMap($row['quantities']);
+            if ($row['status'] === self::DONE && $quantities !== null) {
+                $snapshots[$row['id']] = array_values(array_filter(array_map('strval', array_keys($quantities)), [Uuid::class, 'isValid']));
+            }
+        }
+        $members = $this->members(array_column($rows, 'id'), $german, $snapshots);
+        $shipped = $this->shippedSnapshots(array_values(array_unique(array_column($rows, 'order_id'))));
         $groups = [];
         foreach ($rows as $row) {
             $list = $members[$row['id']] ?? [];
-            $active = array_values(array_filter($list, static fn (array $m) => $m['jobStatus'] !== JobStatus::CANCELLED));
             $done = $row['status'] === self::DONE;
+            $own = self::jsonMap($row['quantities']) ?? [];
+            $finishedAt = $row['finished_at'] !== null ? (string) $row['finished_at'] : null;
+            foreach ($list as &$m) {
+                $other = 0;
+                foreach ($shipped[$row['order_id']] ?? [] as $snap) {
+                    if ($snap['groupId'] === $row['id'] || !isset($snap['quantities'][$m['jobId']])) {
+                        continue;
+                    }
+                    // fertige Gruppe: nur, was vorher ging; offene: alles schon Versendete
+                    if ($done && ($finishedAt === null || $snap['finishedAt'] === null || $snap['finishedAt'] >= $finishedAt)) {
+                        continue;
+                    }
+                    $other += (int) $snap['quantities'][$m['jobId']];
+                }
+                $ordered = max(1, $m['quantity']);
+                $m['groupQuantity'] = isset($own[$m['jobId']]) && is_numeric($own[$m['jobId']]) ? max(1, (int) $own[$m['jobId']]) : max(1, $ordered - $other);
+                $m['shippedQuantity'] = $other;
+                $m['started'] = $done || \in_array($m['stepStatus'], [StepStatus::IN_PROGRESS, StepStatus::DONE], true);
+            }
+            unset($m);
+            $active = array_values(array_filter($list, static fn (array $m) => $m['jobStatus'] !== JobStatus::CANCELLED));
+            $release = self::jsonMap($row['release_info']);
             $group = [
                 'id' => $row['id'],
                 'orderId' => $row['order_id'],
@@ -128,13 +163,19 @@ class ShipmentGroupReader
                 'trackingCodes' => self::jsonList($row['tracking_codes']),
                 'notifyCustomer' => $row['notify_customer'] !== null ? (bool) $row['notify_customer'] : null,
                 'vecturaShipmentId' => $row['vectura_shipment_id'] ?: null,
-                'release' => self::jsonMap($row['release_info']),
+                'release' => $release,
+                'fromGroupId' => $row['from_group_id'] ?: (\is_string($release['fromGroupId'] ?? null) ? $release['fromGroupId'] : null),
+                'quantities' => $own,
+                'checklists' => self::jsonMap($row['checklists']) ?? [],
                 'finishedAt' => self::time($row['finished_at']),
                 'finishedBy' => $row['finished_by_name'] !== null ? ['type' => (string) $row['finished_by_type'], 'name' => (string) $row['finished_by_name'], 'userId' => $row['finished_by_id'] ?: null] : null,
                 'revision' => (int) $row['revision'],
             ];
             // ein angehaltener Versand-Schritt hält die Gruppe an (README 0.12, Rückmeldung Arbeitsplatz)
             $group['blocked'] = array_values(array_filter($active, static fn (array $m) => $m['arrived'] && $m['stepStatus'] === StepStatus::BLOCKED));
+            // 0.13: Schritte, die „Verpacken beginnen“ noch starten kann
+            $group['startable'] = array_values(array_filter($active, static fn (array $m) => $m['arrived'] && $m['stepId'] !== null && $m['stepStatus'] === StepStatus::WAITING));
+            $group['startedCount'] = \count(array_filter($active, static fn (array $m) => $m['stepStatus'] === StepStatus::IN_PROGRESS));
             $groups[] = $group;
         }
 
@@ -156,7 +197,7 @@ class ShipmentGroupReader
      *
      * @return array<string, mixed>
      */
-    public function brief(array $group): array
+    public function brief(array $group, ?Context $context = null): array
     {
         $waiting = [];
         if ($group['status'] === self::COLLECTING) {
@@ -174,6 +215,8 @@ class ShipmentGroupReader
             'arrived' => $group['arrived'],
             'total' => max(1, $group['total']),
             'pickup' => $group['pickup'],
+            'started' => $group['startedCount'],
+            'allowedActions' => $context !== null ? $this->groupActions($group, $this->rights($context)) : [],
             'waitingFor' => $waiting,
         ];
     }
@@ -196,7 +239,32 @@ class ShipmentGroupReader
             'total' => $group['total'],
             'pickup' => $group['pickup'],
             'lineItemIds' => array_values(array_map(static fn (array $m) => $m['lineItemId'], array_filter($group['members'], static fn (array $m) => $m['jobStatus'] !== JobStatus::CANCELLED))),
+            'lineItems' => self::lineItems($group),
         ];
+    }
+
+    /**
+     * 0.13: Menge je Position in dieser Gruppe (Form wie Vecturas registerExternal), immer > 0.
+     *
+     * @param array<string, mixed> $group
+     *
+     * @return list<array{orderLineItemId: string, quantity: int}>
+     */
+    public static function lineItems(array $group, array $override = []): array
+    {
+        $sum = [];
+        foreach ($group['members'] as $m) {
+            if ($m['jobStatus'] === JobStatus::CANCELLED || !\is_string($m['lineItemId']) || $m['lineItemId'] === '') {
+                continue;
+            }
+            $sum[$m['lineItemId']] = ($sum[$m['lineItemId']] ?? 0) + max(1, (int) ($override[$m['jobId']] ?? $m['groupQuantity'] ?? $m['quantity']));
+        }
+        $result = [];
+        foreach ($sum as $id => $quantity) {
+            $result[] = ['orderLineItemId' => $id, 'quantity' => $quantity];
+        }
+
+        return $result;
     }
 
     /**
@@ -359,18 +427,7 @@ class ShipmentGroupReader
     private function format(array $group, array $delivery, Context $context): array
     {
         $rights = $this->rights($context);
-        $actions = [];
-        if ($group['status'] !== self::DONE) {
-            if ($rights['worker'] || $rights['planner']) {
-                $actions[] = 'move';
-            }
-            if ($rights['planner'] && $group['status'] === self::COLLECTING && $group['arrived'] > 0) {
-                $actions[] = 'release';
-            }
-            if ($rights['worker'] && $group['status'] === self::READY && $group['blocked'] === []) {
-                $actions[] = $group['pickup'] ? 'pickupReady' : 'finish';
-            }
-        }
+        $actions = $this->groupActions($group, $rights);
 
         return [
             'id' => $group['id'],
@@ -391,16 +448,22 @@ class ShipmentGroupReader
                 'lineItemId' => $m['lineItemId'],
                 'lineItemLabel' => $m['lineItemLabel'],
                 'quantity' => max(1, $m['quantity']),
+                'groupQuantity' => $m['groupQuantity'],
+                'shippedQuantity' => $m['shippedQuantity'],
                 'jobStatus' => $m['jobStatus'],
                 'stepId' => $m['stepId'],
                 'arrived' => $m['arrived'],
                 'currentStation' => $m['arrived'] || $m['jobStatus'] === JobStatus::CANCELLED ? null : $m['currentStation'],
                 'blocked' => $m['jobStatus'] === JobStatus::CANCELLED ? null : $m['blocked'],
+                'started' => $m['started'],
+                'checklist' => null, // füllt ShipmentActionService (braucht den Job)
+                'allowedActions' => self::stepActions($group, $m, $rights),
             ], $group['members']),
             'trackingCodes' => $group['trackingCodes'],
             'notifyCustomer' => $group['status'] === self::DONE ? $group['notifyCustomer'] : null,
             'vecturaShipmentId' => $group['vecturaShipmentId'],
             'release' => $group['release'],
+            'fromGroupId' => $group['fromGroupId'],
             'finishedAt' => $group['finishedAt'],
             'finishedBy' => $group['finishedBy'],
             'revision' => $group['revision'],
@@ -409,31 +472,128 @@ class ShipmentGroupReader
     }
 
     /**
+     * Aktionen der Gruppe (shipmentGroup.allowedActions, groupBrief.allowedActions).
+     *
+     * @param array<string, mixed>               $group
+     * @param array{worker: bool, planner: bool} $rights
+     *
+     * @return list<string>
+     */
+    public function groupActions(array $group, array $rights): array
+    {
+        $actions = [];
+        if ($group['status'] === self::DONE) {
+            return $actions;
+        }
+        if ($rights['worker'] || $rights['planner']) {
+            $actions[] = 'move';
+        }
+        if ($rights['planner'] && $group['status'] === self::COLLECTING && $group['arrived'] > 0) {
+            $actions[] = 'release';
+        }
+        if ($rights['worker'] && $group['status'] === self::READY && $group['blocked'] === []) {
+            if ($group['startable'] !== []) {
+                $actions[] = 'start';
+            }
+            $actions[] = $group['pickup'] ? 'pickupReady' : 'finish';
+        }
+
+        return $actions;
+    }
+
+    /**
+     * 0.13: Aktionen am Schritt der Sammelstation je Position (groupJob.allowedActions), wie step.allowedActions.
+     *
+     * @param array<string, mixed>               $group
+     * @param array<string, mixed>               $m
+     * @param array{worker: bool, planner: bool} $rights
+     *
+     * @return list<string>
+     */
+    private static function stepActions(array $group, array $m, array $rights): array
+    {
+        if (!$rights['worker'] || $group['status'] === self::DONE || $m['jobStatus'] === JobStatus::CANCELLED || $m['stepId'] === null || !$m['arrived']) {
+            return [];
+        }
+
+        return match ($m['stepStatus']) {
+            StepStatus::WAITING => $group['status'] === self::READY ? ['start', 'block'] : [],
+            StepStatus::IN_PROGRESS => ['block'],
+            StepStatus::BLOCKED => ['unblock'],
+            default => [],
+        };
+    }
+
+    /**
+     * 0.13: fertige Teilsendungen je Bestellung (Gruppe, Zeit, Menge je Job).
+     *
+     * @param list<string> $orderIds
+     *
+     * @return array<string, list<array{groupId: string, finishedAt: ?string, quantities: array<string, mixed>}>>
+     */
+    private function shippedSnapshots(array $orderIds): array
+    {
+        if ($orderIds === []) {
+            return [];
+        }
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(id)) AS id, LOWER(HEX(order_id)) AS order_id, finished_at, quantities FROM ld_opus_shipment_group
+             WHERE order_id IN (:ids) AND status = :done AND quantities IS NOT NULL',
+            ['ids' => Uuid::fromHexToBytesList($orderIds), 'done' => self::DONE],
+            ['ids' => ArrayParameterType::BINARY],
+        );
+        $result = [];
+        foreach ($rows as $row) {
+            $result[$row['order_id']][] = ['groupId' => $row['id'], 'finishedAt' => $row['finished_at'] !== null ? (string) $row['finished_at'] : null, 'quantities' => self::jsonMap($row['quantities']) ?? []];
+        }
+
+        return $result;
+    }
+
+    /**
      * Jobs je Gruppe mit Versand-Schritt, „angekommen“, aktueller Station und Halt.
      *
-     * @param list<string> $groupIds
+     * @param list<string>                $groupIds
+     * @param array<string, list<string>> $snapshots fertige Gruppen mit festgehaltenen Jobs (0.13)
      *
      * @return array<string, list<array<string, mixed>>>
      */
-    private function members(array $groupIds, bool $german): array
+    private function members(array $groupIds, bool $german, array $snapshots = []): array
     {
         if ($groupIds === []) {
             return [];
         }
-        $jobs = $this->connection->fetchAllAssociative(
+        $snapshotJobs = array_values(array_unique(array_merge([], ...array_values($snapshots))));
+        $rows = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(j.id)) AS id, LOWER(HEX(j.shipment_group_id)) AS group_id, j.job_number, j.status, LOWER(HEX(j.order_line_item_id)) AS line_item_id,
                     j.label, j.quantity, oli.position
              FROM ld_opus_job j
              LEFT JOIN order_line_item oli ON oli.id = j.order_line_item_id AND oli.version_id = :version
-             WHERE j.shipment_group_id IN (:ids)',
-            ['ids' => Uuid::fromHexToBytesList($groupIds), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
-            ['ids' => ArrayParameterType::BINARY],
+             WHERE j.shipment_group_id IN (:ids)' . ($snapshotJobs !== [] ? ' OR j.id IN (:jobs)' : ''),
+            ['ids' => Uuid::fromHexToBytesList($groupIds), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION), 'jobs' => Uuid::fromHexToBytesList($snapshotJobs)],
+            ['ids' => ArrayParameterType::BINARY, 'jobs' => ArrayParameterType::BINARY],
         );
-        if ($jobs === []) {
+        if ($rows === []) {
             return [];
         }
+        // ein Job je Gruppe: über seine aktuelle Gruppe und über jede fertige Teilsendung, die ihn festhält
+        $jobs = [];
+        foreach ($rows as $row) {
+            $in = [];
+            if ($row['group_id'] !== null && $row['group_id'] !== '' && \in_array($row['group_id'], $groupIds, true)) {
+                $in[$row['group_id']] = true;
+            }
+            foreach ($snapshots as $gid => $ids) {
+                if (\in_array($row['id'], $ids, true)) {
+                    $in[$gid] = true;
+                }
+            }
+            foreach (array_keys($in) as $gid) {
+                $jobs[] = ['group_id' => (string) $gid] + $row;
+            }
+        }
         $steps = [];
-        foreach ($this->stepRows(array_column($jobs, 'id')) as $row) {
+        foreach ($this->stepRows(array_values(array_unique(array_column($jobs, 'id')))) as $row) {
             $steps[$row['job_id']][] = $row;
         }
         $result = [];

@@ -161,4 +161,14 @@ stations = {s['shortName']: s for s in api('GET', '/stations?inactive=1')['stati
 if 'VERS' in stations and not any(s.get('shipping') for s in stations.values()):
     api('PATCH', '/station/' + stations['VERS']['id'], {'shipping': True})
     print('Versand-Station VERS')
+# 0.13 (N6c): Verpackung und Versand an einer Station – PACK wird Sammelstation „Verpackung“, wartende VERS-Schritte
+# offener Jobs werden übersprungen (Automatik, mit Grund), Abbruch mit Liste, solange an VERS Ware in offenen Sendungen liegt.
+# Im Kern als Befehl, damit es als „Automatik“ protokolliert wird; idempotent.
+import subprocess
+SW = '/home/claude_ai/projekte/sw6-entwicklung-lohndruckerei/docker/sw'
+r = subprocess.run([SW, 'bin/console ld-opus:packing-station'], capture_output=True, text=True)
+print(r.stdout.strip())
+if r.returncode != 0:
+    print('FEHLER Umstellung Verpackung (N6c):', r.stderr.strip()[-600:]); sys.exit(1)
+stations = {s['shortName']: s for s in api('GET', '/stations?inactive=1')['stations']}
 print('fertig:', len(SETTINGS), 'Einstellungsarten,', len(PROCESSES), 'Prozesse,', len(stations), 'Stationen')

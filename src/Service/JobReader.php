@@ -96,7 +96,7 @@ class JobReader
         $columns = ['waiting' => [], 'inProgress' => [], 'blocked' => [], 'done' => []];
         $upcoming = 0;
         // 0.12: Sammelversand – Versand-Schritte, die auf ihre Gruppe warten, stehen mit ready false in „wartet“
-        $groups = $this->shipmentGroupReader->forJobs($jobIds);
+        $groups = $this->shipmentGroupReader->forJobs($jobIds, $context);
         foreach ($this->loadMany($jobIds, $context) as $job) {
             $brief = $this->brief($job, $context);
             if (!self::matches($brief, $term, $materials)) {
@@ -399,7 +399,7 @@ class JobReader
         $this->types = $this->settingCatalog->types();
         $this->briefs = $this->stationBriefs();
         $steps = [];
-        $groupInfo = $this->shipmentGroupReader->forJobs([$job->getId()])[$job->getId()] ?? null;
+        $groupInfo = $this->shipmentGroupReader->forJobs([$job->getId()], $context)[$job->getId()] ?? null;
         foreach ($sorted as $index => $step) {
             // 0.12: Versand-Schritt in einer Sendungsgruppe – ready erst, wenn die Gruppe vollständig ist; nie einzeln „Fertig“
             $group = $groupInfo !== null && $groupInfo['stepId'] === $step->getId() ? $groupInfo : null;

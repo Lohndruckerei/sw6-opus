@@ -83,6 +83,10 @@
             <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
             <argument key="$container" type="service" id="service_container"/>
         </service>
+        <!-- 0.13 (N6c): Umstellung Verpackung = Sammelstation (aufgerufen von .github/scripts/startdaten/startstationen.py) -->
+        <service id="Lohndruckerei\Opus\Command\PackingStationCommand">
+            <tag name="console.command"/>
+        </service>
         <service id="Lohndruckerei\Opus\Service\SettingTypeService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\JobReader" public="true">
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
