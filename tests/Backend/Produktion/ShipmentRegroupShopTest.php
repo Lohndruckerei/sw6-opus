@@ -28,7 +28,7 @@ use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteResult;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -232,8 +232,8 @@ try {
     $old = json_decode($l1[0]['old_value'] ?? 'null', true); $new = json_decode($l1[0]['new_value'] ?? 'null', true);
     $check(count($l1) === 1 && count($l2) === 1 && $l1[0]['reason'] === 'Abholung statt Versand' && $l1[0]['actor_type'] === 'system' && $l1[0]['actor_name'] === 'Automatik'
         && $l1[0]['station_name'] === 'ZW Versand', 'shipment.regrouped je Job: Automatik, „Abholung statt Versand“, an der Versand-Station', $l1);
-    $check($old === ['pickup' => false, 'shippingMethod' => $methodName($delivery['method']), 'groupKey' => $g['groupKey']]
-        && $new === ['pickup' => true, 'shippingMethod' => $methodName($delivery['method']), 'groupKey' => $g['groupKey']], 'alt/neu {pickup, shippingMethod, groupKey}', [$old, $new]);
+    $check($old == ['pickup' => false, 'shippingMethod' => $methodName($delivery['method']), 'groupKey' => $g['groupKey']]
+        && $new == ['pickup' => true, 'shippingMethod' => $methodName($delivery['method']), 'groupKey' => $g['groupKey']], 'alt/neu {pickup, shippingMethod, groupKey} (Reihenfolge egal, MySQL-JSON)', [$old, $new]);
     $check($events === [], 'keine Opus-Ereignisse beim Anpassen', count($events));
     $subscriber->onPickupChanged($pickupEvent($orderId, true));
     $subscriber->onDeliveryWritten($deliveryEvent($delivery['id'], ['shippingMethodId' => $delivery['method']]));
