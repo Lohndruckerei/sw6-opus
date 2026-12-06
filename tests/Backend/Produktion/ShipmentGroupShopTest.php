@@ -95,6 +95,9 @@ $named = function (string $name, ?string $jobId = null) use (&$events): array {
 };
 $opus = fn (OpusStepEvent $e) => $e->getValues()['opus'];
 $view = fn (string $orderId) => $actions->view($orderId, $admin);
+// keine echte Sendung bei Vectura aus diesem Test (die Meldung prüft ShipmentVecturaShopTest mit Aufräumen)
+$setVectura = fn (bool $on) => (function () use ($on) { $this->reportToVectura = $on; })->call($actions);
+$setVectura(false);
 $groupOf = fn (array $v, string $jobId) => array_values(array_filter($v['groups'], fn ($g) => in_array($jobId, array_column($g['jobs'], 'jobId'), true)))[0] ?? null;
 $logs = fn (string $jobId, string $action) => $conn->fetchAllAssociative('SELECT action, old_value, new_value, reason FROM ld_opus_log WHERE job_id = UNHEX(?) AND action = ? ORDER BY created_at', [$jobId, $action]);
 $paths = fn (?array $err) => array_column($err['meta']['errors'] ?? [], 'path');
@@ -161,7 +164,7 @@ try {
     $g = $v['groups'][0] ?? null;
     $check(count($v['groups']) === 1 && $g['groupKey'] === 'opus-1' && $g['label'] === 'Sendung 1' && $g['origin'] === 'rule' && $g['status'] === 'collecting'
         && $g['arrived'] === 0 && $g['total'] === 2 && $g['dueDate'] === '2026-12-20' && $g['revision'] >= 1, 'Bestellung A: eine Gruppe, 0 von 2 da', $g);
-    $check($v['vectura'] === false || $v['vectura'] === true, 'vectura als bool', $v['vectura']);
+    $check($v['vectura'] === false, 'vectura false (im Test abgeschaltet)', $v['vectura']);
     $check($g['address'] !== null && $g['address']['countryIso'] !== '' && $g['shippingMethod'] !== null && $g['pickup'] === false, 'Lieferadresse und Versandart', [$g['address'], $g['shippingMethod']]);
     $check(array_column($g['jobs'], 'jobId') === [$j1, $j2] && $g['jobs'][0]['arrived'] === false && ($g['jobs'][0]['currentStation']['shortName'] ?? null) === 'ZSDR' && $g['jobs'][0]['blocked'] === null,
         'Jobs nach Position, fehlen noch (an ZSDR)', $g['jobs']);
@@ -342,6 +345,7 @@ try {
 } catch (\Throwable $e) {
     $check(false, 'Abbruch: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
 } finally {
+    $setVectura(true);
     foreach ($orderFields ?? [] as $id => $fields) {
         $conn->executeStatement('UPDATE `order` SET custom_fields = ? WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$fields === false ? null : $fields, $id, Defaults::LIVE_VERSION]);
     }

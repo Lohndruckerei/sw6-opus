@@ -22,6 +22,9 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 class ShipmentActionService
 {
+    /** Nur für Shop-Tests (per Closure umgestellt): false = wie ohne Vectura, keine Meldung, keine echte Sendung */
+    private bool $reportToVectura = true;
+
     public const VECTURA_SERVICE = 'Lohndruckerei\\Vectura\\Service\\ShipmentService';
     private const NOTE_LENGTH = 1000;
     private const RELEASE_REASONS = ['partial_delivery' => ['Teillieferung', 'Partial delivery'], 'other' => ['Sonstiges', 'Other']];
@@ -60,7 +63,7 @@ class ShipmentActionService
      */
     public function vecturaAvailable(): bool
     {
-        return $this->container->has(self::VECTURA_SERVICE) && \defined(self::VECTURA_SERVICE . '::SOURCE_INTERNAL');
+        return $this->reportToVectura && $this->container->has(self::VECTURA_SERVICE) && \defined(self::VECTURA_SERVICE . '::SOURCE_INTERNAL');
     }
 
     /**
