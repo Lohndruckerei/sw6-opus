@@ -127,17 +127,19 @@ try {
 
     $orders = $conn->fetchFirstColumn("SELECT LOWER(HEX(o.id)) FROM `order` o
         WHERE o.version_id = UNHEX(?) AND EXISTS (SELECT 1 FROM order_delivery d WHERE d.order_id = o.id AND d.version_id = o.version_id)
-          AND (SELECT COUNT(*) FROM order_line_item oli WHERE oli.order_id = o.id AND oli.version_id = o.version_id AND oli.type = 'product' AND oli.parent_id IS NULL) >= 3
+          AND (SELECT COUNT(*) FROM order_line_item oli WHERE oli.order_id = o.id AND oli.version_id = o.version_id AND oli.type = 'product' AND oli.parent_id IS NULL) >= 2
           AND NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.order_id = o.id)
         ORDER BY o.order_number DESC LIMIT 1", [Defaults::LIVE_VERSION]);
     if ($orders === []) {
-        throw new RuntimeException('keine Bestellung mit drei Positionen ohne Job im Shop');
+        throw new RuntimeException('keine Bestellung mit zwei Positionen ohne Job im Shop');
     }
     $orderId = $orders[0];
     $orderNumber = (string) $conn->fetchOne('SELECT order_number FROM `order` WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$orderId, Defaults::LIVE_VERSION]);
-    $items = $conn->fetchAllAssociative("SELECT LOWER(HEX(id)) id, label, payload FROM order_line_item WHERE order_id = UNHEX(?) AND version_id = UNHEX(?) AND type = 'product' AND parent_id IS NULL ORDER BY position LIMIT 3",
+    $items = $conn->fetchAllAssociative("SELECT LOWER(HEX(id)) id, label, payload FROM order_line_item WHERE order_id = UNHEX(?) AND version_id = UNHEX(?) AND type = 'product' AND parent_id IS NULL ORDER BY position LIMIT 2",
         [$orderId, Defaults::LIVE_VERSION]);
-    $third = array_pop($items); // Position ohne Job (Name aus der Bestellung)
+    // Position ohne Job (Name aus der Bestellung), aus einer beliebigen Bestellung
+    $third = $conn->fetchAssociative("SELECT LOWER(HEX(oli.id)) id, oli.label FROM order_line_item oli WHERE oli.version_id = UNHEX(?) AND oli.type = 'product' AND oli.label <> ''
+        AND NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.order_line_item_id = oli.id) AND oli.order_id <> UNHEX(?) LIMIT 1", [Defaults::LIVE_VERSION, $orderId]);
     foreach ($items as $item) {
         $payloads[$item['id']] = $item['payload'];
         $payload = is_string($item['payload']) ? (json_decode($item['payload'], true) ?: []) : [];
