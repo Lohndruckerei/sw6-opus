@@ -190,8 +190,8 @@ try {
     $check($vp1['status'] === 'in_progress' && $vp1['collect']['started'] === 2 && $vp1['collect']['allowedActions'] === ['move', 'finish'], 'Schritt in Arbeit, groupBrief started 2', $vp1['collect']);
     $started = $named(OpusStepEvent::STEP_STARTED);
     $check(count($started) === 2 && $opus($started[0])['statusKey'] === 'packing_started' && $opus($started[0])['shipmentGroup']['groupId'] === $g['id'], 'opus.step.started je Job mit packing_started und shipmentGroup', array_map($opus, $started));
-    $sl = $logs($a1, 'step.started');
-    $check(count($sl) === 1 && $sl[0]['reason'] === 'Packtisch 2', 'Protokoll step.started mit Hinweis', $sl);
+    $sl = $logs($a1, 'step.started'); // erster Eintrag: „Fertig“ an ZT Druck ohne Start
+    $check(count($sl) === 2 && end($sl)['reason'] === 'Packtisch 2', 'Protokoll step.started an der Sammelstation mit Hinweis', $sl);
     $err = $fails(fn () => $actions->start($g['id'], ['expectedRevision' => $g['revision']], $admin));
     $check(($err['code'] ?? null) === 'OPUS__SHIPMENT_GROUP_CHANGED', 'start, wenn schon alles begonnen → 409 CHANGED', $err['code'] ?? $err);
 
