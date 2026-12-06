@@ -742,6 +742,8 @@ class ShipmentActionService
                 'notifyCustomer' => $notify,
                 'actor' => ['type' => $actor->userId !== null ? 'user' : $actor->type, 'userId' => $actor->userId, 'name' => $actor->name],
                 'occurredAt' => OpusTime::dateTime($at),
+                // 0.14 (Vectura sendungen.md 7.5): nur beim Ersatz aus einer Reklamation – Ordos Nummer der Reklamation unverändert
+                ...(($group['complaintId'] ?? null) !== null ? ['complaintId' => $group['complaintId'], 'complaintNumber' => $group['complaintNumber'] ?? null] : []),
             ], $context);
         } catch (\RuntimeException $e) {
             $code = method_exists($e, 'getErrorCode') ? (string) $e->getErrorCode() : 'unknown';

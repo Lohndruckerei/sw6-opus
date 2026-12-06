@@ -38,6 +38,8 @@ class LdOpus extends Plugin
         // Migration1796001200OpusProcesses (ohne Fremdschlüssel)
         'ld_opus_process',
         'ld_opus_setting_type',
+        // Migration1796001900OpusNumberScheme (ohne Fremdschlüssel)
+        'ld_opus_job_kind',
     ];
 
     /**

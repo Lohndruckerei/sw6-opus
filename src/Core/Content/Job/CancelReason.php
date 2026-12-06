@@ -13,6 +13,8 @@ final class CancelReason
     public const TARGET_CHANGED = 'target_changed';
     /** Position in Ordo storniert (ordo.position.state_changed, to cancelled) */
     public const POSITION_CANCELLED = 'position_cancelled';
+    /** 0.14: Ordo hat den Ersatz einer Reklamation zurückgenommen (ordo.complaint.replacement_cancelled) */
+    public const COMPLAINT_CANCELLED = 'complaint_cancelled';
 
     private function __construct()
     {

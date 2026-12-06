@@ -6,7 +6,9 @@ namespace Lohndruckerei\Opus\Service;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\JobFile\JobFileKind;
+use Lohndruckerei\Opus\Core\Content\JobStep\BlockReason;
 use Lohndruckerei\Opus\Core\Content\JobFile\OpusJobFileCollection;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\LogActor;
@@ -25,6 +27,10 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *    Dieselbe Version noch einmal ändert nichts.
  * 3. Schritt „Datenprüfung“ (Station mit code data_check) automatisch erledigen, Akteur Proba. 0.8: nach dem Umleiten
  *    „zurück zur Prüfung“ der offene (neue) Schritt – auch wenn die Version gleich bleibt (Freigabe ohne neue Datei).
+ *
+ * 4. 0.14: Datenversion am Job (version); Ersatz-Jobs der Position mit „Keine freigegebenen Druckdaten“ (data_missing)
+ *    übernehmen die Dateien und werden selbst freigegeben (Automatik). Gibt es nur solche und keinen normalen Job,
+ *    entsteht kein neuer normaler Job.
  *
  * Die Felder kommen aus dem Ereignis (artwork-Array); Proba-Klassen werden nicht gebraucht.
  */
@@ -66,9 +72,28 @@ class ArtworkHandoverService
         $versionLabel = $versionNumber !== null ? ' (Version ' . $versionNumber . ')' : '';
         $actor = new Actor(LogActor::INTEGRATION, self::ACTOR_NAME);
 
-        $jobId = $this->jobService->createForLineItem($lineItemId, $context, self::ACTOR_NAME, 'Übergabe aus Proba' . $versionLabel);
+        $lineItemId = strtolower($lineItemId);
+        // 0.14: Datenversion (Proba 0.9 „version“, sonst versionNumber)
+        $dataVersion = isset($artwork['version']) && is_numeric($artwork['version']) ? (int) $artwork['version'] : $versionNumber;
 
-        $context->scope(Context::SYSTEM_SCOPE, fn () => $this->takeOverVersion($jobId, $artwork, $versionNumber, $actor, $context));
+        // 0.14: Ersatz-Jobs der Position, die auf freigegebene Daten warten, übernehmen die Version und laufen weiter
+        $waiting = $this->replacementsWaitingForData($lineItemId);
+        $normalExists = $this->connection->fetchOne(
+            'SELECT 1 FROM ld_opus_job WHERE order_line_item_id = :li AND kind IS NULL AND status <> :cancelled LIMIT 1',
+            ['li' => Uuid::fromHexToBytes($lineItemId), 'cancelled' => JobStatus::CANCELLED],
+        ) !== false;
+        $jobId = null;
+        if ($normalExists || $waiting === []) {
+            $jobId = $this->jobService->createForLineItem($lineItemId, $context, self::ACTOR_NAME, 'Übergabe aus Proba' . $versionLabel);
+            $context->scope(Context::SYSTEM_SCOPE, fn () => $this->takeOverVersion($jobId, $artwork, $versionNumber, $dataVersion, $actor, $context));
+        }
+        foreach ($waiting as $replacement) {
+            $context->scope(Context::SYSTEM_SCOPE, fn () => $this->takeOverVersion($replacement['jobId'], $artwork, $versionNumber, $dataVersion, $actor, $context));
+            $this->stepService->unblockByIntegration($replacement['stepId'], StepStatus::WAITING, Actor::system(), 'Druckdaten in Proba freigegeben' . $versionLabel, $context);
+        }
+        if ($jobId === null) {
+            return $waiting[0]['jobId'];
+        }
 
         $dataCheckStepId = $this->connection->fetchOne(
             'SELECT LOWER(HEX(s.id)) FROM ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id
@@ -89,14 +114,17 @@ class ArtworkHandoverService
     /**
      * @param array<string, mixed> $artwork
      */
-    private function takeOverVersion(string $jobId, array $artwork, ?int $versionNumber, Actor $actor, Context $context): void
+    private function takeOverVersion(string $jobId, array $artwork, ?int $versionNumber, ?int $dataVersion, Actor $actor, Context $context): void
     {
         $files = array_values(array_filter(array_map(self::file(...), \is_array($artwork['files'] ?? null) ? $artwork['files'] : [])));
         $artworkId = self::uuidOrNull($artwork['artworkId'] ?? $artwork['id'] ?? null);
         $versionId = self::uuidOrNull($artwork['versionId'] ?? null);
 
-        $this->connection->transactional(function () use ($jobId, $files, $artworkId, $versionId, $versionNumber, $actor, $context): void {
+        $this->connection->transactional(function () use ($jobId, $files, $artworkId, $versionId, $versionNumber, $dataVersion, $actor, $context): void {
             $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
+            if ($dataVersion !== null) {
+                $this->connection->executeStatement('UPDATE ld_opus_job SET version = :v WHERE id = :id', ['v' => $dataVersion, 'id' => Uuid::fromHexToBytes($jobId)]);
+            }
             $current = $this->connection->fetchAllAssociative(
                 'SELECT LOWER(HEX(id)) AS id, LOWER(HEX(artwork_version_id)) AS version_id, version_number, kind, name, sha256
                  FROM ld_opus_job_file WHERE job_id = :job AND superseded_at IS NULL ORDER BY name',
@@ -143,6 +171,23 @@ class ArtworkHandoverService
                 'createdAt' => $now,
             ]], $context);
         });
+    }
+
+    /**
+     * 0.14: Ersatz-Jobs der Position (mit Art), deren Schritt mit data_missing angehalten ist.
+     *
+     * @return list<array{jobId: string, stepId: string}>
+     */
+    private function replacementsWaitingForData(string $lineItemId): array
+    {
+        return array_map(static fn (array $r) => ['jobId' => (string) $r['job_id'], 'stepId' => (string) $r['step_id']], $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(j.id)) AS job_id, LOWER(HEX(s.id)) AS step_id FROM ld_opus_job j JOIN ld_opus_job_step s ON s.job_id = j.id
+             WHERE j.order_line_item_id = :li AND j.kind IS NOT NULL AND j.status NOT IN (:done, :cancelled)
+               AND s.status = :blocked AND s.block_reason_code = :code
+             ORDER BY j.created_at, s.position',
+            ['li' => Uuid::fromHexToBytes($lineItemId), 'done' => JobStatus::DONE, 'cancelled' => JobStatus::CANCELLED,
+                'blocked' => StepStatus::BLOCKED, 'code' => BlockReason::DATA_MISSING],
+        ));
     }
 
     /**

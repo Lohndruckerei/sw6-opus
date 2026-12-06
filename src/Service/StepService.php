@@ -1030,13 +1030,29 @@ class StepService
         if (!Uuid::isValid($lineItemId)) {
             return null;
         }
+        // 0.14: der normale Job der Position (Ersatz-Jobs haben ihren eigenen Ablauf)
         $jobId = $this->connection->fetchOne(
-            'SELECT LOWER(HEX(id)) FROM ld_opus_job WHERE order_line_item_id = :id AND status <> :cancelled ORDER BY created_at DESC LIMIT 1',
+            'SELECT LOWER(HEX(id)) FROM ld_opus_job WHERE order_line_item_id = :id AND status <> :cancelled AND kind IS NULL ORDER BY created_at DESC LIMIT 1',
             ['id' => Uuid::fromHexToBytes($lineItemId), 'cancelled' => JobStatus::CANCELLED],
         );
         if (!\is_string($jobId)) {
             return null;
         }
+
+        return $this->cancelJob($jobId, $code, $reason, $actor, $logNote, $context);
+    }
+
+    /**
+     * 0.6/0.14: einen bestimmten Job abbrechen (Regeln wie cancelForLineItem).
+     *
+     * @return string|null Job-ID, wenn der Job abgebrochen wurde bzw. schon fertig war (Protokoll job.cancel_ignored)
+     */
+    public function cancelJob(string $jobId, string $code, string $reason, Actor $actor, ?string $logNote, Context $context): ?string
+    {
+        if (!Uuid::isValid($jobId)) {
+            return null;
+        }
+        $jobId = strtolower($jobId);
         $reason = mb_substr(trim($reason), 0, self::NOTE_LENGTH);
         $logReason = $logNote !== null && $logNote !== '' ? mb_substr($reason . ' (' . $logNote . ')', 0, self::NOTE_LENGTH) : $reason;
 

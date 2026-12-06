@@ -32,6 +32,9 @@ class ShipmentGroupKeeper
     public const COLLECT_WAITING = ['key' => 'collect_waiting', 'label' => 'Wartet auf andere Positionen'];
     public const PICKUP_READY = ['key' => 'pickup_ready', 'label' => 'Abholbereit'];
 
+    /** 0.14: eigene Gruppe für den Ersatz aus einer Reklamation */
+    public const ORIGIN_COMPLAINT = 'complaint';
+
     public function __construct(
         private readonly Connection $connection,
         private readonly ShipmentGroupReader $reader,
@@ -72,7 +75,7 @@ class ShipmentGroupKeeper
     {
         $job = $this->connection->fetchAssociative(
             'SELECT LOWER(HEX(id)) AS id, status, LOWER(HEX(order_id)) AS order_id, LOWER(HEX(order_version_id)) AS order_version_id, due_at,
-                    LOWER(HEX(shipment_group_id)) AS group_id FROM ld_opus_job WHERE id = :id',
+                    LOWER(HEX(shipment_group_id)) AS group_id, kind, job_number FROM ld_opus_job WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($jobId)],
         );
         if ($job === false) {
@@ -112,14 +115,15 @@ class ShipmentGroupKeeper
         // in eine offene Gruppe (gleicher Termin, gleiche Adresse) oder in eine neue
         $order = $this->orderData($job['order_id']);
         $dueDate = $job['due_at'] !== null ? OpusTime::date(new \DateTimeImmutable((string) $job['due_at'], new \DateTimeZone('UTC'))) : null;
-        $target = $this->connection->fetchOne(
+        // 0.14: ein REKLA-Job bekommt immer eine eigene neue Gruppe (origin complaint); in Reklamationsgruppen kommt nichts automatisch
+        $target = $job['kind'] === JobNumber::REKLA ? false : $this->connection->fetchOne(
             'SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group
-             WHERE order_id = :order AND status <> :done AND due_date <=> :due AND address_key <=> :address
+             WHERE order_id = :order AND status <> :done AND due_date <=> :due AND address_key <=> :address AND origin <> :complaint
              ORDER BY origin = :release, created_at LIMIT 1 FOR UPDATE',
-            ['order' => Uuid::fromHexToBytes($job['order_id']), 'done' => ShipmentGroupReader::DONE, 'due' => $dueDate, 'address' => $order['addressKey'], 'release' => 'release'],
+            ['order' => Uuid::fromHexToBytes($job['order_id']), 'done' => ShipmentGroupReader::DONE, 'due' => $dueDate, 'address' => $order['addressKey'], 'release' => 'release', 'complaint' => self::ORIGIN_COMPLAINT],
         );
         if (!\is_string($target)) {
-            $target = $this->create($job['order_id'], $job['order_version_id'], $dueDate, $order['addressKey'], $order['pickup'], 'rule', null);
+            $target = $this->create($job['order_id'], $job['order_version_id'], $dueDate, $order['addressKey'], $order['pickup'], $job['kind'] === JobNumber::REKLA ? self::ORIGIN_COMPLAINT : 'rule', null, $job['job_number']);
         }
         $this->connection->executeStatement(
             'UPDATE ld_opus_job SET shipment_group_id = :g WHERE id = :id',
@@ -212,12 +216,13 @@ class ShipmentGroupKeeper
     /**
      * Neue Gruppe „Sendung n“ (n = nächste freie Nummer der Bestellung).
      */
-    public function create(string $orderId, string $orderVersionId, ?string $dueDate, ?string $addressKey, bool $pickup, string $origin, ?array $release): string
+    public function create(string $orderId, string $orderVersionId, ?string $dueDate, ?string $addressKey, bool $pickup, string $origin, ?array $release, ?string $complaintJobNumber = null): string
     {
         $keys = $this->connection->fetchFirstColumn('SELECT group_key FROM ld_opus_shipment_group WHERE order_id = :id', ['id' => Uuid::fromHexToBytes($orderId)]);
+        $complaint = $origin === self::ORIGIN_COMPLAINT;
         $max = 0;
         foreach ($keys as $key) {
-            if (preg_match('/^opus-(\d+)$/', (string) $key, $m) === 1) {
+            if (preg_match($complaint ? '/^opus-rekla-(\d+)$/' : '/^opus-(\d+)$/', (string) $key, $m) === 1) {
                 $max = max($max, (int) $m[1]);
             }
         }
@@ -226,8 +231,9 @@ class ShipmentGroupKeeper
             'id' => Uuid::fromHexToBytes($id),
             'order_id' => Uuid::fromHexToBytes($orderId),
             'order_version_id' => Uuid::fromHexToBytes($orderVersionId),
-            'group_key' => 'opus-' . ($max + 1),
-            'label' => 'Sendung ' . ($max + 1),
+            // 0.14: Reklamation „opus-rekla-n“, „Ersatz <Jobnummer>“
+            'group_key' => ($complaint ? 'opus-rekla-' : 'opus-') . ($max + 1),
+            'label' => $complaint ? mb_substr('Ersatz ' . ($complaintJobNumber ?? ''), 0, 255) : 'Sendung ' . ($max + 1),
             'origin' => $origin,
             'status' => ShipmentGroupReader::COLLECTING,
             'due_date' => $dueDate,

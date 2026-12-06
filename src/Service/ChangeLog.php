@@ -21,6 +21,8 @@ class ChangeLog
     /** 0.7: Prozesse und Einstellungsarten */
     public const PROCESS = 'process';
     public const SETTING_TYPE = 'setting_type';
+    /** 0.14: Job-Arten (subject_id aus dem Kürzel, JobKindService::subjectId) */
+    public const JOB_KIND = 'job_kind';
     public const ACTIONS = ['created', 'updated', 'deleted', 'reordered'];
     public const LIMIT = 100;
 

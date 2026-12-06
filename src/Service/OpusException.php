@@ -43,6 +43,55 @@ class OpusException extends HttpException
     public const SHIPMENT_GROUP_INCOMPLETE = 'OPUS__SHIPMENT_GROUP_INCOMPLETE';
     public const SHIPPING_VIA_GROUP = 'OPUS__SHIPPING_VIA_GROUP';
     public const SHIPMENT_REPORT_FAILED = 'OPUS__SHIPMENT_REPORT_FAILED';
+    /** 0.14 */
+    public const JOB_KIND_NOT_FOUND = 'OPUS__JOB_KIND_NOT_FOUND';
+    public const JOB_KIND_IN_USE = 'OPUS__JOB_KIND_IN_USE';
+    public const REPLACEMENT_NOT_ALLOWED = 'OPUS__REPLACEMENT_NOT_ALLOWED';
+
+    public static function jobKindNotFound(string $code, bool $german): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::JOB_KIND_NOT_FOUND,
+            $german ? 'Job-Art nicht gefunden' : 'Job kind not found',
+            $german ? \sprintf('Die Job-Art %s gibt es nicht (mehr). Bitte die Liste neu laden.', $code) : \sprintf('The job kind %s does not exist (any more). Please reload the list.', $code),
+            ['code' => $code],
+        );
+    }
+
+    /**
+     * 409: vorbelegte Art bzw. Art mit Jobs → deaktivieren statt löschen.
+     */
+    public static function jobKindInUse(string $code, string $name, int $jobCount, bool $system, bool $german): self
+    {
+        $detail = match (true) {
+            $system && $german => \sprintf('„%s“ ist vorbelegt und kann nicht gelöscht werden. Name und Farbe lassen sich ändern.', $name),
+            $system => \sprintf('“%s” is predefined and cannot be deleted. Name and colour can be changed.', $name),
+            $german => \sprintf('„%s“ steht an %d Jobs und kann nicht gelöscht werden. Stattdessen deaktivieren.', $name, $jobCount),
+            default => \sprintf('“%s” is used by %d jobs and cannot be deleted. Please deactivate it instead.', $name, $jobCount),
+        };
+
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::JOB_KIND_IN_USE,
+            $german ? 'Job-Art wird benutzt' : 'Job kind in use',
+            $detail,
+            ['code' => $code, 'jobCount' => $jobCount],
+        );
+    }
+
+    public static function replacementNotAllowed(string $jobId, string $jobNumber, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::REPLACEMENT_NOT_ALLOWED,
+            $german ? 'Ersatz nicht möglich' : 'Replacement not possible',
+            $german
+                ? \sprintf('%s ist abgebrochen. Ersatz geht nur von einem laufenden oder fertigen Job – bitte den Job der Position wählen.', $jobNumber)
+                : \sprintf('%s has been cancelled. A replacement can only be made from a running or finished job – please choose the job of the line item.', $jobNumber),
+            ['jobId' => $jobId],
+        );
+    }
 
     /**
      * 0.12: Sendungsgruppe gibt es nicht (mehr) (404).

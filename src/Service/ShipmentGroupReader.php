@@ -176,6 +176,18 @@ class ShipmentGroupReader
             // 0.13: Schritte, die „Verpacken beginnen“ noch starten kann
             $group['startable'] = array_values(array_filter($active, static fn (array $m) => $m['arrived'] && $m['stepId'] !== null && $m['stepStatus'] === StepStatus::WAITING));
             $group['startedCount'] = \count(array_filter($active, static fn (array $m) => $m['stepStatus'] === StepStatus::IN_PROGRESS));
+            // 0.14: Reklamation der Gruppe (origin complaint: aus ihrem REKLA-Job, Ordos Nummer der Reklamation unverändert)
+            $rekla = null;
+            if ($group['origin'] === 'complaint') {
+                foreach ($list as $m) {
+                    if ($m['complaintId'] !== null) {
+                        $rekla = $m;
+                        break;
+                    }
+                }
+            }
+            $group['complaintId'] = $rekla['complaintId'] ?? null;
+            $group['complaintNumber'] = $rekla['complaintNumber'] ?? null;
             $groups[] = $group;
         }
 
@@ -240,6 +252,10 @@ class ShipmentGroupReader
             'pickup' => $group['pickup'],
             'lineItemIds' => array_values(array_map(static fn (array $m) => $m['lineItemId'], array_filter($group['members'], static fn (array $m) => $m['jobStatus'] !== JobStatus::CANCELLED))),
             'lineItems' => self::lineItems($group),
+            // 0.14
+            'origin' => $group['origin'],
+            'complaintId' => $group['complaintId'] ?? null,
+            'complaintNumber' => $group['complaintNumber'] ?? null,
         ];
     }
 
@@ -445,6 +461,7 @@ class ShipmentGroupReader
             'jobs' => array_map(static fn (array $m) => [
                 'jobId' => $m['jobId'],
                 'jobNumber' => $m['jobNumber'],
+                'kind' => $m['kind'] ?? null, // 0.14: Chip
                 'lineItemId' => $m['lineItemId'],
                 'lineItemLabel' => $m['lineItemLabel'],
                 'quantity' => max(1, $m['quantity']),
@@ -566,7 +583,7 @@ class ShipmentGroupReader
         $snapshotJobs = array_values(array_unique(array_merge([], ...array_values($snapshots))));
         $rows = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(j.id)) AS id, LOWER(HEX(j.shipment_group_id)) AS group_id, j.job_number, j.status, LOWER(HEX(j.order_line_item_id)) AS line_item_id,
-                    j.label, j.quantity, oli.position
+                    j.label, j.quantity, oli.position, j.kind, LOWER(HEX(j.complaint_id)) AS complaint_id, j.replacement
              FROM ld_opus_job j
              LEFT JOIN order_line_item oli ON oli.id = j.order_line_item_id AND oli.version_id = :version
              WHERE j.shipment_group_id IN (:ids)' . ($snapshotJobs !== [] ? ' OR j.id IN (:jobs)' : ''),
@@ -607,6 +624,10 @@ class ShipmentGroupReader
                 'lineItemLabel' => (string) $job['label'],
                 'quantity' => (int) $job['quantity'],
                 'position' => $job['position'] !== null ? (int) $job['position'] : \PHP_INT_MAX,
+                // 0.14
+                'kind' => $job['kind'],
+                'complaintId' => $job['complaint_id'] ?: null,
+                'complaintNumber' => (self::jsonMap($job['replacement'])['complaint']['complaintNumber'] ?? null),
             ] + $state;
         }
         foreach ($result as &$list) {

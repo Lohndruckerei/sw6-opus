@@ -19,6 +19,7 @@ final class JobTicketData
             'route' => 'Route', 'station' => 'Station', 'note' => 'Hinweis', 'done' => 'erledigt', 'by' => 'von',
             'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie Best.-Nr. %s%s (Job %s)', 'repeat_position' => ' Pos. %s',
             'repeat_not_found' => 'Best.-Nr. %s%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag', 'order_setting' => 'aus Bestellung',
+            'replacement' => 'Ersatz', 'version' => 'Datenversion',
             'attachment' => 'Anlage', 'job_sheet' => 'Auftragsblatt Druckdaten', 'no_job_sheet' => 'kein Auftragsblatt aus Proba',
             'scan' => 'QR-Code = Job-ID (Suche im Arbeitsplatz)', 'printed' => 'gedruckt', 'pieces' => 'Stück',
             'status' => ['waiting' => 'offen', 'in_progress' => 'in Arbeit', 'done' => 'fertig', 'blocked' => 'gesperrt', 'skipped' => 'übersprungen'],
@@ -30,6 +31,7 @@ final class JobTicketData
             'route' => 'Route', 'station' => 'Station', 'note' => 'Note', 'done' => 'done', 'by' => 'by',
             'repeat' => 'Previous order', 'repeat_line' => 'As order no. %s%s (job %s)', 'repeat_position' => ' item %s',
             'repeat_not_found' => 'Order no. %s%s not produced in-house', 'repeat_setting' => 'as previous order', 'order_setting' => 'from order',
+            'replacement' => 'Replacement', 'version' => 'Artwork version',
             'attachment' => 'Attachment', 'job_sheet' => 'Artwork job sheet', 'no_job_sheet' => 'no job sheet from Proba',
             'scan' => 'QR code = job ID (search in the workplace)', 'printed' => 'printed', 'pieces' => 'pcs',
             'status' => ['waiting' => 'open', 'in_progress' => 'in progress', 'done' => 'done', 'blocked' => 'blocked', 'skipped' => 'skipped'],
@@ -62,6 +64,13 @@ final class JobTicketData
             $configuration[] = ['label' => $labels['repeat'], 'value' => $repeat['found']
                 ? \sprintf($labels['repeat_line'], $repeat['orderNumber'] ?? '?', $position, $repeat['jobNumber'])
                 : \sprintf($labels['repeat_not_found'], $repeat['orderNumber'] ?? '?', $position)];
+        }
+        // 0.14: Ersatz-Job (Hinweiszeile wie in der Akte) und Datenversion (nicht Teil der Jobnummer)
+        if (\is_array($job['replacement'] ?? null)) {
+            $configuration[] = ['label' => $labels['replacement'] . (($job['kind'] ?? null) !== null ? ' ' . $job['kind'] : ''), 'value' => (string) $job['replacement']['summary']];
+        }
+        if (($job['version'] ?? null) !== null) {
+            $configuration[] = ['label' => $labels['version'], 'value' => (string) $job['version']];
         }
         if (($li['material']['label'] ?? null) !== null) {
             $configuration[] = ['label' => $labels['material'], 'value' => $li['material']['label']];

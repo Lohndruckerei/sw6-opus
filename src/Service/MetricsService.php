@@ -119,8 +119,8 @@ class MetricsService
             $sid = (string) $row['station_id'];
             $stationOf($sid);
             $value = \is_string($row['new_value']) ? json_decode($row['new_value'], true) : null;
-            if (\is_array($value) && ($value['blockReasonCode'] ?? null) === BlockReason::JOB_CANCELLED) {
-                continue; // 0.6: Halt beim Abbruch ist kein Problem der Station
+            if (\is_array($value) && \in_array($value['blockReasonCode'] ?? null, [BlockReason::JOB_CANCELLED, BlockReason::DATA_MISSING], true)) {
+                continue; // 0.6: Halt beim Abbruch ist kein Problem der Station; 0.14: ebenso das Warten eines Ersatz-Jobs auf Daten
             }
             $code = \is_array($value) && \is_string($value['blockReasonCode'] ?? null) && \in_array($value['blockReasonCode'], [...BlockReason::MANUAL, BlockReason::EXCHANGE], true)
                 ? $value['blockReasonCode']

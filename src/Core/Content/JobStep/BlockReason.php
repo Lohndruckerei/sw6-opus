@@ -20,6 +20,8 @@ final class BlockReason
     public const JOB_CANCELLED = 'job_cancelled';
     /** 0.11: Abweichung in der Prüfliste (intern zu lösen, Vorschlag zum Umleiten) */
     public const CHECK_FAILED = 'check_failed';
+    /** 0.14: Ersatz-Job ohne freigegebene Druckdaten (nur Opus; gibt sich bei proba.artwork.released selbst frei) */
+    public const DATA_MISSING = 'data_missing';
 
     /**
      * 0.6: muss der Kunde etwas tun? Festlegung je Code (events.schema.json#/$defs/customerActionByReason).
@@ -34,6 +36,7 @@ final class BlockReason
         self::OTHER => false,
         self::JOB_CANCELLED => false,
         self::CHECK_FAILED => false,
+        self::DATA_MISSING => false,
     ];
 
     /** von Hand meldbar */
@@ -48,6 +51,7 @@ final class BlockReason
         self::EXCHANGE => ['Datentausch', 'Artwork exchange'],
         self::JOB_CANCELLED => ['Auftrag abgebrochen', 'Job cancelled'],
         self::CHECK_FAILED => ['Prüfung', 'Check'],
+        self::DATA_MISSING => ['Keine freigegebenen Druckdaten', 'No released artwork'],
     ];
 
     private function __construct()
