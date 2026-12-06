@@ -1,0 +1,18 @@
+{
+  "errors": [
+    {
+      "status": "422",
+      "code": "OPUS__VALIDATION_FAILED",
+      "title": "Eingaben prüfen",
+      "detail": "Ein Feld ist nicht in Ordnung.",
+      "meta": {
+        "errors": [
+          {
+            "path": "quantities/0/quantity",
+            "message": "Höchstens 300 Stück – so viele sind in dieser Sendung."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "01960000000070008000000000005108",
+  "name": "Verpackung",
+  "shortName": "VP",
+  "position": 70,
+  "color": null,
+  "icon": "regular-package",
+  "active": true,
+  "capacity": null,
+  "counts": {
+    "waiting": 1,
+    "inProgress": 0,
+    "blocked": 0,
+    "doneToday": 3,
+    "upcoming": 2,
+    "overdue": 0
+  },
+  "inDefaultRoute": true,
+  "inUse": true,
+  "dataCheck": false,
+  "statusOnStart": {
+    "key": "packing_started",
+    "label": "Wird verpackt"
+  },
+  "statusOnFinish": {
+    "key": "shipping_ready",
+    "label": "Versandbereit"
+  },
+  "shipping": true
+}

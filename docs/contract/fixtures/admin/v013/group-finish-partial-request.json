@@ -1,0 +1,30 @@
+{
+  "expectedRevision": 2,
+  "trackingCodes": [
+    "ZX123456789DE"
+  ],
+  "notifyCustomer": true,
+  "note": "Erst 300 Stück, Rest folgt morgen",
+  "quantities": [
+    {
+      "jobId": "0196000000007000800000000000a701",
+      "quantity": 300
+    }
+  ],
+  "checklists": [
+    {
+      "stepId": "0196000000007000800000000000b701",
+      "checklist": [
+        "quantity",
+        "packaging"
+      ]
+    },
+    {
+      "stepId": "0196000000007000800000000000b702",
+      "checklist": [
+        "quantity",
+        "packaging"
+      ]
+    }
+  ]
+}

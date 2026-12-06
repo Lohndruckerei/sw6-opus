@@ -1,0 +1,19 @@
+{
+  "expectedRevision": 2,
+  "note": "Liegt im Regal Abholung, Fach 3",
+  "quantities": [
+    {
+      "jobId": "0196000000007000800000000000a701",
+      "quantity": 300
+    }
+  ],
+  "checklists": [
+    {
+      "stepId": "0196000000007000800000000000b701",
+      "checklist": [
+        "quantity",
+        "packaging"
+      ]
+    }
+  ]
+}

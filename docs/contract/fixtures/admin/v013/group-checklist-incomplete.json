@@ -1,0 +1,23 @@
+{
+  "errors": [
+    {
+      "status": "422",
+      "code": "OPUS__CHECKLIST_INCOMPLETE",
+      "title": "Prüfliste unvollständig",
+      "detail": "Bitte die Prüfliste abhaken: 10070-2 (Kantenschutz und Folie). Bei einer Abweichung „Problem melden“.",
+      "meta": {
+        "groupId": "0196000000007000800000000000f702",
+        "missingSteps": [
+          {
+            "stepId": "0196000000007000800000000000b702",
+            "jobId": "0196000000007000800000000000a702",
+            "jobNumber": "10070-2",
+            "missing": [
+              "packaging"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
