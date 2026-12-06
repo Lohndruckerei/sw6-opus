@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.13.0
+  version: 0.13.1
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -57,6 +57,9 @@ info:
     `pickup-ready` (`checklists`, 422 `OPUS__CHECKLIST_INCOMPLETE` mit meta.missingSteps), Teilmengen (`quantities`, Rest in
     neuer Gruppe origin `partial`), groupJob mit `groupQuantity`, `shippedQuantity`, `started`, `checklist`, `allowedActions`; groupBrief mit `started`, `allowedActions`; Prüfliste bei jeder Teilsendung; Ereignis-Feld `shipmentGroup.lineItems` [{orderLineItemId, quantity}] (für Vectura). Sonst
     Ereignisse und Positionsstatus unverändert. Nur erweitert (README 0.13).
+    **0.13.1 (Nachtrag 06.12.2026 vom Kern, R21-2):** Wechsel von Abholung/Versand, Versandart oder Lieferadresse nach dem
+    Anlegen – offene Sendungen bleiben, werden aber aktualisiert (pickup, Adresse, revision + 1) und neu bewertet;
+    Protokoll `shipment.regrouped` je Job (Automatik, Grund). Form unverändert (README 0.13.1).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
