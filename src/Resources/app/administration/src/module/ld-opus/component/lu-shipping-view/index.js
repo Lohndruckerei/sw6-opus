@@ -1,5 +1,5 @@
 import opusApi, { apiError } from '../../service/opus-api';
-import { vecturaText } from '../../constants';
+import { vecturaDetail, vecturaText } from '../../constants';
 import { clearChecklistDraft } from '../lu-checklist';
 
 const { Mixin } = Shopware;
@@ -65,7 +65,10 @@ export default {
 
         <mt-banner v-if="warnings.length" variant="attention" :title="$tc('ld-opus.shipping.warningsTitle')" closable @close="warnings = []">
             <ul class="lu-shipping__warnings">
-                <li v-for="(w, index) in warnings" :key="index">{{ noticeText(w) }} <code v-if="noticeText(w) !== w.code" class="lu-muted">{{ w.code }}</code></li>
+                <li v-for="(w, index) in warnings" :key="index">
+                    {{ noticeText(w) }} <code v-if="noticeText(w) !== w.code" class="lu-muted">{{ w.code }}</code>
+                    <small v-if="noticeDetail(w)" class="lu-vectura-detail">{{ noticeDetail(w) }}</small>
+                </li>
             </ul>
         </mt-banner>
 
@@ -200,7 +203,12 @@ export default {
 
         /** Hinweis von Vectura als Text (Code allein ist für Mitarbeiter nicht lesbar) */
         noticeText(warning) {
-            return vecturaText(this.$tc.bind(this), warning);
+            return vecturaText(this.$tc.bind(this), warning, { withDetail: false });
+        },
+
+        /** R21-1: Klartext mit Nummer bzw. Position (detail vom Kern) als Zeile darunter */
+        noticeDetail(warning) {
+            return vecturaDetail(this.$tc.bind(this), warning);
         },
 
         setView(view) {

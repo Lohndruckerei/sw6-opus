@@ -1,4 +1,4 @@
-import { TRACKING_MAX, TRACKING_MAX_LENGTH, parseTrackingCodes, vecturaText } from '../../constants';
+import { TRACKING_MAX, TRACKING_MAX_LENGTH, parseTrackingCodes, vecturaDetail, vecturaText } from '../../constants';
 
 /**
  * 0.12 (N6a): „Versand fertig“ (groupFinish) bzw. bei Abholung „Abholbereit“ (groupPickupReady) für eine ganze
@@ -121,7 +121,10 @@ export default {
     <mt-banner v-if="error" variant="critical" :title="$tc(missingSteps.length ? 'ld-opus.shipping.finish.checklistTitle' : 'ld-opus.shipping.finish.failedTitle')">
         {{ error }}
         <ul v-if="vecturaErrors.length" class="lu-shipment-modal__errors">
-            <li v-for="(e, index) in vecturaErrors" :key="index">{{ errorText(e) }} <code v-if="errorText(e) !== e.code" class="lu-muted">{{ e.code }}</code></li>
+            <li v-for="(e, index) in vecturaErrors" :key="index">
+                {{ errorText(e) }} <code v-if="errorText(e) !== e.code" class="lu-muted">{{ e.code }}</code>
+                <small v-if="errorDetail(e)" class="lu-vectura-detail">{{ errorDetail(e) }}</small>
+            </li>
         </ul>
     </mt-banner>
 
@@ -193,10 +196,14 @@ export default {
     },
 
     methods: {
-        /** Ablehnung von Vectura: unser Text je Code; Vecturas Grund (detail) nur, wenn ihn die Meldung oben nicht schon nennt */
+        /** Ablehnung von Vectura: unser Text je Code */
         errorText(error) {
-            const detail = String(error?.detail || '').trim();
-            return vecturaText(this.$tc.bind(this), error, { withDetail: !detail || !String(this.error || '').includes(detail) });
+            return vecturaText(this.$tc.bind(this), error, { withDetail: false });
+        },
+
+        /** R21-1: Grund im Klartext (detail, vom Kern aufgelöst) darunter – nur, wenn ihn die Meldung oben nicht schon nennt */
+        errorDetail(error) {
+            return vecturaDetail(this.$tc.bind(this), error, [this.error]);
         },
 
         groupQuantity(job) {

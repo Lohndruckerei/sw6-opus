@@ -160,7 +160,9 @@
                 "created": "Job angelegt",
                 "finished": "Job fertig",
                 "ticket": "Laufzettel erzeugt",
-                "repeat_of": "Vorauftrag geprüft"
+                "repeat_of": "Vorauftrag geprüft",
+                "cancelled": "Job abgebrochen",
+                "cancel_ignored": "Abbruch ignoriert (Job schon fertig)"
             },
             "step": {
                 "started": "Gestartet",
@@ -179,6 +181,17 @@
                 "declined": "Datentausch abgelehnt",
                 "accepted": "Datentausch angenommen",
                 "completed": "Neue Daten übernommen"
+            },
+            "shipment": {
+                "grouped": "Sendung zugeordnet",
+                "moved": "In andere Sendung verschoben",
+                "released": "Sendung trotzdem freigegeben",
+                "finished": "Versand fertig gemeldet",
+                "pickup_ready": "Abholbereit gemeldet",
+                "removed": "Aus Sendung genommen",
+                "waiting": "Sendung wartet wieder auf Positionen",
+                "collect_waiting": "Wartet auf andere Positionen",
+                "regrouped": "Sendung angepasst"
             }
         },
         "time": {
@@ -1120,6 +1133,7 @@
             "methodHelp": "Versandart der Bestellung",
             "collectingHint": "Die Sendung geht erst raus, wenn die fehlende Position hier ist. | Die Sendung geht erst raus, wenn die {n} fehlenden Positionen hier sind.",
             "heldBack": "Ein Schritt dieser Sendung ist angehalten. „Versand fertig“ geht erst, wenn er wieder freigegeben ist.",
+            "heldBackPickup": "Ein Schritt dieser Abholung ist angehalten. „Abholbereit“ geht erst, wenn er wieder freigegeben ist.",
             "releasedBy": "Trotzdem freigegeben: {reason} · {name}, {time}",
             "doneBy": "Versand fertig gemeldet von {name}, {time}",
             "donePickupBy": "Abholbereit gemeldet von {name}, {time}",

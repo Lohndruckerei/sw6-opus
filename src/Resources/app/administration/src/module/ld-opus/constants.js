@@ -130,3 +130,17 @@ export function vecturaText(tc, item, { withDetail = true } = {}) {
     const text = tc(`ld-opus.shipping.vectura.${code}.${key}`, 0, values);
     return withDetail && detail && !text.includes(detail) ? `${text} (${detail})` : text;
 }
+
+/**
+ * R21-1: Klartext von Vectura bzw. Opus Kern zu einer Meldung (detail, z. B. „Position 10011-1 „Aufkleber rund“: bestellt
+ * 500, gemeldet 600“) als eigene Zeile unter unserem Text. null, wenn leer, wenn unser Text ihn schon enthält (unbekannter
+ * Code zeigt detail selbst) oder wenn er in einem der Texte aus except schon steht (z. B. die Meldung oben im Dialog).
+ */
+export function vecturaDetail(tc, item, except = []) {
+    const detail = String(item?.detail || '').trim();
+    if (!detail) {
+        return null;
+    }
+    const text = vecturaText(tc, item, { withDetail: false });
+    return [text, ...except].some((t) => String(t || '').includes(detail)) ? null : detail;
+}
