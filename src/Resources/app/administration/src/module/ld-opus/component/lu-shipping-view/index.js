@@ -1,4 +1,5 @@
 import opusApi, { apiError } from '../../service/opus-api';
+import { vecturaText } from '../../constants';
 
 const { Mixin } = Shopware;
 
@@ -10,7 +11,8 @@ const ROUTES = { move: 'move', release: 'release', finish: 'finish', pickupReady
  * Jobs, darunter die Aktionen Verschieben, Trotzdem freigeben, Versand fertig und Abholbereit (je ein Dialog). Jede
  * Aktion schickt expectedRevision der Gruppe; die Antwort ist die neue Ansicht. Bei 409 (Gruppe geändert bzw.
  * unvollständig) kommt die aktuelle Ansicht in meta.shipping: Dialog schließen, Ansicht übernehmen, Hinweis zeigen.
- * Warnungen von Vectura (z. B. doppelte Sendungsnummer) stehen nach „Versand fertig“ als Hinweis oben.
+ * Warnungen von Vectura (z. B. doppelte Sendungsnummer) stehen nach „Versand fertig“ als Hinweis oben, als Text je Code
+ * (vecturaText, unbekannte Codes mit dem Code selbst).
  */
 export default {
     template: `
@@ -57,7 +59,7 @@ export default {
 
         <mt-banner v-if="warnings.length" variant="attention" :title="$tc('ld-opus.shipping.warningsTitle')" closable @close="warnings = []">
             <ul class="lu-shipping__warnings">
-                <li v-for="(w, index) in warnings" :key="index">{{ w.detail }} <code class="lu-muted">{{ w.code }}</code></li>
+                <li v-for="(w, index) in warnings" :key="index">{{ noticeText(w) }} <code v-if="noticeText(w) !== w.code" class="lu-muted">{{ w.code }}</code></li>
             </ul>
         </mt-banner>
 
@@ -139,6 +141,11 @@ export default {
             } finally {
                 this.isLoading = false;
             }
+        },
+
+        /** Hinweis von Vectura als Text (Code allein ist für Mitarbeiter nicht lesbar) */
+        noticeText(warning) {
+            return vecturaText(this.$tc.bind(this), warning);
         },
 
         setView(view) {

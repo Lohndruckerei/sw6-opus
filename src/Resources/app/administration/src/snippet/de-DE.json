@@ -1232,6 +1232,33 @@
                 "finished": "{label}: Versand fertig gemeldet.",
                 "finishedNotified": "{label}: Versand fertig gemeldet, der Kunde wird benachrichtigt.",
                 "pickupReady": "{label}: abholbereit gemeldet."
+            },
+            "vectura": {
+                "carrier_unknown": {
+                    "text": "Versanddienstleister zu einer Sendungsnummer nicht erkannt – die Kundenmail kommt ohne Verfolgungslink. Die Sendung ist trotzdem gemeldet.",
+                    "withData": "Versanddienstleister zu {trackingCode} nicht erkannt – die Kundenmail kommt ohne Verfolgungslink. Die Sendung ist trotzdem gemeldet."
+                },
+                "tracking_code_invalid": {
+                    "text": "Eine Sendungsnummer ist ungültig und wurde übersprungen. Die Sendung ist ohne diese Nummer gemeldet.",
+                    "withData": "Sendungsnummer {trackingCode} ist ungültig und wurde übersprungen. Die Sendung ist ohne diese Nummer gemeldet."
+                },
+                "quantity_exceeded": {
+                    "text": "Es wurde mehr gemeldet als bestellt (Überlieferung). Die Sendung ist trotzdem gemeldet – bitte prüfen, ob das stimmt.",
+                    "withData": "Es wurde mehr gemeldet als bestellt: {reported} statt {ordered} (Überlieferung). Die Sendung ist trotzdem gemeldet."
+                },
+                "duplicate_tracking": {
+                    "text": "Die Sendungsnummer ist schon gemeldet. Vectura hat keine neue Sendung angelegt und keine zweite Mail geschickt; fehlende Positionen hängen jetzt an der vorhandenen Sendung.",
+                    "withData": "Die Sendungsnummer {trackingCodes} ist schon gemeldet. Vectura hat keine neue Sendung angelegt und keine zweite Mail geschickt; fehlende Positionen hängen jetzt an der vorhandenen Sendung."
+                },
+                "order_not_found": {
+                    "text": "Vectura findet die Bestellung nicht."
+                },
+                "line_item_not_found": {
+                    "text": "Eine Position der Sendung gehört laut Vectura nicht zur Bestellung."
+                },
+                "delivery_not_found": {
+                    "text": "Die Bestellung hat keine Lieferung, an die Vectura die Sendung hängen kann."
+                }
             }
         }
     },

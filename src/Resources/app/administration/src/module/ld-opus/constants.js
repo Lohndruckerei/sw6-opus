@@ -89,3 +89,43 @@ export function carrierColor(name) {
 export function parseTrackingCodes(text) {
     return [...new Set(String(text || '').split(/[\s,;]+/).map((c) => c.trim()).filter(Boolean))];
 }
+
+/**
+ * Codes aus Vecturas Vertrag (sendungen.md Abschnitt 1): Warnungen von registerExternal und Fehlercodes der Ablehnung.
+ * Je Code gibt es den Text `ld-opus.shipping.vectura.<code>.text` (ohne Platzhalter) und, wenn Vectura Felder mitliefert
+ * (heute nicht im Opus-Vertrag, nur code und detail), `….withData` mit Platzhaltern.
+ */
+export const VECTURA_CODES = {
+    carrier_unknown: ['trackingCode'],
+    tracking_code_invalid: ['trackingCode'],
+    quantity_exceeded: ['ordered', 'reported'],
+    duplicate_tracking: ['trackingCodes'],
+    order_not_found: [],
+    line_item_not_found: [],
+    delivery_not_found: [],
+};
+
+/**
+ * Lesbarer Text zu einer Warnung bzw. einem Fehler von Vectura ({ code, detail, … }). Bekannter Code: unser Text
+ * (mit Platzhaltern, wenn alle Felder da sind; Felder direkt oder unter params). Hat ein Fehler einen eigenen Grund
+ * (detail), steht er dahinter. Unbekannter Code: detail bzw. der Code selbst.
+ */
+export function vecturaText(tc, item) {
+    const code = item?.code || '';
+    const fields = VECTURA_CODES[code];
+    const detail = String(item?.detail || '').trim();
+    if (!fields) {
+        return detail || code;
+    }
+    const source = { ...item, ...(item.params || {}) };
+    const values = {};
+    fields.forEach((f) => {
+        const v = source[f];
+        if (v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)) {
+            values[f] = Array.isArray(v) ? v.join(', ') : String(v);
+        }
+    });
+    const key = fields.length && Object.keys(values).length === fields.length ? 'withData' : 'text';
+    const text = tc(`ld-opus.shipping.vectura.${code}.${key}`, 0, values);
+    return detail && !text.includes(detail) ? `${text} (${detail})` : text;
+}
