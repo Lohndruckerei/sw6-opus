@@ -1,0 +1,313 @@
+{
+  "order": {
+    "id": "0196000000007000800000000000c070",
+    "orderNumber": "10070",
+    "orderDate": "2026-12-03T11:20:00+01:00",
+    "adminUrl": "#/sw/order/detail/0196000000007000800000000000c070"
+  },
+  "pickup": false,
+  "vectura": true,
+  "groups": [
+    {
+      "id": "0196000000007000800000000000f702",
+      "orderId": "0196000000007000800000000000c070",
+      "groupKey": "opus-2",
+      "label": "Sendung 2",
+      "origin": "release",
+      "status": "ready",
+      "dueDate": "2026-12-08",
+      "pickup": false,
+      "address": {
+        "name": "Ben Kunde",
+        "company": "Kunde & Co. KG",
+        "street": "Musterstraße 12",
+        "zipcode": "70173",
+        "city": "Stuttgart",
+        "countryIso": "DE"
+      },
+      "shippingMethod": {
+        "id": "0196000000007000800000000000e701",
+        "name": "DHL Paket"
+      },
+      "arrived": 2,
+      "total": 2,
+      "jobs": [
+        {
+          "jobId": "0196000000007000800000000000a701",
+          "jobNumber": "10070 - 1",
+          "lineItemId": "0196000000007000800000000000d701",
+          "lineItemLabel": "Folie 500 × 300 mm, 50 Stück, matt laminiert",
+          "quantity": 50,
+          "jobStatus": "in_progress",
+          "stepId": "0196000000007000800000000000b701",
+          "arrived": true,
+          "currentStation": null,
+          "blocked": null,
+          "groupQuantity": 50,
+          "shippedQuantity": 0,
+          "started": true,
+          "checklist": {
+            "required": true,
+            "items": [
+              {
+                "key": "quantity",
+                "itemKey": "quantity",
+                "type": "quantity",
+                "label": "Stückzahl",
+                "expected": 50,
+                "expectedLabel": "50 Stk",
+                "motif": null,
+                "source": null,
+                "rerouteHint": null,
+                "ok": null
+              },
+              {
+                "key": "packaging",
+                "itemKey": "packaging",
+                "type": "text",
+                "label": "Kantenschutz und Folie",
+                "expected": null,
+                "expectedLabel": "",
+                "motif": null,
+                "source": null,
+                "rerouteHint": null,
+                "ok": null
+              }
+            ],
+            "checkedAt": null,
+            "checkedBy": null
+          },
+          "allowedActions": [
+            "block"
+          ],
+          "kind": null
+        },
+        {
+          "jobId": "0196000000007000800000000000a702",
+          "jobNumber": "10070 - 2",
+          "lineItemId": "0196000000007000800000000000d702",
+          "lineItemLabel": "Folie 1000 × 700 mm, 10 Stück, glänzend",
+          "quantity": 10,
+          "jobStatus": "in_progress",
+          "stepId": "0196000000007000800000000000b702",
+          "arrived": true,
+          "currentStation": null,
+          "blocked": null,
+          "groupQuantity": 10,
+          "shippedQuantity": 0,
+          "started": true,
+          "checklist": {
+            "required": true,
+            "items": [
+              {
+                "key": "quantity",
+                "itemKey": "quantity",
+                "type": "quantity",
+                "label": "Stückzahl",
+                "expected": 10,
+                "expectedLabel": "10 Stk",
+                "motif": null,
+                "source": null,
+                "rerouteHint": null,
+                "ok": null
+              },
+              {
+                "key": "packaging",
+                "itemKey": "packaging",
+                "type": "text",
+                "label": "Kantenschutz und Folie",
+                "expected": null,
+                "expectedLabel": "",
+                "motif": null,
+                "source": null,
+                "rerouteHint": null,
+                "ok": null
+              }
+            ],
+            "checkedAt": null,
+            "checkedBy": null
+          },
+          "allowedActions": [
+            "block"
+          ],
+          "kind": null
+        }
+      ],
+      "trackingCodes": [],
+      "notifyCustomer": null,
+      "vecturaShipmentId": null,
+      "release": {
+        "reasonCode": "partial_delivery",
+        "reason": "Teillieferung: Platte kommt später, Kunde braucht die Folien zur Messe",
+        "at": "2026-12-06T10:05:00+01:00",
+        "by": {
+          "type": "user",
+          "name": "Planer",
+          "userId": "0196000000007000800000000000e001"
+        },
+        "fromGroupId": "0196000000007000800000000000f701"
+      },
+      "finishedAt": null,
+      "finishedBy": null,
+      "revision": 2,
+      "allowedActions": [
+        "move",
+        "finish"
+      ],
+      "fromGroupId": "0196000000007000800000000000f701"
+    },
+    {
+      "id": "0196000000007000800000000000f701",
+      "orderId": "0196000000007000800000000000c070",
+      "groupKey": "opus-1",
+      "label": "Sendung 1",
+      "origin": "rule",
+      "status": "collecting",
+      "dueDate": "2026-12-08",
+      "pickup": false,
+      "address": {
+        "name": "Ben Kunde",
+        "company": "Kunde & Co. KG",
+        "street": "Musterstraße 12",
+        "zipcode": "70173",
+        "city": "Stuttgart",
+        "countryIso": "DE"
+      },
+      "shippingMethod": {
+        "id": "0196000000007000800000000000e701",
+        "name": "DHL Paket"
+      },
+      "arrived": 0,
+      "total": 1,
+      "jobs": [
+        {
+          "jobId": "0196000000007000800000000000a703",
+          "jobNumber": "10070 - 3",
+          "lineItemId": "0196000000007000800000000000d703",
+          "lineItemLabel": "Platte 600 × 400 mm, 5 Stück, Konturschnitt",
+          "quantity": 5,
+          "jobStatus": "in_progress",
+          "stepId": "0196000000007000800000000000b703",
+          "arrived": false,
+          "currentStation": {
+            "id": "01960000000070008000000000005104",
+            "name": "Laminieren",
+            "shortName": "LA",
+            "color": "c3",
+            "icon": "regular-layer-group"
+          },
+          "blocked": {
+            "reasonCode": "material_missing",
+            "reason": "Material fehlt: Laminat matt kommt morgen"
+          },
+          "groupQuantity": 5,
+          "shippedQuantity": 0,
+          "started": false,
+          "checklist": null,
+          "allowedActions": [],
+          "kind": null
+        }
+      ],
+      "trackingCodes": [],
+      "notifyCustomer": null,
+      "vecturaShipmentId": null,
+      "release": null,
+      "finishedAt": null,
+      "finishedBy": null,
+      "revision": 4,
+      "allowedActions": [
+        "move"
+      ],
+      "fromGroupId": null
+    },
+    {
+      "id": "0196000000007000800000000000b171",
+      "orderId": "0196000000007000800000000000c070",
+      "groupKey": "opus-rekla-1",
+      "label": "Ersatz REKLA_10070 - 1",
+      "origin": "complaint",
+      "status": "ready",
+      "dueDate": "2026-12-08",
+      "pickup": false,
+      "address": {
+        "name": "Ben Kunde",
+        "company": "Kunde & Co. KG",
+        "street": "Musterstraße 12",
+        "zipcode": "70173",
+        "city": "Stuttgart",
+        "countryIso": "DE"
+      },
+      "shippingMethod": {
+        "id": "0196000000007000800000000000e701",
+        "name": "DHL Paket"
+      },
+      "arrived": 1,
+      "total": 1,
+      "jobs": [
+        {
+          "jobId": "0196000000007000800000000000a171",
+          "jobNumber": "REKLA_10070 - 1",
+          "lineItemId": "0196000000007000800000000000d701",
+          "lineItemLabel": "Folie 500 × 300 mm, 50 Stück, matt laminiert",
+          "quantity": 50,
+          "jobStatus": "in_progress",
+          "stepId": "0196000000007000800000000000b701",
+          "arrived": true,
+          "currentStation": null,
+          "blocked": null,
+          "groupQuantity": 20,
+          "shippedQuantity": 0,
+          "started": true,
+          "checklist": {
+            "required": true,
+            "items": [
+              {
+                "key": "quantity",
+                "itemKey": "quantity",
+                "type": "quantity",
+                "label": "Stückzahl",
+                "expected": 50,
+                "expectedLabel": "50 Stk",
+                "motif": null,
+                "source": null,
+                "rerouteHint": null,
+                "ok": null
+              },
+              {
+                "key": "packaging",
+                "itemKey": "packaging",
+                "type": "text",
+                "label": "Kantenschutz und Folie",
+                "expected": null,
+                "expectedLabel": "",
+                "motif": null,
+                "source": null,
+                "rerouteHint": null,
+                "ok": null
+              }
+            ],
+            "checkedAt": null,
+            "checkedBy": null
+          },
+          "allowedActions": [
+            "block"
+          ],
+          "kind": "REKLA"
+        }
+      ],
+      "trackingCodes": [],
+      "notifyCustomer": null,
+      "vecturaShipmentId": null,
+      "release": null,
+      "finishedAt": null,
+      "finishedBy": null,
+      "revision": 2,
+      "allowedActions": [
+        "move",
+        "finish"
+      ],
+      "fromGroupId": null
+    }
+  ],
+  "externalLineItems": 1
+}

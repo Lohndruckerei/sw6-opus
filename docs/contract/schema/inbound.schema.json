@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/inbound.schema.json",
+  "title": "0.14: Ereignisse anderer Plugins, auf die Opus hört (Erwartung von Opus)",
+  "description": "Opus hört lose auf den Namen und liest nur die hier genannten Felder; weitere Felder übergeht es. Maßgeblich ist der Vertrag des sendenden Plugins, diese Datei hält fest, was Opus davon braucht.",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-fA-F]{32}$" },
+    "ordoReplacementRequested": {
+      "type": "object",
+      "description": "ordo.complaint.replacement_requested (Ordo-Vertrag 1.10, 5.7.9), Werte je Position in getValues()['replacement']. Opus legt bei target internal genau einen REKLA_-Job je complaintId und orderLineItemId an (doppelte Zustellung legt nichts doppelt an); andere target übergeht Opus still",
+      "required": ["complaintId", "orderId", "orderLineItemId", "baseNumber", "quantity", "reason"],
+      "properties": {
+        "complaintId": { "$ref": "#/$defs/id" },
+        "complaintNumber": { "type": ["string", "null"], "description": "z. B. „REKLA_270001 - 1“ (Ordos Nummer der Reklamation, nur zur Anzeige)" },
+        "orderId": { "$ref": "#/$defs/id" },
+        "orderLineItemId": { "$ref": "#/$defs/id" },
+        "positionNumber": { "type": ["integer", "null"], "minimum": 1 },
+        "baseNumber": { "type": "string", "description": "„<Best.-Nr.> - <Pos.>“; Opus bildet sie selbst nach F27 und vergleicht nur (Abweichung → Opus nimmt die eigene, Hinweis im Shopware-Log)" },
+        "quantity": { "type": "integer", "minimum": 1, "description": "Menge des Ersatzes in Stück, auch eine Teilmenge" },
+        "reason": { "type": "string", "minLength": 1, "description": "Grund als Text, z. B. „Druckfehler: Farbe verschoben“" },
+        "problemType": { "type": ["string", "null"] },
+        "target": { "type": ["string", "null"], "description": "internal → Opus legt an; supplier bzw. andere → Opus übergeht (Ordo bestellt beim Lieferanten). Fehlt/null → Opus legt an, wenn die Position eine Mensura-Konfiguration hat" },
+        "requestedAt": { "type": ["string", "null"], "format": "date-time" },
+        "dueDate": { "type": ["string", "null"], "format": "date", "description": "optionaler Wunschtermin → due_at des Jobs; fehlt/null = kein Termin" },
+        "eventId": { "$ref": "#/$defs/id", "description": "optional; die Eindeutigkeit sichert Opus ohnehin über complaintId und orderLineItemId" }
+      }
+    }
+  }
+}

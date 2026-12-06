@@ -10,8 +10,8 @@
       "description": "collecting = es fehlen noch Jobs an der Sammelstation (z. B. „Verpackung“; bis 0.12 „Versand“); ready = alle da, Schritte an der Sammelstation dran; done = „Versand fertig“ bzw. „Abholbereit“ gemeldet (Gruppe fest); 0.13: ready bleibt auch nach „Verpacken beginnen“ (Schritte dann in_progress)"
     },
     "groupOrigin": {
-      "enum": ["rule", "manual", "release", "partial"],
-      "description": "rule = von Opus gebildet (Bestellung, Termin, Lieferadresse; später Vecturas Vorschlag); manual = an „Versand“ neu gebildet (Jobs verschoben); release = beim „Trotzdem freigeben“ abgeteilt; 0.13 partial = Rest einer Teilmenge: „Versand fertig“/„Abholbereit“ mit weniger als der Menge eines Jobs legt den Rest automatisch in eine neue Gruppe (status ready, fromGroupId)"
+      "enum": ["rule", "manual", "release", "partial", "complaint"],
+      "description": "rule = von Opus gebildet (Bestellung, Termin, Lieferadresse; später Vecturas Vorschlag); manual = an „Versand“ neu gebildet (Jobs verschoben); release = beim „Trotzdem freigeben“ abgeteilt; 0.13 partial = Rest einer Teilmenge: „Versand fertig“/„Abholbereit“ mit weniger als der Menge eines Jobs legt den Rest automatisch in eine neue Gruppe (status ready, fromGroupId); 0.14 complaint = Ersatz aus einer Reklamation (REKLA_-Job): immer eine eigene neue Gruppe mit Lieferadresse und Versandart der Bestellung, nie eine bestehende; andere Jobs kommen nicht hinein (verschieben an „Versand“ bleibt möglich), Meldung an Vectura mit complaintId"
     },
     "groupAction": {
       "enum": ["move", "release", "start", "finish", "pickupReady"],
@@ -52,6 +52,7 @@
       "properties": {
         "jobId": { "$ref": "#/$defs/id" },
         "jobNumber": { "type": "string" },
+        "kind": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/jobKindCode" }, { "type": "null" }], "description": "0.14: Art des Jobs (Chip), null = normale Produktion; fehlt vor 0.14" },
         "lineItemId": { "$ref": "#/$defs/id" },
         "lineItemLabel": { "type": "string" },
         "quantity": { "type": "integer", "minimum": 1, "description": "bestellte Menge der Position" },

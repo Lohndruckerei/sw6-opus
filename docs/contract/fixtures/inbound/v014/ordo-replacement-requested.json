@@ -1,0 +1,15 @@
+{
+  "complaintId": "0196000000007000800000000000f141",
+  "complaintNumber": "REKLA_10061 - 1",
+  "orderId": "0196000000007000800000000000c061",
+  "orderLineItemId": "0196000000007000800000000000d061",
+  "positionNumber": 1,
+  "baseNumber": "10061 - 1",
+  "reference": "REKLA_10061 - 1",
+  "quantity": 20,
+  "reason": "Druckfehler: Farbe verschoben",
+  "problemType": "print_error",
+  "target": "internal",
+  "requestedAt": "2026-12-08T09:15:00+01:00",
+  "dueDate": "2026-12-11"
+}

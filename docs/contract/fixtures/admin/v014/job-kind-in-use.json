@@ -1,0 +1,14 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "OPUS__JOB_KIND_IN_USE",
+      "title": "Job-Art wird benutzt",
+      "detail": "„Muster“ steht an 3 Jobs und kann nicht gelöscht werden. Stattdessen deaktivieren.",
+      "meta": {
+        "code": "MUSTER",
+        "jobCount": 3
+      }
+    }
+  ]
+}

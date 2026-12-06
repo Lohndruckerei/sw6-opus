@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-job-kind.schema.json",
+  "title": "0.14: Einstellung „Job-Arten“ (Präfix der Jobnummer)",
+  "description": "Opus führt die Liste der Job-Arten (VORSCHLAG-NUMMERNSCHEMA Stand 2). Andere Plugins kennen die Liste nicht, sie erkennen ein Präfix am Muster ^([A-Z]{2,6})([2-9]|[1-9][0-9]+)?_ und lesen kind/counter aus den Ereignissen. ND und REKLA sind vorbelegt (system true): Kürzel fest, nicht löschbar, Name und Farbe änderbar. Lesen ld_opus.viewer, Schreiben ld_opus.admin.",
+  "$defs": {
+    "code": { "$ref": "admin-job.schema.json#/$defs/jobKindCode" },
+    "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$", "description": "Farbe des Chips, z. B. „#d97706“ (klein geschrieben)" },
+    "translated": {
+      "type": "object",
+      "required": ["de-DE"],
+      "additionalProperties": false,
+      "properties": {
+        "de-DE": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "en-GB": { "type": ["string", "null"], "maxLength": 60, "description": "leer = Deutsch" }
+      }
+    },
+    "jobKind": {
+      "type": "object",
+      "required": ["code", "name", "label", "color", "system", "active", "jobCount"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "#/$defs/code" },
+        "name": { "$ref": "#/$defs/translated" },
+        "label": { "type": "string", "description": "Name in der Sprache des Benutzers" },
+        "color": { "$ref": "#/$defs/color" },
+        "system": { "type": "boolean", "description": "vorbelegt (ND, REKLA): Kürzel fest, nicht löschbar" },
+        "active": { "type": "boolean", "description": "inaktiv = nicht mehr wählbar bei „Ersatz produzieren“; bestehende Jobs behalten ihre Art. REKLA ist immer aktiv" },
+        "jobCount": { "type": "integer", "minimum": 0, "description": "Jobs mit dieser Art (auch abgebrochene); > 0 → nicht löschbar" }
+      }
+    },
+    "jobKindsResponse": {
+      "type": "object",
+      "required": ["items", "pattern"],
+      "additionalProperties": false,
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/jobKind" }, "description": "ND, REKLA, danach eigene nach Kürzel" },
+        "pattern": { "const": "^([A-Z]{2,6})([2-9]|[1-9][0-9]+)?_", "description": "Muster des Präfixes, zur Anzeige und für Prüfungen" }
+      }
+    },
+    "jobKindWrite": {
+      "type": "object",
+      "required": ["code", "name", "color"],
+      "additionalProperties": false,
+      "description": "POST job-kind: neue Art. code eindeutig, 2–6 Großbuchstaben (→ 422 VALIDATION_FAILED, Pfad code)",
+      "properties": {
+        "code": { "$ref": "#/$defs/code" },
+        "name": { "$ref": "#/$defs/translated" },
+        "color": { "$ref": "#/$defs/color" },
+        "active": { "type": "boolean", "description": "fehlt = true" }
+      }
+    },
+    "jobKindPatch": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "PATCH job-kind/{code}: nur geänderte Felder; das Kürzel ist nicht änderbar (steht schon in Jobnummern)",
+      "properties": {
+        "name": { "$ref": "#/$defs/translated" },
+        "color": { "$ref": "#/$defs/color" },
+        "active": { "type": "boolean" }
+      }
+    }
+  }
+}

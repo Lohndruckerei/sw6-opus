@@ -1,0 +1,20 @@
+{
+  "action": "job.replacement_created",
+  "stepId": null,
+  "stationName": null,
+  "actor": {
+    "type": "user",
+    "name": "Jana Planer",
+    "userId": "0196000000007000800000000000e001"
+  },
+  "oldValue": null,
+  "newValue": {
+    "jobId": "0196000000007000800000000000a142",
+    "jobNumber": "ND_10061 - 1",
+    "kind": "ND",
+    "quantity": 10,
+    "reason": "Fehldruck nach Abschluss bemerkt: Laminat wellt"
+  },
+  "reason": "Fehldruck nach Abschluss bemerkt: Laminat wellt",
+  "createdAt": "2026-12-08T10:02:00+01:00"
+}

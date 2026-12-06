@@ -74,6 +74,20 @@
         "reason": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "Pflicht, z. B. „Kunde holt ungeschnitten ab“" }
       }
     },
+    "jobReplacement": {
+      "type": "object",
+      "required": ["reason", "quantity"],
+      "additionalProperties": false,
+      "description": "0.14: „Ersatz produzieren“ (POST job/{jobId}/replacement, ld_opus.planner): neuer Job derselben Position mit Route, Maschine und Farbeinstellungen dieses Jobs (wie 0.9), ohne Datenprüfung, mit den zuletzt freigegebenen Druckdaten. Kein Kundenvorgang; Reklamationen kommen aus Ordo (kind REKLA)",
+      "properties": {
+        "reason": { "type": "string", "minLength": 3, "maxLength": 1000, "description": "Pflicht-Grund, steht im Protokoll beider Jobs und in der Hinweiszeile, z. B. „Fehldruck nach Abschluss bemerkt“" },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 1000000, "description": "Menge in Stück, Vorgabe in der Oberfläche: Menge des Jobs; mehr als bestellt ist erlaubt" },
+        "kind": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/jobKindCode" }, { "type": "null" }], "description": "Art des neuen Jobs; fehlt/null = ND. Erlaubt: aktive Job-Arten außer REKLA (→ 422 VALIDATION_FAILED, Pfad kind)" },
+        "dueDate": { "type": ["string", "null"], "format": "date", "description": "Termin des neuen Jobs; fehlt/null = keiner" },
+        "express": { "type": ["boolean", "null"], "description": "Eilauftrag; fehlt/null = Vorgabe der Art (ND: wie der ursprüngliche Job)" },
+        "expectedRevision": { "type": "integer", "minimum": 0, "description": "Revision des ursprünglichen Jobs, die der Planer sieht; veraltet → 409 OPUS__JOB_CHANGED. Fehlt = nicht prüfen" }
+      }
+    },
     "jobAddStep": {
       "type": "object",
       "required": ["stationId", "position", "expectedRevision"],
@@ -142,9 +156,10 @@
                   "OPUS__STATION_NOT_ASSIGNED", "OPUS__USER_NOT_FOUND", "OPUS__ASSIGNMENT_CHANGED",
                   "OPUS__PROCESS_NOT_FOUND", "OPUS__PROCESS_IN_USE", "OPUS__SETTING_TYPE_NOT_FOUND", "OPUS__SETTING_TYPE_IN_USE", "OPUS__STEP_STATION_MISSING",
                   "OPUS__CHECKLIST_INCOMPLETE",
-                  "OPUS__SHIPMENT_GROUP_NOT_FOUND", "OPUS__SHIPMENT_GROUP_CHANGED", "OPUS__SHIPMENT_GROUP_INCOMPLETE", "OPUS__SHIPPING_VIA_GROUP", "OPUS__SHIPMENT_REPORT_FAILED"
+                  "OPUS__SHIPMENT_GROUP_NOT_FOUND", "OPUS__SHIPMENT_GROUP_CHANGED", "OPUS__SHIPMENT_GROUP_INCOMPLETE", "OPUS__SHIPPING_VIA_GROUP", "OPUS__SHIPMENT_REPORT_FAILED",
+                  "OPUS__REPLACEMENT_NOT_ALLOWED", "OPUS__JOB_KIND_NOT_FOUND", "OPUS__JOB_KIND_IN_USE"
                 ],
-                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision). 0.5 neu: STATION_NOT_ASSIGNED (403, Station dem Benutzer nicht zugeordnet; meta.stationId), USER_NOT_FOUND (404, meta.userId), ASSIGNMENT_CHANGED (409, Zuordnung inzwischen geändert; meta.assignment). 0.11 neu: CHECKLIST_INCOMPLETE (422, „Fertig“ ohne alle Punkte der Pflicht-Prüfliste; meta.missing, meta.job). 0.12 neu: SHIPMENT_GROUP_NOT_FOUND (404, meta.groupId), SHIPMENT_GROUP_CHANGED (409, expectedRevision veraltet bzw. Gruppe inzwischen done; meta.groupId, meta.expectedRevision, meta.currentRevision, meta.shipping), SHIPMENT_GROUP_INCOMPLETE (409, „Versand fertig“/„Abholbereit“ bei collecting bzw. release ohne angekommenen Job; meta.groupId, meta.shipping), SHIPPING_VIA_GROUP (409, „Fertig“ am Versand-Schritt – geht nur je Gruppe; meta.stepId, meta.groupId), SHIPMENT_REPORT_FAILED (422, Vectura hat die Versandmeldung abgelehnt, nichts geändert; meta.groupId, meta.vecturaErrors). 0.13: CHECKLIST_INCOMPLETE auch bei „Versand fertig“/„Abholbereit“ je Gruppe (422 wie die anderen 422 ohne meta.shipping; meta.groupId, meta.missingSteps)"
+                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision). 0.5 neu: STATION_NOT_ASSIGNED (403, Station dem Benutzer nicht zugeordnet; meta.stationId), USER_NOT_FOUND (404, meta.userId), ASSIGNMENT_CHANGED (409, Zuordnung inzwischen geändert; meta.assignment). 0.11 neu: CHECKLIST_INCOMPLETE (422, „Fertig“ ohne alle Punkte der Pflicht-Prüfliste; meta.missing, meta.job). 0.12 neu: SHIPMENT_GROUP_NOT_FOUND (404, meta.groupId), SHIPMENT_GROUP_CHANGED (409, expectedRevision veraltet bzw. Gruppe inzwischen done; meta.groupId, meta.expectedRevision, meta.currentRevision, meta.shipping), SHIPMENT_GROUP_INCOMPLETE (409, „Versand fertig“/„Abholbereit“ bei collecting bzw. release ohne angekommenen Job; meta.groupId, meta.shipping), SHIPPING_VIA_GROUP (409, „Fertig“ am Versand-Schritt – geht nur je Gruppe; meta.stepId, meta.groupId), SHIPMENT_REPORT_FAILED (422, Vectura hat die Versandmeldung abgelehnt, nichts geändert; meta.groupId, meta.vecturaErrors). 0.13: CHECKLIST_INCOMPLETE auch bei „Versand fertig“/„Abholbereit“ je Gruppe (422 wie die anderen 422 ohne meta.shipping; meta.groupId, meta.missingSteps). 0.14 neu: REPLACEMENT_NOT_ALLOWED (409, „Ersatz produzieren“ an einem abgebrochenen Job bzw. mit kind REKLA; meta.jobId, meta.job), JOB_KIND_NOT_FOUND (404, meta.code), JOB_KIND_IN_USE (409, Job-Art mit Jobs löschen bzw. Kürzel ND/REKLA löschen; meta.code, meta.jobCount)"
               },
               "title": { "type": "string" },
               "detail": { "type": "string", "description": "Satz in der Sprache des Benutzers: was los ist und was zu tun ist" },
@@ -156,6 +171,9 @@
                   "missing": { "type": "array", "items": { "type": "string" }, "description": "0.11, CHECKLIST_INCOMPLETE (422): Schlüssel der Punkte, die nicht abgehakt sind" },
                   "missingSteps": { "type": "array", "items": { "type": "object", "required": ["stepId", "jobId", "jobNumber", "missing"], "additionalProperties": false, "properties": { "stepId": { "$ref": "admin-job.schema.json#/$defs/id" }, "jobId": { "$ref": "admin-job.schema.json#/$defs/id" }, "jobNumber": { "type": "string" }, "missing": { "type": "array", "minItems": 1, "items": { "type": "string" } } } }, "description": "0.13, CHECKLIST_INCOMPLETE an einer Gruppe: je Schritt die nicht abgehakten Punkte" },
                   "groupId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "0.12: Sendungsgruppe" },
+                  "jobId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "0.14: Job, an dem „Ersatz produzieren“ nicht geht" },
+                  "code": { "$ref": "admin-job.schema.json#/$defs/jobKindCode", "description": "0.14: Kürzel der Job-Art" },
+                  "jobCount": { "type": "integer", "minimum": 0, "description": "0.14: Jobs mit dieser Art" },
                   "shipping": { "$ref": "admin-shipping.schema.json#/$defs/shippingView", "description": "0.12: aktuelle Versand-Ansicht der Bestellung (SHIPMENT_GROUP_CHANGED, SHIPMENT_GROUP_INCOMPLETE)" },
                   "vecturaErrors": { "type": "array", "items": { "type": "object", "required": ["code", "detail"], "additionalProperties": false, "properties": { "code": { "type": "string" }, "detail": { "type": "string" } } }, "description": "0.12, SHIPMENT_REPORT_FAILED: Fehler aus Vecturas registerExternal, unverändert" },
                   "expectedStatus": { "$ref": "admin-job.schema.json#/$defs/stepStatus" },

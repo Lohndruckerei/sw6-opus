@@ -1,0 +1,208 @@
+{
+  "items": [
+    {
+      "id": "0196000000007000800000000000a141",
+      "jobNumber": "REKLA_10061 - 1",
+      "status": "waiting",
+      "order": {
+        "id": "0196000000007000800000000000c061",
+        "orderNumber": "10061",
+        "orderDate": "2026-11-27T14:05:00+01:00",
+        "adminUrl": "#/sw/order/detail/0196000000007000800000000000c061"
+      },
+      "customer": {
+        "name": "Anna Beispiel",
+        "company": "Beispiel GmbH",
+        "customerNumber": "10023"
+      },
+      "lineItem": {
+        "id": "0196000000007000800000000000d061",
+        "position": 1,
+        "label": "Folie 500 × 300 mm, 50 Stück, glänzend laminiert, Freiformschnitt",
+        "quantity": 50,
+        "calculation": {
+          "key": "folie",
+          "label": "Folie"
+        },
+        "material": {
+          "key": "folie-monomer-weiss",
+          "label": "Folie monomer weiß glänzend"
+        },
+        "format": {
+          "widthMm": 500,
+          "heightMm": 300
+        },
+        "motifs": 1,
+        "options": [
+          {
+            "group": "laminat",
+            "value": "glaenzend",
+            "groupLabel": "Laminat",
+            "valueLabel": "glänzend"
+          },
+          {
+            "group": "schnitt",
+            "value": "freiform",
+            "groupLabel": "Schnitt",
+            "valueLabel": "Freiformschnitt"
+          },
+          {
+            "group": "express",
+            "value": "nein",
+            "groupLabel": "Express",
+            "valueLabel": "nein"
+          }
+        ]
+      },
+      "dueDate": "2026-12-02",
+      "urgency": "normal",
+      "express": true,
+      "priority": 10,
+      "currentStation": {
+        "id": "01960000000070008000000000005104",
+        "name": "Laminieren",
+        "shortName": "LA",
+        "color": "c3",
+        "icon": "regular-layer-group"
+      },
+      "baseNumber": "10061 - 1",
+      "kind": "REKLA",
+      "counter": null,
+      "complaintId": "0196000000007000800000000000f141"
+    },
+    {
+      "id": "0196000000007000800000000000a142",
+      "jobNumber": "ND_10061 - 1",
+      "status": "in_progress",
+      "order": {
+        "id": "0196000000007000800000000000c061",
+        "orderNumber": "10061",
+        "orderDate": "2026-11-27T14:05:00+01:00",
+        "adminUrl": "#/sw/order/detail/0196000000007000800000000000c061"
+      },
+      "customer": {
+        "name": "Anna Beispiel",
+        "company": "Beispiel GmbH",
+        "customerNumber": "10023"
+      },
+      "lineItem": {
+        "id": "0196000000007000800000000000d061",
+        "position": 1,
+        "label": "Folie 500 × 300 mm, 50 Stück, glänzend laminiert, Freiformschnitt",
+        "quantity": 50,
+        "calculation": {
+          "key": "folie",
+          "label": "Folie"
+        },
+        "material": {
+          "key": "folie-monomer-weiss",
+          "label": "Folie monomer weiß glänzend"
+        },
+        "format": {
+          "widthMm": 500,
+          "heightMm": 300
+        },
+        "motifs": 1,
+        "options": [
+          {
+            "group": "laminat",
+            "value": "glaenzend",
+            "groupLabel": "Laminat",
+            "valueLabel": "glänzend"
+          },
+          {
+            "group": "schnitt",
+            "value": "freiform",
+            "groupLabel": "Schnitt",
+            "valueLabel": "Freiformschnitt"
+          },
+          {
+            "group": "express",
+            "value": "nein",
+            "groupLabel": "Express",
+            "valueLabel": "nein"
+          }
+        ]
+      },
+      "dueDate": "2026-12-02",
+      "urgency": "normal",
+      "express": false,
+      "priority": 0,
+      "currentStation": {
+        "id": "01960000000070008000000000005104",
+        "name": "Laminieren",
+        "shortName": "LA",
+        "color": "c3",
+        "icon": "regular-layer-group"
+      },
+      "baseNumber": "10061 - 1",
+      "kind": "ND",
+      "counter": null,
+      "complaintId": null
+    },
+    {
+      "id": "0196000000007000800000000000a001",
+      "jobNumber": "10061 - 1",
+      "status": "done",
+      "order": {
+        "id": "0196000000007000800000000000c061",
+        "orderNumber": "10061",
+        "orderDate": "2026-11-27T14:05:00+01:00",
+        "adminUrl": "#/sw/order/detail/0196000000007000800000000000c061"
+      },
+      "customer": {
+        "name": "Anna Beispiel",
+        "company": "Beispiel GmbH",
+        "customerNumber": "10023"
+      },
+      "lineItem": {
+        "id": "0196000000007000800000000000d061",
+        "position": 1,
+        "label": "Folie 500 × 300 mm, 50 Stück, glänzend laminiert, Freiformschnitt",
+        "quantity": 50,
+        "calculation": {
+          "key": "folie",
+          "label": "Folie"
+        },
+        "material": {
+          "key": "folie-monomer-weiss",
+          "label": "Folie monomer weiß glänzend"
+        },
+        "format": {
+          "widthMm": 500,
+          "heightMm": 300
+        },
+        "motifs": 1,
+        "options": [
+          {
+            "group": "laminat",
+            "value": "glaenzend",
+            "groupLabel": "Laminat",
+            "valueLabel": "glänzend"
+          },
+          {
+            "group": "schnitt",
+            "value": "freiform",
+            "groupLabel": "Schnitt",
+            "valueLabel": "Freiformschnitt"
+          },
+          {
+            "group": "express",
+            "value": "nein",
+            "groupLabel": "Express",
+            "valueLabel": "nein"
+          }
+        ]
+      },
+      "dueDate": "2026-12-02",
+      "urgency": "normal",
+      "express": false,
+      "priority": 0,
+      "currentStation": null,
+      "baseNumber": "10061 - 1",
+      "kind": null,
+      "counter": null,
+      "complaintId": null
+    }
+  ]
+}

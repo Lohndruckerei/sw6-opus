@@ -129,5 +129,20 @@
     "admin/v013/station-verpackung.json": "admin-station.schema.json#/$defs/station",
     "events/v013/shipment-pickup-ready-partial.json": "events.schema.json",
     "admin/v013/step-collect-started.json": "admin-job.schema.json#/$defs/step",
-    "admin/v0131/log-shipment-regrouped.json": "admin-job.schema.json#/$defs/logEntry"
+    "admin/v0131/log-shipment-regrouped.json": "admin-job.schema.json#/$defs/logEntry",
+    "admin/v014/job-rekla.json": "admin-job.schema.json",
+    "admin/v014/search-base-number.json": "admin-job.schema.json#/$defs/searchResponse",
+    "admin/v014/job-replacement-request.json": "admin-action.schema.json#/$defs/jobReplacement",
+    "admin/v014/replacement-not-allowed.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v014/job-kind-in-use.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v014/job-kinds.json": "admin-job-kind.schema.json#/$defs/jobKindsResponse",
+    "admin/v014/job-kind-create-request.json": "admin-job-kind.schema.json#/$defs/jobKindWrite",
+    "admin/v014/log-job-replacement-created.json": "admin-job.schema.json#/$defs/logEntry",
+    "admin/v014/log-job-renumbered.json": "admin-job.schema.json#/$defs/logEntry",
+    "admin/v014/shipping-view-complaint.json": "admin-shipping.schema.json#/$defs/shippingView",
+    "events/v014/job-created-rekla.json": "events.schema.json",
+    "events/v014/step-started-nd2.json": "events.schema.json",
+    "events/v014/job-created-normal.json": "events.schema.json",
+    "status/v014/for-order-base-number.json": "job-status.schema.json#/$defs/forOrderResult",
+    "inbound/v014/ordo-replacement-requested.json": "inbound.schema.json#/$defs/ordoReplacementRequested"
 }

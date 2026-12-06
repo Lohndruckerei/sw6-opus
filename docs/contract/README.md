@@ -73,6 +73,12 @@ Station“ (N6c) – die Sammelstation heißt „Verpackung“, „Verpacken beg
 Abholung und Versand, die Versandart oder die Lieferadresse, werden offene Sendungen aktualisiert und neu bewertet;
 neues Protokoll `shipment.regrouped`. Form unverändert.
 
+**0.14 (Entwurf 06.12.2026 vom Kern, vom Benutzer freigegeben: o24-1 a, o25-1 b, o25-2 a; Zähler nach Empfehlung o26-1 a)**:
+„Nummernschema und Reklamation“ – Jobnummer `[ART[n]_]<Best.-Nr.> - <Pos.>`, getrennte Felder `baseNumber`, `kind`,
+`counter`, `version`, `complaintId`; Einstellung „Job-Arten“; „Ersatz produzieren“ (ND-Job); REKLA_-Job aus Ordos
+Reklamation mit eigener Sendungsgruppe; Suche nach Grundnummer. Nur erweitert; die Schreibweise bestehender Jobnummern
+ändert sich einmalig per Migration.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -1489,6 +1495,133 @@ entsprechend auch überall angepasst werden.“ Vectura hält dazu `order.custom
 
 **Arbeitsplatz:** nichts Neues nötig – Protokoll-Text für `shipment.regrouped` („Sendung angepasst“), sonst erscheint
 der Name der Aktion.
+
+## 0.14 (Entwurf 06.12.2026 vom Kern): Nummernschema und Reklamation
+
+Grundlage: `fragenkatalog/VORSCHLAG-NUMMERNSCHEMA.md` (Stand 2, mit Ordo und Proba abgestimmt),
+`fragenkatalog/VORSCHLAG-REKLAMATION.md` (Abschnitt Opus), Entscheidungen o24-1 a, o25-1 b, o25-2 a. Das Zählerzeichen
+ist noch offen (o26-1); geschrieben ist die Empfehlung **a** (Zähler im Präfix, `ND2_`). Fällt o26-1 anders aus, ändert
+sich nur die Bildung von `jobNumber`, nicht die Felder.
+
+### Jobnummer
+```
+[ART[n]_]<Best.-Nr.> - <Pos.>
+```
+| Teil | Beispiel | Regel |
+|---|---|---|
+| Grundnummer `baseNumber` | `270001 - 1` | Bestellnummer, „ - “ (Leerzeichen-Bindestrich-Leerzeichen), Positionsnummer = `order_line_item.position` der obersten Position (Ordo F27). Opus bildet sie selbst, ohne Ordo |
+| Art `kind` | `ND`, `REKLA` | Kürzel aus der Einstellung „Job-Arten“, 2–6 Großbuchstaben; ohne Art = normale Produktion |
+| Zähler `counter` | `2` in `ND2_` | zweiter, dritter … Job **derselben Art** an derselben Position; beim ersten weggelassen (`null`) |
+
+- Beispiele: `270001 - 1` (normal), `ND_270001 - 1`, `ND2_270001 - 1`, `REKLA_270001 - 1`, `REKLA2_270001 - 1`.
+- Die **Datenversion** (`-2`, Proba) ist **nicht** Teil der Jobnummer; sie steht getrennt in `version` (Zahl aus dem
+  letzten `proba.artwork.released` des Jobs, Feld `version` ab Proba 0.9; sonst `null`). Laufzettel und Dateinamen zeigen
+  sie dort, wo die Datei gemeint ist (Proba: `REKLA2_270001 - 1-3`).
+- Präfix-Muster für alle Plugins: `^([A-Z]{2,6})([2-9]|[1-9][0-9]+)?_`. Niemand muss die Nummer zerlegen: `baseNumber`,
+  `kind`, `counter` (und bei REKLA `complaintId`) stehen als eigene Felder daneben.
+- `jobNumber` bleibt eindeutig über alle Jobs (auch abgebrochene). Ein **zweiter normaler Job** derselben Position (nur
+  nach Abbruch des ersten, z. B. Ordo leitet die Position zurück nach intern) bekommt die Art `ND` mit Zähler – eine zweite
+  Produktion derselben Position war bisher schon immer ein Nachdruck (`-2`). Er hat `replacement` null.
+
+### Neue Felder
+Überall, wo es eine `jobNumber` gibt, kommen hinzu (fehlt vor 0.14, ab 0.14 immer gesetzt):
+`baseNumber`, `kind` (null | `ND` | `REKLA` | eigene Art), `counter` (null | 2…), `complaintId` (nur bei REKLA, sonst null).
+Am Job (Akte), im Stand je Position und in den Ereignissen zusätzlich `version`.
+- Admin-API: `jobBrief` (Warteschlange, Suche) und `job` (Akte, dazu `replacement`), `groupJob.kind` in der
+  Versand-Ansicht (Chip).
+- Ereignisse `opus.*` (`events.schema.json`): alle mit Jobbezug, also alle. Ordo liest daraus `kind` („Nachdruck läuft“,
+  Zuordnung zur Reklamation über `complaintId`) statt die Nummer zu zerlegen.
+- `JobStatusProvider` (`job-status.schema.json`): die Felder ebenso. **Ersatz-Jobs zählen dort nicht** (siehe unten): der
+  Stand der Position bleibt der der normalen Produktion, damit ein Ersatz nach „Komplett versendet“ nichts zurückdreht.
+- `job.replacement` (`admin-job.schema.json#/$defs/replacement`): `source` (manual | complaint), `reason`, `quantity`,
+  `originalJob` {jobId, jobNumber, status}, `complaint` {complaintId, complaintNumber, problemType}, `requestedAt`,
+  `requestedBy`, `summary` (Hinweiszeile in der Sprache des Benutzers, z. B. „Ersatz für 270001 - 1: Druckfehler,
+  50 Stück“). Akte verlinkt `originalJob`; Warteschlange und Laufzettel zeigen Chip (Name und Farbe der Art) und
+  `summary` an jeder Station.
+
+### Einstellung „Job-Arten“ (`admin-job-kind.schema.json`)
+- Tabelle `ld_opus_job_kind`: Kürzel, Name de-DE/en-GB, Farbe, aktiv, vorbelegt. Vorbelegt (Migration): `ND`
+  „Nachdruck“/„Reprint“ und `REKLA` „Reklamation“/„Complaint“; Kürzel fest, nicht löschbar, Name und Farbe änderbar.
+- Routen: `GET job-kinds` (ld_opus.viewer), `POST job-kind`, `PATCH job-kind/{code}`, `DELETE job-kind/{code}`
+  (ld_opus.admin). Löschen nur eigene ohne Jobs, sonst 409 `OPUS__JOB_KIND_IN_USE`; dann deaktivieren. Das Kürzel ist
+  nach dem Anlegen nicht änderbar (steht schon in Jobnummern). Änderungen im Änderungsprotokoll.
+- Eigene Arten (z. B. `MUSTER`) sind bei „Ersatz produzieren“ wählbar. Keine gemeinsame Tabelle mit Proba/Ordo; die
+  Übersicht aller Kürzel führt INTEGRATION.md.
+
+### „Ersatz produzieren“ (von Hand, ohne Kundenvorgang)
+`POST job/{jobId}/replacement` (ld_opus.planner, `admin-action.schema.json#/$defs/jobReplacement`): `reason` Pflicht,
+`quantity` Pflicht (Vorgabe in der Oberfläche: Menge des Jobs), optional `kind` (Vorgabe `ND`; nicht `REKLA`), `dueDate`,
+`express`, `expectedRevision`.
+- Erlaubt an jedem Job außer `cancelled` (z. B. Fehldruck, der erst nach Abschluss auffällt); `jobAction` `replacement`.
+  Sonst 409 `OPUS__REPLACEMENT_NOT_ALLOWED`.
+- Neuer Job derselben Position: Nummer `ND_<Grundnummer>` bzw. mit Zähler, Menge `quantity`, Route aus denselben Regeln
+  mit Maschine und Farbeinstellungen des Jobs (Mechanik wie 0.9 „wie eine frühere Bestellung“, Herkunft `repeat`), **ohne
+  Datenprüfung** (Schritte an Stationen mit Code `data_check` entfallen), Druckdaten = Dateien der zuletzt freigegebenen
+  Version (aus dem ursprünglichen Job übernommen). Ohne freigegebene Daten steht der erste Schritt `blocked` mit
+  `blockReasonCode` `other` und Grund „Keine freigegebenen Druckdaten“ (intern zu klären, kein Kundenvorgang:
+  `customerActionRequired` false).
+- Protokoll: `job.created` am neuen Job (Grund, `newValue` mit kind, counter, replacement), `job.replacement_created` am
+  ursprünglichen Job. Ereignis `opus.job.created` mit `kind`. Antwort 201: Akte des neuen Jobs.
+- Ein eigenes Recht gibt es nicht (Ordo-Vorschlag: Grund Pflicht und Protokoll reichen).
+
+### REKLA_-Job aus Ordo (`ordo.complaint.replacement_requested`)
+Opus hört lose auf den Namen (Ordo-Vertrag 1.10, 5.7.9) und liest `getValues()['replacement']`
+(`inbound.schema.json#/$defs/ordoReplacementRequested`): `complaintId`, `complaintNumber`, `orderId`, `orderLineItemId`,
+`baseNumber`, `quantity`, `reason`, `problemType`, `target`, `requestedAt`, optional `dueDate`.
+- **Genau ein Job je `complaintId` und `orderLineItemId`**; doppelte Zustellung legt nichts an (idempotent, auch nach
+  Abbruch des REKLA-Jobs). Nummer `REKLA_<Grundnummer>`, weitere Reklamationen derselben Position `REKLA2_…`.
+- `target` nicht `internal` (Lieferant) → Opus übergeht das Ereignis still; Ordo bestellt beim Lieferanten. Position ohne
+  Mensura-Konfiguration ebenso.
+- Route, Maschine und Farbeinstellungen wie beim ursprünglichen Job (neuester nicht abgebrochene Job ohne Art der Position,
+  sonst der neueste; gab es keinen: Route nur aus den Regeln), wie 0.9; **ohne Datenprüfung**, mit der zuletzt
+  freigegebenen Proba-Version (wie oben, sonst `blocked` „Keine freigegebenen Druckdaten“).
+- Menge = `quantity` (auch Teilmenge). **Eilauftrag** standardmäßig: Einstellung `LdOpus.config.complaintExpress`
+  (Plugin-Konfiguration, Vorgabe an; aus = Express wie die Position). `dueDate` → `due_at` des Jobs; fehlt es, hat der
+  Job keinen Termin.
+- `job.replacement` mit `source` complaint, Akteur integration „Ordo“. Protokoll wie oben; `opus.job.created` mit `kind`
+  REKLA, `complaintId` (Ordo verknüpft Job und Reklamation). Alle weiteren `opus.*` des Jobs tragen `complaintId`.
+- Weicht Ordos `baseNumber` von der eigenen ab, gilt die eigene (Hinweis im Shopware-Log).
+
+### Versand des Ersatzes
+- Ein REKLA-Job kommt an der Sammelstation in eine **eigene neue Sendungsgruppe** (`origin` complaint), mit Lieferadresse
+  und Versandart der Bestellung; nie in eine bestehende oder fertige. Andere Jobs werden nicht automatisch hinzugefügt
+  (Verschieben an „Versand“ bleibt möglich).
+- Meldung an Vectura wie 0.12 mit der Menge des Ersatzes (`shipmentGroup.lineItems`) und zusätzlich `complaintId`
+  (Vectura vec-25-1: keine neuen Versandkosten, Mail „Ersatzlieferung“, Lieferstatus nicht doppelt).
+- ND-Jobs gruppieren sich wie normale Jobs (`origin` rule).
+
+### Suche
+`GET job/search` findet die Grundnummer mit und ohne Leerzeichen (`270001 - 1`, `270001-1`) und übergeht Präfix und
+Suffix: Präfix nach dem Muster bis `_`, `-Version` und `_Datei` nur ohne Leerzeichen davor
+(`REKLA2_270001 - 1-3_a` → Bestellung 270001, Position 1). Treffer: alle Jobs der Position (normal, ND, REKLA), die genau
+passende Jobnummer zuerst. Bestellnummer allein findet weiter alle Jobs der Bestellung; die alte Schreibweise `10061-1`
+findet die umgestellten Jobs.
+
+### Migration (nur beschrieben, baut der Kern)
+- Spalten an `ld_opus_job`: `base_number`, `kind`, `counter`, `version`, `complaint_id` (BINARY(16), ohne Fremdschlüssel),
+  `replacement` (JSON). Tabelle `ld_opus_job_kind` mit ND und REKLA. Eindeutiger Index auf `complaint_id` +
+  `order_line_item_id` (idempotent).
+- Bestehende Nummern einmalig umstellen, aus Bestellnummer und Position der Datenbank (nicht durch Zerlegen):
+  `10070-3` → `10070 - 3`; Zähler-Jobs `10061-1-2` → `ND_10061 - 1`, `10061-1-3` → `ND2_10061 - 1` (kind ND,
+  `replacement` null). Protokoll `job.renumbered` je Job (Automatik, alt/neu). Im Testshop gibt es derzeit keine Jobs.
+- Laufzettel werden nicht neu erzeugt; der nächste Laufzettel trägt die neue Nummer.
+
+### Beispielfälle (`fixtures/admin/v014/`, `fixtures/events/v014/`, `fixtures/status/v014/`, `fixtures/inbound/v014/`)
+- `job-rekla.json`: Akte `REKLA_10061 - 1` mit `replacement` (Reklamation, 20 Stück, Original fertig), Express.
+- `search-base-number.json`: Suche nach `10061 - 1` → REKLA, ND und normaler Job.
+- `job-replacement-request.json`, `replacement-not-allowed.json`: „Ersatz produzieren“ und 409.
+- `job-kinds.json`, `job-kind-create-request.json`, `job-kind-in-use.json`: Einstellung „Job-Arten“.
+- `log-job-replacement-created.json`, `log-job-renumbered.json`: Protokoll.
+- `shipping-view-complaint.json`: Versand-Ansicht mit eigener Gruppe `origin` complaint für den REKLA-Job.
+- `events/v014/job-created-rekla.json`, `job-created-normal.json`, `step-started-nd2.json`: Ereignisse mit den neuen Feldern.
+- `status/v014/for-order-base-number.json`: Stand je Position mit Grundnummer.
+- `inbound/v014/ordo-replacement-requested.json`: was Opus von Ordos Ereignis liest.
+
+### Abstimmung
+- Ordo: Ereignis-Schlüssel `getValues()['replacement']`, Feld `dueDate` und die Rückmeldung über `kind`/`complaintId`
+  (Anfrage an Ordo-Entwicklung vom 06.12.).
+- Proba: Feld `version` in `proba.artwork.released` (Proba 0.9).
+- Vectura: `complaintId` in `registerExternal` (vec-25-1).
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
