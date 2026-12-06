@@ -7,6 +7,10 @@ import { formatDate, formatTime, repeatLabel, since } from '../../format';
  * Keine Preise – der Vertrag liefert keine. 0.11: Kennzeichen „Prüfliste (n)“ (queueItem.checklist).
  * 0.12 (N6a): An „Versand“ Kennzeichen „Sammelversand 2 von 3 da“ (queueItem.collect) mit den fehlenden Jobs; „Fertig“
  * gibt es dort nur je Sendung, daher statt dessen „Sendung öffnen“ (Versand-Ansicht der Bestellung).
+ * 0.13 (N6c): Die Sammelstation (z. B. „Verpackung“) verpackt und versendet. Die Aktionen der Sendung stehen in
+ * collect.allowedActions: „Verpacken beginnen“ (start, ein Klick für alle Positionen der Sendung) bzw. „Versand fertig“/
+ * „Abholbereit“ (öffnet die Versand-Ansicht mit dem Dialog). Bietet die Sendung „Verpacken beginnen“ an, fehlt der
+ * „Start“ des einzelnen Schritts, damit es nur einen Weg gibt.
  */
 export default {
     template: `
@@ -102,14 +106,25 @@ export default {
 
     <footer v-if="actions.length || openShipping" class="lu-job-card__actions">
         <mt-button
-            v-if="openShipping"
-            :variant="shippingReady ? 'primary' : 'secondary'"
-            :size="shippingReady ? 'large' : 'small'"
+            v-if="packStart"
+            variant="primary"
+            size="large"
             :disabled="busy"
-            @click="$emit('shipping', item)"
+            :title="$tc('ld-opus.shipping.card.startHelp', collectOpen, { n: collectOpen })"
+            @click="$emit('pack-start', item)"
         >
-            <mt-icon name="regular-truck" :size="shippingReady ? '16px' : '14px'" />
-            {{ $tc(shippingReady ? 'ld-opus.shipping.card.finish' : 'ld-opus.shipping.card.open') }}
+            <mt-icon name="regular-box" size="16px" />
+            {{ $tc('ld-opus.shipping.card.start') }}
+        </mt-button>
+        <mt-button
+            v-if="openShipping"
+            :variant="shippingReady && !packStart ? 'primary' : 'secondary'"
+            :size="shippingReady && !packStart ? 'large' : 'small'"
+            :disabled="busy"
+            @click="$emit('shipping', { item, finish: shippingReady })"
+        >
+            <mt-icon :name="item.collect.pickup && shippingReady ? 'regular-checkmark-s' : 'regular-truck'" :size="shippingReady && !packStart ? '16px' : '14px'" />
+            {{ $tc(shippingReady ? (item.collect.pickup ? 'ld-opus.shipping.card.finishPickup' : 'ld-opus.shipping.card.finish') : 'ld-opus.shipping.card.open') }}
         </mt-button>
         <mt-button
             v-if="actions.includes('start')"
@@ -166,12 +181,12 @@ export default {
     </footer>
 </article>`,
 
-    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute', 'shipping'],
+    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute', 'shipping', 'pack-start'],
 
     props: {
         item: { type: Object, required: true },
         canWork: { type: Boolean, default: false },
-        /** Nachschliff N6a: ein Versand-Schritt derselben Sendung ist angehalten (aus der Stationsliste) */
+        /** Nachschliff N6a: ein Schritt derselben Sendung ist hier angehalten (aus der Stationsliste; ab 0.13 nur Rückfall) */
         shippingHeld: { type: Boolean, default: false },
         busy: { type: Boolean, default: false },
     },
@@ -207,11 +222,30 @@ export default {
                 return parts.length ? `${w.jobNumber} (${parts.join(', ')})` : w.jobNumber;
             }).join(', ');
         },
-        /** Sendung vollständig und dieser Schritt nicht angehalten: „Sendung abschließen“ als Hauptknopf (Recht Mitarbeiter) */
-        shippingReady() {
-            return this.item.collect?.status === 'ready' && this.item.status !== 'blocked' && !this.shippingHeld && this.canWork;
+        /** 0.13: Aktionen der Sendung (groupBrief.allowedActions); null vor 0.13 – dann wie in 0.12 nach Status */
+        groupActions() {
+            return Array.isArray(this.item.collect?.allowedActions) ? this.item.collect.allowedActions : null;
         },
-        /** Versand-Ansicht: an jedem offenen Versand-Schritt mit Sendungsgruppe (auch nur zum Ansehen) */
+        /** 0.13: „Verpacken beginnen“ für die ganze Sendung (Recht Mitarbeiter) */
+        packStart() {
+            return this.canWork && this.item.status !== 'blocked' && !!this.groupActions?.includes('start');
+        },
+        /** Positionen der Sendung, die noch nicht begonnen sind (für den Tooltip) */
+        collectOpen() {
+            const c = this.item.collect;
+            return c ? Math.max(c.total - (c.started || 0), 1) : 1;
+        },
+        /** Sendung kann raus: „Versand fertig“ bzw. „Abholbereit“ als Hauptknopf (Recht Mitarbeiter) */
+        shippingReady() {
+            if (!this.canWork || this.item.status === 'blocked') {
+                return false;
+            }
+            if (this.groupActions) {
+                return this.groupActions.includes('finish') || this.groupActions.includes('pickupReady');
+            }
+            return this.item.collect?.status === 'ready' && !this.shippingHeld;
+        },
+        /** Versand-Ansicht: an jedem offenen Schritt der Sammelstation mit Sendungsgruppe (auch nur zum Ansehen) */
         openShipping() {
             return !!this.item.collect && this.item.status !== 'done';
         },
@@ -224,7 +258,8 @@ export default {
         actions() {
             // Stationsansicht: nur Aktionen für Mitarbeiter (start, finish, block, unblock, 0.8 reroute); skip/move nur in der Akte
             return permittedActions(this.item.allowedActions, { canWork: this.canWork })
-                .filter((a) => ['start', 'finish', 'block', 'unblock', 'reroute'].includes(a));
+                .filter((a) => ['start', 'finish', 'block', 'unblock', 'reroute'].includes(a))
+                .filter((a) => !(a === 'start' && this.packStart));
         },
     },
 

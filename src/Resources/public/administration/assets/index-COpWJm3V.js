@@ -1,4 +1,4 @@
-import{p as s,U as o}from"./constants-tkH4uCpB.js";import{f as l,a as c,s as n,r}from"./format-rggefMwl.js";const m={template:`
+import{p as s,U as l}from"./constants-tkH4uCpB.js";import{f as o,a as c,s as r,r as n}from"./format-rggefMwl.js";const m={template:`
 <article
     class="lu-job-card"
     :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done', 'is--blocked': item.status === 'blocked' }"
@@ -91,14 +91,25 @@ import{p as s,U as o}from"./constants-tkH4uCpB.js";import{f as l,a as c,s as n,r
 
     <footer v-if="actions.length || openShipping" class="lu-job-card__actions">
         <mt-button
-            v-if="openShipping"
-            :variant="shippingReady ? 'primary' : 'secondary'"
-            :size="shippingReady ? 'large' : 'small'"
+            v-if="packStart"
+            variant="primary"
+            size="large"
             :disabled="busy"
-            @click="$emit('shipping', item)"
+            :title="$tc('ld-opus.shipping.card.startHelp', collectOpen, { n: collectOpen })"
+            @click="$emit('pack-start', item)"
         >
-            <mt-icon name="regular-truck" :size="shippingReady ? '16px' : '14px'" />
-            {{ $tc(shippingReady ? 'ld-opus.shipping.card.finish' : 'ld-opus.shipping.card.open') }}
+            <mt-icon name="regular-box" size="16px" />
+            {{ $tc('ld-opus.shipping.card.start') }}
+        </mt-button>
+        <mt-button
+            v-if="openShipping"
+            :variant="shippingReady && !packStart ? 'primary' : 'secondary'"
+            :size="shippingReady && !packStart ? 'large' : 'small'"
+            :disabled="busy"
+            @click="$emit('shipping', { item, finish: shippingReady })"
+        >
+            <mt-icon :name="item.collect.pickup && shippingReady ? 'regular-checkmark-s' : 'regular-truck'" :size="shippingReady && !packStart ? '16px' : '14px'" />
+            {{ $tc(shippingReady ? (item.collect.pickup ? 'ld-opus.shipping.card.finishPickup' : 'ld-opus.shipping.card.finish') : 'ld-opus.shipping.card.open') }}
         </mt-button>
         <mt-button
             v-if="actions.includes('start')"
@@ -153,4 +164,4 @@ import{p as s,U as o}from"./constants-tkH4uCpB.js";import{f as l,a as c,s as n,r
             {{ $tc('ld-opus.actions.reroute') }}
         </mt-button>
     </footer>
-</article>`,emits:["start","finish","open","block","unblock","reroute","shipping"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},shippingHeld:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{repeatChip(){return r(this.item.repeatOf,this.$tc.bind(this))},job(){return this.item.job},showCollectChip(){const t=this.item.collect;return!!t&&t.status!=="done"&&(t.total>1||t.status==="collecting")},collectChip(){const t=this.item.collect;return this.$tc(t.pickup?"ld-opus.shipping.card.chipPickup":"ld-opus.shipping.card.chip",0,{arrived:t.arrived,total:t.total})},collectHelp(){const t=this.item.collect;return t.waitingFor.length?this.$tc("ld-opus.shipping.card.chipHelpWaiting",0,{label:t.label,jobs:this.waitingForText}):this.$tc("ld-opus.shipping.card.chipHelpReady",0,{label:t.label})},waitingForText(){var t;return(((t=this.item.collect)==null?void 0:t.waitingFor)||[]).map(e=>{var a;const i=[(a=e.station)==null?void 0:a.name,e.blocked?this.$tc("ld-opus.shipping.card.blocked"):null].filter(Boolean);return i.length?`${e.jobNumber} (${i.join(", ")})`:e.jobNumber}).join(", ")},shippingReady(){var t;return((t=this.item.collect)==null?void 0:t.status)==="ready"&&this.item.status!=="blocked"&&!this.shippingHeld&&this.canWork},openShipping(){return!!this.item.collect&&this.item.status!=="done"},urgencyState(){return o[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return s(this.item.allowedActions,{canWork:this.canWork}).filter(t=>["start","finish","block","unblock","reroute"].includes(t))}},methods:{formatDate:c,formatTime:l,since(t){return n(t,(...e)=>this.$tc(...e))}}};export{m as default};
+</article>`,emits:["start","finish","open","block","unblock","reroute","shipping","pack-start"],props:{item:{type:Object,required:!0},canWork:{type:Boolean,default:!1},shippingHeld:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{repeatChip(){return n(this.item.repeatOf,this.$tc.bind(this))},job(){return this.item.job},showCollectChip(){const t=this.item.collect;return!!t&&t.status!=="done"&&(t.total>1||t.status==="collecting")},collectChip(){const t=this.item.collect;return this.$tc(t.pickup?"ld-opus.shipping.card.chipPickup":"ld-opus.shipping.card.chip",0,{arrived:t.arrived,total:t.total})},collectHelp(){const t=this.item.collect;return t.waitingFor.length?this.$tc("ld-opus.shipping.card.chipHelpWaiting",0,{label:t.label,jobs:this.waitingForText}):this.$tc("ld-opus.shipping.card.chipHelpReady",0,{label:t.label})},waitingForText(){var t;return(((t=this.item.collect)==null?void 0:t.waitingFor)||[]).map(e=>{var a;const i=[(a=e.station)==null?void 0:a.name,e.blocked?this.$tc("ld-opus.shipping.card.blocked"):null].filter(Boolean);return i.length?`${e.jobNumber} (${i.join(", ")})`:e.jobNumber}).join(", ")},groupActions(){var t;return Array.isArray((t=this.item.collect)==null?void 0:t.allowedActions)?this.item.collect.allowedActions:null},packStart(){var t;return this.canWork&&this.item.status!=="blocked"&&!!((t=this.groupActions)!=null&&t.includes("start"))},collectOpen(){const t=this.item.collect;return t?Math.max(t.total-(t.started||0),1):1},shippingReady(){var t;return!this.canWork||this.item.status==="blocked"?!1:this.groupActions?this.groupActions.includes("finish")||this.groupActions.includes("pickupReady"):((t=this.item.collect)==null?void 0:t.status)==="ready"&&!this.shippingHeld},openShipping(){return!!this.item.collect&&this.item.status!=="done"},urgencyState(){return l[this.job.urgency]||null},customerName(){return this.job.customer.company||this.job.customer.name},actions(){return s(this.item.allowedActions,{canWork:this.canWork}).filter(t=>["start","finish","block","unblock","reroute"].includes(t)).filter(t=>!(t==="start"&&this.packStart))}},methods:{formatDate:c,formatTime:o,since(t){return r(t,(...e)=>this.$tc(...e))}}};export{m as default};

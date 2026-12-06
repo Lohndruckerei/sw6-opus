@@ -1,4 +1,4 @@
-import{s as t}from"./setup-api-BVHEdCxc.js";import"./ld-opus-DuD2ZZwI.js";import"./opus-api-D-NdseU2.js";const l={template:`
+import{s as t}from"./setup-api-BpmYEDVp.js";import"./ld-opus-DMTVQknm.js";import"./opus-api-m6NTt-oq.js";const l={template:`
 <section class="lu-setup">
     <h1 class="lu-workspace__heading">
         <span class="lu-sicon"><mt-icon name="regular-cog" size="18px" /></span>

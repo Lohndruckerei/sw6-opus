@@ -12,6 +12,9 @@ const { Mixin } = Shopware;
  * 0.11 (N9): Karten mit Prüfliste (queueItem.checklist) laden für „Fertig“ und „Problem melden“ die Punkte aus der Akte;
  * eine Abweichung hält den Schritt an (check_failed) und bietet danach das Umleiten zum Vorschlag an.
  * 0.12 (N6a): An „Versand“ öffnet „Sendung öffnen“ die Versand-Ansicht der Bestellung (open-shipping mit orderId).
+ * 0.13 (N6c): An der Sammelstation startet „Verpacken beginnen“ alle Positionen der Sendung (shipment-group/{id}/start,
+ * Revision aus der Versand-Ansicht); „Versand fertig“/„Abholbereit“ öffnet die Versand-Ansicht gleich mit dem Dialog
+ * (open-shipping mit orderId und groupId).
  */
 export default {
     template: `
@@ -96,7 +99,8 @@ export default {
                 @block="openBlock"
                 @unblock="unblocking = $event"
                 @reroute="rerouting = $event"
-                @shipping="$emit('open-shipping', $event.job.order.id)"
+                @shipping="openShipping"
+                @pack-start="packStart"
                 @open="$emit('open-job', $event.job.id)"
             />
             <p v-if="!column.items.length" class="lu-station-view__none lu-muted">{{ column.empty }}</p>
@@ -223,9 +227,9 @@ export default {
             })).filter((column) => !column.hideEmpty || column.items.length);
         },
         /**
-         * Nachschliff N6a: Sendungen, von denen ein Versand-Schritt hier angehalten ist. Alle Versand-Schritte einer Sendung
-         * stehen in derselben Liste (Station „Versand“), darum reicht die Liste ohne Vertragsänderung; „Versand fertig“
-         * geht dann nicht (allowedActions der Gruppe), die Karte bietet nur „Sendung öffnen“.
+         * Nachschliff N6a: Sendungen, von denen ein Schritt hier angehalten ist. Alle Schritte einer Sendung stehen in
+         * derselben Liste (Sammelstation); „Versand fertig“ geht dann nicht, die Karte bietet nur „Sendung öffnen“.
+         * Ab 0.13 sagt das groupBrief.allowedActions selbst; das hier bleibt als Rückfall für Antworten vor 0.13.
          */
         heldGroups() {
             return new Set(this.openItems.filter((i) => i.collect && i.status === 'blocked').map((i) => i.collect.groupId));
@@ -284,6 +288,37 @@ export default {
                 await opusApi.start(item.stepId, item.status);
                 this.createNotificationSuccess({
                     message: this.$tc('ld-opus.notify.started', 0, { number: item.job.jobNumber, station: this.station.name }),
+                });
+            } catch (error) {
+                this.showError(error, 'ld-opus.errors.action');
+            } finally {
+                this.busyStep = null;
+                this.load();
+            }
+        },
+
+        /** 0.13: Versand-Ansicht; mit finish gleich den Dialog „Versand fertig“/„Abholbereit“ der Sendung öffnen */
+        openShipping({ item, finish }) {
+            this.$emit('open-shipping', item.job.order.id, finish ? item.collect.groupId : null);
+        },
+
+        /**
+         * 0.13: „Verpacken beginnen“ für die ganze Sendung. groupBrief hat keine Revision, darum zuerst die Versand-Ansicht
+         * laden; 409 (inzwischen geändert, z. B. ein Schritt angehalten) meldet showError, danach lädt die Liste neu.
+         */
+        async packStart(item) {
+            this.busyStep = item.stepId;
+            try {
+                const view = await opusApi.shippingView(item.job.order.id);
+                const group = view.groups.find((g) => g.id === item.collect.groupId);
+                if (!group) {
+                    this.createNotificationWarning({ message: this.$tc('ld-opus.shipping.changed') });
+                    return;
+                }
+                await opusApi.shipmentGroup(group.id, 'start', { note: null }, group.revision);
+                const n = group.jobs.filter((j) => j.jobStatus !== 'cancelled' && !j.started).length;
+                this.createNotificationSuccess({
+                    message: this.$tc('ld-opus.shipping.notify.started', n, { n, label: group.label }),
                 });
             } catch (error) {
                 this.showError(error, 'ld-opus.errors.action');

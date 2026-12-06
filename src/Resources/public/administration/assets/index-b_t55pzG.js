@@ -1,4 +1,4 @@
-import{s as i}from"./setup-api-BVHEdCxc.js";import{a}from"./opus-api-D-NdseU2.js";import{f as d}from"./format-rggefMwl.js";import"./ld-opus-DuD2ZZwI.js";const g={template:`
+import{s as i}from"./setup-api-BpmYEDVp.js";import{a}from"./opus-api-m6NTt-oq.js";import{f as d}from"./format-rggefMwl.js";import"./ld-opus-DMTVQknm.js";const g={template:`
 <div class="lu-change-log">
     <mt-loader v-if="isLoading" />
     <p v-else-if="error" class="lu-muted">{{ error }}</p>
