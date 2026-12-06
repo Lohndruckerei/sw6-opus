@@ -126,5 +126,6 @@
     "admin/v013/group-pickup-ready-checklist-request.json": "admin-shipping.schema.json#/$defs/groupPickupReady",
     "admin/v013/group-checklist-incomplete.json": "admin-action.schema.json#/$defs/errors",
     "admin/v013/group-quantity-invalid.json": "admin-action.schema.json#/$defs/errors",
-    "admin/v013/station-verpackung.json": "admin-station.schema.json#/$defs/station"
+    "admin/v013/station-verpackung.json": "admin-station.schema.json#/$defs/station",
+    "events/v013/shipment-pickup-ready-partial.json": "events.schema.json"
 }

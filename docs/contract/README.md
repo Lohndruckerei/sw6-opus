@@ -66,8 +66,8 @@ die Texte der Gründe nennen Namen statt Schlüssel. Form unverändert.
 
 **0.13 (Entwurf 06.12.2026 vom Kern, vom Benutzer entschieden, mit Ordo abgestimmt)**: „Verpacken und Versand an einer
 Station“ (N6c) – die Sammelstation heißt „Verpackung“, „Verpacken beginnen“ je Gruppe, Prüfliste je Position im Dialog
-„Versand fertig“/„Abholbereit“, Teilmengen (der Rest kommt in eine neue Gruppe). Ereignisse und Positionsstatus
-unverändert. Nur erweitert.
+„Versand fertig“/„Abholbereit“, Teilmengen (der Rest kommt in eine neue Gruppe). Ereignisse nur um
+`shipmentGroup.lineItems` (Menge je Position, für Vectura) ergänzt, Positionsstatus unverändert. Nur erweitert.
 
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
@@ -1382,8 +1382,18 @@ behandelt (bestätigt von Opus-Entwicklung 06.12.2026).
 **Ordo und Ereignisse unverändert.** Ordo hat bestätigt (06.12.2026): Reihenfolge collect_waiting → ready →
 started[packing_started] passt; Mengen nimmt Ordo nur von Vectura, Mengen in Opus-Ereignissen werden ignoriert;
 Regel 7 behandelt „teilweise versendet“ als Endzustand; erst versendet, dann `step.finished` und `job.finished`. Deshalb
-keine neuen Felder in den Ereignissen und kein neuer Positionsstatus – Mengen stehen nur in der Admin-API (für
-Arbeitsplatz und Kern).
+keine neuen Ereignisse und kein neuer Positionsstatus.
+
+**Ein Ereignis-Feld für Vectura** (Wunsch von Vectura, 06.12.2026): `shipmentGroup` bekommt in allen Ereignissen, die
+es tragen (vor allem `opus.shipment.pickup_ready`), zusätzlich `lineItems: [{orderLineItemId, quantity}]` mit der Menge
+der Position **in dieser Gruppe** – dieselbe Form wie bei `registerExternal`. Sonst zeigt Vecturas Abholbereit-Mail bei
+300 von 500 Stück „500 ד. Rein additiv: `lineItemIds` bleibt, Ordo ignoriert das Feld. `quantity` ist immer > 0, an
+Vectura wie im Ereignis (Positionen ohne Menge in der Gruppe gibt es nicht). Beispiel
+`fixtures/events/v013/shipment-pickup-ready-partial.json`.
+
+**Bekannte Grenze (Ordo, 06.12.2026):** Bei „Abholbereit“ mit Teilmenge setzt Ordo schon beim ersten Teil „Abholbereit“
+für die ganze Position – nach Regel 7 ein End-Stand; „Teilweise abholbereit“ gibt es bei Ordo nicht. Mit
+`shipmentGroup.lineItems` (Menge je Position) kann Ordo das später ergänzen, ohne dass Opus etwas ändern muss.
 
 **Umstellung** (`.github/scripts/startdaten/startstationen.py`, idempotent, DB-Dump vorher):
 
@@ -1401,11 +1411,13 @@ Arbeitsplatz und Kern).
 | `groupFinish`, `groupPickupReady` | neu optional: `quantities`, `checklists` |
 | `groupJob` | neu (ab 0.13 immer gesetzt): `groupQuantity`, `shippedQuantity`, `started`, `checklist` |
 | `shipmentGroup` | neu: `fromGroupId`; `origin` + `partial`; `allowedActions` + `start` |
+| `events#shipmentGroup` | neu (ab 0.13 immer gesetzt): `lineItems` [{orderLineItemId, quantity ≥ 1}] |
 | `admin-action#/$defs/errors` | `CHECKLIST_INCOMPLETE` auch je Gruppe, `meta.missingSteps` |
 
 **Beispiele** (`fixtures/admin/v013/`): `group-start-request.json`, `shipping-view-started.json`,
 `group-finish-partial-request.json`, `group-pickup-ready-checklist-request.json`, `shipping-view-partial.json`,
-`group-checklist-incomplete.json`, `group-quantity-invalid.json`, `station-verpackung.json`.
+`group-checklist-incomplete.json`, `group-quantity-invalid.json`, `station-verpackung.json`; Ereignis
+`fixtures/events/v013/shipment-pickup-ready-partial.json`.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

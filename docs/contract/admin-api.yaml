@@ -55,8 +55,8 @@ info:
     **0.13 (Entwurf 06.12.2026 vom Kern, N6c, vom Benutzer entschieden, mit Ordo abgestimmt):** Verpacken und Versand an
     einer Sammelstation – `shipment-group/{groupId}/start` („Verpacken beginnen“), Prüfliste je Position in `finish`/
     `pickup-ready` (`checklists`, 422 `OPUS__CHECKLIST_INCOMPLETE` mit meta.missingSteps), Teilmengen (`quantities`, Rest in
-    neuer Gruppe origin `partial`), groupJob mit `groupQuantity`, `shippedQuantity`, `started`, `checklist`. Ereignisse
-    und Positionsstatus unverändert. Nur erweitert (README 0.13).
+    neuer Gruppe origin `partial`), groupJob mit `groupQuantity`, `shippedQuantity`, `started`, `checklist`; Ereignis-Feld `shipmentGroup.lineItems` [{orderLineItemId, quantity}] (für Vectura). Sonst
+    Ereignisse und Positionsstatus unverändert. Nur erweitert (README 0.13).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
