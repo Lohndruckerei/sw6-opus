@@ -1801,6 +1801,13 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     }
 }
 
+.lu-vectura-detail {
+    display: block;
+    margin-top: 2px;
+    color: $lu-text2;
+    font-size: 12px;
+}
+
 .lu-shipment-modal {
     &__line {
         margin: 0 0 16px;
