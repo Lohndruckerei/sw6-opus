@@ -12,10 +12,10 @@ use Shopware\Core\Framework\Context;
  * Bedingungstypen mit Anzeige und Auswahlhilfe für die Pflege der Regeln
  * (Admin-API 0.2: admin-routing.schema.json#/$defs/routingConditionsResponse).
  *
- * vocabulary (Kern 0.10.1): aus Mensura, wenn das Plugin aktiv ist (source mensura) – nur lesend technischer Name und
- * Name in der Sprache des Benutzers aus den Mensura-Tabellen, ohne Preise und ohne Fremdschlüssel; dazu die Schlüssel aus
- * den Konfigurationen vorhandener Jobs (alte Werte). Fehlen die Tabellen oder schlägt die Abfrage fehl, nur die Jobs
- * (source jobs, läuft ohne Mensura; Punkt 5), ohne beides none.
+ * vocabulary (Kern 0.10.1, ab 0.12.2 über Mensuras VocabularyProvider, siehe MensuraVocabulary): aus Mensura, wenn der
+ * Dienst da ist (source mensura) – technischer Name und Name in der Sprache des Benutzers, ohne Preise und ohne
+ * Fremdschlüssel; dazu die Schlüssel aus den Konfigurationen vorhandener Jobs (alte Werte). Ohne Dienst oder bei einem
+ * Fehler nur die Jobs (source jobs, läuft ohne Mensura; Punkt 5), ohne beides none.
  * Eigene Bedingungstypen (Tag opus.routing_condition) erscheinen als kind custom.
  */
 class RoutingConditionCatalog

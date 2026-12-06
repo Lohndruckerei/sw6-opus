@@ -29,7 +29,10 @@ $check = function (bool $cond, string $msg, mixed $detail = null) use (&$ok, &$b
     $cond ? $ok++ : $bad++;
 };
 $catalog = $c->get(RoutingConditionCatalog::class);
-$setPrefix = fn (string $prefix) => (function () use ($prefix) { $this->tables = $prefix; })->call($c->get(Lohndruckerei\Opus\Routing\MensuraVocabulary::class));
+// 0.12.2: Mensuras VocabularyProvider im Test austauschen (null = Mensura fehlt)
+$mensuraVocabulary = $c->get(Lohndruckerei\Opus\Routing\MensuraVocabulary::class);
+$realProvider = (function () { return $this->provider; })->call($mensuraVocabulary);
+$setProvider = fn (?object $provider) => (function () use ($provider) { $this->provider = $provider; })->call($mensuraVocabulary);
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
 $adminSource = new AdminApiSource($adminId);
@@ -101,11 +104,20 @@ try {
     $check(in_array('zv-altes-laminat', $keys($lam['values'] ?? []), true) && $lv !== null && $lv['label'] !== 'Name aus dem Job' && $lam['label'] !== 'Laminat (Job)', 'Job ergänzt alten Wert, Mensura-Namen bleiben', [$lam['label'] ?? null, $lv]);
     $check($groupOf($v, 'zv_alt') !== null && in_array('zv-alt-material', $keys($v['material']), true) && in_array('zv-calc', $keys($v['calculation']), true), 'Job ergänzt Gruppe, Material, Kalkulation');
 
-    // 5. Rückfall: Tabellen fehlen → nur Jobs (source jobs)
-    $setPrefix('zz_fehlt_');
+    // 0.12.2: Mensuras Dienst ist eingebunden; falsche Antwort oder Fehler → Rückfall auf die Jobs
+    $check($realProvider !== null && method_exists($realProvider, 'forLocale'), 'Mensuras VocabularyProvider eingebunden', $realProvider === null ? null : $realProvider::class);
+    foreach (['schema 0' => new class { public function forLocale(string $l): array { return ['schema' => 0, 'materials' => ['x' => 'X']]; } },
+              'Fehler' => new class { public function forLocale(string $l): array { throw new \RuntimeException('kaputt'); } },
+              'ohne forLocale' => new \stdClass()] as $case => $fake) {
+        $setProvider($fake);
+        $check($catalog->vocabularyWithSource(true)['source'] === 'jobs', 'Dienst ' . $case . ' → source jobs');
+    }
+
+    // 5. Rückfall: Mensura fehlt (kein Dienst) → nur Jobs (source jobs)
+    $setProvider(null);
     $r = $catalog->vocabularyWithSource(true);
     $lam = $groupOf($r['vocabulary'], 'laminat');
-    $check($r['source'] === 'jobs', 'Rückfall: Tabellen fehlen → source jobs', $r['source']);
+    $check($r['source'] === 'jobs', 'Rückfall: kein Dienst → source jobs', $r['source']);
     $check($lam !== null && $lam['label'] === 'Laminat (Job)' && in_array('zv-altes-laminat', $keys($lam['values']), true) && $groupOf($r['vocabulary'], 'zv_alt') !== null, 'Rückfall: Werte und Namen aus den Jobs', $lam);
     if ($foreignJobs === 0) {
         $check(count($r['vocabulary']['material']) === 1 && $r['vocabulary']['material'][0]['key'] === 'zv-alt-material', 'Rückfall: nur Material aus dem ZV-Job (keine anderen Jobs im Shop)', $r['vocabulary']['material']);
@@ -114,14 +126,14 @@ try {
     $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = ?', [hex2bin($jobId)]);
     if ($jobCount() === 0) {
         $r = $catalog->vocabularyWithSource(true);
-        $check($r['source'] === 'none' && $r['vocabulary'] === ['calculation' => [], 'material' => [], 'options' => []], 'ohne Tabellen und ohne Jobs: source none, leer', $r['source']);
+        $check($r['source'] === 'none' && $r['vocabulary'] === ['calculation' => [], 'material' => [], 'options' => []], 'ohne Dienst und ohne Jobs: source none, leer', $r['source']);
     }
-    $setPrefix('ld_mensura_');
+    $setProvider($realProvider);
     $check($catalog->vocabularyWithSource(true)['source'] === 'mensura', 'nach dem Rückfall wieder mensura');
 } catch (\Throwable $e) {
     $check(false, 'Abbruch: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
 } finally {
-    $setPrefix('ld_mensura_');
+    $setProvider($realProvider);
     $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = ?', [hex2bin($jobId)]);
     $conn->executeStatement("DELETE FROM ld_opus_job WHERE job_number LIKE 'ZV-%'");
     $left = (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_job WHERE job_number LIKE 'ZV-%'");
