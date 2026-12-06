@@ -1664,6 +1664,8 @@ der Akte gehen. Rein additiv; Akte und Ereignisse unverändert.
   (`job.replacement.cancelRequested.result` warning); sonst false. Bei `cancelled` zeigt `status` den Abbruch.
 - Beispiel: `fixtures/admin/v0141/search-replacement.json` (REKLA mit Warnung, ND, normaler Job).
 - Chip (Name und Farbe der Art) weiter aus `GET job-kinds` über `kind`.
+- Kennzahlen (`admin-metrics.schema.json`): `data_missing` ist ein eigener Grund in `blockReasons` (gezählt mit Dauer bis
+  zur Freigabe), aber nicht in `stations[].blocked` – das Warten eines Ersatz-Jobs auf Daten ist kein Problem der Station.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
