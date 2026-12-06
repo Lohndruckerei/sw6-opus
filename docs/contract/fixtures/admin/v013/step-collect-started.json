@@ -4,16 +4,46 @@
   "station": {
     "id": "01960000000070008000000000005108",
     "name": "Verpackung",
-    "shortName": "VS",
+    "shortName": "VP",
     "color": null,
-    "icon": "regular-truck"
+    "icon": "regular-package"
   },
   "process": {
     "id": "01960000000070008000000000007006",
-    "label": "Versand"
+    "label": "Verpacken"
   },
   "settings": [],
-  "checklist": null,
+  "checklist": {
+    "required": true,
+    "items": [
+      {
+        "key": "quantity",
+        "itemKey": "quantity",
+        "type": "quantity",
+        "label": "Stückzahl",
+        "expected": 50,
+        "expectedLabel": "50 Stk",
+        "motif": null,
+        "source": null,
+        "rerouteHint": null,
+        "ok": null
+      },
+      {
+        "key": "packaging",
+        "itemKey": "packaging",
+        "type": "text",
+        "label": "Kantenschutz und Folie",
+        "expected": null,
+        "expectedLabel": "",
+        "motif": null,
+        "source": null,
+        "rerouteHint": null,
+        "ok": null
+      }
+    ],
+    "checkedAt": null,
+    "checkedBy": null
+  },
   "collect": {
     "groupId": "0196000000007000800000000000f701",
     "label": "Sendung 1",
@@ -22,7 +52,7 @@
     "total": 3,
     "pickup": false,
     "waitingFor": [],
-    "started": 2,
+    "started": 3,
     "allowedActions": [
       "move",
       "finish"
