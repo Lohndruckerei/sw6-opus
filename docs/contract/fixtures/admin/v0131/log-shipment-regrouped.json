@@ -1,0 +1,22 @@
+{
+  "action": "shipment.regrouped",
+  "stepId": "0196000000007000800000000000b701",
+  "stationName": "Verpackung",
+  "actor": {
+    "type": "system",
+    "name": "Automatik",
+    "userId": null
+  },
+  "oldValue": {
+    "pickup": false,
+    "shippingMethod": "DHL Paket",
+    "groupKey": "opus-1"
+  },
+  "newValue": {
+    "pickup": true,
+    "shippingMethod": "Abholung",
+    "groupKey": "opus-1"
+  },
+  "reason": "Versandart geändert: DHL Paket → Abholung",
+  "createdAt": "2026-12-06T15:20:00+01:00"
+}

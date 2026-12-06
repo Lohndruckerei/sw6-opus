@@ -69,6 +69,10 @@ Station“ (N6c) – die Sammelstation heißt „Verpackung“, „Verpacken beg
 „Versand fertig“/„Abholbereit“, Teilmengen (der Rest kommt in eine neue Gruppe). Ereignisse nur um
 `shipmentGroup.lineItems` (Menge je Position, für Vectura) ergänzt, Positionsstatus unverändert. Nur erweitert.
 
+**0.13.1 (Nachtrag 06.12.2026 vom Kern, R21-2)**: „Versandart wechseln“ – wechselt die Bestellung nachträglich zwischen
+Abholung und Versand, die Versandart oder die Lieferadresse, werden offene Sendungen aktualisiert und neu bewertet;
+neues Protokoll `shipment.regrouped`. Form unverändert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -1254,6 +1258,7 @@ In N6b kommt `labelReference` dazu (vorbereitete Sendung aus dem Label wird vers
 - **Neue Position später** (Job nachträglich angelegt, gleicher Termin und Adresse): kommt in die offene Gruppe
   (collecting oder ready → collecting), sonst in eine neue.
 - **Termin ändert sich** nach dem Anlegen: Gruppe bleibt; umsortieren per Verschieben.
+- 0.13.1: **Abholung/Versand, Versandart oder Lieferadresse ändern sich** nach dem Anlegen: siehe README 0.13.1.
 
 ### Ereignisse und Protokoll
 - Neu `opus.step.collect_waiting`, `opus.shipment.pickup_ready`; neues Feld `shipmentGroup` {groupId, groupKey, label,
@@ -1447,6 +1452,35 @@ für die ganze Position – nach Regel 7 ein End-Stand; „Teilweise abholbereit
 `group-finish-partial-request.json`, `group-pickup-ready-checklist-request.json`, `shipping-view-partial.json`,
 `group-checklist-incomplete.json`, `group-quantity-invalid.json`, `station-verpackung.json`, `step-collect-started.json`; Ereignis
 `fixtures/events/v013/shipment-pickup-ready-partial.json`.
+
+## 0.13.1 (Nachtrag 06.12.2026 vom Kern, R21-2): Abholung, Versandart oder Lieferadresse ändern sich
+
+Benutzer (Runde 21): „Sofern von „Versand“ auf „Abholung“ manuell gewechselt wird, oder umgekehrt, soll dies
+entsprechend auch überall angepasst werden.“ Vectura hält dazu `order.customFields.ld_vectura_pickup` aktuell und meldet
+`ld_vectura.pickup.changed` (Vectura-Vertrag „Wechsel der Versandart im Admin“).
+
+**Auslöser** (lose gekoppelt, Opus hört auf die Namen):
+- `ld_vectura.pickup.changed` (payload `orderId`, `pickup`, `previous`) – Wechsel zwischen Abholung und Versand.
+- `order_delivery.written` an der Live-Version mit geändertem `shippingMethodId` oder `shippingOrderAddressId` (Admin-
+  Bestellbearbeitung, Admin-API) – auch ohne Vectura. Eine Adresse, die an derselben `order_address` bearbeitet wird,
+  braucht nichts: die Ansicht liest Adresse und Versandart immer frisch.
+
+**Was Opus tut** (nur offene Sendungen der Bestellung, collecting/ready; fertige bleiben unberührt):
+- Die Sendungen **bleiben**, wie sie sind (Jobs, Schlüssel, Name, origin, Teilmengen, begonnene Schritte) – wie beim
+  Termin (0.12). Eine Bestellung hat eine Lieferung, also teilen alle ihre Sendungen dieselbe Adresse; es entsteht keine
+  neue Aufteilung. Umsortieren bleibt „Verschieben“.
+- Aktualisiert werden Abholung (`pickup`) und der Adress-Schlüssel; `revision` + 1, damit ein offener Dialog beim
+  nächsten Speichern 409 `OPUS__SHIPMENT_GROUP_CHANGED` mit frischer Ansicht bekommt. Danach neu bewertet
+  (collecting/ready wie gehabt).
+- `allowedActions` folgen von selbst: Abholung → `pickupReady` statt `finish` (und umgekehrt); die Adresse fällt bei
+  Abholung weg (`address` null).
+- **Protokoll** je Job der Sendung: `shipment.regrouped`, Akteur Automatik, `oldValue`/`newValue` {pickup,
+  shippingMethod (Name), groupKey}, Grund z. B. „Versandart geändert: DHL Paket → Abholung“ bzw. „Lieferadresse
+  geändert“. Kein Eintrag, wenn sich für die Sendung nichts ändert (gleiches Ereignis doppelt, nur Termin).
+- Keine Opus-Ereignisse (Ordo und Vectura kennen den Wechsel schon); Positionsstatus unverändert.
+
+**Arbeitsplatz:** nichts Neues nötig – Protokoll-Text für `shipment.regrouped` („Sendung angepasst“), sonst erscheint
+der Name der Aktion.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
