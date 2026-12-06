@@ -1,4 +1,4 @@
-import{s as i,f as l}from"./setup-api-BVHEdCxc.js";import{a as n}from"./opus-api-D-NdseU2.js";import{cleanChecklist as o}from"./index-DrK9HTz7.js";import"./ld-opus-DuD2ZZwI.js";const{Mixin:d}=Shopware,f={template:`
+import{s as i,f as l}from"./setup-api-BpmYEDVp.js";import{a as n}from"./opus-api-m6NTt-oq.js";import{cleanChecklist as o}from"./index-DrK9HTz7.js";import"./ld-opus-DMTVQknm.js";const{Mixin:d}=Shopware,f={template:`
 <sw-modal :title="isNew ? $tc('ld-opus.setup.processes.create') : process.label" variant="large" @modal-close="$emit('close')">
     <div class="lu-form">
         <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.processes.fieldName')" :help-text="$tc('ld-opus.setup.processes.helpName')"

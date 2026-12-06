@@ -1,4 +1,4 @@
-import{c as s,G as i}from"./constants-tkH4uCpB.js";import{f as a,a as n}from"./format-rggefMwl.js";const l={template:`
+import{c as o,G as a}from"./constants-tkH4uCpB.js";import{f as n,a as p}from"./format-rggefMwl.js";const u={template:`
 <article class="lu-shipment" :class="'is--' + group.status" :aria-label="group.label">
     <header class="lu-shipment__head">
         <span class="lu-sicon"><mt-icon :name="group.pickup ? 'regular-user' : 'regular-truck'" size="16px" /></span>
@@ -8,6 +8,8 @@ import{c as s,G as i}from"./constants-tkH4uCpB.js";import{f as a,a as n}from"./f
             :title="$tc('ld-opus.shipping.origin.manualHelp')" />
         <lu-chip v-else-if="group.origin === 'release'" color="c3" icon="regular-forward" :label="$tc('ld-opus.shipping.origin.release')"
             :title="$tc('ld-opus.shipping.origin.releaseHelp')" />
+        <lu-chip v-else-if="group.origin === 'partial'" color="c3" icon="regular-boxes" :label="$tc('ld-opus.shipping.origin.partial')"
+            :title="fromLabel ? $tc('ld-opus.shipping.origin.partialHelpFrom', 0, { label: fromLabel }) : $tc('ld-opus.shipping.origin.partialHelp')" />
         <span class="lu-shipment__due" :title="$tc('ld-opus.shipping.dueHelp')">
             <mt-icon name="regular-calendar" size="12px" />
             {{ group.dueDate ? formatDate(group.dueDate) : $tc('ld-opus.shipping.noDue') }}
@@ -35,6 +37,16 @@ import{c as s,G as i}from"./constants-tkH4uCpB.js";import{f as a,a as n}from"./f
             <a href="#" class="lu-shipment__job-number" @click.prevent="$emit('open-job', job.jobId)">{{ job.jobNumber }}</a>
             <span class="lu-shipment__job-label">{{ job.lineItemLabel }}</span>
             <span class="lu-muted lu-shipment__job-where">{{ jobWhere(job) }}</span>
+            <span v-if="jobActions(job).length" class="lu-shipment__job-actions">
+                <mt-button v-if="jobActions(job).includes('unblock')" variant="secondary" size="small" :disabled="busy"
+                    @click="$emit('job-action', { action: 'unblock', job, group })">
+                    <mt-icon name="regular-play" size="14px" /> {{ $tc('ld-opus.actions.unblock') }}
+                </mt-button>
+                <mt-button v-if="jobActions(job).includes('block')" variant="secondary" size="small" :disabled="busy"
+                    @click="$emit('job-action', { action: 'block', job, group })">
+                    <mt-icon name="regular-exclamation-triangle" size="14px" /> {{ $tc('ld-opus.actions.block') }}
+                </mt-button>
+            </span>
         </li>
     </ul>
 
@@ -73,10 +85,14 @@ import{c as s,G as i}from"./constants-tkH4uCpB.js";import{f as a,a as n}from"./f
     </p>
 
     <footer v-if="actions.length" class="lu-shipment__actions">
-        <mt-button v-if="actions.includes('finish')" variant="primary" size="large" :disabled="busy" @click="$emit('action', { action: 'finish', group })">
+        <mt-button v-if="actions.includes('start')" variant="primary" size="large" :disabled="busy" @click="$emit('action', { action: 'start', group })"
+            :title="$tc('ld-opus.shipping.startHelp')">
+            <mt-icon name="regular-box" size="16px" /> {{ $tc('ld-opus.shipping.startButton') }}
+        </mt-button>
+        <mt-button v-if="actions.includes('finish')" :variant="actions.includes('start') ? 'secondary' : 'primary'" size="large" :disabled="busy" @click="$emit('action', { action: 'finish', group })">
             <mt-icon name="regular-truck" size="16px" /> {{ $tc('ld-opus.shipping.finishButton') }}
         </mt-button>
-        <mt-button v-if="actions.includes('pickupReady')" variant="primary" size="large" :disabled="busy" @click="$emit('action', { action: 'pickupReady', group })">
+        <mt-button v-if="actions.includes('pickupReady')" :variant="actions.includes('start') ? 'secondary' : 'primary'" size="large" :disabled="busy" @click="$emit('action', { action: 'pickupReady', group })">
             <mt-icon name="regular-checkmark-s" size="16px" /> {{ $tc('ld-opus.shipping.pickupButton') }}
         </mt-button>
         <mt-button v-if="actions.includes('move')" variant="secondary" size="small" :disabled="busy" @click="$emit('action', { action: 'move', group })">
@@ -86,4 +102,4 @@ import{c as s,G as i}from"./constants-tkH4uCpB.js";import{f as a,a as n}from"./f
             <mt-icon name="regular-forward" size="14px" /> {{ $tc('ld-opus.shipping.releaseButton') }}
         </mt-button>
     </footer>
-</article>`,emits:["action","open-job"],props:{group:{type:Object,required:!0},canWork:{type:Boolean,default:!1},canPlan:{type:Boolean,default:!1},busy:{type:Boolean,default:!1}},computed:{design(){return this.group.status==="ready"&&this.heldBack?"err":i[this.group.status]||"off"},statusLabel(){const e=this.group;return e.status==="collecting"?this.$tc("ld-opus.shipping.status.collecting",0,{arrived:e.arrived,total:e.total}):e.status==="done"?this.$tc(e.pickup?"ld-opus.shipping.status.donePickup":"ld-opus.shipping.status.done"):this.$tc(this.heldBack?"ld-opus.shipping.status.readyHeld":"ld-opus.shipping.status.ready")},missing(){return this.group.jobs.filter(e=>e.jobStatus!=="cancelled"&&!e.arrived)},heldBack(){return this.group.status==="ready"&&this.group.jobs.some(e=>e.jobStatus!=="cancelled"&&e.arrived&&e.blocked)},addressLine(){const e=this.group.address;return[e.company,e.name,e.street,`${e.zipcode} ${e.city}`,e.countryIso].filter(Boolean).join(", ")},actions(){const e={move:this.canWork||this.canPlan,release:this.canPlan,finish:this.canWork,pickupReady:this.canWork};return(this.group.allowedActions||[]).filter(t=>e[t])}},methods:{formatDate:n,formatTime:a,carrierColor:s,jobState(e){return e.jobStatus==="cancelled"?"cancelled":e.blocked?"blocked":this.group.status==="done"?"done":e.arrived?"arrived":"missing"},jobDesign(e){return{cancelled:"off",blocked:"err",done:"ok",arrived:"ok",missing:"warn"}[this.jobState(e)]},jobLabel(e){const t=this.jobState(e);return t==="done"?this.$tc(this.group.pickup?"ld-opus.shipping.job.donePickup":"ld-opus.shipping.job.done"):this.$tc(`ld-opus.shipping.job.${t}`)},jobWhere(e){const t=this.jobState(e);return t==="blocked"?(e.currentStation?`${e.currentStation.name}: `:"")+e.blocked.reason:t==="missing"?e.currentStation?this.$tc("ld-opus.station.nowAt",0,{station:e.currentStation.name}):this.$tc("ld-opus.shipping.job.notStarted"):this.$tc("ld-opus.shipping.job.quantity",e.quantity,{n:e.quantity})}}};export{l as default};
+</article>`,emits:["action","open-job","job-action"],props:{group:{type:Object,required:!0},canWork:{type:Boolean,default:!1},canPlan:{type:Boolean,default:!1},busy:{type:Boolean,default:!1},groups:{type:Array,default:()=>[]}},computed:{design(){return this.group.status==="ready"&&this.heldBack?"err":a[this.group.status]||"off"},statusLabel(){const t=this.group;return t.status==="collecting"?this.$tc("ld-opus.shipping.status.collecting",0,{arrived:t.arrived,total:t.total}):t.status==="done"?this.$tc(t.pickup?"ld-opus.shipping.status.donePickup":"ld-opus.shipping.status.done"):this.$tc(this.heldBack?"ld-opus.shipping.status.readyHeld":"ld-opus.shipping.status.ready")},fromLabel(){const t=this.group.fromGroupId&&this.groups.find(e=>e.id===this.group.fromGroupId);return t?t.label:null},missing(){return this.group.jobs.filter(t=>t.jobStatus!=="cancelled"&&!t.arrived)},heldBack(){return this.group.status==="ready"&&this.group.jobs.some(t=>t.jobStatus!=="cancelled"&&t.arrived&&t.blocked)},addressLine(){const t=this.group.address;return[t.company,t.name,t.street,`${t.zipcode} ${t.city}`,t.countryIso].filter(Boolean).join(", ")},actions(){const t={start:this.canWork,move:this.canWork||this.canPlan,release:this.canPlan,finish:this.canWork,pickupReady:this.canWork};return(this.group.allowedActions||[]).filter(e=>t[e])}},methods:{formatDate:p,formatTime:n,carrierColor:o,jobActions(t){return!this.canWork||this.group.status==="done"?[]:(t.allowedActions||[]).filter(e=>e==="block"||e==="unblock")},jobState(t){return t.jobStatus==="cancelled"?"cancelled":this.group.status==="done"?"done":t.blocked?"blocked":t.arrived&&t.started?"started":t.arrived?"arrived":"missing"},jobDesign(t){return{cancelled:"off",blocked:"err",done:"ok",started:"ok",arrived:"ok",missing:"warn"}[this.jobState(t)]},jobLabel(t){const e=this.jobState(t);return e==="done"?this.$tc(this.group.pickup?"ld-opus.shipping.job.donePickup":"ld-opus.shipping.job.done"):this.$tc(`ld-opus.shipping.job.${e}`)},jobWhere(t){const e=this.jobState(t);return e==="blocked"?(t.currentStation?`${t.currentStation.name}: `:"")+t.blocked.reason:e==="missing"?t.currentStation?this.$tc("ld-opus.station.nowAt",0,{station:t.currentStation.name}):this.$tc("ld-opus.shipping.job.notStarted"):this.quantityText(t)},quantityText(t){const e=t.groupQuantity??t.quantity,i=t.shippedQuantity||0;let s=e===t.quantity?this.$tc("ld-opus.shipping.job.quantity",t.quantity,{n:t.quantity}):this.$tc("ld-opus.shipping.job.quantityOf",e,{n:e,total:t.quantity});return i&&(s+=" · "+this.$tc(this.group.pickup?"ld-opus.shipping.job.shippedPickup":"ld-opus.shipping.job.shipped",i,{n:i})),s}}};export{u as default};
