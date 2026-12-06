@@ -119,7 +119,7 @@ class PackingStationCommand extends Command
             $patch['name'] = $name;
         }
         if ($pack['icon'] === null || $pack['icon'] === '') {
-            $patch['icon'] = 'regular-package';
+            $patch['icon'] = 'regular-box';
         }
         if ($patch !== []) {
             if (!$dry) {
