@@ -114,9 +114,11 @@ try {
         throw new RuntimeException('keine Bestellung mit Lieferung und Warenposition zum Klonen');
     }
     $cloneId = Uuid::randomHex();
-    $c->get('order.repository')->clone($source, $system, $cloneId);
     $number = 'ZW-' . substr($cloneId, 0, 8);
-    $conn->executeStatement('UPDATE `order` SET order_number = ? WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$number, $cloneId, $live]);
+    // deepLinkCode ist eindeutig; Nummer ZW-… kennzeichnet die Testbestellung
+    $c->get('order.repository')->clone($source, $system, $cloneId, new \Shopware\Core\Framework\DataAbstractionLayer\Write\CloneBehavior([
+        'deepLinkCode' => \Shopware\Core\Framework\Util\Random::getBase64UrlString(32), 'orderNumber' => $number,
+    ]));
     $item = $conn->fetchAssociative("SELECT LOWER(HEX(id)) id, payload FROM order_line_item WHERE order_id = UNHEX(?) AND version_id = UNHEX(?) AND type = 'product' AND parent_id IS NULL ORDER BY position LIMIT 1", [$cloneId, $live]);
     $check($item !== false && $conn->fetchOne('SELECT 1 FROM order_delivery WHERE order_id = UNHEX(?) AND version_id = UNHEX(?)', [$cloneId, $live]) !== false, 'Testbestellung ' . $number . ' geklont (Position, Lieferung)');
     $payload = is_string($item['payload']) ? (json_decode($item['payload'], true) ?: []) : [];
