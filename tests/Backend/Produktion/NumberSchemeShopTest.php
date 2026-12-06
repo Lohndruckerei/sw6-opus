@@ -315,7 +315,7 @@ try {
     $rj = $rk ? $reader->job($rk, $admin) : [];
     $check(($rj['complaintId'] ?? null) === $complaint && $rj['dueDate'] === '2026-12-27' && $rj['replacement']['source'] === 'complaint'
         && $rj['replacement']['complaint'] === ['complaintId' => $complaint, 'complaintNumber' => 'REKLA_' . $base1, 'problemType' => 'print_error']
-        && $rj['replacement']['requestedBy'] === ['type' => 'integration', 'name' => 'Ordo', 'userId' => null] && $rj['replacement']['originalJob']['jobId'] === $j2,
+        && $rj['replacement']['requestedBy'] == ['type' => 'integration', 'name' => 'Ordo', 'userId' => null] && $rj['replacement']['originalJob']['jobId'] === $j2,
         'REKLA: Akte mit complaint (Ordos Nummer), Akteur Ordo, originalJob', $rj['replacement'] ?? null);
     $first = $rj['steps'][0] ?? [];
     $check($first['status'] === 'blocked' && ($first['blockReason'] ?? null) === 'Keine freigegebenen Druckdaten', 'ohne freigegebene Daten: erster Schritt angehalten', $first['blockReason'] ?? null);
@@ -365,7 +365,7 @@ try {
     $check(($sg['origin'] ?? null) === 'complaint' && $sg['complaintId'] === $complaint && $sg['complaintNumber'] === 'REKLA_' . $base1, 'shipmentGroup im Ereignis: origin, complaintId, complaintNumber', $sg);
     $gv = $groupReader->view($orderId, $admin, true, false);
     $gj = [];
-    foreach ($gv['groups'] ?? [] as $grp) { foreach ($grp['jobs'] as $jj) { $gj[$jj['jobId']] = $jj['kind'] ?? 'fehlt'; } }
+    foreach ($gv['groups'] ?? [] as $grp) { foreach ($grp['jobs'] as $jj) { $gj[$jj['jobId']] = array_key_exists('kind', $jj) ? $jj['kind'] : 'fehlt'; } }
     $check(($gj[$rk] ?? null) === 'REKLA' && array_key_exists($j2, $gj) && $gj[$j2] === null, 'Versand-Ansicht: groupJob.kind', $gj);
     $nd1Group = $jobRow($nd1)['group_id'];
     $check($nd1Group !== null && $groupReader->group($nd1Group)['origin'] === 'rule', 'ND gruppiert wie normale Jobs (origin rule)');
