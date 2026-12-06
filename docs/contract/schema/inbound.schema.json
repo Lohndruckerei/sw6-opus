@@ -17,6 +17,7 @@
         "positionNumber": { "type": ["integer", "null"], "minimum": 1 },
         "baseNumber": { "type": "string", "description": "„<Best.-Nr.> - <Pos.>“; Opus bildet sie selbst nach F27 und vergleicht nur (Abweichung → Opus nimmt die eigene, Hinweis im Shopware-Log)" },
         "reference": { "type": "string", "pattern": "^REKLA([2-9]|[1-9][0-9]+)?_\\S.* - [0-9]+$", "description": "Nummer des Ersatzes, von Ordo gezählt über alle Reklamationen der Position (auch beim Lieferanten): „REKLA_270001 - 1“, „REKLA2_270001 - 1“. Opus übernimmt sie unverändert als jobNumber und liest counter daraus" },
+        "counter": { "type": ["integer", "null"], "minimum": 1, "description": "Ordos Zähler der Reklamationsposition (1, 2, …). Opus liest seinen counter aus reference (1 → null, 2 → 2); bei Abweichung gilt reference" },
         "quantity": { "type": "integer", "minimum": 1, "description": "Menge des Ersatzes in Stück, auch eine Teilmenge" },
         "reason": { "type": "string", "minLength": 1, "description": "Grund als Text, z. B. „Druckfehler: Farbe verschoben“" },
         "problemType": { "type": ["string", "null"] },

@@ -1644,7 +1644,7 @@ findet die umgestellten Jobs.
 - `events/v014/step-blocked-data-missing.json`: REKLA-Job ohne freigegebene Daten (Systemgrund `data_missing`).
 
 ### Abstimmung
-- Ordo (abgestimmt 06.12., Ordo-Vertrag 1.10): Werte in `getValues()['replacement']` mit `eventId`, `reference` (REKLA-Nummer,
+- Ordo (abgestimmt 06.12., Ordo-Vertrag 1.10, Stand bfa1c00 gegengelesen): Werte in `getValues()['replacement']` mit `eventId`, `reference` (REKLA-Nummer,
   Ordo zählt), `target` internal|supplier, optional `dueDate` (fehlt → Termin der Originalposition); Mengen in Stück;
   `ordo.complaint.replacement_cancelled`. Ordo ordnet REKLA-Jobs über `complaintId` zu, ND-Jobs über `kind`.
 - Proba: Feld `version` in `proba.artwork.released` (Proba 0.9).
