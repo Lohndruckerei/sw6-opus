@@ -1238,6 +1238,14 @@ keine Vectura-Klassen fest ein: Es fängt `\RuntimeException`, liest den Code ü
 `getMessage()` → `meta.vecturaErrors[{code, detail}]`. Warnungen stehen in `warnings[]` der normalen Antwort (neben
 `created`).
 
+**Klartext in `detail`** (Ergänzung 06.12.2026, R21-1, kein neues Feld): In `meta.vecturaErrors[].detail` und
+`warnings[].detail` steht bei bekannten Codes Opus' Klartext aus Vecturas Zusatzfeldern, in der Sprache des Benutzers;
+eine Position heißt wie im Arbeitsplatz Jobnummer und Name, z. B. „Position 10011-1 „Aufkleber rund“: bestellt 500,
+gemeldet 600“ (`quantity_exceeded`) oder „Nummer ZX123 ist schon an einer anderen Sendung, keine neue Sendung“
+(`duplicate_tracking`). Bekannt sind die Warnungen `quantity_exceeded`, `tracking_code_invalid`, `carrier_unknown`,
+`duplicate_tracking` und die Ablehnungen `line_item_not_found`, `order_not_found`, `delivery_not_found`. Sonst, oder wenn
+Zusatzfelder fehlen, bleibt Vecturas Text (`detail` bzw. `message` der Warnung, `getMessage()` der Ablehnung).
+
 **Reihenfolge und Wiederholung:** zuerst Vectura, danach ändert Opus seine Daten (eine Transaktion). Scheitert Opus nach
 erfolgreicher Meldung, liefert ein erneuter „Versand fertig“ mit derselben `externalId` dieselbe Sendung (`created`
 false, keine zweite Mail); Opus speichert die `vecturaShipmentId` auch dann. `externalId` bleibt deshalb streng stabil
