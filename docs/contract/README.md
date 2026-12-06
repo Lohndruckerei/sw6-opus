@@ -1362,8 +1362,8 @@ oder unbekannter Schlüssel → 422 `OPUS__VALIDATION_FAILED`. Geht nur eine Tei
 wird nichts verlangt und nichts gespeichert, abgehakt wird mit der letzten Teilmenge. Abweichung → wie bisher
 „Problem melden“ (`check_failed`, 0.11).
 
-> Status: Die Entscheidung nannte 409; der Entwurf nimmt **422** wie `OPUS__CHECKLIST_INCOMPLETE` am Schritt (0.11),
-> damit der Arbeitsplatz denselben Fehler gleich behandelt. Bestätigung durch Opus-Entwicklung offen.
+Statuscode **422** wie `OPUS__CHECKLIST_INCOMPLETE` am Schritt (0.11), damit der Arbeitsplatz denselben Fehler gleich
+behandelt (bestätigt von Opus-Entwicklung 06.12.2026).
 
 **Teilmengen** (`quantities: [{jobId, quantity}]`, nur für Positionen, die nicht ganz gehen):
 
