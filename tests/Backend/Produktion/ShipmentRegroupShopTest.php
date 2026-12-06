@@ -70,7 +70,13 @@ $originalJobs = $c->get(JobService::class);
 $jobService = new JobService($c->get('ld_opus_job.repository'), $prop($originalJobs, 'actorResolver'), $conn, $dispatcher, $c->get(\Lohndruckerei\Opus\Routing\RoutingEngine::class), $keeper);
 $a = $c->get(ShipmentActionService::class);
 $actions = new ShipmentActionService($conn, $groupReader, $keeper, $steps, $prop($a, 'actorResolver'), $builder, $reader, $dispatcher, $prop($a, 'container'), $prop($a, 'checklistResolver'));
-$subscriber = new ShipmentChangeSubscriber($keeper, $conn, new Psr\Log\NullLogger());
+// Logger, der mitschreibt: ein Fehler darf nur hier landen, nie als Ausnahme beim Aufrufer
+$logged = [];
+$logger = new class($logged) extends Psr\Log\AbstractLogger {
+    public function __construct(private array &$sink) {}
+    public function log($level, string|\Stringable $message, array $context = []): void { $this->sink[] = $level . ': ' . $message; }
+};
+$subscriber = new ShipmentChangeSubscriber($keeper, $conn, $logger);
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
 $adminSource = new AdminApiSource($adminId);
@@ -155,6 +161,7 @@ try {
         throw new RuntimeException('keine zweite Versandart im Shop');
     }
     $setPickup($orderId, false); // Ausgang: Versand
+    $vecturaBefore = (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_vectura_shipment WHERE order_id = UNHEX(?)', [$orderId]);
 
     $items = $conn->fetchAllAssociative("SELECT LOWER(HEX(id)) id, payload FROM order_line_item WHERE order_id = UNHEX(?) AND version_id = UNHEX(?) AND type = 'product' AND parent_id IS NULL ORDER BY position LIMIT 2",
         [$orderId, Defaults::LIVE_VERSION]);
@@ -186,6 +193,33 @@ try {
     $subscriber->onPickupChanged($pickupEvent($orderId, false));
     $subscriber->onDeliveryWritten($deliveryEvent($delivery['id'], ['shippingMethodId' => $delivery['method']]));
     $check($row($gid)['revision'] === $r0['revision'] && $logs($j1) === [] && $events === [], 'ohne Änderung: revision gleich, kein Protokoll, keine Ereignisse', $row($gid));
+    // Lieferstatus-Wechsel (Vectura) und Shopwares eigenes Speichern: nur stateId bzw. alle Felder unverändert
+    $subscriber->onDeliveryWritten($deliveryEvent($delivery['id'], ['stateId' => Uuid::randomHex()]));
+    $subscriber->onDeliveryWritten($deliveryEvent($delivery['id'], ['stateId' => Uuid::randomHex(), 'shippingMethodId' => $delivery['method'], 'shippingOrderAddressId' => $delivery['address'], 'trackingCodes' => []]));
+    $check($row($gid)['revision'] === $r0['revision'] && $logs($j1) === [] && $logs($j2) === [], 'nur Lieferstatus bzw. Speichern ohne Änderung: kein Protokoll, revision gleich', $row($gid));
+    // Bestellung ohne Opus-Job: steigt sofort aus, ohne Logeintrag
+    $plain = $conn->fetchAssociative('SELECT LOWER(HEX(d.id)) id, LOWER(HEX(d.order_id)) oid, LOWER(HEX(d.shipping_method_id)) method FROM order_delivery d
+        WHERE d.version_id = UNHEX(?) AND NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.order_id = d.order_id)
+          AND NOT EXISTS (SELECT 1 FROM ld_opus_shipment_group g WHERE g.order_id = d.order_id) AND d.order_id <> UNHEX(?) LIMIT 1', [Defaults::LIVE_VERSION, $orderId]);
+    $groupCount = (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_shipment_group');
+    $subscriber->onDeliveryWritten($deliveryEvent($plain['id'], ['shippingMethodId' => $plain['method']]));
+    $subscriber->onPickupChanged($pickupEvent($plain['oid'], true));
+    $check($keeper->refreshOrder($plain['oid'], \Lohndruckerei\Opus\Service\Actor::system(), Context::createDefaultContext()) === 0
+        && (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_shipment_group') === $groupCount && $logged === [], 'Bestellung ohne Opus-Job: nichts angelegt, nichts geloggt', $logged);
+    // Fehler in Opus: wird geloggt, nicht geworfen
+    $broken = new ShipmentChangeSubscriber(new class($conn, $groupReader, $reader, $builder) extends ShipmentGroupKeeper {
+        public function refreshOrder(string $orderId, \Lohndruckerei\Opus\Service\Actor $actor, Context $context): int { throw new RuntimeException('ZW gestellter Fehler'); }
+    }, $conn, $logger);
+    $thrown = null;
+    try {
+        $broken->onDeliveryWritten($deliveryEvent($delivery['id'], ['shippingMethodId' => $delivery['method']]));
+        $broken->onPickupChanged($pickupEvent($orderId, false));
+        $broken->onPickupChanged(new stdClass());
+    } catch (\Throwable $t) {
+        $thrown = $t->getMessage();
+    }
+    $check($thrown === null && count($logged) === 2 && str_contains($logged[0], 'error: LdOpus') && str_contains($logged[0], 'ZW gestellter Fehler'), 'Fehler im Subscriber: nur geloggt (2×), nichts geworfen', [$thrown, $logged]);
+    $logged = [];
 
     // 2. Versand → Abholung (Vectura-Ereignis, Versandart unverändert)
     $setPickup($orderId, true);
@@ -244,6 +278,8 @@ try {
     $setPickup($orderId, true);
     $subscriber->onPickupChanged($pickupEvent($orderId, true));
     $check($rd['status'] === 'done' && $row($gid) === $rd && count($logs($j1)) === 3, 'fertige Sendung: unverändert, kein Protokoll', [$rd, $row($gid)]);
+    $check($logged === [], 'kein Logeintrag im regulären Ablauf', $logged);
+    $check((int) $conn->fetchOne('SELECT COUNT(*) FROM ld_vectura_shipment WHERE order_id = UNHEX(?)', [$orderId]) === $vecturaBefore, 'Testschalter: keine Sendung bei Vectura', $vecturaBefore);
 } catch (\Throwable $e) {
     $check(false, 'Ausnahme: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
 } finally {
