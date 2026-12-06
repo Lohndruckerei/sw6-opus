@@ -127,5 +127,6 @@
     "admin/v013/group-checklist-incomplete.json": "admin-action.schema.json#/$defs/errors",
     "admin/v013/group-quantity-invalid.json": "admin-action.schema.json#/$defs/errors",
     "admin/v013/station-verpackung.json": "admin-station.schema.json#/$defs/station",
-    "events/v013/shipment-pickup-ready-partial.json": "events.schema.json"
+    "events/v013/shipment-pickup-ready-partial.json": "events.schema.json",
+    "admin/v013/step-collect-started.json": "admin-job.schema.json#/$defs/step"
 }

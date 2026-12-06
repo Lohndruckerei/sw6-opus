@@ -60,7 +60,7 @@
           ],
           "description": "0.11 (N9): Kennzeichen „Prüfliste (n)“; null = Schritt ohne Prüfliste. Die Punkte selbst stehen nur in der Akte (step.checklist), damit „Fertig“ aus der Karte die Liste zeigen kann (sonst 422 OPUS__CHECKLIST_INCOMPLETE). Fehlt in Antworten vor 0.11"
         },
-        "collect": { "oneOf": [{ "$ref": "admin-shipping.schema.json#/$defs/groupBrief" }, { "type": "null" }], "description": "0.12 (N6a): an „Versand“ die Sendungsgruppe (Chip „Sammelversand 2 von 3 da“); wartende Jobs einer unvollständigen Gruppe stehen mit ready false in waiting. null an anderen Stationen; fehlt vor 0.12" },
+        "collect": { "oneOf": [{ "$ref": "admin-shipping.schema.json#/$defs/groupBrief" }, { "type": "null" }], "description": "0.12 (N6a): an die Sammelstation (z. B. „Verpackung“) die Sendungsgruppe (Chip „Sammelversand 2 von 3 da“); wartende Jobs einer unvollständigen Gruppe stehen mit ready false in waiting. null an anderen Stationen; fehlt vor 0.12" },
         "repeatOf": {
           "oneOf": [
             {

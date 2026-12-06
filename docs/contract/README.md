@@ -1353,19 +1353,47 @@ shipping_ready, Beispiel `station-verpackung.json`):
    direkt aus `ready` kommen (die Schritte werden dann im selben Zug begonnen und erledigt, wie in 0.12).
 3. **„Versand fertig“ / „Abholbereit“** mit Prüfliste je Position (`checklists`) und optional Teilmengen (`quantities`).
 
-**Prüfliste im Dialog.** Jeder `groupJob` trägt ab 0.13 `checklist` (gleiche Form wie `step.checklist` aus 0.11, Sollwerte
-aus dem Job; `null` = Prozess ohne Prüfliste). Der Dialog zeigt je Position die Punkte zum Abhaken; im Body
-`checklists: [{stepId, checklist: [keys]}]`. Pflicht für jeden Schritt, den die Aktion **erledigt** und dessen Prüfliste
-`required` ist. Fehlt etwas → 422 `OPUS__CHECKLIST_INCOMPLETE` mit `meta.groupId` und `meta.missingSteps`
-(`[{stepId, jobId, jobNumber, missing}]`), nichts geändert, nichts an Vectura gemeldet. Schritt nicht in der Gruppe
-oder unbekannter Schlüssel → 422 `OPUS__VALIDATION_FAILED`. Geht nur eine Teilmenge, bleibt der Schritt offen: für ihn
-wird nichts verlangt und nichts gespeichert, abgehakt wird mit der letzten Teilmenge. Abweichung → wie bisher
-„Problem melden“ (`check_failed`, 0.11).
+**Jobkarte und Einzelschritt** (Rückmeldung Arbeitsplatz, 06.12.2026):
 
-Statuscode **422** wie `OPUS__CHECKLIST_INCOMPLETE` am Schritt (0.11), damit der Arbeitsplatz denselben Fehler gleich
+- `groupBrief` (`step.collect`, `queueItem.collect`) trägt ab 0.13 `started` (Anzahl begonnener Schritte der Gruppe)
+  und `allowedActions` der Gruppe (start, finish, pickupReady). So bietet die Jobkarte „Verpacken beginnen“ bzw.
+  „Versand fertig“ selbst an.
+- Wie seit 0.12: `start` am einzelnen Schritt der Sammelstation bleibt erlaubt; `block` („Problem melden“) geht an
+  ready- und in_progress-Schritten über die normale Schritt-Route; `finish` am Schritt nicht (409
+  `OPUS__SHIPPING_VIA_GROUP`, nur je Gruppe).
+- Ein angehaltener Schritt setzt `groupJob.blocked`; solange fallen start, finish und pickupReady aus den
+  `allowedActions` der Gruppe.
+- `groupJob.allowedActions` (ab 0.13) = Aktionen am Schritt wie `step.allowedActions` (praktisch start, block,
+  unblock), damit der Dialog je Position weiß, was geht.
+
+**Prüfliste bei jeder Teilsendung.** Jeder `groupJob` trägt ab 0.13 `checklist` (Form wie `step.checklist` aus 0.11;
+`null` = Prozess ohne Prüfliste). Der Dialog „Versand fertig“/„Abholbereit“ zeigt je Position die Punkte; im Body
+`checklists: [{stepId, checklist: [keys]}]`.
+
+- Gilt bei **jeder** Teilsendung, nicht nur bei der letzten (sonst gingen 300 Stück ungeprüft raus): Pflicht für jeden
+  Schritt der Gruppe, dessen Prüfliste `required` ist (checklistRequired).
+- Sollwert der Stückzahl: in einer offenen Gruppe `items[quantity].expected` = `groupQuantity`. Schickt der Dialog eine
+  kleinere Menge in `quantities`, nimmt der Server diese Menge als Sollwert und hält sie so fest. Bei Stückzahl je
+  Motiv (`quantity.<n>`) gilt der Sollwert je Motiv nur bei der vollen Menge der Position; bei einer Teilmenge friert der
+  Server `expected` null und `expectedLabel` „Teilmenge“ ein (abgehakt wird trotzdem).
+- Ablage: je Teilsendung an der Gruppe (`ld_opus_shipment_group.checklists`, JSON je jobId: items mit ok, checkedAt,
+  checkedBy) und im Protokoll `shipment.finished` bzw. `shipment.pickup_ready`. In der Admin-API ist das
+  `groupJob.checklist` der **fertigen** Gruppe (eingefroren, Sollwert = versendete Menge, checkedAt/checkedBy gesetzt).
+  In einer neuen oder offenen Gruppe ist `groupJob.checklist` immer frisch (ok null, checkedAt/checkedBy null).
+  `step.checklist` bekommt erst mit der letzten Teilsendung den Stand (der letzten Teilsendung).
+- Fehlt etwas → 422 `OPUS__CHECKLIST_INCOMPLETE` mit `meta.groupId` und `meta.missingSteps` (`[{stepId, jobId,
+  jobNumber, missing}]`), wie die anderen 422 **ohne** `meta.shipping`; nichts geändert, nichts an Vectura gemeldet.
+  Schritt nicht in der Gruppe oder unbekannter Schlüssel → 422 `OPUS__VALIDATION_FAILED`. Abweichung → wie bisher
+  „Problem melden“ (`check_failed`, 0.11).
+- Statuscode **422** wie `OPUS__CHECKLIST_INCOMPLETE` am Schritt (0.11), damit der Arbeitsplatz denselben Fehler gleich
+  behandelt (bestätigt von Opus-Entwicklung 06.12.2026).
 behandelt (bestätigt von Opus-Entwicklung 06.12.2026).
 
-**Teilmengen** (`quantities: [{jobId, quantity}]`, nur für Positionen, die nicht ganz gehen):
+**Teilmengen** (`quantities: [{jobId, quantity}]`, nur für Positionen, die nicht ganz gehen; bei „Versand fertig“ und
+bei „Abholbereit“ gleich):
+
+- Mengen sind in Opus immer **Stück** (Shopwares Menge der Position, z. B. 500 Aufkleber); Maße und Flächen gelten je
+  Stück. Deshalb hat `groupJob` keine Einheit.
 
 - `groupJob.groupQuantity` = Menge dieser Position in dieser Gruppe, `shippedQuantity` = schon mit anderen, fertigen
   Gruppen versendet bzw. abholbereit, `quantity` = bestellte Menge (unverändert).
@@ -1376,8 +1404,8 @@ behandelt (bestätigt von Opus-Entwicklung 06.12.2026).
   `in_progress`, bis die letzte Teilmenge geht; erst dann `opus.step.finished` (und ggf. `opus.job.finished`).
 - An Vectura geht je Position die Menge dieser Teilsendung (`registerExternal`, Positionen mit quantity). Hinweise von
   Vectura (z. B. `quantity_exceeded`) kommen wie in 0.12 in den Warnungen der Antwort zurück.
-- Beispiel `shipping-view-partial.json`: 500 Folien bestellt, 300 mit „Sendung 2“ versendet, „Sendung 3“ (partial) mit
-  200 bereit, `shippedQuantity` 300.
+- Beispiel `shipping-view-partial.json`: 500 Folien bestellt, 300 mit „Sendung 2“ versendet (Prüfliste mit Sollwert 300
+  eingefroren), „Sendung 3“ (partial) mit 200 bereit (Prüfliste frisch, Sollwert 200), `shippedQuantity` 300.
 
 **Ordo und Ereignisse unverändert.** Ordo hat bestätigt (06.12.2026): Reihenfolge collect_waiting → ready →
 started[packing_started] passt; Mengen nimmt Ordo nur von Vectura, Mengen in Opus-Ereignissen werden ignoriert;
@@ -1409,14 +1437,15 @@ für die ganze Position – nach Regel 7 ein End-Stand; „Teilweise abholbereit
 |---|---|
 | `admin-shipping#/$defs/groupStart` | neu: `expectedRevision`, `note` |
 | `groupFinish`, `groupPickupReady` | neu optional: `quantities`, `checklists` |
-| `groupJob` | neu (ab 0.13 immer gesetzt): `groupQuantity`, `shippedQuantity`, `started`, `checklist` |
+| `groupJob` | neu (ab 0.13 immer gesetzt): `groupQuantity`, `shippedQuantity`, `started`, `checklist`, `allowedActions` |
+| `groupBrief` (`step.collect`, `queueItem.collect`) | neu (ab 0.13 immer gesetzt): `started`, `allowedActions` |
 | `shipmentGroup` | neu: `fromGroupId`; `origin` + `partial`; `allowedActions` + `start` |
 | `events#shipmentGroup` | neu (ab 0.13 immer gesetzt): `lineItems` [{orderLineItemId, quantity ≥ 1}] |
 | `admin-action#/$defs/errors` | `CHECKLIST_INCOMPLETE` auch je Gruppe, `meta.missingSteps` |
 
 **Beispiele** (`fixtures/admin/v013/`): `group-start-request.json`, `shipping-view-started.json`,
 `group-finish-partial-request.json`, `group-pickup-ready-checklist-request.json`, `shipping-view-partial.json`,
-`group-checklist-incomplete.json`, `group-quantity-invalid.json`, `station-verpackung.json`; Ereignis
+`group-checklist-incomplete.json`, `group-quantity-invalid.json`, `station-verpackung.json`, `step-collect-started.json`; Ereignis
 `fixtures/events/v013/shipment-pickup-ready-partial.json`.
 
 ## Abgestimmte Punkte (0.1)

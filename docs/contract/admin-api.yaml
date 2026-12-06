@@ -55,7 +55,7 @@ info:
     **0.13 (Entwurf 06.12.2026 vom Kern, N6c, vom Benutzer entschieden, mit Ordo abgestimmt):** Verpacken und Versand an
     einer Sammelstation – `shipment-group/{groupId}/start` („Verpacken beginnen“), Prüfliste je Position in `finish`/
     `pickup-ready` (`checklists`, 422 `OPUS__CHECKLIST_INCOMPLETE` mit meta.missingSteps), Teilmengen (`quantities`, Rest in
-    neuer Gruppe origin `partial`), groupJob mit `groupQuantity`, `shippedQuantity`, `started`, `checklist`; Ereignis-Feld `shipmentGroup.lineItems` [{orderLineItemId, quantity}] (für Vectura). Sonst
+    neuer Gruppe origin `partial`), groupJob mit `groupQuantity`, `shippedQuantity`, `started`, `checklist`, `allowedActions`; groupBrief mit `started`, `allowedActions`; Prüfliste bei jeder Teilsendung; Ereignis-Feld `shipmentGroup.lineItems` [{orderLineItemId, quantity}] (für Vectura). Sonst
     Ereignisse und Positionsstatus unverändert. Nur erweitert (README 0.13).
     Dienste: docs/contract/README.md.
 
@@ -1146,7 +1146,7 @@ paths:
         Opus beide Gruppen: vollständige werden dran (`opus.step.ready`), unvollständige warten (wieder). Protokoll
         `shipment.moved` je Job.
       operationId: opusShipmentGroupMove
-      x-acl: ld_opus.worker (Station „Versand“ zugeordnet) oder ld_opus.planner
+      x-acl: ld_opus.worker (der Sammelstation zugeordnet, z. B. „Verpackung“) oder ld_opus.planner
       parameters:
         - { name: groupId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
       requestBody:
@@ -1227,7 +1227,7 @@ paths:
         `opus.step.started` mit statusOnStart der Station, z. B. packing_started). Ist keiner mehr offen, einer angehalten
         oder die Revision veraltet → 409 `OPUS__SHIPMENT_GROUP_CHANGED`.
       operationId: opusShipmentGroupStart
-      x-acl: ld_opus.worker (Sammelstation zugeordnet)
+      x-acl: ld_opus.worker (der Sammelstation zugeordnet, z. B. „Verpackung“)
       parameters:
         - { name: groupId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
       requestBody:
@@ -1260,13 +1260,13 @@ paths:
       description: |
         Nur status ready, nicht bei Abholung. Meldet die Sendung zuerst an Vectura (`registerExternal`, source/origin
         `internal`, `externalId opus:<groupId>`, groupKey, Positionen, Sendungsnummern, notifyCustomer); lehnt Vectura ab,
-        ändert sich nichts (422 `OPUS__SHIPMENT_REPORT_FAILED`). Danach erledigt Opus alle Versand-Schritte der Gruppe
+        ändert sich nichts (422 `OPUS__SHIPMENT_REPORT_FAILED`). Danach erledigt Opus alle Schritte der Gruppe an der Sammelstation
         (`opus.step.finished` je Job mit shipmentGroup) und setzt die Gruppe auf done. Ohne Vectura nur der Opus-Teil.
         0.13: `quantities` für Teilmengen (an Vectura je Position diese Menge; der Rest kommt in eine neue Gruppe origin
-        partial, der Schritt bleibt offen), `checklists` für die Prüfliste je Schritt (Pflicht für erledigte Schritte mit
-        Pflicht-Prüfliste). Prüfungen vor der Meldung an Vectura: bei einem Fehler wird nichts gemeldet.
+        partial, der Schritt bleibt offen), `checklists` für die Prüfliste je Schritt (bei jeder Teilsendung Pflicht für Schritte
+        mit Pflicht-Prüfliste, Sollwert = Menge dieser Teilsendung). Prüfungen vor der Meldung an Vectura: bei einem Fehler wird nichts gemeldet.
       operationId: opusShipmentGroupFinish
-      x-acl: ld_opus.worker (Station „Versand“ zugeordnet)
+      x-acl: ld_opus.worker (der Sammelstation zugeordnet, z. B. „Verpackung“)
       parameters:
         - { name: groupId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
       requestBody:
@@ -1311,10 +1311,10 @@ paths:
     post:
       summary: „Abholbereit“ für eine Sendungsgruppe (0.12)
       description: |
-        Nur status ready, nur bei Abholung. Erledigt alle Versand-Schritte der Gruppe, Ereignis `opus.shipment.pickup_ready`
+        Nur status ready, nur bei Abholung. Erledigt alle Schritte der Gruppe an der Sammelstation (z. B. „Verpackung“), Ereignis `opus.shipment.pickup_ready`
         (einmal je Gruppe), keine Meldung an Vectura. 0.13: `quantities` und `checklists` wie bei finish.
       operationId: opusShipmentGroupPickupReady
-      x-acl: ld_opus.worker (Station „Versand“ zugeordnet)
+      x-acl: ld_opus.worker (der Sammelstation zugeordnet, z. B. „Verpackung“)
       parameters:
         - { name: groupId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
       requestBody:

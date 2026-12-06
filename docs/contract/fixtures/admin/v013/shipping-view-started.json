@@ -76,7 +76,10 @@
             ],
             "checkedAt": null,
             "checkedBy": null
-          }
+          },
+          "allowedActions": [
+            "block"
+          ]
         },
         {
           "jobId": "0196000000007000800000000000a702",
@@ -122,7 +125,10 @@
             ],
             "checkedAt": null,
             "checkedBy": null
-          }
+          },
+          "allowedActions": [
+            "block"
+          ]
         }
       ],
       "trackingCodes": [],
@@ -195,7 +201,8 @@
           "groupQuantity": 5,
           "shippedQuantity": 0,
           "started": false,
-          "checklist": null
+          "checklist": null,
+          "allowedActions": []
         }
       ],
       "trackingCodes": [],

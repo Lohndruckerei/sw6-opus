@@ -46,7 +46,42 @@
           "groupQuantity": 300,
           "shippedQuantity": 0,
           "started": true,
-          "checklist": null
+          "checklist": {
+            "required": true,
+            "items": [
+              {
+                "key": "quantity",
+                "itemKey": "quantity",
+                "type": "quantity",
+                "label": "Stückzahl",
+                "expected": 300,
+                "expectedLabel": "300 Stk",
+                "motif": null,
+                "source": null,
+                "rerouteHint": null,
+                "ok": true
+              },
+              {
+                "key": "packaging",
+                "itemKey": "packaging",
+                "type": "text",
+                "label": "Kantenschutz und Folie",
+                "expected": null,
+                "expectedLabel": "",
+                "motif": null,
+                "source": null,
+                "rerouteHint": null,
+                "ok": true
+              }
+            ],
+            "checkedAt": "2026-12-06T10:40:00+01:00",
+            "checkedBy": {
+              "type": "user",
+              "name": "Test Versand",
+              "userId": "0196000000007000800000000000e010"
+            }
+          },
+          "allowedActions": []
         },
         {
           "jobId": "0196000000007000800000000000a702",
@@ -96,7 +131,8 @@
               "name": "Test Versand",
               "userId": "0196000000007000800000000000e010"
             }
-          }
+          },
+          "allowedActions": []
         }
       ],
       "trackingCodes": [
@@ -171,8 +207,8 @@
                 "itemKey": "quantity",
                 "type": "quantity",
                 "label": "Stückzahl",
-                "expected": 500,
-                "expectedLabel": "500 Stk",
+                "expected": 200,
+                "expectedLabel": "200 Stk",
                 "motif": null,
                 "source": null,
                 "rerouteHint": null,
@@ -193,7 +229,10 @@
             ],
             "checkedAt": null,
             "checkedBy": null
-          }
+          },
+          "allowedActions": [
+            "block"
+          ]
         }
       ],
       "trackingCodes": [],
@@ -257,7 +296,8 @@
           "groupQuantity": 5,
           "shippedQuantity": 0,
           "started": false,
-          "checklist": null
+          "checklist": null,
+          "allowedActions": []
         }
       ],
       "trackingCodes": [],
