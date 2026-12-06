@@ -45,7 +45,10 @@
         </service>
         <service id="Lohndruckerei\Opus\Routing\RoutingRuleValidator" public="true"/>
         <!-- Admin-API 0.2: Regeln pflegen, Bedingungstypen mit Auswahlhilfe, Simulator -->
-        <service id="Lohndruckerei\Opus\Routing\MensuraVocabulary" public="true"/>
+        <!-- 0.12.2: Vokabular über Mensuras VocabularyProvider (R18-2), lose; ohne Mensura null -->
+        <service id="Lohndruckerei\Opus\Routing\MensuraVocabulary" public="true">
+            <argument key="$provider" type="service" id="Lohndruckerei\Mensura\Service\Integration\VocabularyProvider" on-invalid="null"/>
+        </service>
         <service id="Lohndruckerei\Opus\Routing\RoutingConditionCatalog" public="true"/>
         <service id="Lohndruckerei\Opus\Routing\RoutingRuleService" public="true">
             <argument key="$ldOpusRoutingRuleRepository" type="service" id="ld_opus_routing_rule.repository"/>

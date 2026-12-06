@@ -25,6 +25,14 @@ ruft Dienste nur, wenn das andere Plugin aktiv ist; ohne Proba bzw. Ordo bleibt 
 Umsetzung: Bereich Kern (docs/ENTWICKLUNG.md), nach dem Datenmodell. Ändert sich etwas, zuerst hier und in
 Probas Vertrag abstimmen, dann umsetzen.
 
+## Mensura → Opus: Vokabular für Regeln und Begründungen (R18-2, ab Kern 0.12.2)
+
+Opus liest Kalkulationen, Materialien und Optionen (technischer Name → Name in der Sprache des Benutzers, ohne Preise)
+nur über Mensuras öffentlichen Dienst `Lohndruckerei\Mensura\Service\Integration\VocabularyProvider::forLocale()`
+(Mensura INTEGRATION.md 5.1, Antwort `{schema: 1, calculations, materials, optionGroups}`), eingebunden mit
+`on-invalid="null"` in `Lohndruckerei\Opus\Routing\MensuraVocabulary`, ohne Mensura-Klassen und ohne Mensuras Tabellen.
+Fehlt der Dienst, nimmt Opus die Schlüssel aus den Konfigurationen seiner Jobs (`source jobs`).
+
 ## Opus → Vectura: Paketschein an der Station „Versand“ (Entwurf 03.12.2026, mit Vectura abgestimmt, nicht gebaut)
 
 Entscheidung des Benutzers vom 03.12.2026: **Vectura stellt den Dienst** (Packvorschlag, Label, Carrier-Anbindung),
