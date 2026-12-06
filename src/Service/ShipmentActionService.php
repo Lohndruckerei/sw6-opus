@@ -728,6 +728,8 @@ class ShipmentActionService
         // 0.13: Menge dieser Teilsendung je Position (immer > 0)
         $lineItems = ShipmentGroupReader::lineItems($group, $quantities);
         $service = $this->container->get(self::VECTURA_SERVICE);
+        // R21-1: Klartext zu Warnungen und Ablehnungen (Position als Jobnummer und Name)
+        $details = new VecturaDetails($this->connection, $group, $actor->german);
         try {
             /** @var array<string, mixed> $result */
             $result = $service->registerExternal([
@@ -743,14 +745,12 @@ class ShipmentActionService
             ], $context);
         } catch (\RuntimeException $e) {
             $code = method_exists($e, 'getErrorCode') ? (string) $e->getErrorCode() : 'unknown';
-            throw OpusException::shipmentReportFailed($group['id'], [['code' => $code !== '' ? $code : 'unknown', 'detail' => $e->getMessage()]], $actor->german);
+            throw OpusException::shipmentReportFailed($group['id'], [$details->error($code, $e->getMessage())], $actor->german);
         }
         $warnings = [];
         foreach (\is_array($result['warnings'] ?? null) ? $result['warnings'] : [] as $warning) {
-            if (\is_array($warning)) {
-                $warnings[] = ['code' => (string) ($warning['code'] ?? 'warning'), 'detail' => (string) ($warning['detail'] ?? $warning['message'] ?? '')];
-            } elseif (\is_string($warning)) {
-                $warnings[] = ['code' => 'warning', 'detail' => $warning];
+            if (\is_array($warning) || \is_string($warning)) {
+                $warnings[] = $details->warning($warning);
             }
         }
         $shipmentId = \is_string($result['shipmentId'] ?? null) && Uuid::isValid($result['shipmentId']) ? strtolower($result['shipmentId']) : null;
