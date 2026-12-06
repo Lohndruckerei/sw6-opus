@@ -140,5 +140,9 @@
         <service id="Lohndruckerei\Opus\Subscriber\OrdoPositionSubscriber">
             <tag name="kernel.event_subscriber"/>
         </service>
+        <!-- 0.13.1 (R21-2): offene Sendungen bei Wechsel von Abholung, Versandart oder Lieferadresse anpassen -->
+        <service id="Lohndruckerei\Opus\Subscriber\ShipmentChangeSubscriber">
+            <tag name="kernel.event_subscriber"/>
+        </service>
     </services>
 </container>
