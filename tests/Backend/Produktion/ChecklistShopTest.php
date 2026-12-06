@@ -84,6 +84,19 @@ $item = fn (?array $step, string $key) => array_values(array_filter($step['check
 $tick = fn (array $step, array $without = []) => array_values(array_map(fn ($i) => ['key' => $i['key'], 'ok' => true], array_filter($step['checklist']['items'], fn ($i) => !in_array($i['key'], $without, true))));
 $paths = fn (?array $err) => array_column($err['params']['errors'] ?? [], 'path');
 
+// Sendungsgruppen, die dieser Test über den JobService erzeugt (Versand-Station vorhanden): vorher merken, danach nur
+// neue, leere Gruppen löschen – bestehende Gruppen echter Bestellungen bleiben unberührt. Eine Gruppe einer echten
+// Bestellung ist nie leer (der Keeper legt sie nur mit einem Job an und entfernt leere selbst).
+$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
+$cleanGroups = function () use ($conn, $groupsBefore): int {
+    $empty = static fn () => $conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)');
+    foreach (array_diff($empty(), $groupsBefore) as $id) {
+        $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$id]);
+    }
+
+    return count(array_diff($empty(), $groupsBefore));
+};
+
 try {
     // --- Aufbau: Einstellungsarten, Prozesse, Stationen
     $ty['lam'] = $types->create(['key' => 'zp_lam', 'name' => ['de-DE' => 'ZP Laminat', 'en-GB' => 'ZP laminate'], 'kind' => 'select',
@@ -282,6 +295,7 @@ try {
         $restored = $restored && $conn->fetchOne('SELECT payload FROM order_line_item WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$id, \Shopware\Core\Defaults::LIVE_VERSION]) === $payload;
     }
     $check($restored, 'Payload der Bestellposition wie vorher', array_keys($payloads));
+    $left += $cleanGroups();
     echo 'Aufgeräumt, Reste: ' . $left . PHP_EOL;
 }
 echo "--- $ok ok, $bad Fehler" . PHP_EOL;

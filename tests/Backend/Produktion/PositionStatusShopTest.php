@@ -86,6 +86,19 @@ $st = [];
 $flowId = Migration1796001000OpusProblemFlow::flowId();
 $flowBefore = $conn->fetchAssociative('SELECT event_name, active FROM flow WHERE id = UNHEX(?)', [$flowId]);
 
+// Sendungsgruppen, die dieser Test über den JobService erzeugt (Versand-Station vorhanden): vorher merken, danach nur
+// neue, leere Gruppen löschen – bestehende Gruppen echter Bestellungen bleiben unberührt. Eine Gruppe einer echten
+// Bestellung ist nie leer (der Keeper legt sie nur mit einem Job an und entfernt leere selbst).
+$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
+$cleanGroups = function () use ($conn, $groupsBefore): int {
+    $empty = static fn () => $conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)');
+    foreach (array_diff($empty(), $groupsBefore) as $id) {
+        $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$id]);
+    }
+
+    return count(array_diff($empty(), $groupsBefore));
+};
+
 try {
     // (b) Stände an der Station
     $a = $stations->create(['name' => 'Stand A', 'shortName' => 'ZSA', 'inDefaultRoute' => true, // damit JobService eine Route findet
@@ -247,6 +260,7 @@ try {
         (new Migration1796001100OpusPositionStatus())->update($conn);
     }
     $left = (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_job WHERE job_number LIKE 'ZS-%'") + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_station WHERE short_name IN ('ZSA', 'ZSB')");
+    $left += $cleanGroups();
     echo 'Aufgeräumt, Reste: ' . $left . PHP_EOL;
 }
 echo "--- $ok ok, $bad Fehler" . PHP_EOL;

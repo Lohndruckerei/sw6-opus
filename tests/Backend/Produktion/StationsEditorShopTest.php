@@ -91,6 +91,19 @@ $otherRules = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_routin
 foreach ($otherProcesses as $id) { $conn->executeStatement('UPDATE ld_opus_process SET active = 0 WHERE id = UNHEX(?)', [$id]); }
 foreach ($otherRules as $id) { $conn->executeStatement('UPDATE ld_opus_routing_rule SET active = 0 WHERE id = UNHEX(?)', [$id]); }
 
+// Sendungsgruppen, die dieser Test über den JobService erzeugt (Versand-Station vorhanden): vorher merken, danach nur
+// neue, leere Gruppen löschen – bestehende Gruppen echter Bestellungen bleiben unberührt. Eine Gruppe einer echten
+// Bestellung ist nie leer (der Keeper legt sie nur mit einem Job an und entfernt leere selbst).
+$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
+$cleanGroups = function () use ($conn, $groupsBefore): int {
+    $empty = static fn () => $conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)');
+    foreach (array_diff($empty(), $groupsBefore) as $id) {
+        $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$id]);
+    }
+
+    return count(array_diff($empty(), $groupsBefore));
+};
+
 try {
     // --- Migrationspfad: Station ohne Prozess (wie vor 0.7) → eigener Prozess 1:1
     $legacyId = bin2hex(random_bytes(16));
@@ -310,6 +323,7 @@ try {
     foreach ($otherRules as $id) { $conn->executeStatement('UPDATE ld_opus_routing_rule SET active = 1 WHERE id = UNHEX(?)', [$id]); }
     $left = (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_station WHERE short_name LIKE 'ZE%'") + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_process WHERE name LIKE 'ZE %'")
         + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_setting_type WHERE `key` LIKE 'ze\\_%'") + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_routing_rule WHERE name LIKE 'ZE %'");
+    $left += $cleanGroups();
     echo 'Aufgeräumt, Reste: ' . $left . PHP_EOL;
 }
 echo "--- $ok ok, $bad Fehler" . PHP_EOL;
