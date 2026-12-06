@@ -1567,7 +1567,8 @@ Am Job (Akte), im Stand je Position und in den Ereignissen zusätzlich `version`
 ### REKLA_-Job aus Ordo (`ordo.complaint.replacement_requested`)
 Opus hört lose auf den Namen (Ordo-Vertrag 1.10, 5.7.9) und liest `getValues()['replacement']`
 (`inbound.schema.json#/$defs/ordoReplacementRequested`): `complaintId`, `complaintNumber`, `orderId`, `orderLineItemId`,
-`baseNumber`, `quantity`, `reason`, `problemType`, `target`, `requestedAt`, optional `dueDate`.
+`baseNumber`, `quantity`, `reason`, `problemType`, `target`, `requestedAt`, `eventId`, optional `dueDate`
+(mit Ordo abgestimmt am 06.12.).
 - **Genau ein Job je `complaintId` und `orderLineItemId`**; doppelte Zustellung legt nichts an (idempotent, auch nach
   Abbruch des REKLA-Jobs). Nummer `REKLA_<Grundnummer>`, weitere Reklamationen derselben Position `REKLA2_…`.
 - `target` nicht `internal` (Lieferant) → Opus übergeht das Ereignis still; Ordo bestellt beim Lieferanten. Position ohne
@@ -1576,8 +1577,8 @@ Opus hört lose auf den Namen (Ordo-Vertrag 1.10, 5.7.9) und liest `getValues()[
   sonst der neueste; gab es keinen: Route nur aus den Regeln), wie 0.9; **ohne Datenprüfung**, mit der zuletzt
   freigegebenen Proba-Version (wie oben, sonst `blocked` „Keine freigegebenen Druckdaten“).
 - Menge = `quantity` (auch Teilmenge). **Eilauftrag** standardmäßig: Einstellung `LdOpus.config.complaintExpress`
-  (Plugin-Konfiguration, Vorgabe an; aus = Express wie die Position). `dueDate` → `due_at` des Jobs; fehlt es, hat der
-  Job keinen Termin.
+  (Plugin-Konfiguration, Vorgabe an; aus = Express wie die Position). `dueDate` → `due_at` des Jobs; fehlt es oder ist es
+  null, gilt der Termin der Originalposition (wie beim normalen Job aus dem Liefertermin der Position).
 - `job.replacement` mit `source` complaint, Akteur integration „Ordo“. Protokoll wie oben; `opus.job.created` mit `kind`
   REKLA, `complaintId` (Ordo verknüpft Job und Reklamation). Alle weiteren `opus.*` des Jobs tragen `complaintId`.
 - Weicht Ordos `baseNumber` von der eigenen ab, gilt die eigene (Hinweis im Shopware-Log).
@@ -1618,8 +1619,9 @@ findet die umgestellten Jobs.
 - `inbound/v014/ordo-replacement-requested.json`: was Opus von Ordos Ereignis liest.
 
 ### Abstimmung
-- Ordo: Ereignis-Schlüssel `getValues()['replacement']`, Feld `dueDate` und die Rückmeldung über `kind`/`complaintId`
-  (Anfrage an Ordo-Entwicklung vom 06.12.).
+- Ordo (abgestimmt 06.12., Ordo-Vertrag 1.10): Werte in `getValues()['replacement']` mit `eventId`, optional `dueDate`
+  (fehlt → Termin der Originalposition); Ordo ordnet REKLA-Jobs über `complaintId` zu, ND-Jobs über `kind`, und stellt seine
+  eigene Referenz ebenfalls auf den Zähler im Präfix um.
 - Proba: Feld `version` in `proba.artwork.released` (Proba 0.9).
 - Vectura: `complaintId` in `registerExternal` (vec-25-1).
 

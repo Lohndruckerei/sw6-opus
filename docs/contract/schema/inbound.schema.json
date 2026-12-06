@@ -21,8 +21,8 @@
         "problemType": { "type": ["string", "null"] },
         "target": { "type": ["string", "null"], "description": "internal → Opus legt an; supplier bzw. andere → Opus übergeht (Ordo bestellt beim Lieferanten). Fehlt/null → Opus legt an, wenn die Position eine Mensura-Konfiguration hat" },
         "requestedAt": { "type": ["string", "null"], "format": "date-time" },
-        "dueDate": { "type": ["string", "null"], "format": "date", "description": "optionaler Wunschtermin → due_at des Jobs; fehlt/null = kein Termin" },
-        "eventId": { "$ref": "#/$defs/id", "description": "optional; die Eindeutigkeit sichert Opus ohnehin über complaintId und orderLineItemId" }
+        "dueDate": { "type": ["string", "null"], "format": "date", "description": "optionaler Wunschtermin → due_at des Jobs; fehlt/null = Termin der Originalposition (Liefertermin der Position)" },
+        "eventId": { "$ref": "#/$defs/id", "description": "von Ordo mitgeliefert (doppelte Zustellung); die Eindeutigkeit sichert Opus zusätzlich über complaintId und orderLineItemId" }
       }
     }
   }
