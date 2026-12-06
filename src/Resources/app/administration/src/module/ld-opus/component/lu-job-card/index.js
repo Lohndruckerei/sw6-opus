@@ -11,6 +11,8 @@ import { formatDate, formatTime, repeatLabel, since } from '../../format';
  * collect.allowedActions: „Verpacken beginnen“ (start, ein Klick für alle Positionen der Sendung) bzw. „Versand fertig“/
  * „Abholbereit“ (öffnet die Versand-Ansicht mit dem Dialog). Bietet die Sendung „Verpacken beginnen“ an, fehlt der
  * „Start“ des einzelnen Schritts, damit es nur einen Weg gibt.
+ * 0.14: Chip der Job-Art (ND, REKLA, eigene) neben der Nummer; 0.14.1 Hinweiszeile des Ersatzes (job.replacementSummary)
+ * und Warnung, wenn Ordo den Ersatz zurückgenommen hat, der Job aber schon läuft (job.cancelRequested).
  */
 export default {
     template: `
@@ -20,6 +22,7 @@ export default {
 >
     <header class="lu-job-card__head">
         <a href="#" class="lu-job-card__number" @click.prevent="$emit('open', item)">{{ job.jobNumber }}</a>
+        <lu-job-kind-chip :kind="job.kind || null" :counter="job.counter || null" :job-number="job.jobNumber" />
         <lu-status
             v-if="urgencyState"
             :state="urgencyState"
@@ -73,7 +76,19 @@ export default {
 
     <p v-if="item.status === 'blocked'" class="lu-job-card__blocked">
         <mt-icon name="regular-ban" size="12px" />
-        <span>{{ item.blockReason || $tc('ld-opus.station.blockedNoReason') }}</span>
+        <span>
+            {{ item.blockReason || $tc('ld-opus.station.blockedNoReason') }}
+            <template v-if="item.blockReasonCode === 'data_missing'"><br>{{ $tc('ld-opus.problem.dataMissingHint') }}</template>
+        </span>
+    </p>
+
+    <p v-if="job.replacementSummary" class="lu-replacement-line">
+        <mt-icon :name="job.kind === 'REKLA' ? 'regular-exclamation-circle' : 'regular-repeat'" size="12px" />
+        <span>{{ job.replacementSummary }}</span>
+    </p>
+    <p v-if="job.cancelRequested" class="lu-replacement-line is--warn">
+        <mt-icon name="regular-exclamation-triangle" size="12px" />
+        <span>{{ $tc('ld-opus.replacement.cancelRequestedShort') }}</span>
     </p>
 
     <p v-if="item.note" class="lu-job-card__note">

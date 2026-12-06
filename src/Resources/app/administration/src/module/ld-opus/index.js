@@ -45,6 +45,11 @@ Shopware.Component.register('lu-shipment-group', () => import('./component/lu-sh
 Shopware.Component.register('lu-shipment-move-modal', () => import('./component/lu-shipment-move-modal'));
 Shopware.Component.register('lu-shipment-release-modal', () => import('./component/lu-shipment-release-modal'));
 Shopware.Component.register('lu-shipment-finish-modal', () => import('./component/lu-shipment-finish-modal'));
+// 0.14: Nummernschema und Reklamation – Chip der Job-Art, „Ersatz produzieren“, Einstellung „Job-Arten“
+Shopware.Component.register('lu-job-kind-chip', () => import('./component/lu-job-kind-chip'));
+Shopware.Component.register('lu-replacement-modal', () => import('./component/lu-replacement-modal'));
+Shopware.Component.register('lu-job-kind-list', () => import('./component/lu-job-kind-list'));
+Shopware.Component.register('lu-job-kind-modal', () => import('./component/lu-job-kind-modal'));
 // Kennzahlen (Admin-API 0.4)
 Shopware.Component.register('lu-metrics', () => import('./component/lu-metrics'));
 
@@ -57,7 +62,7 @@ const COLOR = '#0B6E79';
  *   /opus/:stationId              Stationsansicht (wartet / in Arbeit / fertig)
  *   /opus/:stationId/job/:jobId   Job-Akte
  *   /opus/:stationId/versand/:orderId  Versand-Ansicht einer Bestellung (0.12, Sammelversand)
- *   /opus/einrichtung/:tab?       Einrichtung: Stationen, Regeln, Simulator (Admin-API 0.2)
+ *   /opus/einrichtung/:tab?       Einrichtung: Stationen, Prozesse, Einstellungen, Job-Arten, Regeln, Simulator
  *   /opus/einrichtung/regel/:ruleId  Regel bearbeiten („neu“ = anlegen)
  *   /opus/kennzahlen              Kennzahlen (Admin-API 0.4)
  */
@@ -73,7 +78,7 @@ Shopware.Module.register('ld-opus', {
         // feste Pfade vor /opus/:stationId (vue-router bevorzugt statische Abschnitte ohnehin)
         setup: {
             component: 'lu-workspace',
-            path: '/opus/einrichtung/:tab(stationen|prozesse|einstellungen|regeln|simulator|mitarbeiter)?',
+            path: '/opus/einrichtung/:tab(stationen|prozesse|einstellungen|jobarten|regeln|simulator|mitarbeiter)?',
             coreRoute: true,
             props: { default: (route) => ({ setupTab: route.params.tab || 'stationen' }) },
             meta: { privilege: 'ld_opus.viewer' },

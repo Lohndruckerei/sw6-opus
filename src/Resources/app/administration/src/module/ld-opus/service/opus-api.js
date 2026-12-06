@@ -227,6 +227,17 @@ export default {
         return call((d) => d.metrics(), (h, o) => h.get(`${BASE}/metrics`, { ...o, params }));
     },
 
+    /**
+     * 0.14: „Ersatz produzieren“ (ld_opus.planner): { reason, quantity, kind, dueDate, express, expectedRevision }.
+     * Antwort 201 = Akte des neuen Jobs.
+     */
+    replacement(jobId, request) {
+        return call(
+            (d) => d.replacement(jobId, request, currentActor()),
+            (h, o) => h.post(`${BASE}/job/${jobId}/replacement`, request, o),
+        );
+    },
+
     ticket(jobId) {
         // Das PDF entsteht synchron; der erste Laufzettel nach einem Cache-Leeren braucht im Test 46 s. Mit den 30 s des
         // Admin-Clients bräche die Oberfläche ab, der Server legte den Laufzettel trotzdem an (beim Wiederholen doppelt).

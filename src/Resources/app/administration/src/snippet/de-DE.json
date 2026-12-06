@@ -14,7 +14,7 @@
             "backTo": "Zurück zu {station}",
             "pickTitle": "Station wählen",
             "infoTitle": "So arbeiten Sie mit Opus",
-            "infoText": "Wählen Sie Ihre Station: Jede Kachel zeigt, was dort offen ist, der Balken darin, was in Arbeit ist, wartet oder angehalten ist. Der Balken ganz oben zeigt den Durchlauf je Prozess, ein Klick springt hin. „Mit Arbeit“ fasst freie Stationen zusammen. In der Station übernehmen Sie einen Job mit „Start“, mit „Fertig“ geht er zur nächsten Station. Über die Suche oben finden Sie jeden Job per Bestell- oder Jobnummer, z. B. 10061 oder 10061-1.",
+            "infoText": "Wählen Sie Ihre Station: Jede Kachel zeigt, was dort offen ist, der Balken darin, was in Arbeit ist, wartet oder angehalten ist. Der Balken ganz oben zeigt den Durchlauf je Prozess, ein Klick springt hin. „Mit Arbeit“ fasst freie Stationen zusammen. In der Station übernehmen Sie einen Job mit „Start“, mit „Fertig“ geht er zur nächsten Station. Über die Suche oben finden Sie jeden Job per Bestell- oder Jobnummer, z. B. 10061 oder 10061 - 1.",
             "noStationsTitle": "Noch keine Station",
             "noStationsText": "Stationen wie Druck, Laminieren oder Schneiden legt die Produktionsleitung an. Danach erscheinen sie hier.",
             "demoTitle": "Testdaten",
@@ -86,8 +86,10 @@
                 "reroute": "beim Umleiten angelegt"
             },
             "notFoundTitle": "Job nicht gefunden",
-            "notFoundText": "Den Job gibt es nicht oder nicht mehr. Suche oben nach der Bestell- oder Jobnummer, z. B. 10061-1.",
-            "skipReason": "Übersprungen: {reason}"
+            "notFoundText": "Den Job gibt es nicht oder nicht mehr. Suche oben nach der Bestell- oder Jobnummer, z. B. 10061 - 1.",
+            "skipReason": "Übersprungen: {reason}",
+            "version": "Datenversion {n}",
+            "versionHelp": "Version der Druckdaten, mit der gedruckt wird (aus der letzten Freigabe in Proba). Sie gehört nicht zur Jobnummer; auf Dateien steht sie hinten, z. B. „ND_10061 - 1-3“."
         },
         "jobStatus": {
             "waiting": "Wartet",
@@ -132,8 +134,8 @@
         },
         "search": {
             "label": "Job suchen",
-            "help": "Bestellnummer (10061), Jobnummer (10061-1) oder QR-Code vom Laufzettel. Ein Treffer öffnet direkt die Akte.",
-            "placeholder": "z. B. 10061-1",
+            "help": "Bestellnummer (10061), Jobnummer (10061 - 1, auch 10061-1 oder ND_10061 - 1) oder QR-Code vom Laufzettel. Die Grundnummer findet alle Jobs der Position. Ein Treffer öffnet direkt die Akte.",
+            "placeholder": "z. B. 10061 - 1",
             "button": "Suchen",
             "hits": "Treffer",
             "none": "Kein Job zu „{term}“ gefunden."
@@ -148,7 +150,8 @@
             "stepAdded": "Schritt zu {number} hinzugefügt.",
             "ticket": "Laufzettel {number} erzeugt.",
             "stationAssigned": "{number}: Maschine {station} gewählt.",
-            "rerouted": "{number} ist umgeleitet nach {station}."
+            "rerouted": "{number} ist umgeleitet nach {station}.",
+            "replacementCreated": "{number} als Ersatz für {original} angelegt."
         },
         "errors": {
             "load": "Die Daten konnten nicht geladen werden. Bitte neu laden; hilft das nicht, die Produktionsleitung informieren.",
@@ -162,7 +165,9 @@
                 "ticket": "Laufzettel erzeugt",
                 "repeat_of": "Vorauftrag geprüft",
                 "cancelled": "Job abgebrochen",
-                "cancel_ignored": "Abbruch ignoriert (Job schon fertig)"
+                "cancel_ignored": "Abbruch ignoriert (Job schon fertig)",
+                "replacement_created": "Ersatz-Job angelegt",
+                "renumbered": "Jobnummer umgestellt"
             },
             "step": {
                 "started": "Gestartet",
@@ -192,6 +197,9 @@
                 "waiting": "Sendung wartet wieder auf Positionen",
                 "collect_waiting": "Wartet auf andere Positionen",
                 "regrouped": "Sendung angepasst"
+            },
+            "complaint": {
+                "replacement_cancelled": "Ersatz von Ordo zurückgenommen"
             }
         },
         "time": {
@@ -209,7 +217,8 @@
                 "simulator": "Simulator",
                 "assignments": "Mitarbeiter",
                 "processes": "Prozesse",
-                "settingTypes": "Einstellungsarten"
+                "settingTypes": "Einstellungsarten",
+                "jobKinds": "Job-Arten"
             },
             "noPermission": "Keine Berechtigung: Stationen und Regeln pflegt, wer das Recht „Opus – Stationen und Routing-Regeln pflegen“ hat.",
             "columnActions": "Aktionen",
@@ -545,7 +554,7 @@
                 "testTitle": "Regel testen",
                 "inputTitle": "Konfiguration",
                 "job": "Job (optional)",
-                "jobHelp": "Job- oder Bestellnummer, z. B. 10061-1; dann wird dessen Konfiguration verwendet.",
+                "jobHelp": "Job- oder Bestellnummer, z. B. 10061 - 1; dann wird dessen Konfiguration verwendet.",
                 "takeJob": "Übernehmen",
                 "usingJob": "Konfiguration von {number}.",
                 "clearJob": "Eigene Konfiguration",
@@ -738,6 +747,42 @@
                 "none": "keine Angabe",
                 "yes": "ja",
                 "no": "nein"
+            },
+            "jobKinds": {
+                "infoTitle": "So funktionieren Job-Arten",
+                "infoText": "Die Art steht vor der Jobnummer und als farbiger Chip an jeder Station: „270001 - 1“ ist die normale Produktion, „ND_270001 - 1“ ein Nachdruck, „REKLA_270001 - 1“ ein Ersatz aus einer Reklamation, „ND2_…“ der zweite Nachdruck derselben Position. ND und REKLA sind vorbelegt, Name und Farbe lassen sich ändern. Eigene Arten wie „MUSTER“ sind bei „Ersatz produzieren“ wählbar. Das Kürzel ist nach dem Anlegen fest.",
+                "demoText": "Die Route für Job-Arten fehlt noch. Gezeigt werden die Beispiele des Vertrags; Änderungen gelten nur in diesem Browser bis zum Neuladen.",
+                "create": "Job-Art anlegen",
+                "createButton": "Anlegen",
+                "columnName": "Job-Art",
+                "columnExample": "Jobnummer",
+                "columnJobs": "Jobs",
+                "system": "vorbelegt",
+                "emptyTitle": "Noch keine Job-Arten",
+                "emptyText": "ND und REKLA legt Opus bei der Installation an. Fehlen sie, bitte die Migration prüfen.",
+                "deleteTitle": "„{name}“ löschen?",
+                "deleteText": "Die Art {code} wird entfernt und ist bei „Ersatz produzieren“ nicht mehr wählbar. Das geht nur, solange kein Job sie trägt.",
+                "deleteButton": "Löschen",
+                "deleted": "„{name}“ gelöscht.",
+                "saved": "„{name}“ gespeichert.",
+                "systemHint": "ND und REKLA sind vorbelegt und lassen sich nicht löschen.",
+                "inUseHint": "Ein Job trägt diese Art – statt Löschen deaktivieren. | {n} Jobs tragen diese Art – statt Löschen deaktivieren.",
+                "fieldName": "Name",
+                "helpName": "Steht auf dem Chip und in Listen, z. B. „Muster“ oder „Andruck“.",
+                "fieldNameEn": "Name (Englisch)",
+                "helpNameEn": "Für Benutzer mit englischer Oberfläche, z. B. „Sample“. Leer = deutscher Name.",
+                "fieldCode": "Kürzel",
+                "helpCode": "2 bis 6 Großbuchstaben, steht vor der Jobnummer, z. B. „MUSTER“ → „MUSTER_270001 - 1“. Nach dem Anlegen nicht mehr änderbar.",
+                "codeInvalid": "Bitte 2 bis 6 Großbuchstaben ohne Ziffern, z. B. MUSTER.",
+                "fieldColor": "Farbe",
+                "helpColor": "Farbe des Chips an Stationen, in der Akte und auf dem Laufzettel, z. B. Blau für Muster. Gut unterscheidbar von Orange (ND) und Rot (REKLA) wählen.",
+                "fieldActive": "Aktiv",
+                "helpActive": "Nur aktive Arten sind bei „Ersatz produzieren“ wählbar. Bestehende Jobs behalten ihre Art, z. B. wenn „Muster“ nicht mehr angeboten wird.",
+                "helpActiveRekla": "REKLA bleibt immer aktiv, weil Ordo Reklamationen jederzeit schicken kann.",
+                "preview": "Vorschau:",
+                "warnCodeFixed": "Das Kürzel {code} steht danach in Jobnummern und lässt sich nicht mehr ändern.",
+                "warnDeactivate": "Deaktiviert ist die Art bei „Ersatz produzieren“ nicht mehr wählbar. Bestehende Jobs behalten sie. | Deaktiviert ist die Art bei „Ersatz produzieren“ nicht mehr wählbar. Der eine Job mit dieser Art behält sie. | Deaktiviert ist die Art bei „Ersatz produzieren“ nicht mehr wählbar. Die {n} Jobs mit dieser Art behalten sie.",
+                "warnColor": "Die neue Farbe gilt sofort auch für bestehende Jobs dieser Art; gedruckte Laufzettel bleiben, wie sie sind."
             }
         },
         "metrics": {
@@ -814,8 +859,10 @@
                 "machine_defect": "Maschine defekt",
                 "other": "Sonstiges",
                 "job_cancelled": "Auftrag abgebrochen",
-                "check_failed": "Abweichung in der Prüfung"
-            }
+                "check_failed": "Abweichung in der Prüfung",
+                "data_missing": "Keine freigegebenen Druckdaten"
+            },
+            "dataMissingHint": "Opus gibt den Schritt selbst frei, sobald Proba Druckdaten dieser Position freigibt. Kommen die Daten anders, „Problem gelöst“ wählen."
         },
         "unblock": {
             "title": "{number} an {station} freigeben",
@@ -1161,7 +1208,9 @@
                 "releaseHelp": "Diese Sendung wurde trotz fehlender Positionen freigegeben und von der ursprünglichen abgeteilt.",
                 "partial": "Teilsendung",
                 "partialHelp": "Rest einer Teilsendung: Ein Teil der Menge ist schon mit einer anderen Sendung raus, dieser Rest kommt hier nach.",
-                "partialHelpFrom": "Rest einer Teilsendung: Ein Teil der Menge ging schon mit „{label}“, dieser Rest kommt hier nach."
+                "partialHelpFrom": "Rest einer Teilsendung: Ein Teil der Menge ging schon mit „{label}“, dieser Rest kommt hier nach.",
+                "complaint": "Ersatzlieferung",
+                "complaintHelp": "Ersatz aus einer Reklamation: eigene Sendung mit Lieferadresse und Versandart der Bestellung. Andere Jobs kommen nicht automatisch dazu; Verschieben geht."
             },
             "job": {
                 "arrived": "angekommen",
@@ -1302,6 +1351,36 @@
             "startButton": "Verpacken beginnen",
             "startHelp": "Startet alle noch nicht begonnenen Positionen dieser Sendung mit einem Klick, z. B. wenn alles auf dem Packtisch liegt. Abgehakt wird beim „Versand fertig“.",
             "stationFallback": "Sammelstation"
+        },
+        "kind": {
+            "chipHelpReprint": "Nachdruck ({code}) nach einem Fehler, z. B. Fehldruck. Jobnummer {number}. | Zweiter Nachdruck ({code}{n}) dieser Position. Jobnummer {number}. | {n}. Nachdruck ({code}{n}) dieser Position. Jobnummer {number}.",
+            "chipHelpComplaint": "Ersatz aus einer Reklamation in Ordo ({code}). Jobnummer {number}. | Ersatz aus der zweiten Reklamation dieser Position ({code}{n}). Jobnummer {number}. | Ersatz aus der {n}. Reklamation dieser Position ({code}{n}). Jobnummer {number}.",
+            "chipHelpOwn": "Job-Art „{label}“ ({code}) aus der Einrichtung. Jobnummer {number}. | Zweiter Job der Art „{label}“ an dieser Position ({code}{n}). Jobnummer {number}. | {n}. Job der Art „{label}“ an dieser Position ({code}{n}). Jobnummer {number}."
+        },
+        "replacement": {
+            "open": "Ersatz produzieren",
+            "notAllowed": "Ersatz geht nur von einem laufenden oder fertigen Job, nicht von einem abgebrochenen.",
+            "openOriginal": "Originaljob {number} öffnen",
+            "complaintNumber": "Reklamation {number}",
+            "cancelRequestedTitle": "Ordo hat den Ersatz zurückgenommen",
+            "cancelRequestedText": "Ordo hat den Ersatz zurückgenommen ({reason}) – der Job läuft schon.",
+            "cancelRequestedHint": "Bitte klären, ob er weiterlaufen soll. Wenn nicht: offene Schritte überspringen (Planer).",
+            "cancelRequestedShort": "Ersatz von Ordo zurückgenommen – bitte mit dem Planer klären",
+            "title": "Ersatz produzieren für {number}",
+            "text": "Legt einen neuen Job für dieselbe Position an, z. B. wenn ein Fehldruck erst nach Abschluss auffällt. Route, Maschine und Farbeinstellungen kommen von diesem Job; die Datenprüfung entfällt. Für Reklamationen des Kunden gibt es den Weg über Ordo.",
+            "reason": "Grund",
+            "reasonHelp": "Pflicht. Steht im Protokoll beider Jobs und als Hinweiszeile an jeder Station, z. B. „Fehldruck nach Abschluss bemerkt: Laminat wellt“.",
+            "reasonPlaceholder": "z. B. Fehldruck: Farbe zu blass",
+            "quantity": "Menge (Stück)",
+            "quantityHelp": "Wie viele Stück neu produziert werden. Vorgabe ist die Menge des Jobs ({n}); weniger geht, z. B. 10, wenn nur 10 Stück fehlerhaft sind.",
+            "kind": "Art",
+            "kindHelp": "Steht vor der Jobnummer, z. B. „ND_10061 - 1“. Vorgabe ist ND „Nachdruck“; eigene Arten wie „Muster“ legen Sie unter Einrichtung › Job-Arten an. Reklamationen (REKLA) kommen nur aus Ordo.",
+            "dueDate": "Termin",
+            "dueDateHelp": "Optional. Bis wann der Ersatz fertig sein soll, z. B. morgen. Leer = ohne Termin.",
+            "express": "Eilauftrag",
+            "expressHelp": "Vorbelegt wie der Job. Eilaufträge stehen an jeder Station oben, z. B. wenn der Kunde schon wartet.",
+            "dataHint": "Der neue Job heißt etwa {number} (bei weiteren Ersatz-Jobs mit Zähler, z. B. ND2_…) und druckt mit den zuletzt freigegebenen Daten. Gibt es noch keine, wartet der erste Schritt angehalten, bis Proba Daten freigibt.",
+            "button": "Ersatz anlegen"
         }
     },
     "sw-privileges": {

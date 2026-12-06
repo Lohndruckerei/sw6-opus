@@ -22,6 +22,8 @@ export default {
             :title="$tc('ld-opus.shipping.origin.manualHelp')" />
         <lu-chip v-else-if="group.origin === 'release'" color="c3" icon="regular-forward" :label="$tc('ld-opus.shipping.origin.release')"
             :title="$tc('ld-opus.shipping.origin.releaseHelp')" />
+        <lu-chip v-else-if="group.origin === 'complaint'" color="c2" icon="regular-exclamation-circle" :label="$tc('ld-opus.shipping.origin.complaint')"
+            :title="$tc('ld-opus.shipping.origin.complaintHelp')" />
         <lu-chip v-else-if="group.origin === 'partial'" color="c3" icon="regular-boxes" :label="$tc('ld-opus.shipping.origin.partial')"
             :title="fromLabel ? $tc('ld-opus.shipping.origin.partialHelpFrom', 0, { label: fromLabel }) : $tc('ld-opus.shipping.origin.partialHelp')" />
         <span class="lu-shipment__due" :title="$tc('ld-opus.shipping.dueHelp')">
@@ -49,6 +51,7 @@ export default {
         <li v-for="job in group.jobs" :key="job.jobId" class="lu-shipment__job" :class="'is--' + jobState(job)">
             <lu-status :state="jobDesign(job)" :label="jobLabel(job)" />
             <a href="#" class="lu-shipment__job-number" @click.prevent="$emit('open-job', job.jobId)">{{ job.jobNumber }}</a>
+            <lu-job-kind-chip :kind="job.kind || null" :job-number="job.jobNumber" />
             <span class="lu-shipment__job-label">{{ job.lineItemLabel }}</span>
             <span class="lu-muted lu-shipment__job-where">{{ jobWhere(job) }}</span>
             <span v-if="jobActions(job).length" class="lu-shipment__job-actions">

@@ -1898,3 +1898,53 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     color: $lu-text2;
     font-size: 13px;
 }
+
+// ---------- 0.14: Nummernschema und Reklamation ----------
+// Chip der Job-Art: Aussehen wie .lu-chip, Farbe aus der Einstellung „Job-Arten“ (--lu-t per style)
+.lu-kind-chip {
+    flex: none;
+}
+
+// Hinweiszeile eines Ersatz-Jobs („Ersatz für 270001 - 1: Druckfehler, 50 Stück“) an Station, Akte und Suche
+.lu-replacement-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 4px 0 0;
+    color: $lu-text2;
+    font-size: 13px;
+
+    .mt-icon {
+        flex: none;
+        margin-top: 3px;
+        color: var(--lu-brand-ink);
+    }
+
+    &.is--warn {
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: var(--lu-warn-bg);
+        color: var(--lu-warn);
+        font-weight: 600;
+
+        .mt-icon {
+            color: var(--lu-warn);
+        }
+    }
+}
+
+.lu-job-file__banner {
+    margin-bottom: 16px;
+}
+
+.lu-replacement-modal__row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0 16px;
+    align-items: end;
+}
+
+.lu-job-search__hits .lu-kind-chip,
+.lu-job-search__hits .lu-status {
+    margin-left: 4px;
+}
