@@ -6,7 +6,10 @@ import { formatDate, formatTime } from '../../format';
  * Kopf mit Status („sammelt 2 von 3“, „vollständig“, „versendet“/„abholbereit“), Termin, Ziel (Adresse, Versandart),
  * darunter die Jobs: im Versand, fehlt noch (Station), angehalten (Grund), storniert. Aktionen nur, wenn die Gruppe sie
  * erlaubt (allowedActions, vom Server nach Status, Abholung und Rechten gefiltert) und der Benutzer das Recht hat.
- * Ist die Gruppe vollständig, aber ein Versand-Schritt angehalten, fehlt „Versand fertig“; die Karte sagt dann, warum.
+ * Ist die Gruppe vollständig, aber ein Schritt angehalten, fehlt „Versand fertig“; die Karte sagt dann, warum.
+ * 0.13 (N6c): „Verpacken beginnen“ (start, ein Klick für die ganze Sendung), „wird verpackt“ je Position (started),
+ * Mengen je Position („300 von 500 Stück · 200 schon versendet“), Kennzeichen „Teilsendung“ (origin partial, mit der
+ * Sendung, aus der der Rest stammt) und je Position „Problem melden“/„Weiter“ (groupJob.allowedActions block/unblock).
  */
 export default {
     template: `
@@ -19,6 +22,8 @@ export default {
             :title="$tc('ld-opus.shipping.origin.manualHelp')" />
         <lu-chip v-else-if="group.origin === 'release'" color="c3" icon="regular-forward" :label="$tc('ld-opus.shipping.origin.release')"
             :title="$tc('ld-opus.shipping.origin.releaseHelp')" />
+        <lu-chip v-else-if="group.origin === 'partial'" color="c3" icon="regular-boxes" :label="$tc('ld-opus.shipping.origin.partial')"
+            :title="fromLabel ? $tc('ld-opus.shipping.origin.partialHelpFrom', 0, { label: fromLabel }) : $tc('ld-opus.shipping.origin.partialHelp')" />
         <span class="lu-shipment__due" :title="$tc('ld-opus.shipping.dueHelp')">
             <mt-icon name="regular-calendar" size="12px" />
             {{ group.dueDate ? formatDate(group.dueDate) : $tc('ld-opus.shipping.noDue') }}
@@ -46,6 +51,16 @@ export default {
             <a href="#" class="lu-shipment__job-number" @click.prevent="$emit('open-job', job.jobId)">{{ job.jobNumber }}</a>
             <span class="lu-shipment__job-label">{{ job.lineItemLabel }}</span>
             <span class="lu-muted lu-shipment__job-where">{{ jobWhere(job) }}</span>
+            <span v-if="jobActions(job).length" class="lu-shipment__job-actions">
+                <mt-button v-if="jobActions(job).includes('unblock')" variant="secondary" size="small" :disabled="busy"
+                    @click="$emit('job-action', { action: 'unblock', job, group })">
+                    <mt-icon name="regular-play" size="14px" /> {{ $tc('ld-opus.actions.unblock') }}
+                </mt-button>
+                <mt-button v-if="jobActions(job).includes('block')" variant="secondary" size="small" :disabled="busy"
+                    @click="$emit('job-action', { action: 'block', job, group })">
+                    <mt-icon name="regular-exclamation-triangle" size="14px" /> {{ $tc('ld-opus.actions.block') }}
+                </mt-button>
+            </span>
         </li>
     </ul>
 
@@ -84,10 +99,14 @@ export default {
     </p>
 
     <footer v-if="actions.length" class="lu-shipment__actions">
-        <mt-button v-if="actions.includes('finish')" variant="primary" size="large" :disabled="busy" @click="$emit('action', { action: 'finish', group })">
+        <mt-button v-if="actions.includes('start')" variant="primary" size="large" :disabled="busy" @click="$emit('action', { action: 'start', group })"
+            :title="$tc('ld-opus.shipping.startHelp')">
+            <mt-icon name="regular-box" size="16px" /> {{ $tc('ld-opus.shipping.startButton') }}
+        </mt-button>
+        <mt-button v-if="actions.includes('finish')" :variant="actions.includes('start') ? 'secondary' : 'primary'" size="large" :disabled="busy" @click="$emit('action', { action: 'finish', group })">
             <mt-icon name="regular-truck" size="16px" /> {{ $tc('ld-opus.shipping.finishButton') }}
         </mt-button>
-        <mt-button v-if="actions.includes('pickupReady')" variant="primary" size="large" :disabled="busy" @click="$emit('action', { action: 'pickupReady', group })">
+        <mt-button v-if="actions.includes('pickupReady')" :variant="actions.includes('start') ? 'secondary' : 'primary'" size="large" :disabled="busy" @click="$emit('action', { action: 'pickupReady', group })">
             <mt-icon name="regular-checkmark-s" size="16px" /> {{ $tc('ld-opus.shipping.pickupButton') }}
         </mt-button>
         <mt-button v-if="actions.includes('move')" variant="secondary" size="small" :disabled="busy" @click="$emit('action', { action: 'move', group })">
@@ -99,13 +118,15 @@ export default {
     </footer>
 </article>`,
 
-    emits: ['action', 'open-job'],
+    emits: ['action', 'open-job', 'job-action'],
 
     props: {
         group: { type: Object, required: true },
         canWork: { type: Boolean, default: false },
         canPlan: { type: Boolean, default: false },
         busy: { type: Boolean, default: false },
+        /** 0.13: alle Gruppen der Bestellung – für „Teilsendung aus Sendung 2“ (fromGroupId) */
+        groups: { type: Array, default: () => [] },
     },
 
     computed: {
@@ -125,11 +146,16 @@ export default {
             }
             return this.$tc(this.heldBack ? 'ld-opus.shipping.status.readyHeld' : 'ld-opus.shipping.status.ready');
         },
-        /** offene Jobs, die noch nicht an „Versand“ sind (ohne stornierte) */
+        /** 0.13: Sendung, mit der die erste Teilmenge ging */
+        fromLabel() {
+            const from = this.group.fromGroupId && this.groups.find((g) => g.id === this.group.fromGroupId);
+            return from ? from.label : null;
+        },
+        /** offene Jobs, die noch nicht an der Sammelstation sind (ohne stornierte) */
         missing() {
             return this.group.jobs.filter((j) => j.jobStatus !== 'cancelled' && !j.arrived);
         },
-        /** Gruppe vollständig, aber ein Versand-Schritt angehalten: „Versand fertig“ fehlt in allowedActions (Vertrag 0.12). */
+        /** Gruppe vollständig, aber ein Schritt angehalten: „Versand fertig“ fehlt in allowedActions (Vertrag 0.12). */
         heldBack() {
             return this.group.status === 'ready' && this.group.jobs.some((j) => j.jobStatus !== 'cancelled' && j.arrived && j.blocked);
         },
@@ -137,9 +163,10 @@ export default {
             const a = this.group.address;
             return [a.company, a.name, a.street, `${a.zipcode} ${a.city}`, a.countryIso].filter(Boolean).join(', ');
         },
-        /** Aktionen der Gruppe nach Recht: move Mitarbeiter oder Planer, release nur Planer, finish/pickupReady Mitarbeiter. */
+        /** Aktionen der Gruppe nach Recht: move Mitarbeiter oder Planer, release nur Planer, start/finish/pickupReady Mitarbeiter. */
         actions() {
             const allowed = {
+                start: this.canWork,
                 move: this.canWork || this.canPlan,
                 release: this.canPlan,
                 finish: this.canWork,
@@ -154,6 +181,14 @@ export default {
         formatTime,
         carrierColor,
 
+        /** 0.13: „Problem melden“/„Weiter“ je Position (Schritt an der Sammelstation), nur mit Recht Mitarbeiter */
+        jobActions(job) {
+            if (!this.canWork || this.group.status === 'done') {
+                return [];
+            }
+            return (job.allowedActions || []).filter((a) => a === 'block' || a === 'unblock');
+        },
+
         jobState(job) {
             if (job.jobStatus === 'cancelled') {
                 return 'cancelled';
@@ -164,11 +199,14 @@ export default {
             if (this.group.status === 'done') {
                 return 'done';
             }
+            if (job.arrived && job.started) {
+                return 'started';
+            }
             return job.arrived ? 'arrived' : 'missing';
         },
 
         jobDesign(job) {
-            return { cancelled: 'off', blocked: 'err', done: 'ok', arrived: 'ok', missing: 'warn' }[this.jobState(job)];
+            return { cancelled: 'off', blocked: 'err', done: 'ok', started: 'ok', arrived: 'ok', missing: 'warn' }[this.jobState(job)];
         },
 
         jobLabel(job) {
@@ -191,7 +229,23 @@ export default {
                     ? this.$tc('ld-opus.station.nowAt', 0, { station: job.currentStation.name })
                     : this.$tc('ld-opus.shipping.job.notStarted');
             }
-            return this.$tc('ld-opus.shipping.job.quantity', job.quantity, { n: job.quantity });
+            return this.quantityText(job);
+        },
+
+        /**
+         * 0.13: „500 Stück“ ohne Teilmengen; sonst „300 von 500 Stück“ (Menge in dieser Sendung) und, wenn schon etwas
+         * mit anderen Sendungen ging, „· 200 schon versendet“ bzw. „· 200 schon abholbereit“.
+         */
+        quantityText(job) {
+            const inGroup = job.groupQuantity ?? job.quantity;
+            const shipped = job.shippedQuantity || 0;
+            let text = inGroup === job.quantity
+                ? this.$tc('ld-opus.shipping.job.quantity', job.quantity, { n: job.quantity })
+                : this.$tc('ld-opus.shipping.job.quantityOf', inGroup, { n: inGroup, total: job.quantity });
+            if (shipped) {
+                text += ' · ' + this.$tc(this.group.pickup ? 'ld-opus.shipping.job.shippedPickup' : 'ld-opus.shipping.job.shipped', shipped, { n: shipped });
+            }
+            return text;
         },
     },
 };

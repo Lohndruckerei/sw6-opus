@@ -78,7 +78,7 @@ export default {
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
                 {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
             </mt-button>
-            <lu-shipping-view :order-id="orderId" :can-work="canWork" :can-plan="canPlan" @open-job="openJob($event, stationId)" />
+            <lu-shipping-view :order-id="orderId" :open-group-id="$route.query.group || null" :can-work="canWork" :can-plan="canPlan" @open-job="openJob($event, stationId)" />
         </template>
 
         <template v-else-if="jobId">
@@ -420,9 +420,12 @@ export default {
             this.$router.push({ name: 'ld.opus.job', params: { stationId: this.stationId || stationId || '-', jobId } });
         },
 
-        /** 0.12: Versand-Ansicht der Bestellung (aus Karte oder Akte); die Station bleibt für „Zurück“ in der Adresse. */
-        openShipping(orderId) {
-            this.$router.push({ name: 'ld.opus.shipping', params: { stationId: this.stationId || '-', orderId } });
+        /**
+         * 0.12: Versand-Ansicht der Bestellung (aus Karte oder Akte); die Station bleibt für „Zurück“ in der Adresse.
+         * 0.13: mit groupId (Karte „Versand fertig“) öffnet die Ansicht gleich den Dialog dieser Sendung (?group=…).
+         */
+        openShipping(orderId, groupId = null) {
+            this.$router.push({ name: 'ld.opus.shipping', params: { stationId: this.stationId || '-', orderId }, query: groupId ? { group: groupId } : {} });
         },
 
         closeJob() {

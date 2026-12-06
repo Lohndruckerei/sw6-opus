@@ -349,10 +349,10 @@
                 "isDefaultTitle": "Standardstation des Prozesses: Die Automatik wählt sie, wenn keine Regel und keine Einstellung eine andere Maschine verlangt.",
                 "requiredTitle": "Pflichtprozess: Jeder neue Job durchläuft ihn. Die Maschine wählt die Automatik aus den aktiven Stationen des Prozesses.",
                 "ruleTitle": "Nur per Regel: Der Prozess kommt nur in einen Job, wenn eine Regel ihn hinzufügt, z. B. Laminieren.",
-                "fieldShipping": "Station „Versand“ (Sammelversand)",
-                "helpShipping": "Hier warten die Positionen einer Bestellung mit gleichem Termin und gleicher Lieferadresse aufeinander und gehen zusammen raus; „Versand fertig“ gibt es je Sendung. Nur eine Station, z. B. „Versand“. Abwählen geht nur ohne offene Sendungen.",
-                "shipping": "Versand",
-                "shippingTitle": "Station „Versand“: Sammelversand und „Versand fertig“ je Sendung"
+                "fieldShipping": "Sammelstation (Verpacken und Versand)",
+                "helpShipping": "Hier warten die Positionen einer Bestellung mit gleichem Termin und gleicher Lieferadresse aufeinander und gehen zusammen raus; „Versand fertig“ gibt es je Sendung. Nur eine Station, z. B. „Verpackung“: dort wird verpackt, je Position abgehakt und die Sendung gemeldet. Abwählen geht nur ohne offene Sendungen.",
+                "shipping": "Sammelstation",
+                "shippingTitle": "Sammelstation: Verpacken, Sammelversand und „Versand fertig“ je Sendung"
             },
             "rules": {
                 "infoTitle": "Routing-Regeln",
@@ -1096,11 +1096,11 @@
         "shipping": {
             "title": "Versand · Bestellung {number}",
             "infoTitle": "Sammelversand",
-            "infoText": "Positionen einer Bestellung mit gleichem Termin und gleicher Lieferadresse bilden eine Sendung und gehen zusammen raus. Ihr Versand-Schritt ist erst dran, wenn alle Positionen hier angekommen sind. Beispiel: Zwei Folien liegen schon im Versand, die Platte ist noch am Laminieren – die Sendung wartet, bis die Platte da ist. Stimmt die Aufteilung nicht, Jobs verschieben; muss etwas vorab raus, gibt ein Planer die Sendung als Teillieferung frei.",
+            "infoText": "Positionen einer Bestellung mit gleichem Termin und gleicher Lieferadresse bilden eine Sendung und gehen zusammen raus. Ihr Schritt an der Sammelstation (z. B. „Verpackung“) ist erst dran, wenn alle Positionen hier angekommen sind. Dann „Verpacken beginnen“ und zum Schluss „Versand fertig“ bzw. „Abholbereit“: Dort je Position die Prüfliste abhaken und, wenn nicht alles auf einmal geht, die Menge eintragen – der Rest kommt automatisch in eine neue Sendung. Beispiel: 300 von 500 Plakaten sind fertig verpackt, sie gehen heute raus, die übrigen 200 stehen danach als „Teilsendung“ bereit. Stimmt die Aufteilung nicht, Jobs verschieben; muss etwas vorab raus, gibt ein Planer die Sendung als Teillieferung frei.",
             "notFoundTitle": "Keine Versand-Ansicht",
-            "notFoundText": "Zu dieser Bestellung gibt es keine Sendungen in Opus, z. B. weil keine Position über die Station „Versand“ läuft.",
+            "notFoundText": "Zu dieser Bestellung gibt es keine Sendungen in Opus, z. B. weil keine Position über die Sammelstation (z. B. „Verpackung“) läuft.",
             "emptyTitle": "Noch keine Sendung",
-            "emptyText": "Sendungen entstehen, sobald Jobs dieser Bestellung einen Schritt an „Versand“ haben.",
+            "emptyText": "Sendungen entstehen, sobald Jobs dieser Bestellung einen Schritt an der Sammelstation (z. B. „Verpackung“) haben.",
             "groupCount": "{n} Sendung | {n} Sendungen",
             "external": "{n} Position von Lieferanten | {n} Positionen von Lieferanten",
             "externalHelp": "Positionen, die nicht intern gefertigt werden (Lieferanten, eigene Sendungen). Sie gehören zu keiner Sendung hier.",
@@ -1119,7 +1119,7 @@
             "noAddress": "keine Lieferadresse",
             "methodHelp": "Versandart der Bestellung",
             "collectingHint": "Die Sendung geht erst raus, wenn die fehlende Position hier ist. | Die Sendung geht erst raus, wenn die {n} fehlenden Positionen hier sind.",
-            "heldBack": "Ein Versand-Schritt dieser Sendung ist angehalten. „Versand fertig“ geht erst, wenn er wieder freigegeben ist.",
+            "heldBack": "Ein Schritt dieser Sendung ist angehalten. „Versand fertig“ geht erst, wenn er wieder freigegeben ist.",
             "releasedBy": "Trotzdem freigegeben: {reason} · {name}, {time}",
             "doneBy": "Versand fertig gemeldet von {name}, {time}",
             "donePickupBy": "Abholbereit gemeldet von {name}, {time}",
@@ -1142,19 +1142,26 @@
             },
             "origin": {
                 "manual": "von Hand gebildet",
-                "manualHelp": "Diese Sendung ist an „Versand“ durch Verschieben entstanden.",
+                "manualHelp": "Diese Sendung ist an der Sammelstation durch Verschieben entstanden.",
                 "release": "Teillieferung",
-                "releaseHelp": "Diese Sendung wurde trotz fehlender Positionen freigegeben und von der ursprünglichen abgeteilt."
+                "releaseHelp": "Diese Sendung wurde trotz fehlender Positionen freigegeben und von der ursprünglichen abgeteilt.",
+                "partial": "Teilsendung",
+                "partialHelp": "Rest einer Teilsendung: Ein Teil der Menge ist schon mit einer anderen Sendung raus, dieser Rest kommt hier nach.",
+                "partialHelpFrom": "Rest einer Teilsendung: Ein Teil der Menge ging schon mit „{label}“, dieser Rest kommt hier nach."
             },
             "job": {
-                "arrived": "im Versand",
+                "arrived": "angekommen",
                 "missing": "fehlt noch",
                 "blocked": "angehalten",
                 "cancelled": "storniert",
                 "done": "versendet",
                 "donePickup": "abholbereit",
                 "notStarted": "noch nicht begonnen",
-                "quantity": "{n} Stück | {n} Stück"
+                "quantity": "{n} Stück | {n} Stück",
+                "started": "wird verpackt",
+                "quantityOf": "{n} von {total} Stück | {n} von {total} Stück",
+                "shipped": "{n} schon versendet | {n} schon versendet",
+                "shippedPickup": "{n} schon abholbereit | {n} schon abholbereit"
             },
             "card": {
                 "chip": "Sammelversand {arrived} von {total} da",
@@ -1164,7 +1171,10 @@
                 "waitingFor": "wartet auf {jobs}",
                 "blocked": "angehalten",
                 "open": "Sendung öffnen",
-                "finish": "Sendung abschließen"
+                "finish": "Versand fertig",
+                "finishPickup": "Abholbereit",
+                "start": "Verpacken beginnen",
+                "startHelp": "Startet die Position dieser Sendung, z. B. wenn du sie jetzt auf den Packtisch legst. | Startet alle {n} Positionen dieser Sendung mit einem Klick, z. B. wenn du sie jetzt zusammen auf den Packtisch legst."
             },
             "file": {
                 "text": "Sammelversand {label}: {status}.",
@@ -1189,7 +1199,7 @@
             },
             "release": {
                 "title": "{label} trotzdem freigeben",
-                "text": "Die Positionen, die schon im Versand liegen, bilden eine neue Sendung und können raus. Die fehlenden bleiben in dieser Sendung und warten weiter.",
+                "text": "Die Positionen, die schon an der Sammelstation liegen, bilden eine neue Sendung und können raus. Die fehlenden bleiben in dieser Sendung und warten weiter.",
                 "goes": "Geht jetzt raus ({n}) | Geht jetzt raus ({n})",
                 "waits": "Wartet weiter ({n}) | Warten weiter ({n})",
                 "reason": "Grund",
@@ -1219,20 +1229,34 @@
                 "notify": "Kunden benachrichtigen",
                 "notifyHelp": "Vectura schickt dem Kunden die Versandmail, auch ohne Sendungsnummer. Abwählen, z. B. wenn der Kunde schon telefonisch Bescheid weiß.",
                 "noVecturaTitle": "Ohne Vectura",
-                "noVecturaText": "Vectura ist nicht aktiv: Opus erledigt nur die Versand-Schritte, es geht keine Versandmeldung und keine Kundenmail raus.",
+                "noVecturaText": "Vectura ist nicht aktiv: Opus erledigt nur die Schritte an der Sammelstation, es geht keine Versandmeldung und keine Kundenmail raus.",
                 "pickupHint": "Es geht keine Sendung an Vectura. Vectura schickt dem Kunden gleich die Mail „Abholbereit“ mit Abholadresse.",
                 "pickupHintNoVectura": "Vectura ist nicht aktiv: Es gibt keine Mail „Abholbereit“ – bitte den Kunden selbst informieren, z. B. per Telefon.",
                 "note": "Hinweis",
                 "noteHelp": "Steht im Protokoll der Jobs, z. B. „2 Pakete, Platte separat verpackt“.",
                 "notePlaceholder": "Optional",
-                "failedTitle": "Nicht gemeldet"
+                "failedTitle": "Nicht gemeldet",
+                "quantity": "Menge jetzt (Stück)",
+                "quantityHelp": "Wie viele Stück jetzt rausgehen, höchstens {max}. Weniger eintragen, wenn nur ein Teil fertig ist, z. B. 300 – der Rest kommt automatisch in eine neue Sendung.",
+                "quantityInvalid": "Bitte eine ganze Zahl von 1 bis {max} eintragen.",
+                "quantityBlocked": "Erst die Mengen prüfen – je Position 1 bis zur Menge in dieser Sendung.",
+                "partial": "Teilsendung: {n} Stück gehen jetzt raus, {rest} Stück kommen in eine neue Sendung.",
+                "partialPickup": "Teilmenge: {n} Stück liegen jetzt zur Abholung bereit, {rest} Stück kommen in eine neue Sendung.",
+                "partialLabel": "Teilmenge",
+                "expectedPieces": "{n} Stk | {n} Stk",
+                "missing": "Noch abhaken: {items}",
+                "checklistTitle": "Prüfliste unvollständig",
+                "checklistText": "Bitte die rot markierten Punkte abhaken. Bei einer Abweichung „Abweichung“ wählen."
             },
             "notify": {
                 "moved": "{n} Job aus {label} verschoben. | {n} Jobs aus {label} verschoben.",
                 "released": "{label} freigegeben – die angekommenen Positionen können raus.",
                 "finished": "{label}: Versand fertig gemeldet.",
                 "finishedNotified": "{label}: Versand fertig gemeldet, der Kunde wird benachrichtigt.",
-                "pickupReady": "{label}: abholbereit gemeldet."
+                "pickupReady": "{label}: abholbereit gemeldet.",
+                "started": "{label}: Die Position wird verpackt. | {label}: {n} Positionen werden verpackt.",
+                "finishedPartial": "{label} ist raus (Teilsendung). Der Rest steht als neue Sendung bereit.",
+                "pickupReadyPartial": "{label} liegt zur Abholung bereit (Teilmenge). Der Rest steht als neue Sendung bereit."
             },
             "vectura": {
                 "carrier_unknown": {
@@ -1260,7 +1284,10 @@
                 "delivery_not_found": {
                     "text": "Die Bestellung hat keine Lieferung, an die Vectura die Sendung hängen kann."
                 }
-            }
+            },
+            "startButton": "Verpacken beginnen",
+            "startHelp": "Startet alle noch nicht begonnenen Positionen dieser Sendung mit einem Klick, z. B. wenn alles auf dem Packtisch liegt. Abgehakt wird beim „Versand fertig“.",
+            "stationFallback": "Sammelstation"
         }
     },
     "sw-privileges": {

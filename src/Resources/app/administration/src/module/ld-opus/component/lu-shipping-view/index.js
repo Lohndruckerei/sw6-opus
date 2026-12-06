@@ -1,10 +1,11 @@
 import opusApi, { apiError } from '../../service/opus-api';
 import { vecturaText } from '../../constants';
+import { clearChecklistDraft } from '../lu-checklist';
 
 const { Mixin } = Shopware;
 
 /** Aktion der Gruppe → Pfad der Route (admin-api.yaml 0.12) */
-const ROUTES = { move: 'move', release: 'release', finish: 'finish', pickupReady: 'pickup-ready' };
+const ROUTES = { move: 'move', release: 'release', finish: 'finish', pickupReady: 'pickup-ready', start: 'start' };
 
 /**
  * 0.12 (N6a): Versand-Ansicht einer Bestellung (GET shipping/order/{orderId}). Sendungsgruppen als Karten mit ihren
@@ -13,6 +14,11 @@ const ROUTES = { move: 'move', release: 'release', finish: 'finish', pickupReady
  * unvollständig) kommt die aktuelle Ansicht in meta.shipping: Dialog schließen, Ansicht übernehmen, Hinweis zeigen.
  * Warnungen von Vectura (z. B. doppelte Sendungsnummer) stehen nach „Versand fertig“ als Hinweis oben, als Text je Code
  * (vecturaText, unbekannte Codes mit dem Code selbst).
+ * 0.13 (N6c): „Verpacken beginnen“ geht mit einem Klick (ohne Dialog). Im Dialog „Versand fertig“/„Abholbereit“ Menge
+ * und Prüfliste je Position; 422 CHECKLIST_INCOMPLETE lässt den Dialog offen und markiert die fehlenden Punkte
+ * (meta.missingSteps). „Abweichung“ in der Prüfliste bzw. „Problem melden“ je Position hält den Schritt an
+ * (step/{id}/block, wie an der Station); „Weiter“ gibt ihn wieder frei. openGroupId (aus der Jobkarte) öffnet nach dem
+ * Laden gleich den Dialog dieser Sendung, wenn sie raus kann.
  */
 export default {
     template: `
@@ -78,7 +84,9 @@ export default {
                 :can-work="canWork"
                 :can-plan="canPlan"
                 :busy="busy"
+                :groups="view.groups"
                 @action="openAction"
+                @job-action="openJobAction"
                 @open-job="$emit('open-job', $event)"
             />
         </div>
@@ -96,8 +104,26 @@ export default {
     </div>
     <div v-if="acting && (acting.action === 'finish' || acting.action === 'pickupReady')">
         <lu-shipment-finish-modal :group="acting.group" :pickup="acting.action === 'pickupReady'" :vectura="view.vectura"
-            :busy="busy" :error="modalError" :vectura-errors="vecturaErrors"
-            @close="closeAction" @confirm="run" />
+            :busy="busy" :error="modalError" :vectura-errors="vecturaErrors" :missing-steps="missingSteps"
+            @close="closeAction" @confirm="run" @deviate="deviate" />
+    </div>
+    <div v-if="jobActing && jobActing.action === 'block'">
+        <lu-problem-modal :job-number="jobActing.job.jobNumber" :station-name="stationName" :busy="busy" :error="modalError"
+            :checklist="jobActing.job.checklist" :preset-keys="jobActing.keys"
+            @close="closeJobAction" @confirm="block" />
+    </div>
+    <div v-if="jobActing && jobActing.action === 'unblock'">
+        <lu-note-modal
+            :title="$tc('ld-opus.unblock.title', 0, { number: jobActing.job.jobNumber, station: stationName })"
+            :text="jobActing.job.blocked && jobActing.job.blocked.reason ? $tc('ld-opus.unblock.textReason', 0, { reason: jobActing.job.blocked.reason }) : $tc('ld-opus.unblock.text')"
+            :label="$tc('ld-opus.unblock.note')"
+            :help="$tc('ld-opus.unblock.noteHelp')"
+            :placeholder="$tc('ld-opus.unblock.notePlaceholder')"
+            :button="$tc('ld-opus.unblock.button')"
+            :busy="busy"
+            @close="closeJobAction"
+            @confirm="unblock"
+        />
     </div>
     </div>
 </section>`,
@@ -110,10 +136,31 @@ export default {
         orderId: { type: String, required: true },
         canWork: { type: Boolean, default: false },
         canPlan: { type: Boolean, default: false },
+        /** 0.13: Sendung, deren Dialog „Versand fertig“/„Abholbereit“ nach dem Laden gleich aufgeht (aus der Jobkarte) */
+        openGroupId: { type: String, default: null },
     },
 
     data() {
-        return { view: null, isLoading: false, busy: false, acting: null, modalError: null, vecturaErrors: [], warnings: [] };
+        return {
+            view: null,
+            isLoading: false,
+            busy: false,
+            acting: null,
+            jobActing: null,
+            modalError: null,
+            vecturaErrors: [],
+            missingSteps: [],
+            warnings: [],
+            autoOpened: false,
+        };
+    },
+
+    computed: {
+        /** Name der Sammelstation für „Problem melden“ (aktuelle Station der Jobs an der Sammelstation) */
+        stationName() {
+            const job = (this.view?.groups || []).flatMap((g) => g.jobs).find((j) => j.arrived && j.currentStation);
+            return job?.currentStation?.name || this.$tc('ld-opus.shipping.stationFallback');
+        },
     },
 
     watch: {
@@ -151,11 +198,32 @@ export default {
         setView(view) {
             this.view = view;
             this.$emit('loaded', view);
+            this.autoOpen();
+        },
+
+        /** 0.13: einmal nach dem ersten Laden den Dialog der Sendung aus der Jobkarte öffnen, wenn sie raus kann */
+        autoOpen() {
+            if (this.autoOpened || !this.openGroupId || !this.view || !this.canWork) {
+                return;
+            }
+            this.autoOpened = true;
+            const group = this.view.groups.find((g) => g.id === this.openGroupId);
+            const action = ['pickupReady', 'finish'].find((a) => group?.allowedActions?.includes(a));
+            if (action) {
+                this.openAction({ action, group });
+            }
         },
 
         openAction({ action, group }) {
             this.modalError = null;
             this.vecturaErrors = [];
+            this.missingSteps = [];
+            if (action === 'start') {
+                // „Verpacken beginnen“: ein Klick, kein Dialog
+                this.acting = { action, group };
+                this.run({ note: null });
+                return;
+            }
             this.acting = { action, group };
         },
 
@@ -163,6 +231,68 @@ export default {
             this.acting = null;
             this.modalError = null;
             this.vecturaErrors = [];
+            this.missingSteps = [];
+        },
+
+        openJobAction({ action, job, group }) {
+            this.modalError = null;
+            this.jobActing = { action, job, group, keys: null };
+        },
+
+        closeJobAction() {
+            this.jobActing = null;
+            this.modalError = null;
+        },
+
+        /** „Abweichung“ aus der Prüfliste im Dialog: Dialog schließen, „Problem melden“ mit den Punkten öffnen */
+        async deviate({ job, keys }) {
+            const group = this.acting?.group;
+            this.closeAction();
+            await this.$nextTick();
+            this.jobActing = { action: 'block', job, group, keys: keys && keys.length ? keys : null };
+        },
+
+        /** Schritt an der Sammelstation anhalten (step/{id}/block; erwarteter Status nach groupJob.started) */
+        async block({ reasonCode, note, checkKeys }) {
+            const { job, group } = this.jobActing;
+            this.busy = true;
+            this.modalError = null;
+            try {
+                await opusApi.block(job.stepId, job.started ? 'in_progress' : 'waiting', reasonCode, note, checkKeys);
+                if (checkKeys && group) {
+                    clearChecklistDraft(`${group.id}:${job.stepId}`);
+                }
+                this.createNotificationWarning({ message: this.$tc('ld-opus.notify.blocked', 0, { number: job.jobNumber, station: this.stationName }) });
+                this.closeJobAction();
+                this.load();
+            } catch (error) {
+                const { status, meta, detail } = apiError(error);
+                if (status === 422) {
+                    this.modalError = (meta?.errors || []).map((e) => e.message).join(' ') || detail || this.$tc('ld-opus.errors.action');
+                    return;
+                }
+                this.closeJobAction();
+                this.createNotificationError({ message: detail || this.$tc('ld-opus.errors.action') });
+                this.load();
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        async unblock(note) {
+            const { job } = this.jobActing;
+            this.busy = true;
+            try {
+                await opusApi.unblock(job.stepId, note);
+                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.unblocked', 0, { number: job.jobNumber, station: this.stationName }) });
+            } catch (error) {
+                const { detail } = apiError(error);
+                this.createNotificationError({ message: detail || this.$tc('ld-opus.errors.action') });
+            } finally {
+                this.busy = false;
+                this.closeJobAction();
+                this.load();
+            }
         },
 
         async run(body) {
@@ -175,6 +305,7 @@ export default {
                 this.warnings = view.warnings || [];
                 this.setView(view);
                 this.createNotificationSuccess({ message: this.successText(action, group, body) });
+                (body.checklists || []).forEach((c) => clearChecklistDraft(`${group.id}:${c.stepId}`));
                 this.closeAction();
             } catch (error) {
                 this.handleError(error);
@@ -185,11 +316,23 @@ export default {
 
         handleError(error) {
             const { status, code, detail, meta } = apiError(error);
+            const withDialog = this.acting && this.acting.action !== 'start';
             if (code === 'DEMO') {
-                this.modalError = this.$tc('ld-opus.shipping.demo');
+                if (withDialog) {
+                    this.modalError = this.$tc('ld-opus.shipping.demo');
+                } else {
+                    this.closeAction();
+                    this.createNotificationInfo({ message: this.$tc('ld-opus.shipping.demo') });
+                }
                 return;
             }
-            if (status === 422) {
+            if (status === 422 && withDialog && code === 'OPUS__CHECKLIST_INCOMPLETE') {
+                // 0.13: Prüfliste unvollständig – Dialog bleibt offen, fehlende Punkte je Position rot; nichts geändert
+                this.modalError = detail || this.$tc('ld-opus.shipping.finish.checklistText');
+                this.missingSteps = meta?.missingSteps || [];
+                return;
+            }
+            if (status === 422 && withDialog) {
                 // Eingaben (meta.errors) bzw. Vectura lehnt ab (meta.vecturaErrors): Dialog bleibt offen, nichts geändert
                 this.modalError = (meta?.errors || []).map((e) => e.message).join(' ') || detail || this.$tc('ld-opus.errors.action');
                 this.vecturaErrors = meta?.vecturaErrors || [];
@@ -216,8 +359,16 @@ export default {
             if (action === 'release') {
                 return this.$tc('ld-opus.shipping.notify.released', 0, { label: group.label });
             }
+            if (action === 'start') {
+                const n = group.jobs.filter((j) => j.jobStatus !== 'cancelled' && !j.started).length;
+                return this.$tc('ld-opus.shipping.notify.started', n, { n, label: group.label });
+            }
+            const partial = (body.quantities || []).length > 0;
             if (action === 'pickupReady') {
-                return this.$tc('ld-opus.shipping.notify.pickupReady', 0, { label: group.label });
+                return this.$tc(partial ? 'ld-opus.shipping.notify.pickupReadyPartial' : 'ld-opus.shipping.notify.pickupReady', 0, { label: group.label });
+            }
+            if (partial) {
+                return this.$tc('ld-opus.shipping.notify.finishedPartial', 0, { label: group.label });
             }
             return this.$tc(body.notifyCustomer ? 'ld-opus.shipping.notify.finishedNotified' : 'ld-opus.shipping.notify.finished', 0, { label: group.label });
         },

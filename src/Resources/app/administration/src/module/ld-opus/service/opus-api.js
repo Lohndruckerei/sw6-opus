@@ -205,7 +205,8 @@ export default {
     /**
      * 0.12: Aktion an einer Sendungsgruppe; Antwort ist die neue Versand-Ansicht.
      * action: move ({jobIds, toGroupId, note}), release ({reasonCode, note}), finish ({trackingCodes, notifyCustomer, note}),
-     * pickup-ready ({note}); expectedRevision = revision der Gruppe. In den Testdaten nicht möglich.
+     * pickup-ready ({note}); 0.13 start ({note}), finish/pickup-ready zusätzlich mit quantities [{jobId, quantity}] und
+     * checklists [{stepId, checklist}]; expectedRevision = revision der Gruppe. In den Testdaten nicht möglich.
      */
     shipmentGroup(groupId, action, body, expectedRevision) {
         return call(
