@@ -29,8 +29,8 @@
       "description": "0.3: Aktionen am Job – addStep (ld_opus.planner, solange der Job nicht fertig/storniert ist), ticket = Laufzettel erzeugen (ld_opus.worker). 0.14: replacement = „Ersatz produzieren“ (ld_opus.planner, nicht bei cancelled)."
     },
     "blockReasonCode": {
-      "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange", "job_cancelled", "check_failed", null],
-      "description": "0.3: maschinenlesbarer Grund des Anhaltens. exchange = Datentausch mit Proba (nur durch Proba, nicht von Hand freizugeben); die übrigen aus „Problem melden“. null = nicht angehalten oder Grund unbekannt (vor 0.3). 0.6: job_cancelled = lief, als der Job abgebrochen wurde (nur durch Opus, kein „Problem melden“, nicht freizugeben). 0.11: check_failed = Abweichung in der Prüfliste („Problem melden“ mit checkKeys), intern zu lösen"
+      "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "exchange", "job_cancelled", "check_failed", "data_missing", null],
+      "description": "0.3: maschinenlesbarer Grund des Anhaltens. exchange = Datentausch mit Proba (nur durch Proba, nicht von Hand freizugeben); die übrigen aus „Problem melden“. null = nicht angehalten oder Grund unbekannt (vor 0.3). 0.6: job_cancelled = lief, als der Job abgebrochen wurde (nur durch Opus, kein „Problem melden“, nicht freizugeben). 0.11: check_failed = Abweichung in der Prüfliste („Problem melden“ mit checkKeys), intern zu lösen. 0.14: data_missing = Ersatz-Job (ND, REKLA) ohne freigegebene Druckdaten der Position (nur durch Opus, kein „Problem melden“, customerActionRequired false); gibt Proba Daten der Position frei (proba.artwork.released), gibt Opus den Schritt selbst frei (Automatik), sonst von Hand („Problem gelöst“)"
     },
     "ticket": {
       "type": "object",
@@ -160,7 +160,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "jobNumber": { "type": "string", "description": "steht auf dem Laufzettel. Bis 0.13 „{Bestellnummer}-{Position}“ (Nachdruck mit Zähler „-2“); ab 0.14 „[ART[n]_]<Best.-Nr.> - <Pos.>“, z. B. „270001 - 1“, „ND_270001 - 1“, „REKLA2_270001 - 1“ (README 0.14). Eindeutig über alle Jobs" },
+        "jobNumber": { "type": "string", "description": "steht auf dem Laufzettel. Bis 0.13 „{Bestellnummer}-{Position}“ (Nachdruck mit Zähler „-2“); ab 0.14 „[ART[n]_]<Best.-Nr.> - <Pos.>“, z. B. „270001 - 1“, „ND_270001 - 1“, „REKLA2_270001 - 1“ (README 0.14). Ab 0.14 eindeutig unter den nicht abgebrochenen Jobs: ein abgebrochener Job behält seine Nummer, ein neuer normaler Job derselben Position bekommt dieselbe" },
         "status": { "$ref": "#/$defs/jobStatus" },
         "order": { "$ref": "#/$defs/order" },
         "customer": { "$ref": "#/$defs/customer" },

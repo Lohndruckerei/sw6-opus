@@ -1519,9 +1519,11 @@ sich nur die Bildung von `jobNumber`, nicht die Felder.
   sie dort, wo die Datei gemeint ist (Proba: `REKLA2_270001 - 1-3`).
 - Präfix-Muster für alle Plugins: `^([A-Z]{2,6})([2-9]|[1-9][0-9]+)?_`. Niemand muss die Nummer zerlegen: `baseNumber`,
   `kind`, `counter` (und bei REKLA `complaintId`) stehen als eigene Felder daneben.
-- `jobNumber` bleibt eindeutig über alle Jobs (auch abgebrochene). Ein **zweiter normaler Job** derselben Position (nur
-  nach Abbruch des ersten, z. B. Ordo leitet die Position zurück nach intern) bekommt die Art `ND` mit Zähler – eine zweite
-  Produktion derselben Position war bisher schon immer ein Nachdruck (`-2`). Er hat `replacement` null.
+- `jobNumber` ist eindeutig **unter den nicht abgebrochenen Jobs** (Opus-Entwicklung 06.12.). Ein **zweiter normaler Job**
+  derselben Position (nur nach Abbruch des ersten, z. B. Ordo leitet die Position zurück nach intern) bekommt wieder die
+  normale Nummer `270001 - 1`; der abgebrochene behält sie und ist über `id` und `status` unterscheidbar. Suche und Akte
+  zeigen beide, den abgebrochenen gekennzeichnet. ND heißt immer „Nachdruck nach einem Fehler“ und zählt in Auswertungen
+  nur das. Zähler von ND, REKLA und eigenen Arten zählen abgebrochene Jobs mit, damit eine Nummer nie zweimal vorkommt.
 
 ### Neue Felder
 Überall, wo es eine `jobNumber` gibt, kommen hinzu (fehlt vor 0.14, ab 0.14 immer gesetzt):
@@ -1557,9 +1559,12 @@ Am Job (Akte), im Stand je Position und in den Ereignissen zusätzlich `version`
 - Neuer Job derselben Position: Nummer `ND_<Grundnummer>` bzw. mit Zähler, Menge `quantity`, Route aus denselben Regeln
   mit Maschine und Farbeinstellungen des Jobs (Mechanik wie 0.9 „wie eine frühere Bestellung“, Herkunft `repeat`), **ohne
   Datenprüfung** (Schritte an Stationen mit Code `data_check` entfallen), Druckdaten = Dateien der zuletzt freigegebenen
-  Version (aus dem ursprünglichen Job übernommen). Ohne freigegebene Daten steht der erste Schritt `blocked` mit
-  `blockReasonCode` `other` und Grund „Keine freigegebenen Druckdaten“ (intern zu klären, kein Kundenvorgang:
-  `customerActionRequired` false).
+  Version (aus dem ursprünglichen Job übernommen). Ohne freigegebene Daten steht der erste Schritt `blocked` mit dem
+  Systemgrund `data_missing` „Keine freigegebenen Druckdaten“ (nur durch Opus, nicht über „Problem melden“;
+  `customerActionRequired` false, in Auswertungen eigener Grund). Gibt Proba danach Daten der Position frei
+  (`proba.artwork.released`, auf das Opus schon hört), übernimmt Opus die Dateien in den Ersatz-Job und gibt den Schritt
+  selbst frei (`opus.step.unblocked`, Protokoll Akteur Automatik). Von Hand („Problem gelöst“, ld_opus.worker) geht es
+  ebenfalls, z. B. wenn die Daten anders kommen.
 - Protokoll: `job.created` am neuen Job (Grund, `newValue` mit kind, counter, replacement), `job.replacement_created` am
   ursprünglichen Job. Ereignis `opus.job.created` mit `kind`. Antwort 201: Akte des neuen Jobs.
 - Ein eigenes Recht gibt es nicht (Ordo-Vorschlag: Grund Pflicht und Protokoll reichen).
@@ -1617,9 +1622,12 @@ findet die umgestellten Jobs.
 - Spalten an `ld_opus_job`: `base_number`, `kind`, `counter`, `version`, `complaint_id` (BINARY(16), ohne Fremdschlüssel),
   `replacement` (JSON). Tabelle `ld_opus_job_kind` mit ND und REKLA. Eindeutiger Index auf `complaint_id` +
   `order_line_item_id` (idempotent).
+- Der eindeutige Index auf `job_number` wird ersetzt: generierte Spalte `active_job_number` =
+  `IF(status = 'cancelled', NULL, job_number)` mit UNIQUE darauf (mehrere NULL erlaubt), dazu ein normaler Index auf
+  `job_number` für die Suche.
 - Bestehende Nummern einmalig umstellen, aus Bestellnummer und Position der Datenbank (nicht durch Zerlegen):
   `10070-3` → `10070 - 3`; Zähler-Jobs `10061-1-2` → `ND_10061 - 1`, `10061-1-3` → `ND2_10061 - 1` (kind ND,
-  `replacement` null). Protokoll `job.renumbered` je Job (Automatik, alt/neu). Im Testshop gibt es derzeit keine Jobs.
+  `replacement` null; so vom Benutzer mit o24-1 entschieden). Protokoll `job.renumbered` je Job (Automatik, alt/neu). Im Testshop gibt es derzeit keine Jobs.
 - Laufzettel werden nicht neu erzeugt; der nächste Laufzettel trägt die neue Nummer.
 
 ### Beispielfälle (`fixtures/admin/v014/`, `fixtures/events/v014/`, `fixtures/status/v014/`, `fixtures/inbound/v014/`)
@@ -1633,6 +1641,7 @@ findet die umgestellten Jobs.
 - `status/v014/for-order-base-number.json`: Stand je Position mit Grundnummer.
 - `inbound/v014/ordo-replacement-requested.json`, `ordo-replacement-cancelled.json`: was Opus von Ordos Ereignissen liest.
 - `events/v014/job-cancelled-complaint.json`, `step-finished-shipping-complaint.json`: Rücknahme und Versand des Ersatzes.
+- `events/v014/step-blocked-data-missing.json`: REKLA-Job ohne freigegebene Daten (Systemgrund `data_missing`).
 
 ### Abstimmung
 - Ordo (abgestimmt 06.12., Ordo-Vertrag 1.10): Werte in `getValues()['replacement']` mit `eventId`, `reference` (REKLA-Nummer,

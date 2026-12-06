@@ -147,5 +147,6 @@
     "inbound/v014/ordo-replacement-requested.json": "inbound.schema.json#/$defs/ordoReplacementRequested",
     "inbound/v014/ordo-replacement-cancelled.json": "inbound.schema.json#/$defs/ordoReplacementCancelled",
     "events/v014/job-cancelled-complaint.json": "events.schema.json",
-    "events/v014/step-finished-shipping-complaint.json": "events.schema.json"
+    "events/v014/step-finished-shipping-complaint.json": "events.schema.json",
+    "events/v014/step-blocked-data-missing.json": "events.schema.json"
 }
