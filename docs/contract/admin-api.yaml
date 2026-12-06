@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.14.0
+  version: 0.14.1
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -223,6 +223,7 @@ paths:
               examples:
                 bestellung: { externalValue: 'fixtures/admin/search-10061.json' }
                 grundnummer: { externalValue: 'fixtures/admin/v014/search-base-number.json' }
+                ersatz: { externalValue: 'fixtures/admin/v0141/search-replacement.json' }
 
   /_action/ld-opus/step/{stepId}/start:
     post:
