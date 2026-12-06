@@ -108,9 +108,10 @@ export const VECTURA_CODES = {
 /**
  * Lesbarer Text zu einer Warnung bzw. einem Fehler von Vectura ({ code, detail, … }). Bekannter Code: unser Text
  * (mit Platzhaltern, wenn alle Felder da sind; Felder direkt oder unter params). Hat ein Fehler einen eigenen Grund
- * (detail), steht er dahinter. Unbekannter Code: detail bzw. der Code selbst.
+ * (detail), steht er dahinter – außer mit { withDetail: false }, wenn er schon an anderer Stelle steht. Unbekannter
+ * Code: detail bzw. der Code selbst.
  */
-export function vecturaText(tc, item) {
+export function vecturaText(tc, item, { withDetail = true } = {}) {
     const code = item?.code || '';
     const fields = VECTURA_CODES[code];
     const detail = String(item?.detail || '').trim();
@@ -127,5 +128,5 @@ export function vecturaText(tc, item) {
     });
     const key = fields.length && Object.keys(values).length === fields.length ? 'withData' : 'text';
     const text = tc(`ld-opus.shipping.vectura.${code}.${key}`, 0, values);
-    return detail && !text.includes(detail) ? `${text} (${detail})` : text;
+    return withDetail && detail && !text.includes(detail) ? `${text} (${detail})` : text;
 }

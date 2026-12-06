@@ -49,7 +49,7 @@ export default {
         </mt-banner>
     </template>
     <p v-else class="lu-muted lu-shipment-modal__hint">
-        <mt-icon name="regular-info-circle" size="12px" /> {{ $tc('ld-opus.shipping.finish.pickupHint') }}
+        <mt-icon name="regular-info-circle" size="12px" /> {{ $tc(vectura ? 'ld-opus.shipping.finish.pickupHint' : 'ld-opus.shipping.finish.pickupHintNoVectura') }}
     </p>
 
     <mt-textarea
@@ -112,9 +112,10 @@ export default {
     },
 
     methods: {
-        /** Ablehnung von Vectura: unser Text je Code, Vecturas Grund (detail) dahinter */
+        /** Ablehnung von Vectura: unser Text je Code; Vecturas Grund (detail) nur, wenn ihn die Meldung oben nicht schon nennt */
         errorText(error) {
-            return vecturaText(this.$tc.bind(this), error);
+            const detail = String(error?.detail || '').trim();
+            return vecturaText(this.$tc.bind(this), error, { withDetail: !detail || !String(this.error || '').includes(detail) });
         },
 
         submit() {
