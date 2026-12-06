@@ -193,11 +193,12 @@ export default {
             if (job.jobStatus === 'cancelled') {
                 return 'cancelled';
             }
-            if (job.blocked) {
-                return 'blocked';
-            }
+            // fertige Sendung: ihr Teil ist raus – ein Halt gehört dann zum Rest in einer anderen Sendung (0.13)
             if (this.group.status === 'done') {
                 return 'done';
+            }
+            if (job.blocked) {
+                return 'blocked';
             }
             if (job.arrived && job.started) {
                 return 'started';

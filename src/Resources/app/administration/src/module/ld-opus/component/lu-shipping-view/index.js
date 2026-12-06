@@ -136,6 +136,8 @@ export default {
         orderId: { type: String, required: true },
         canWork: { type: Boolean, default: false },
         canPlan: { type: Boolean, default: false },
+        /** Name der Station, von der die Ansicht geöffnet wurde (z. B. „Verpackung“), für „Problem melden“ */
+        currentStationName: { type: String, default: null },
         /** 0.13: Sendung, deren Dialog „Versand fertig“/„Abholbereit“ nach dem Laden gleich aufgeht (aus der Jobkarte) */
         openGroupId: { type: String, default: null },
     },
@@ -156,8 +158,14 @@ export default {
     },
 
     computed: {
-        /** Name der Sammelstation für „Problem melden“ (aktuelle Station der Jobs an der Sammelstation) */
+        /**
+         * Name der Sammelstation für „Problem melden“: die Station, von der die Ansicht kam; sonst die aktuelle Station
+         * eines angekommenen Jobs (groupJob.currentStation ist dort meist null) bzw. „Sammelstation“.
+         */
         stationName() {
+            if (this.currentStationName) {
+                return this.currentStationName;
+            }
             const job = (this.view?.groups || []).flatMap((g) => g.jobs).find((j) => j.arrived && j.currentStation);
             return job?.currentStation?.name || this.$tc('ld-opus.shipping.stationFallback');
         },

@@ -78,7 +78,7 @@ export default {
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
                 {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
             </mt-button>
-            <lu-shipping-view :order-id="orderId" :open-group-id="$route.query.group || null" :can-work="canWork" :can-plan="canPlan" @open-job="openJob($event, stationId)" />
+            <lu-shipping-view :order-id="orderId" :open-group-id="$route.query.group || null" :current-station-name="activeStation ? activeStation.name : null" :can-work="canWork" :can-plan="canPlan" @open-job="openJob($event, stationId)" />
         </template>
 
         <template v-else-if="jobId">
