@@ -380,7 +380,7 @@ try {
     $left += (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_station WHERE short_name LIKE 'ZS%'") + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_process WHERE name LIKE 'ZS %'")
         + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_routing_rule WHERE name LIKE 'ZS %'");
     foreach ($jobs as $id) { $left += (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job WHERE id = UNHEX(?)', [$id]); }
-    foreach ($orders ?? [] as $orderId) { $left += (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_shipment_group WHERE order_id = UNHEX(?)', [$orderId]); }
+    foreach ($orders ?? [] as $orderId) { $left += count(array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group WHERE order_id = UNHEX(?)', [$orderId]), $groupsBefore)); } // nur neue Gruppen
     $after = $foreign();
     $check($after[0] === $before[0] && $after[1] === $before[1] && $after[2] === $before[2], 'fremde Prozesse, Stationen und Regeln unverändert');
     $check($after[3] === $before[3], 'Änderungsprotokoll wie vorher', [$before[3], $after[3]]);
