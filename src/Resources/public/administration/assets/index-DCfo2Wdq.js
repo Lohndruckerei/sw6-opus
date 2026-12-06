@@ -1,0 +1,105 @@
+import{c as o,G as a}from"./constants-BoMgYHvD.js";import{f as n,a as p}from"./format-rggefMwl.js";const u={template:`
+<article class="lu-shipment" :class="'is--' + group.status" :aria-label="group.label">
+    <header class="lu-shipment__head">
+        <span class="lu-sicon"><mt-icon :name="group.pickup ? 'regular-user' : 'regular-truck'" size="16px" /></span>
+        <h2 class="lu-shipment__title">{{ group.label }}</h2>
+        <lu-status :state="design" :label="statusLabel" />
+        <lu-chip v-if="group.origin === 'manual'" color="c4" icon="regular-user" :label="$tc('ld-opus.shipping.origin.manual')"
+            :title="$tc('ld-opus.shipping.origin.manualHelp')" />
+        <lu-chip v-else-if="group.origin === 'release'" color="c3" icon="regular-forward" :label="$tc('ld-opus.shipping.origin.release')"
+            :title="$tc('ld-opus.shipping.origin.releaseHelp')" />
+        <lu-chip v-else-if="group.origin === 'partial'" color="c3" icon="regular-boxes" :label="$tc('ld-opus.shipping.origin.partial')"
+            :title="fromLabel ? $tc('ld-opus.shipping.origin.partialHelpFrom', 0, { label: fromLabel }) : $tc('ld-opus.shipping.origin.partialHelp')" />
+        <span class="lu-shipment__due" :title="$tc('ld-opus.shipping.dueHelp')">
+            <mt-icon name="regular-calendar" size="12px" />
+            {{ group.dueDate ? formatDate(group.dueDate) : $tc('ld-opus.shipping.noDue') }}
+        </span>
+    </header>
+
+    <p class="lu-shipment__target">
+        <template v-if="group.pickup">
+            <mt-icon name="regular-user" size="12px" /> {{ $tc('ld-opus.shipping.pickupTarget') }}
+        </template>
+        <template v-else-if="group.address">
+            <mt-icon name="regular-map-marker" size="12px" />
+            <span>{{ addressLine }}</span>
+        </template>
+        <template v-else>
+            <mt-icon name="regular-map-marker" size="12px" /> <span class="lu-muted">{{ $tc('ld-opus.shipping.noAddress') }}</span>
+        </template>
+        <lu-chip v-if="group.shippingMethod" :color="carrierColor(group.shippingMethod.name)" icon="regular-truck" :label="group.shippingMethod.name"
+            :title="$tc('ld-opus.shipping.methodHelp')" />
+    </p>
+
+    <ul class="lu-shipment__jobs">
+        <li v-for="job in group.jobs" :key="job.jobId" class="lu-shipment__job" :class="'is--' + jobState(job)">
+            <lu-status :state="jobDesign(job)" :label="jobLabel(job)" />
+            <a href="#" class="lu-shipment__job-number" @click.prevent="$emit('open-job', job.jobId)">{{ job.jobNumber }}</a>
+            <span class="lu-shipment__job-label">{{ job.lineItemLabel }}</span>
+            <span class="lu-muted lu-shipment__job-where">{{ jobWhere(job) }}</span>
+            <span v-if="jobActions(job).length" class="lu-shipment__job-actions">
+                <mt-button v-if="jobActions(job).includes('unblock')" variant="secondary" size="small" :disabled="busy"
+                    @click="$emit('job-action', { action: 'unblock', job, group })">
+                    <mt-icon name="regular-play" size="14px" /> {{ $tc('ld-opus.actions.unblock') }}
+                </mt-button>
+                <mt-button v-if="jobActions(job).includes('block')" variant="secondary" size="small" :disabled="busy"
+                    @click="$emit('job-action', { action: 'block', job, group })">
+                    <mt-icon name="regular-exclamation-triangle" size="14px" /> {{ $tc('ld-opus.actions.block') }}
+                </mt-button>
+            </span>
+        </li>
+    </ul>
+
+    <p v-if="group.release" class="lu-shipment__release">
+        <mt-icon name="regular-forward" size="12px" />
+        <span>
+            {{ $tc('ld-opus.shipping.releasedBy', 0, { reason: group.release.reason, name: group.release.by?.name || '–', time: formatTime(group.release.at) }) }}
+        </span>
+    </p>
+
+    <div v-if="group.status === 'done'" class="lu-shipment__done">
+        <p>
+            <mt-icon name="regular-checkmark-s" size="12px" />
+            {{ $tc(group.pickup ? 'ld-opus.shipping.donePickupBy' : 'ld-opus.shipping.doneBy', 0, { name: group.finishedBy?.name || '–', time: formatTime(group.finishedAt) }) }}
+        </p>
+        <p v-if="!group.pickup">
+            <strong>{{ $tc('ld-opus.shipping.trackingTitle') }}:</strong>
+            <template v-if="group.trackingCodes.length">
+                <code v-for="code in group.trackingCodes" :key="code" class="lu-shipment__code">{{ code }}</code>
+            </template>
+            <span v-else class="lu-muted">{{ $tc('ld-opus.shipping.trackingNone') }}</span>
+        </p>
+        <p v-if="!group.pickup" class="lu-muted">
+            {{ $tc(group.notifyCustomer ? 'ld-opus.shipping.notified' : 'ld-opus.shipping.notNotified') }}
+            · {{ $tc(group.vecturaShipmentId ? 'ld-opus.shipping.reported' : 'ld-opus.shipping.notReported') }}
+        </p>
+    </div>
+
+    <p v-if="heldBack" class="lu-shipment__held">
+        <mt-icon name="regular-ban" size="12px" />
+        <span>{{ $tc(group.pickup ? 'ld-opus.shipping.heldBackPickup' : 'ld-opus.shipping.heldBack') }}</span>
+    </p>
+    <p v-else-if="group.status === 'collecting' && missing.length" class="lu-muted lu-shipment__hint">
+        <mt-icon name="regular-info-circle" size="12px" />
+        <span>{{ $tc('ld-opus.shipping.collectingHint', missing.length, { n: missing.length }) }}</span>
+    </p>
+
+    <footer v-if="actions.length" class="lu-shipment__actions">
+        <mt-button v-if="actions.includes('start')" variant="primary" size="large" :disabled="busy" @click="$emit('action', { action: 'start', group })"
+            :title="$tc('ld-opus.shipping.startHelp')">
+            <mt-icon name="regular-box" size="16px" /> {{ $tc('ld-opus.shipping.startButton') }}
+        </mt-button>
+        <mt-button v-if="actions.includes('finish')" :variant="actions.includes('start') ? 'secondary' : 'primary'" size="large" :disabled="busy" @click="$emit('action', { action: 'finish', group })">
+            <mt-icon name="regular-truck" size="16px" /> {{ $tc('ld-opus.shipping.finishButton') }}
+        </mt-button>
+        <mt-button v-if="actions.includes('pickupReady')" :variant="actions.includes('start') ? 'secondary' : 'primary'" size="large" :disabled="busy" @click="$emit('action', { action: 'pickupReady', group })">
+            <mt-icon name="regular-checkmark-s" size="16px" /> {{ $tc('ld-opus.shipping.pickupButton') }}
+        </mt-button>
+        <mt-button v-if="actions.includes('move')" variant="secondary" size="small" :disabled="busy" @click="$emit('action', { action: 'move', group })">
+            <mt-icon name="regular-exchange-s" size="14px" /> {{ $tc('ld-opus.shipping.moveButton') }}
+        </mt-button>
+        <mt-button v-if="actions.includes('release')" variant="secondary" size="small" :disabled="busy" @click="$emit('action', { action: 'release', group })">
+            <mt-icon name="regular-forward" size="14px" /> {{ $tc('ld-opus.shipping.releaseButton') }}
+        </mt-button>
+    </footer>
+</article>`,emits:["action","open-job","job-action"],props:{group:{type:Object,required:!0},canWork:{type:Boolean,default:!1},canPlan:{type:Boolean,default:!1},busy:{type:Boolean,default:!1},groups:{type:Array,default:()=>[]}},computed:{design(){return this.group.status==="ready"&&this.heldBack?"err":a[this.group.status]||"off"},statusLabel(){const t=this.group;return t.status==="collecting"?this.$tc("ld-opus.shipping.status.collecting",0,{arrived:t.arrived,total:t.total}):t.status==="done"?this.$tc(t.pickup?"ld-opus.shipping.status.donePickup":"ld-opus.shipping.status.done"):this.$tc(this.heldBack?"ld-opus.shipping.status.readyHeld":"ld-opus.shipping.status.ready")},fromLabel(){const t=this.group.fromGroupId&&this.groups.find(e=>e.id===this.group.fromGroupId);return t?t.label:null},missing(){return this.group.jobs.filter(t=>t.jobStatus!=="cancelled"&&!t.arrived)},heldBack(){return this.group.status==="ready"&&this.group.jobs.some(t=>t.jobStatus!=="cancelled"&&t.arrived&&t.blocked)},addressLine(){const t=this.group.address;return[t.company,t.name,t.street,`${t.zipcode} ${t.city}`,t.countryIso].filter(Boolean).join(", ")},actions(){const t={start:this.canWork,move:this.canWork||this.canPlan,release:this.canPlan,finish:this.canWork,pickupReady:this.canWork};return(this.group.allowedActions||[]).filter(e=>t[e])}},methods:{formatDate:p,formatTime:n,carrierColor:o,jobActions(t){return!this.canWork||this.group.status==="done"?[]:(t.allowedActions||[]).filter(e=>e==="block"||e==="unblock")},jobState(t){return t.jobStatus==="cancelled"?"cancelled":this.group.status==="done"?"done":t.blocked?"blocked":t.arrived&&t.started?"started":t.arrived?"arrived":"missing"},jobDesign(t){return{cancelled:"off",blocked:"err",done:"ok",started:"ok",arrived:"ok",missing:"warn"}[this.jobState(t)]},jobLabel(t){const e=this.jobState(t);return e==="done"?this.$tc(this.group.pickup?"ld-opus.shipping.job.donePickup":"ld-opus.shipping.job.done"):this.$tc(`ld-opus.shipping.job.${e}`)},jobWhere(t){const e=this.jobState(t);return e==="blocked"?(t.currentStation?`${t.currentStation.name}: `:"")+t.blocked.reason:e==="missing"?t.currentStation?this.$tc("ld-opus.station.nowAt",0,{station:t.currentStation.name}):this.$tc("ld-opus.shipping.job.notStarted"):this.quantityText(t)},quantityText(t){const e=t.groupQuantity??t.quantity,i=t.shippedQuantity||0;let s=e===t.quantity?this.$tc("ld-opus.shipping.job.quantity",t.quantity,{n:t.quantity}):this.$tc("ld-opus.shipping.job.quantityOf",e,{n:e,total:t.quantity});return i&&(s+=" · "+this.$tc(this.group.pickup?"ld-opus.shipping.job.shippedPickup":"ld-opus.shipping.job.shipped",i,{n:i})),s}}};export{u as default};
