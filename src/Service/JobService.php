@@ -195,6 +195,16 @@ class JobService
                 throw JobCreationException::noActiveStation();
             }
 
+            // Datenversion der zuletzt freigegebenen Druckdaten der Position (gleiche Quelle wie die Dateiübernahme),
+            // damit schon opus.job.created sie trägt; ohne freigegebene Daten null
+            $source = $this->connection->fetchAssociative(
+                'SELECT j.version, f.version_number FROM ld_opus_job_file f JOIN ld_opus_job j ON j.id = f.job_id
+                 WHERE j.order_line_item_id = :li AND f.superseded_at IS NULL AND f.kind = :kind
+                 ORDER BY f.version_number IS NULL, f.version_number DESC, f.created_at DESC LIMIT 1',
+                ['li' => $item['id'], 'kind' => JobFileKind::ARTWORK],
+            );
+            $dataVersion = $source === false ? null : ((int) ($source['version'] ?? $source['version_number'] ?? 0) ?: null);
+
             $base = JobNumber::base((string) $item['order_number'], (int) $item['position']);
             $kind = $spec['kind'];
             [$number, $counter] = $this->replacementNumber($item['id'], $kind, $base, $spec['reference'] ?? null, $warnings);
@@ -222,6 +232,7 @@ class JobService
                 'counter' => $counter,
                 'complaintId' => $complaintId,
                 'replacement' => $replacement,
+                'version' => $dataVersion,
                 'label' => mb_substr((string) $item['label'], 0, 255),
                 'quantity' => $quantity,
                 // dueAt angegeben (auch null = kein Termin) gilt; fehlt es, der Termin der Position

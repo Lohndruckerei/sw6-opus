@@ -85,7 +85,7 @@ class JobKindService
             'code' => $code,
             'name' => json_encode($name, \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR),
             'color' => $color,
-            'system' => 0,
+            '`system`' => 0, // reserviertes Wort in MySQL 8, DBAL quotet Spaltennamen nicht
             'active' => $active ? 1 : 0,
             'created_at' => self::now(),
         ]);

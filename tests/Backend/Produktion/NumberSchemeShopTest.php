@@ -130,7 +130,9 @@ $stepAt = fn (array $job, string $short) => array_values(array_filter($job['step
 $groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
 $jobRow = fn (string $id) => $conn->fetchAssociative('SELECT job_number, base_number, kind, counter, version, status, express, quantity, LOWER(HEX(complaint_id)) complaint_id, replacement, LOWER(HEX(shipment_group_id)) group_id FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
 $logOf = fn (string $id, string $action) => $conn->fetchAssociative('SELECT new_value, reason, actor_type, actor_name FROM ld_opus_log WHERE job_id = UNHEX(?) AND action = ? ORDER BY created_at DESC LIMIT 1', [$id, $action]);
-$eventsOf = fn (string $jobId, ?string $name = null) => array_values(array_filter($events, fn (OpusStepEvent $e) => $e->getJobId() === $jobId && ($name === null || $e->getName() === $name)));
+$eventsOf = function (string $jobId, ?string $name = null) use (&$events): array {
+    return array_values(array_filter($events, fn (OpusStepEvent $e) => $e->getJobId() === $jobId && ($name === null || $e->getName() === $name)));
+};
 $doneOthers = function (string $id) use ($conn) {
     $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'done', s.finished_at = NOW(3)
         WHERE s.job_id = UNHEX(?) AND st.short_name NOT LIKE 'ZN%' AND s.status IN ('waiting', 'blocked')", [$id]);
