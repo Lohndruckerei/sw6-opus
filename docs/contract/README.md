@@ -64,6 +64,11 @@ später. Nur erweitert.
 Einstellung vom Typ text den Namen aus der Bestellung, sonst den Namen aus dem Vokabular (Mensura), sonst den Schlüssel;
 die Texte der Gründe nennen Namen statt Schlüssel. Form unverändert.
 
+**0.13 (Entwurf 06.12.2026 vom Kern, vom Benutzer entschieden, mit Ordo abgestimmt)**: „Verpacken und Versand an einer
+Station“ (N6c) – die Sammelstation heißt „Verpackung“, „Verpacken beginnen“ je Gruppe, Prüfliste je Position im Dialog
+„Versand fertig“/„Abholbereit“, Teilmengen (der Rest kommt in eine neue Gruppe). Ereignisse und Positionsstatus
+unverändert. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -1319,6 +1324,88 @@ Gefunden beim Nachschliff-Test des Arbeitsplatzes. Die Form bleibt gleich; nur W
   gewählt – … nicht gesetzt.“ statt „Option „veredelung“ …“. Der Arbeitsplatz zeigt `info` wie bisher unverändert an.
 - Das Vokabular ist dasselbe wie in `routingConditionsResponse.vocabulary` (Mensura, wenn aktiv); ohne Mensura bleibt
   es beim Schlüssel. Später liefert es Mensuras `VocabularyProvider` (R18-2), ohne Änderung am Vertrag.
+
+## 0.13 (Entwurf 06.12.2026 vom Kern, vom Benutzer entschieden, mit Ordo abgestimmt): Verpackung und Versand zusammen, Teilmengen (N6c)
+
+Bisher lagen „Verpacken“ (Prüfliste) und „Versand“ (Sammelstation, 0.12) hintereinander: jede Position musste an
+„Verpacken“ einzeln fertig werden, bevor sie an „Versand“ auf die anderen wartete. In der Praxis wird eine Sendung
+zusammen verpackt und gleich verschickt. 0.13 legt beides an **einer** Sammelstation zusammen und erlaubt, eine Sendung
+in Teilen zu verschicken.
+
+**Entscheidungen des Benutzers (06.12.2026):**
+
+| Nr. | Entscheidung |
+|---|---|
+| 1 | Nur Fall B1: die Ware ist fertig, nur der Versand geht in Teilen (keine Teilproduktion). |
+| 2 | Die Prüfliste wird je Position im Dialog „Versand fertig“ bzw. „Abholbereit“ abgehakt; fehlt bei Pflicht-Prüfliste ein Haken → `OPUS__CHECKLIST_INCOMPLETE`. |
+| 3 | Neue Aktion `shipment-group/{id}/start` („Verpacken beginnen“). |
+| 4 | Eine Teilmenge legt den Rest automatisch in eine neue Gruppe (origin `partial`, status `ready`). |
+| 5 | Umstellung per Startdaten-Skript: VERS-Schritte offener Jobs überspringen (Automatik, mit Grund); Abbruch mit Liste, wenn an VERS noch eine Gruppe offen ist. |
+
+**Ablauf an der Station „Verpackung“** (Station mit `shipping: true`, `statusOnStart` packing_started, `statusOnFinish`
+shipping_ready, Beispiel `station-verpackung.json`):
+
+1. Positionen kommen an, warten wie in 0.12 (collecting → ready; Schritt `collect_waiting`).
+2. **„Verpacken beginnen“** (`POST /_action/ld-opus/shipment-group/{groupId}/start`, Body `groupStart`, nur `ready`):
+   startet alle noch nicht begonnenen Schritte der Gruppe (`opus.step.started` mit packing_started, wie bisher an
+   „Verpacken“). `groupJob.started` wird true. Ist keiner mehr offen, einer angehalten oder die Revision veraltet →
+   409 `OPUS__SHIPMENT_GROUP_CHANGED` mit `meta.shipping`. Ohne „beginnen“ dürfen `finish`/`pickup-ready` trotzdem
+   direkt aus `ready` kommen (die Schritte werden dann im selben Zug begonnen und erledigt, wie in 0.12).
+3. **„Versand fertig“ / „Abholbereit“** mit Prüfliste je Position (`checklists`) und optional Teilmengen (`quantities`).
+
+**Prüfliste im Dialog.** Jeder `groupJob` trägt ab 0.13 `checklist` (gleiche Form wie `step.checklist` aus 0.11, Sollwerte
+aus dem Job; `null` = Prozess ohne Prüfliste). Der Dialog zeigt je Position die Punkte zum Abhaken; im Body
+`checklists: [{stepId, checklist: [keys]}]`. Pflicht für jeden Schritt, den die Aktion **erledigt** und dessen Prüfliste
+`required` ist. Fehlt etwas → 422 `OPUS__CHECKLIST_INCOMPLETE` mit `meta.groupId` und `meta.missingSteps`
+(`[{stepId, jobId, jobNumber, missing}]`), nichts geändert, nichts an Vectura gemeldet. Schritt nicht in der Gruppe
+oder unbekannter Schlüssel → 422 `OPUS__VALIDATION_FAILED`. Geht nur eine Teilmenge, bleibt der Schritt offen: für ihn
+wird nichts verlangt und nichts gespeichert, abgehakt wird mit der letzten Teilmenge. Abweichung → wie bisher
+„Problem melden“ (`check_failed`, 0.11).
+
+> Status: Die Entscheidung nannte 409; der Entwurf nimmt **422** wie `OPUS__CHECKLIST_INCOMPLETE` am Schritt (0.11),
+> damit der Arbeitsplatz denselben Fehler gleich behandelt. Bestätigung durch Opus-Entwicklung offen.
+
+**Teilmengen** (`quantities: [{jobId, quantity}]`, nur für Positionen, die nicht ganz gehen):
+
+- `groupJob.groupQuantity` = Menge dieser Position in dieser Gruppe, `shippedQuantity` = schon mit anderen, fertigen
+  Gruppen versendet bzw. abholbereit, `quantity` = bestellte Menge (unverändert).
+- Fehlt ein Job in `quantities`, geht seine ganze `groupQuantity`. 1 ≤ quantity ≤ groupQuantity, sonst 422
+  `OPUS__VALIDATION_FAILED` (Pfad `quantities/<i>/quantity` bzw. `quantities/<i>/jobId`).
+- Weniger als `groupQuantity`: die Gruppe wird mit der Teilmenge done; der Rest kommt in eine **neue Gruppe** (origin
+  `partial`, status `ready`, `fromGroupId` = diese Gruppe, gleiche Adresse und Versandart). Der Schritt bleibt
+  `in_progress`, bis die letzte Teilmenge geht; erst dann `opus.step.finished` (und ggf. `opus.job.finished`).
+- An Vectura geht je Position die Menge dieser Teilsendung (`registerExternal`, Positionen mit quantity). Hinweise von
+  Vectura (z. B. `quantity_exceeded`) kommen wie in 0.12 in den Warnungen der Antwort zurück.
+- Beispiel `shipping-view-partial.json`: 500 Folien bestellt, 300 mit „Sendung 2“ versendet, „Sendung 3“ (partial) mit
+  200 bereit, `shippedQuantity` 300.
+
+**Ordo und Ereignisse unverändert.** Ordo hat bestätigt (06.12.2026): Reihenfolge collect_waiting → ready →
+started[packing_started] passt; Mengen nimmt Ordo nur von Vectura, Mengen in Opus-Ereignissen werden ignoriert;
+Regel 7 behandelt „teilweise versendet“ als Endzustand; erst versendet, dann `step.finished` und `job.finished`. Deshalb
+keine neuen Felder in den Ereignissen und kein neuer Positionsstatus – Mengen stehen nur in der Admin-API (für
+Arbeitsplatz und Kern).
+
+**Umstellung** (`.github/scripts/startdaten/startstationen.py`, idempotent, DB-Dump vorher):
+
+- Station PACK wird Sammelstation: `shipping: true`, Name „Verpackung“; die Prüfliste des Prozesses bleibt.
+- VERS ist danach nicht mehr in der Standard-Route; VERS-Schritte offener Jobs werden übersprungen (skipped, Automatik,
+  Grund „Versand jetzt an Verpackung (N6c)“).
+- Hat VERS noch eine offene Gruppe (collecting/ready), bricht das Skript ab und listet die Gruppen; erst abschließen,
+  dann umstellen.
+
+**Neue und geänderte Formen:**
+
+| Form | Änderung |
+|---|---|
+| `admin-shipping#/$defs/groupStart` | neu: `expectedRevision`, `note` |
+| `groupFinish`, `groupPickupReady` | neu optional: `quantities`, `checklists` |
+| `groupJob` | neu (ab 0.13 immer gesetzt): `groupQuantity`, `shippedQuantity`, `started`, `checklist` |
+| `shipmentGroup` | neu: `fromGroupId`; `origin` + `partial`; `allowedActions` + `start` |
+| `admin-action#/$defs/errors` | `CHECKLIST_INCOMPLETE` auch je Gruppe, `meta.missingSteps` |
+
+**Beispiele** (`fixtures/admin/v013/`): `group-start-request.json`, `shipping-view-started.json`,
+`group-finish-partial-request.json`, `group-pickup-ready-checklist-request.json`, `shipping-view-partial.json`,
+`group-checklist-incomplete.json`, `group-quantity-invalid.json`, `station-verpackung.json`.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

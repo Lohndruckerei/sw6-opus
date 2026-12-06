@@ -118,5 +118,13 @@
     "admin/v012/station-shipping-duplicate.json": "admin-action.schema.json#/$defs/errors",
     "events/v012/step-collect-waiting.json": "events.schema.json",
     "events/v012/shipment-pickup-ready.json": "events.schema.json",
-    "events/v012/step-finished-shipping.json": "events.schema.json"
+    "events/v012/step-finished-shipping.json": "events.schema.json",
+    "admin/v013/shipping-view-partial.json": "admin-shipping.schema.json#/$defs/shippingView",
+    "admin/v013/shipping-view-started.json": "admin-shipping.schema.json#/$defs/shippingView",
+    "admin/v013/group-start-request.json": "admin-shipping.schema.json#/$defs/groupStart",
+    "admin/v013/group-finish-partial-request.json": "admin-shipping.schema.json#/$defs/groupFinish",
+    "admin/v013/group-pickup-ready-checklist-request.json": "admin-shipping.schema.json#/$defs/groupPickupReady",
+    "admin/v013/group-checklist-incomplete.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v013/group-quantity-invalid.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v013/station-verpackung.json": "admin-station.schema.json#/$defs/station"
 }

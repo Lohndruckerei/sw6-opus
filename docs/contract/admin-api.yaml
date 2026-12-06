@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.12.1
+  version: 0.13.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -52,6 +52,11 @@ info:
     nur noch je Gruppe (409 `OPUS__SHIPPING_VIA_GROUP`). Nur erweitert (README 0.12).
     **0.12.1 (Nachtrag 05.12.2026 vom Kern, vom Benutzer freigegeben):** `setSettingFromOrder` bei text: Name aus der
     Bestellung, sonst aus dem Vokabular (Mensura), sonst der Schlüssel; Begründungen nennen Namen statt Schlüssel (README 0.12.1).
+    **0.13 (Entwurf 06.12.2026 vom Kern, N6c, vom Benutzer entschieden, mit Ordo abgestimmt):** Verpacken und Versand an
+    einer Sammelstation – `shipment-group/{groupId}/start` („Verpacken beginnen“), Prüfliste je Position in `finish`/
+    `pickup-ready` (`checklists`, 422 `OPUS__CHECKLIST_INCOMPLETE` mit meta.missingSteps), Teilmengen (`quantities`, Rest in
+    neuer Gruppe origin `partial`), groupJob mit `groupQuantity`, `shippedQuantity`, `started`, `checklist`. Ereignisse
+    und Positionsstatus unverändert. Nur erweitert (README 0.13).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -1214,6 +1219,41 @@ paths:
               schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
               examples:
                 ungueltig: { externalValue: 'fixtures/admin/v012/release-invalid.json' }
+  /_action/ld-opus/shipment-group/{groupId}/start:
+    post:
+      summary: „Verpacken beginnen“ für eine Sendungsgruppe (0.13)
+      description: |
+        Nur status ready. Startet alle noch nicht begonnenen Schritte der Gruppe an der Sammelstation (je Job
+        `opus.step.started` mit statusOnStart der Station, z. B. packing_started). Ist keiner mehr offen, einer angehalten
+        oder die Revision veraltet → 409 `OPUS__SHIPMENT_GROUP_CHANGED`.
+      operationId: opusShipmentGroupStart
+      x-acl: ld_opus.worker (Sammelstation zugeordnet)
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/groupStart' }
+            examples:
+              beginnen: { externalValue: 'fixtures/admin/v013/group-start-request.json' }
+      responses:
+        '200':
+          description: neue Versand-Ansicht (Schritte in Arbeit, groupJob.started true)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/shippingView' }
+              examples:
+                verpackt: { externalValue: 'fixtures/admin/v013/shipping-view-started.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Gruppe geändert bzw. nicht ready (`OPUS__SHIPMENT_GROUP_CHANGED`, `OPUS__SHIPMENT_GROUP_INCOMPLETE`), meta.shipping
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                geaendert: { externalValue: 'fixtures/admin/v012/shipment-group-changed.json' }
   /_action/ld-opus/shipment-group/{groupId}/finish:
     post:
       summary: „Versand fertig“ für eine Sendungsgruppe (0.12)
@@ -1222,6 +1262,9 @@ paths:
         `internal`, `externalId opus:<groupId>`, groupKey, Positionen, Sendungsnummern, notifyCustomer); lehnt Vectura ab,
         ändert sich nichts (422 `OPUS__SHIPMENT_REPORT_FAILED`). Danach erledigt Opus alle Versand-Schritte der Gruppe
         (`opus.step.finished` je Job mit shipmentGroup) und setzt die Gruppe auf done. Ohne Vectura nur der Opus-Teil.
+        0.13: `quantities` für Teilmengen (an Vectura je Position diese Menge; der Rest kommt in eine neue Gruppe origin
+        partial, der Schritt bleibt offen), `checklists` für die Prüfliste je Schritt (Pflicht für erledigte Schritte mit
+        Pflicht-Prüfliste). Prüfungen vor der Meldung an Vectura: bei einem Fehler wird nichts gemeldet.
       operationId: opusShipmentGroupFinish
       x-acl: ld_opus.worker (Station „Versand“ zugeordnet)
       parameters:
@@ -1234,6 +1277,7 @@ paths:
             examples:
               mitNummern: { externalValue: 'fixtures/admin/v012/group-finish-request.json' }
               ohneNummer: { externalValue: 'fixtures/admin/v012/group-finish-no-tracking-request.json' }
+              teilmengeMitPruefliste: { externalValue: 'fixtures/admin/v013/group-finish-partial-request.json' }
       responses:
         '200':
           description: neue Versand-Ansicht; Warnungen von Vectura in warnings (die Meldung gilt trotzdem)
@@ -1243,6 +1287,7 @@ paths:
               examples:
                 versendet: { externalValue: 'fixtures/admin/v012/shipping-view-done.json' }
                 mitWarnung: { externalValue: 'fixtures/admin/v012/shipping-view-finish-warning.json' }
+                teilmenge: { externalValue: 'fixtures/admin/v013/shipping-view-partial.json' }
         '403': { $ref: '#/components/responses/NotAssigned' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
@@ -1254,18 +1299,20 @@ paths:
                 geaendert: { externalValue: 'fixtures/admin/v012/shipment-group-changed.json' }
                 unvollstaendig: { externalValue: 'fixtures/admin/v012/shipment-group-incomplete.json' }
         '422':
-          description: Vectura lehnt ab (`OPUS__SHIPMENT_REPORT_FAILED`)
+          description: Vectura lehnt ab (`OPUS__SHIPMENT_REPORT_FAILED`); 0.13 Prüfliste unvollständig (`OPUS__CHECKLIST_INCOMPLETE`, meta.missingSteps), Mengen bzw. Haken ungültig (`OPUS__VALIDATION_FAILED`)
           content:
             application/json:
               schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
               examples:
                 abgelehnt: { externalValue: 'fixtures/admin/v012/shipment-report-failed.json' }
+                prueflisteFehlt: { externalValue: 'fixtures/admin/v013/group-checklist-incomplete.json' }
+                mengeUngueltig: { externalValue: 'fixtures/admin/v013/group-quantity-invalid.json' }
   /_action/ld-opus/shipment-group/{groupId}/pickup-ready:
     post:
       summary: „Abholbereit“ für eine Sendungsgruppe (0.12)
       description: |
         Nur status ready, nur bei Abholung. Erledigt alle Versand-Schritte der Gruppe, Ereignis `opus.shipment.pickup_ready`
-        (einmal je Gruppe), keine Meldung an Vectura.
+        (einmal je Gruppe), keine Meldung an Vectura. 0.13: `quantities` und `checklists` wie bei finish.
       operationId: opusShipmentGroupPickupReady
       x-acl: ld_opus.worker (Station „Versand“ zugeordnet)
       parameters:
@@ -1277,6 +1324,7 @@ paths:
             schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/groupPickupReady' }
             examples:
               abholbereit: { externalValue: 'fixtures/admin/v012/group-pickup-ready-request.json' }
+              mitPruefliste: { externalValue: 'fixtures/admin/v013/group-pickup-ready-checklist-request.json' }
       responses:
         '200':
           description: neue Versand-Ansicht
@@ -1294,6 +1342,13 @@ paths:
               schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
               examples:
                 geaendert: { externalValue: 'fixtures/admin/v012/shipment-group-changed.json' }
+        '422':
+          description: 0.13 Prüfliste unvollständig (`OPUS__CHECKLIST_INCOMPLETE`, meta.missingSteps), Mengen bzw. Haken ungültig (`OPUS__VALIDATION_FAILED`)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                prueflisteFehlt: { externalValue: 'fixtures/admin/v013/group-checklist-incomplete.json' }
 
 components:
   schemas:

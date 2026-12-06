@@ -1,21 +1,21 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contract.ld-opus.local/schema/admin-shipping.schema.json",
-  "title": "0.12: Sammelversand an der Station „Versand“ (N6a)",
-  "description": "README 0.12. Interne Positionen einer Bestellung mit gleichem Termin und gleicher Lieferadresse bilden eine Sendungsgruppe; ihr Versand-Schritt ist erst dran, wenn alle Jobs der Gruppe an „Versand“ angekommen sind. Gruppen speichert Opus; an „Versand“ lassen sie sich ändern. „Versand fertig“ gilt je Gruppe und meldet die Sendung an Vectura (wenn vorhanden). Keine Preise, keine Versandkosten.",
+  "title": "0.12/0.13: Sammelversand an der Sammelstation (N6a, N6c)",
+  "description": "README 0.12. Interne Positionen einer Bestellung mit gleichem Termin und gleicher Lieferadresse bilden eine Sendungsgruppe; ihr Versand-Schritt ist erst dran, wenn alle Jobs der Gruppe an „Versand“ angekommen sind. Gruppen speichert Opus; an „Versand“ lassen sie sich ändern. „Versand fertig“ gilt je Gruppe und meldet die Sendung an Vectura (wenn vorhanden). Keine Preise, keine Versandkosten. 0.13 (N6c): Die Sammelstation (code shipping) kann zugleich verpacken (z. B. „Verpackung“ mit Prüfliste, statusOnStart/statusOnFinish): „Verpacken beginnen“ je Gruppe, Prüfliste je Position im Dialog „Versand fertig“/„Abholbereit“, Teilmengen einer Position (Rest in neuer Gruppe, origin partial).",
   "$defs": {
     "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
     "groupStatus": {
       "enum": ["collecting", "ready", "done"],
-      "description": "collecting = es fehlen noch Jobs an „Versand“; ready = alle da, Versand-Schritte dran; done = „Versand fertig“ bzw. „Abholbereit“ gemeldet (Gruppe fest)"
+      "description": "collecting = es fehlen noch Jobs an „Versand“; ready = alle da, Versand-Schritte dran; done = „Versand fertig“ bzw. „Abholbereit“ gemeldet (Gruppe fest); 0.13: ready bleibt auch nach „Verpacken beginnen“ (Schritte dann in_progress)"
     },
     "groupOrigin": {
-      "enum": ["rule", "manual", "release"],
-      "description": "rule = von Opus gebildet (Bestellung, Termin, Lieferadresse; später Vecturas Vorschlag); manual = an „Versand“ neu gebildet (Jobs verschoben); release = beim „Trotzdem freigeben“ abgeteilt"
+      "enum": ["rule", "manual", "release", "partial"],
+      "description": "rule = von Opus gebildet (Bestellung, Termin, Lieferadresse; später Vecturas Vorschlag); manual = an „Versand“ neu gebildet (Jobs verschoben); release = beim „Trotzdem freigeben“ abgeteilt; 0.13 partial = Rest einer Teilmenge: „Versand fertig“/„Abholbereit“ mit weniger als der Menge eines Jobs legt den Rest automatisch in eine neue Gruppe (status ready, fromGroupId)"
     },
     "groupAction": {
-      "enum": ["move", "release", "finish", "pickupReady"],
-      "description": "move = Jobs in eine andere bzw. neue Gruppe verschieben (ld_opus.worker an „Versand“ oder ld_opus.planner; nicht bei done); release = unvollständige Gruppe trotzdem freigeben (nur ld_opus.planner, nur collecting); finish = „Versand fertig“ (ld_opus.worker an „Versand“, nur ready, nicht bei Abholung); pickupReady = „Abholbereit“ (wie finish, nur bei Abholung)"
+      "enum": ["move", "release", "start", "finish", "pickupReady"],
+      "description": "move = Jobs in eine andere bzw. neue Gruppe verschieben (ld_opus.worker an „Versand“ oder ld_opus.planner; nicht bei done); release = unvollständige Gruppe trotzdem freigeben (nur ld_opus.planner, nur collecting); finish = „Versand fertig“ (ld_opus.worker an „Versand“, nur ready, nicht bei Abholung); pickupReady = „Abholbereit“ (wie finish, nur bei Abholung); 0.13 start = „Verpacken beginnen“ (ld_opus.worker an der Sammelstation, nur ready, solange mindestens ein Schritt der Gruppe noch nicht begonnen und keiner angehalten ist)"
     },
     "releaseReasonCode": {
       "enum": ["partial_delivery", "other"],
@@ -54,12 +54,16 @@
         "jobNumber": { "type": "string" },
         "lineItemId": { "$ref": "#/$defs/id" },
         "lineItemLabel": { "type": "string" },
-        "quantity": { "type": "integer", "minimum": 1 },
+        "quantity": { "type": "integer", "minimum": 1, "description": "bestellte Menge der Position" },
+        "groupQuantity": { "type": "integer", "minimum": 1, "description": "0.13: Menge dieser Position in dieser Gruppe – offen: noch zu versenden; done: mit dieser Gruppe versendet bzw. abholbereit. Ohne Teilmengen = quantity. Fehlt vor 0.13, ab 0.13 immer gesetzt" },
+        "shippedQuantity": { "type": "integer", "minimum": 0, "description": "0.13: schon mit anderen, fertigen Gruppen versendet bzw. abholbereit (z. B. 300 bei „300 von 500 versendet“); 0 ohne Teilmengen. Fehlt vor 0.13, ab 0.13 immer gesetzt" },
         "jobStatus": { "$ref": "admin-job.schema.json#/$defs/jobStatus" },
         "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Versand-Schritt des Jobs (offen oder zuletzt erledigt); null = Route ohne „Versand“ (dann nicht in einer Gruppe)" },
         "arrived": { "type": "boolean", "description": "true = alle Schritte vor „Versand“ erledigt bzw. übersprungen (Ware liegt im Versand)" },
         "currentStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wo der Job gerade ist (für „fehlt noch: …“); null = angekommen oder fertig" },
-        "blocked": { "oneOf": [{ "$ref": "#/$defs/jobBlock" }, { "type": "null" }], "description": "Rückmeldung Arbeitsplatz: der offene Schritt des Jobs (vor oder an „Versand“) ist angehalten – „fehlt noch: 10070-3 · Laminieren · angehalten (Material fehlt)“; null = nicht angehalten" }
+        "blocked": { "oneOf": [{ "$ref": "#/$defs/jobBlock" }, { "type": "null" }], "description": "Rückmeldung Arbeitsplatz: der offene Schritt des Jobs (vor oder an „Versand“) ist angehalten – „fehlt noch: 10070-3 · Laminieren · angehalten (Material fehlt)“; null = nicht angehalten" },
+        "started": { "type": "boolean", "description": "0.13: Schritt an der Sammelstation begonnen (in_progress, „wird verpackt“). Fehlt vor 0.13, ab 0.13 immer gesetzt" },
+        "checklist": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stepChecklist" }, { "type": "null" }], "description": "0.13: Prüfliste des Schritts an der Sammelstation mit Sollwerten (wie step.checklist), zum Abhaken im Dialog „Versand fertig“/„Abholbereit“; null = Prozess ohne Prüfliste. Fehlt vor 0.13, ab 0.13 immer gesetzt" }
       }
     },
     "shipmentGroup": {
@@ -90,6 +94,7 @@
           ],
           "description": "nur bei origin release: warum und von wem trotzdem freigegeben, aus welcher Gruppe abgeteilt"
         },
+        "fromGroupId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "0.13: nur bei origin partial die Gruppe, mit der die Teilmenge ging; sonst null. Fehlt vor 0.13, ab 0.13 immer gesetzt" },
         "finishedAt": { "oneOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] },
         "finishedBy": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/actor" }, { "type": "null" }] },
         "revision": { "type": "integer", "minimum": 1, "description": "zählt bei jeder Änderung der Gruppe hoch (Jobs, Status); für expectedRevision" },
@@ -124,7 +129,7 @@
         "order": { "$ref": "admin-job.schema.json#/$defs/order" },
         "pickup": { "type": "boolean", "description": "Selbstabholung" },
         "vectura": { "type": "boolean", "description": "Vectura installiert und aktiv: „Versand fertig“ meldet die Sendung dorthin (Kundenmail). false = nur Opus (Ordo zeigt „Übergabe an Versand“)" },
-        "groups": { "type": "array", "items": { "$ref": "#/$defs/shipmentGroup" }, "description": "offene zuerst, dann nach groupKey" },
+        "groups": { "type": "array", "items": { "$ref": "#/$defs/shipmentGroup" }, "description": "offene zuerst, dann nach groupKey; 0.13: eine Position mit Teilmengen steht in mehreren Gruppen (versendete Teile done, Rest offen)" },
         "externalLineItems": { "type": "integer", "minimum": 0, "description": "Positionen der Bestellung, die nicht intern gefertigt werden (Lieferanten, eigene Sendungen) – nur zur Information" },
         "warnings": { "type": "array", "items": { "type": "object", "required": ["code", "detail"], "additionalProperties": false, "properties": { "code": { "type": "string" }, "detail": { "type": "string" } } }, "description": "Rückmeldung Arbeitsplatz: nur in der Antwort auf finish – Warnungen aus Vecturas registerExternal (z. B. duplicate_tracking), unverändert; die Meldung gilt trotzdem. Fehlt sonst" }
       }
@@ -152,15 +157,27 @@
         "expectedRevision": { "type": "integer", "minimum": 1 }
       }
     },
+    "groupStart": {
+      "type": "object",
+      "required": ["expectedRevision"],
+      "additionalProperties": false,
+      "description": "0.13 (N6c): „Verpacken beginnen“ (nur ready): startet alle noch nicht begonnenen Schritte der Gruppe an der Sammelstation – je Job opus.step.started mit statusOnStart der Station (z. B. packing_started), dazu opus.job.started, falls es sein erster Schritt nach der Datenprüfung ist. Schon begonnene bleiben, wie sie sind; ist keiner mehr offen oder einer angehalten → 409 OPUS__SHIPMENT_GROUP_CHANGED (meta.shipping)",
+      "properties": {
+        "expectedRevision": { "type": "integer", "minimum": 1 },
+        "note": { "type": ["string", "null"], "maxLength": 1000, "description": "Hinweis, steht im Protokoll" }
+      }
+    },
     "groupFinish": {
       "type": "object",
       "required": ["expectedRevision"],
       "additionalProperties": false,
-      "description": "„Versand fertig“ (nur ready, nicht bei Abholung): erledigt alle Versand-Schritte der Gruppe (Start mit, falls noch wartend) und meldet die Sendung an Vectura (README 0.12). Sendungsnummern von Hand, auch mehrere oder keine",
+      "description": "„Versand fertig“ (nur ready, nicht bei Abholung): erledigt alle Versand-Schritte der Gruppe (Start mit, falls noch wartend) und meldet die Sendung an Vectura (README 0.12). Sendungsnummern von Hand, auch mehrere oder keine. 0.13: mit quantities (Teilmengen) und checklists (Prüfliste je Schritt); erledigt werden nur die Schritte, deren Menge damit ganz versendet ist; an Vectura geht je Position die Menge dieser Aktion",
       "properties": {
         "expectedRevision": { "type": "integer", "minimum": 1 },
         "trackingCodes": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/trackingCode" }, "default": [] },
         "notifyCustomer": { "type": "boolean", "default": true, "description": "Häkchen „Kunden benachrichtigen“ (Vorgabe an); Opus reicht es an Vectura durch, auch ohne Sendungsnummer" },
+        "quantities": { "type": "array", "maxItems": 100, "default": [], "items": { "type": "object", "required": ["jobId", "quantity"], "additionalProperties": false, "properties": { "jobId": { "$ref": "#/$defs/id" }, "quantity": { "type": "integer", "minimum": 1 } } }, "description": "0.13 (N6c): Teilmengen – Menge je Job, die jetzt geht (1 bis groupQuantity). Fehlt ein Job, geht seine ganze groupQuantity. Weniger: der Rest kommt in eine neue Gruppe (origin partial, ready), der Schritt des Jobs bleibt offen, bis alles versendet ist. Mehr als groupQuantity, Job nicht in der Gruppe oder abgebrochen → 422 OPUS__VALIDATION_FAILED (Pfad quantities/<i>/quantity bzw. quantities/<i>/jobId)" },
+        "checklists": { "type": "array", "maxItems": 100, "default": [], "items": { "type": "object", "required": ["stepId", "checklist"], "additionalProperties": false, "properties": { "stepId": { "$ref": "#/$defs/id" }, "checklist": { "type": "array", "maxItems": 100, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 40 } } } }, "description": "0.13 (N6c): abgehakte Punkte je Schritt der Gruppe (groupJob.stepId; Schlüssel aus groupJob.checklist.items[].key), wie stepFinish.checklist. Pflicht für jeden Schritt, den diese Aktion erledigt und dessen Prüfliste required ist, sonst 422 OPUS__CHECKLIST_INCOMPLETE (meta.missingSteps); geht nur eine Teilmenge (Schritt bleibt offen), wird für ihn nichts verlangt und nichts gespeichert. Schritt nicht in der Gruppe oder unbekannter Schlüssel → 422 OPUS__VALIDATION_FAILED (Pfad checklists/<i>/…)" },
         "note": { "type": ["string", "null"], "maxLength": 1000, "description": "Hinweis, steht im Protokoll" }
       }
     },
@@ -168,9 +185,11 @@
       "type": "object",
       "required": ["expectedRevision"],
       "additionalProperties": false,
-      "description": "„Abholbereit“ (nur ready, nur bei Abholung): erledigt alle Versand-Schritte der Gruppe, Ereignis opus.shipment.pickup_ready, keine Meldung an Vectura",
+      "description": "„Abholbereit“ (nur ready, nur bei Abholung): erledigt alle Versand-Schritte der Gruppe, Ereignis opus.shipment.pickup_ready, keine Meldung an Vectura. 0.13: quantities und checklists wie groupFinish",
       "properties": {
         "expectedRevision": { "type": "integer", "minimum": 1 },
+        "quantities": { "type": "array", "maxItems": 100, "default": [], "items": { "type": "object", "required": ["jobId", "quantity"], "additionalProperties": false, "properties": { "jobId": { "$ref": "#/$defs/id" }, "quantity": { "type": "integer", "minimum": 1 } } }, "description": "0.13 (N6c): Teilmengen – Menge je Job, die jetzt geht (1 bis groupQuantity). Fehlt ein Job, geht seine ganze groupQuantity. Weniger: der Rest kommt in eine neue Gruppe (origin partial, ready), der Schritt des Jobs bleibt offen, bis alles versendet ist. Mehr als groupQuantity, Job nicht in der Gruppe oder abgebrochen → 422 OPUS__VALIDATION_FAILED (Pfad quantities/<i>/quantity bzw. quantities/<i>/jobId)" },
+        "checklists": { "type": "array", "maxItems": 100, "default": [], "items": { "type": "object", "required": ["stepId", "checklist"], "additionalProperties": false, "properties": { "stepId": { "$ref": "#/$defs/id" }, "checklist": { "type": "array", "maxItems": 100, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 40 } } } }, "description": "0.13 (N6c): abgehakte Punkte je Schritt der Gruppe (groupJob.stepId; Schlüssel aus groupJob.checklist.items[].key), wie stepFinish.checklist. Pflicht für jeden Schritt, den diese Aktion erledigt und dessen Prüfliste required ist, sonst 422 OPUS__CHECKLIST_INCOMPLETE (meta.missingSteps); geht nur eine Teilmenge (Schritt bleibt offen), wird für ihn nichts verlangt und nichts gespeichert. Schritt nicht in der Gruppe oder unbekannter Schlüssel → 422 OPUS__VALIDATION_FAILED (Pfad checklists/<i>/…)" },
         "note": { "type": ["string", "null"], "maxLength": 1000 }
       }
     }
