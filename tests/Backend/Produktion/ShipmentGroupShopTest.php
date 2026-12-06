@@ -124,6 +124,7 @@ try {
         'actions' => [['type' => 'addProcess', 'processId' => $pr['druck']], ['type' => 'addProcess', 'processId' => $pr['vers']]]], $admin);
 
     // zwei Bestellungen mit je zwei Positionen ohne Job
+    $orderFields = [];
     $orders = $conn->fetchFirstColumn("SELECT LOWER(HEX(o.id)) FROM `order` o
         WHERE o.version_id = UNHEX(?) AND EXISTS (SELECT 1 FROM order_delivery d WHERE d.order_id = o.id AND d.version_id = o.version_id)
           AND (SELECT COUNT(*) FROM order_line_item oli WHERE oli.order_id = o.id AND oli.version_id = o.version_id AND oli.type = 'product' AND oli.parent_id IS NULL) >= 2
@@ -296,9 +297,27 @@ try {
     $check($gk['status'] === 'ready' && $gk['total'] === 1 && $gk['arrived'] === 1 && ($mk2['jobStatus'] ?? null) === 'cancelled' && $mk2['currentStation'] === null, 'Abbruch: K2 storniert sichtbar, zählt nicht, Gruppe ready', $gk);
     $check(count($named(OpusStepEvent::STEP_READY, $k1)) === 1 && count($named(OpusStepEvent::JOB_CANCELLED, $k2)) === 1, 'K1 wieder dran (opus.step.ready), job.cancelled K2');
 
-    // 9. Abholbereit (Gruppe als Abholung markiert)
-    $conn->executeStatement('UPDATE ld_opus_shipment_group SET pickup = 1 WHERE id = UNHEX(?)', [$gk['id']]);
-    $gk = $groupOf($view($orders[1]), $k1);
+    // 9. Abholbereit – 0.12.1: Vectura-Form {schema: 1, …} an der Bestellung, Gruppe schon angelegt (Spalte pickup bleibt 0)
+    $pick = [Lohndruckerei\Opus\Service\ShipmentGroupReader::class, 'pickup'];
+    $check($pick(['ld_vectura_pickup' => ['schema' => 1, 'address' => "A\nB", 'hint' => null, 'hintKey' => null, 'date' => null]]) === true
+        && $pick('{"ld_vectura_pickup": {"schema": 1}}') === true && $pick(['ld_vectura_pickup' => ['schema' => 0]]) === false && $pick(['ld_vectura_pickup' => []]) === false
+        && $pick(['ld_vectura_pickup' => true]) === true && $pick(['ld_vectura_pickup' => '1']) === true && $pick(['ld_vectura_pickup' => null]) === false && $pick(null) === false && $pick(['x' => 1]) === false,
+        'pickup(): Vectura-Objekt ab schema 1, alte Bool-Werte, sonst nein');
+    $orderFields[$orders[1]] = $conn->fetchOne('SELECT custom_fields FROM `order` WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$orders[1], Defaults::LIVE_VERSION]);
+    $conn->executeStatement("UPDATE `order` SET custom_fields = JSON_SET(COALESCE(custom_fields, JSON_OBJECT()), '$.ld_vectura_pickup', CAST(? AS JSON)) WHERE id = UNHEX(?) AND version_id = UNHEX(?)",
+        [json_encode(['schema' => 1, 'address' => "ZS Abholung\nTeststr. 1", 'hint' => 'ZS', 'hintKey' => null, 'date' => null]), $orders[1], Defaults::LIVE_VERSION]);
+    $vw = $view($orders[1]);
+    // Bestellung 10350 aus dem Vectura-Test (nur lesend): Abholung erkannt, Gruppen mit pickup
+    $o10350 = $conn->fetchOne("SELECT LOWER(HEX(id)) FROM `order` WHERE order_number = '10350' AND version_id = UNHEX(?)", [Defaults::LIVE_VERSION]);
+    if (is_string($o10350)) {
+        $v10350 = $view($o10350);
+        $check($v10350['pickup'] === true && array_filter($v10350['groups'], fn ($g) => $g['pickup'] !== true) === [], 'Bestellung 10350: Abholung erkannt, alle Gruppen pickup (' . count($v10350['groups']) . ' Gruppen)', [$v10350['pickup'], array_column($v10350['groups'], 'pickup', 'groupKey')]);
+    } else {
+        echo 'hinweis Bestellung 10350 fehlt – Fall übersprungen' . PHP_EOL;
+    }
+    $gk = $groupOf($vw, $k1);
+    $check($vw['pickup'] === true && $gk['pickup'] === true && (int) $conn->fetchOne('SELECT pickup FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$gk['id']]) === 0,
+        'Abholung aus der Bestellung (Vectura-Form) auch für schon angelegte Gruppe', [$vw['pickup'], $gk['pickup']]);
     $check($gk['allowedActions'] === ['move', 'pickupReady'] && $gk['address'] === null, 'Abholung: pickupReady statt finish, keine Adresse', $gk);
     $check($paths($fails(fn () => $actions->finish($gk['id'], ['expectedRevision' => $gk['revision']], $admin))) === [''], 'Versand fertig bei Abholung → 422');
     $events = [];
@@ -323,6 +342,9 @@ try {
 } catch (\Throwable $e) {
     $check(false, 'Abbruch: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
 } finally {
+    foreach ($orderFields ?? [] as $id => $fields) {
+        $conn->executeStatement('UPDATE `order` SET custom_fields = ? WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$fields === false ? null : $fields, $id, Defaults::LIVE_VERSION]);
+    }
     foreach ($payloads as $id => $payload) {
         $conn->executeStatement('UPDATE order_line_item SET payload = ? WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$payload, $id, Defaults::LIVE_VERSION]);
     }

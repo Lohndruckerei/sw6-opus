@@ -94,11 +94,14 @@ class ShipmentGroupReader
             return [];
         }
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(id)) AS id, LOWER(HEX(order_id)) AS order_id, LOWER(HEX(order_version_id)) AS order_version_id, group_key, label, origin,
-                    status, due_date, address_key, pickup, tracking_codes, notify_customer, LOWER(HEX(vectura_shipment_id)) AS vectura_shipment_id,
-                    release_info, finished_at, finished_by_type, LOWER(HEX(finished_by_id)) AS finished_by_id, finished_by_name, revision
-             FROM ld_opus_shipment_group WHERE id IN (:ids)',
-            ['ids' => Uuid::fromHexToBytesList($groupIds)],
+            'SELECT LOWER(HEX(g.id)) AS id, LOWER(HEX(g.order_id)) AS order_id, LOWER(HEX(g.order_version_id)) AS order_version_id, g.group_key, g.label, g.origin,
+                    g.status, g.due_date, g.address_key, g.pickup, g.tracking_codes, g.notify_customer, LOWER(HEX(g.vectura_shipment_id)) AS vectura_shipment_id,
+                    g.release_info, g.finished_at, g.finished_by_type, LOWER(HEX(g.finished_by_id)) AS finished_by_id, g.finished_by_name, g.revision,
+                    o.id IS NOT NULL AS order_found, o.custom_fields AS order_custom_fields
+             FROM ld_opus_shipment_group g
+             LEFT JOIN `order` o ON o.id = g.order_id AND o.version_id = :live
+             WHERE g.id IN (:ids)',
+            ['ids' => Uuid::fromHexToBytesList($groupIds), 'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
             ['ids' => ArrayParameterType::BINARY],
         );
         $members = $this->members(array_column($rows, 'id'), $german);
@@ -117,7 +120,8 @@ class ShipmentGroupReader
                 'status' => (string) $row['status'],
                 'dueDate' => $row['due_date'] !== null ? substr((string) $row['due_date'], 0, 10) : null,
                 'addressKey' => $row['address_key'],
-                'pickup' => (bool) $row['pickup'],
+                // 0.12.1: beim Lesen aus der Bestellung (eine Quelle, auch für schon angelegte Gruppen); Spalte nur Rückfall ohne Bestellung
+                'pickup' => (bool) $row['order_found'] ? self::pickup($row['order_custom_fields']) : (bool) $row['pickup'],
                 'arrived' => \count(array_filter($active, static fn (array $m) => $m['arrived'])),
                 'total' => \count($active),
                 'members' => array_map(static fn (array $m) => $m + ['held' => !$done && $row['status'] === self::COLLECTING && $m['arrived'] && $m['stepStatus'] === StepStatus::WAITING], $list),
@@ -312,10 +316,17 @@ class ShipmentGroupReader
         ];
     }
 
+    /**
+     * Abholung = order.customFields.ld_vectura_pickup (Vertrag 0.12). Vectura schreibt ein Objekt {schema: 1, address, hint,
+     * hintKey, date} (Vectura-Vertrag „Abholung“, nur bei der Versandart Abholung); alte Bool-Werte bleiben gültig.
+     */
     public static function pickup(mixed $customFields): bool
     {
         $fields = \is_string($customFields) ? json_decode($customFields, true) : $customFields;
         $value = \is_array($fields) ? ($fields['ld_vectura_pickup'] ?? null) : null;
+        if (\is_array($value)) {
+            return is_numeric($value['schema'] ?? null) && (int) $value['schema'] >= 1;
+        }
 
         return $value === true || $value === 1 || $value === '1' || $value === 'true';
     }
