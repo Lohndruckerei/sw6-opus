@@ -11,7 +11,7 @@
       "required": ["complaintId", "orderId", "orderLineItemId", "baseNumber", "reference", "quantity", "reason", "target"],
       "properties": {
         "complaintId": { "$ref": "#/$defs/id" },
-        "complaintNumber": { "type": ["string", "null"], "description": "z. B. „REKLA_270001 - 1“ (Ordos Nummer der Reklamation, nur zur Anzeige)" },
+        "complaintNumber": { "type": ["string", "null"], "description": "Nummer der Reklamation (bei Ordo die Referenz der kleinsten betroffenen Position), z. B. „REKLA_270001 - 1“. Opus übernimmt sie unverändert nach job.replacement.complaint.complaintNumber, shipmentGroup.complaintNumber und registerExternal; sie kann von reference (jobNumber) abweichen" },
         "orderId": { "$ref": "#/$defs/id" },
         "orderLineItemId": { "$ref": "#/$defs/id" },
         "positionNumber": { "type": ["integer", "null"], "minimum": 1 },

@@ -7,7 +7,7 @@
     "userId": "0196000000007000800000000000e010"
   },
   "jobId": "0196000000007000800000000000a171",
-  "jobNumber": "REKLA_10070 - 1",
+  "jobNumber": "REKLA_10070 - 2",
   "orderId": "0196000000007000800000000000c070",
   "lineItemId": "0196000000007000800000000000d701",
   "lineItemLabel": "Folie 500 × 300 mm, 50 Stück, matt laminiert",
@@ -31,7 +31,7 @@
   "shipmentGroup": {
     "groupId": "0196000000007000800000000000f702",
     "groupKey": "opus-rekla-1",
-    "label": "Ersatz REKLA_10070 - 1",
+    "label": "Ersatz REKLA_10070 - 2",
     "status": "done",
     "arrived": 1,
     "total": 1,
@@ -49,7 +49,7 @@
     "complaintId": "0196000000007000800000000000f171",
     "complaintNumber": "REKLA_10070 - 1"
   },
-  "baseNumber": "10070 - 1",
+  "baseNumber": "10070 - 2",
   "kind": "REKLA",
   "counter": null,
   "complaintId": "0196000000007000800000000000f171",

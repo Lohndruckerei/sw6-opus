@@ -1536,7 +1536,8 @@ Am Job (Akte), im Stand je Position und in den Ereignissen zusätzlich `version`
 - `JobStatusProvider` (`job-status.schema.json`): die Felder ebenso. **Ersatz-Jobs zählen dort nicht** (siehe unten): der
   Stand der Position bleibt der der normalen Produktion, damit ein Ersatz nach „Komplett versendet“ nichts zurückdreht.
 - `job.replacement` (`admin-job.schema.json#/$defs/replacement`): `source` (manual | complaint), `reason`, `quantity`,
-  `originalJob` {jobId, jobNumber, status}, `complaint` {complaintId, complaintNumber, problemType}, `requestedAt`,
+  `originalJob` {jobId, jobNumber, status}, `complaint` {complaintId, complaintNumber (Ordos Nummer der Reklamation,
+  unverändert), problemType}, `requestedAt`,
   `requestedBy`, `summary` (Hinweiszeile in der Sprache des Benutzers, z. B. „Ersatz für 270001 - 1: Druckfehler,
   50 Stück“). Akte verlinkt `originalJob`; Warteschlange und Laufzettel zeigen Chip (Name und Farbe der Art) und
   `summary` an jeder Station.
@@ -1604,11 +1605,14 @@ Werte in `getValues()['replacement']`: `complaintId`, `orderLineItemId`, `refere
 - Ein REKLA-Job kommt an der Sammelstation in eine **eigene neue Sendungsgruppe** (`origin` complaint), mit Lieferadresse
   und Versandart der Bestellung; nie in eine bestehende oder fertige. Andere Jobs werden nicht automatisch hinzugefügt
   (Verschieben an „Versand“ bleibt möglich).
-- Meldung an Vectura wie 0.12 mit der Menge des Ersatzes und zusätzlich `complaintId` und `complaintNumber` (= jobNumber
-  des REKLA-Jobs) in `registerExternal` (Vectura-Vertrag sendungen.md 7.5: keine Versandkosten, Mengen kommen zur
+- Meldung an Vectura wie 0.12 mit der Menge des Ersatzes und zusätzlich `complaintId` und `complaintNumber` in
+  `registerExternal`. `complaintNumber` ist **Ordos Nummer der Reklamation** aus dem Eingang, unverändert – nicht die
+  jobNumber: Umfasst eine Reklamation mehrere Positionen, heißt sie z. B. `REKLA_270001 - 1`, der Job der zweiten Position
+  aber `REKLA_270001 - 2`. Vectura zeigt sie in der Mail „Ersatzlieferung zu Reklamation …“ (Vectura-Vertrag sendungen.md 7.5: keine Versandkosten, Mengen kommen zur
   Originalmenge dazu ohne `quantity_exceeded`, Lieferstatus nicht doppelt, Mail „Ersatzlieferung zu Reklamation …“).
 - Ereignisse mit `shipmentGroup` tragen ab 0.14 `shipmentGroup.origin`, `shipmentGroup.complaintId` und
-  `shipmentGroup.complaintNumber` (bei `origin` complaint gesetzt, sonst null).
+  `shipmentGroup.complaintNumber` (bei `origin` complaint gesetzt, sonst null; `complaintNumber` wie oben = Ordos Nummer
+  der Reklamation).
 - ND-Jobs gruppieren sich wie normale Jobs (`origin` rule).
 
 ### Suche
@@ -1640,7 +1644,7 @@ findet die umgestellten Jobs.
 - `events/v014/job-created-rekla.json`, `job-created-normal.json`, `step-started-nd2.json`: Ereignisse mit den neuen Feldern.
 - `status/v014/for-order-base-number.json`: Stand je Position mit Grundnummer.
 - `inbound/v014/ordo-replacement-requested.json`, `ordo-replacement-cancelled.json`: was Opus von Ordos Ereignissen liest.
-- `events/v014/job-cancelled-complaint.json`, `step-finished-shipping-complaint.json`: Rücknahme und Versand des Ersatzes.
+- `events/v014/job-cancelled-complaint.json`, `step-finished-shipping-complaint.json`: Rücknahme und Versand des Ersatzes. Im Versand-Beispiel umfasst die Reklamation `REKLA_10070 - 1` zwei Positionen; der Job der zweiten heißt `REKLA_10070 - 2`, `complaintNumber` bleibt `REKLA_10070 - 1`.
 - `events/v014/step-blocked-data-missing.json`: REKLA-Job ohne freigegebene Daten (Systemgrund `data_missing`).
 
 ### Abstimmung

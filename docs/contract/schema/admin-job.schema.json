@@ -407,7 +407,7 @@
         },
         "complaint": {
           "oneOf": [
-            { "type": "object", "required": ["complaintId", "complaintNumber", "problemType"], "additionalProperties": false, "properties": { "complaintId": { "$ref": "#/$defs/id" }, "complaintNumber": { "type": ["string", "null"], "description": "Ordos Nummer der Reklamation, z. B. „REKLA_270001 - 1“" }, "problemType": { "type": ["string", "null"], "description": "Ordos Art des Problems, z. B. print_error, transport_damage (Liste führt Ordo)" } } },
+            { "type": "object", "required": ["complaintId", "complaintNumber", "problemType"], "additionalProperties": false, "properties": { "complaintId": { "$ref": "#/$defs/id" }, "complaintNumber": { "type": ["string", "null"], "description": "Ordos Nummer der Reklamation (complaintNumber aus ordo.complaint.replacement_requested, unverändert; bei Ordo die Referenz der kleinsten betroffenen Position), z. B. „REKLA_270001 - 1“. Kann von der jobNumber des REKLA-Jobs (= reference je Position) abweichen, wenn die Reklamation mehrere Positionen umfasst" }, "problemType": { "type": ["string", "null"], "description": "Ordos Art des Problems, z. B. print_error, transport_damage (Liste führt Ordo)" } } },
             { "type": "null" }
           ],
           "description": "nur bei source complaint"
