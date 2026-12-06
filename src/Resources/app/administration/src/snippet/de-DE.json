@@ -1120,6 +1120,7 @@
             "methodHelp": "Versandart der Bestellung",
             "collectingHint": "Die Sendung geht erst raus, wenn die fehlende Position hier ist. | Die Sendung geht erst raus, wenn die {n} fehlenden Positionen hier sind.",
             "heldBack": "Ein Schritt dieser Sendung ist angehalten. „Versand fertig“ geht erst, wenn er wieder freigegeben ist.",
+            "heldBackPickup": "Ein Schritt dieser Abholung ist angehalten. „Abholbereit“ geht erst, wenn er wieder freigegeben ist.",
             "releasedBy": "Trotzdem freigegeben: {reason} · {name}, {time}",
             "doneBy": "Versand fertig gemeldet von {name}, {time}",
             "donePickupBy": "Abholbereit gemeldet von {name}, {time}",

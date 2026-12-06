@@ -91,7 +91,7 @@ export default {
 
     <p v-if="heldBack" class="lu-shipment__held">
         <mt-icon name="regular-ban" size="12px" />
-        <span>{{ $tc('ld-opus.shipping.heldBack') }}</span>
+        <span>{{ $tc(group.pickup ? 'ld-opus.shipping.heldBackPickup' : 'ld-opus.shipping.heldBack') }}</span>
     </p>
     <p v-else-if="group.status === 'collecting' && missing.length" class="lu-muted lu-shipment__hint">
         <mt-icon name="regular-info-circle" size="12px" />

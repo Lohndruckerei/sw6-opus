@@ -1120,6 +1120,7 @@
             "methodHelp": "Shipping method of the order",
             "collectingHint": "The shipment only goes out once the missing line item is here. | The shipment only goes out once the {n} missing line items are here.",
             "heldBack": "A step of this shipment is on hold. “Shipped” is only possible once it has been released.",
+            "heldBackPickup": "A step of this pickup is on hold. “Ready for pickup” is only possible once it has been released.",
             "releasedBy": "Released anyway: {reason} · {name}, {time}",
             "doneBy": "Shipped, confirmed by {name}, {time}",
             "donePickupBy": "Ready for pickup, confirmed by {name}, {time}",
