@@ -23,6 +23,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * - Kommt ein Job an und die Gruppe ist unvollständig: opus.step.collect_waiting, Stand collect_waiting am Schritt.
  *
  * Läuft immer in der Transaktion des Aufrufers (Sperre auf den Job); Ereignisse gibt es zurück, versendet nichts.
+ *
+ * 0.13.1 (R21-2): refreshOrder() passt offene Sendungen an, wenn Abholung, Versandart oder Lieferadresse wechseln
+ * (eigene Transaktion, Protokoll shipment.regrouped, keine Ereignisse).
  */
 class ShipmentGroupKeeper
 {
@@ -231,6 +234,8 @@ class ShipmentGroupKeeper
             'address_key' => $addressKey,
             'pickup' => $pickup ? 1 : 0,
             'release_info' => $release !== null ? json_encode($release, \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR) : null,
+            // 0.13.1: Versandart beim Anlegen, um einen späteren Wechsel zu erkennen
+            'shipping_method_id' => ($method = $this->reader->delivery($orderId)['shippingMethod']['id'] ?? null) !== null ? Uuid::fromHexToBytes($method) : null,
             'revision' => 1,
             'created_at' => self::storage(OpusTime::now()),
         ]);
@@ -325,6 +330,107 @@ class ShipmentGroupKeeper
         }
 
         return $this->events->build($name, $job, $step, $context, $actor, $at, $extra);
+    }
+
+    /**
+     * 0.13.1 (R21-2): offene Sendungen einer Bestellung an Abholung, Versandart und Lieferadresse anpassen. Sendungen
+     * bleiben (Jobs, Schlüssel, Teilmengen); geändert werden pickup, address_key und shipping_method_id, revision + 1,
+     * Protokoll shipment.regrouped je Job. Fertige Sendungen bleiben unberührt. Nichts geändert → kein Eintrag.
+     *
+     * @return int Zahl der angepassten Sendungen
+     */
+    public function refreshOrder(string $orderId, Actor $actor, Context $context): int
+    {
+        $orderId = strtolower($orderId);
+        if (!Uuid::isValid($orderId)) {
+            return 0;
+        }
+
+        return $this->connection->transactional(function () use ($orderId, $actor, $context): int {
+            $groupIds = $this->connection->fetchFirstColumn(
+                'SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group WHERE order_id = :id AND status <> :done ORDER BY id',
+                ['id' => Uuid::fromHexToBytes($orderId), 'done' => ShipmentGroupReader::DONE],
+            );
+            if ($groupIds === []) {
+                return 0;
+            }
+            // Sperren wie im Sammelversand: zuerst die Jobs (nach ID), dann die Gruppen
+            $jobIds = $this->connection->fetchFirstColumn(
+                'SELECT id FROM ld_opus_job WHERE shipment_group_id IN (:ids) ORDER BY id',
+                ['ids' => Uuid::fromHexToBytesList($groupIds)],
+                ['ids' => ArrayParameterType::BINARY],
+            );
+            if ($jobIds !== []) {
+                $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id IN (:ids) ORDER BY id FOR UPDATE', ['ids' => $jobIds], ['ids' => ArrayParameterType::BINARY]);
+            }
+            $rows = $this->connection->fetchAllAssociative(
+                'SELECT LOWER(HEX(id)) AS id, status, pickup, address_key, LOWER(HEX(shipping_method_id)) AS method_id FROM ld_opus_shipment_group
+                 WHERE id IN (:ids) AND status <> :done ORDER BY id FOR UPDATE',
+                ['ids' => Uuid::fromHexToBytesList($groupIds), 'done' => ShipmentGroupReader::DONE],
+                ['ids' => ArrayParameterType::BINARY],
+            );
+            $delivery = $this->reader->delivery($orderId);
+            $now = $this->orderData($orderId);
+            $method = $delivery['shippingMethod']['id'] ?? null;
+            $changed = 0;
+            foreach ($rows as $row) {
+                $oldPickup = (bool) $row['pickup'];
+                $oldMethod = $row['method_id'] ?: null;
+                $pickupChanged = $oldPickup !== $now['pickup'];
+                $addressChanged = $row['address_key'] !== $now['addressKey'];
+                $methodChanged = $oldMethod !== null && $oldMethod !== $method;
+                $this->connection->executeStatement(
+                    'UPDATE ld_opus_shipment_group SET pickup = :pickup, address_key = :address, shipping_method_id = :method WHERE id = :id',
+                    ['pickup' => $now['pickup'] ? 1 : 0, 'address' => $now['addressKey'], 'method' => $method !== null ? Uuid::fromHexToBytes($method) : null, 'id' => Uuid::fromHexToBytes($row['id'])],
+                );
+                if (!$pickupChanged && !$addressChanged && !$methodChanged) {
+                    continue; // nichts Sichtbares geändert (z. B. zweites Ereignis zum selben Wechsel, Versandart nur nachgetragen)
+                }
+                $this->bumpGroup($row['id']);
+                $group = $this->reader->group($row['id'], $actor->german);
+                if ($group === null) {
+                    continue;
+                }
+                $oldName = $oldMethod !== null ? $this->methodName($oldMethod) : null;
+                $newName = $delivery['shippingMethod']['name'] ?? null;
+                $reasons = [];
+                if ($methodChanged) {
+                    $reasons[] = \sprintf('Versandart geändert: %s → %s', $oldName ?? '–', $newName ?? '–');
+                } elseif ($pickupChanged) {
+                    $reasons[] = $now['pickup'] ? 'Abholung statt Versand' : 'Versand statt Abholung';
+                }
+                if ($addressChanged) {
+                    $reasons[] = 'Lieferadresse geändert';
+                }
+                $at = OpusTime::now();
+                foreach ($group['members'] as $m) {
+                    if ($m['jobStatus'] === JobStatus::CANCELLED) {
+                        continue;
+                    }
+                    $this->log($m['jobId'], $m, 'shipment.regrouped',
+                        ['pickup' => $oldPickup, 'shippingMethod' => $oldName, 'groupKey' => $group['groupKey']],
+                        ['pickup' => $now['pickup'], 'shippingMethod' => $newName, 'groupKey' => $group['groupKey']],
+                        implode('; ', $reasons), $actor, $at);
+                }
+                // neu bewerten (Status bleibt in der Regel; Ereignisse gibt es dabei keine neuen Ankünfte)
+                $this->evaluate($row['id'], $actor, $context);
+                ++$changed;
+            }
+
+            return $changed;
+        });
+    }
+
+    private function methodName(string $methodId): ?string
+    {
+        $name = $this->connection->fetchOne(
+            'SELECT COALESCE(
+                (SELECT name FROM shipping_method_translation WHERE shipping_method_id = :id AND language_id = :lang),
+                (SELECT name FROM shipping_method_translation WHERE shipping_method_id = :id LIMIT 1))',
+            ['id' => Uuid::fromHexToBytes($methodId), 'lang' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)],
+        );
+
+        return \is_string($name) && $name !== '' ? $name : null;
     }
 
     /**
