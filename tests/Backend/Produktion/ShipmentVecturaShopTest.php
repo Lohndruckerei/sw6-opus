@@ -83,7 +83,7 @@ $adminSource = new AdminApiSource($adminId);
 $adminSource->setIsAdmin(true);
 $admin = new Context($adminSource);
 
-$st = []; $pr = []; $jobs = []; $parkedShipping = null; $cloneId = null; $groupId = null; $ordoPositions = [];
+$st = []; $pr = []; $jobs = []; $parkedShipping = null; $cloneId = null; $groupId = null; $ordoPositions = []; $shopRefs = [];
 $stepAt = fn (array $job, string $short) => array_values(array_filter($job['steps'], fn ($s) => ($s['station']['shortName'] ?? null) === $short))[0] ?? null;
 $live = Defaults::LIVE_VERSION;
 
@@ -151,6 +151,8 @@ try {
     $check(json_encode($lines) !== '[]' && str_contains(json_encode($lines), $item['id']), 'Vectura-Sendung mit der Position', $lines);
     $check(in_array(json_decode((string) ($row['tracking_codes'] ?? '[]'), true), [[], null], true), 'ohne Sendungsnummern', $row['tracking_codes'] ?? null);
     $check($reader->job($jobId, $admin)['status'] === 'done', 'Job fertig');
+    $deliveryState = $conn->fetchOne("SELECT sms.technical_name FROM order_delivery d JOIN state_machine_state sms ON sms.id = d.state_id WHERE d.order_id = UNHEX(?) AND d.version_id = UNHEX(?) LIMIT 1", [$cloneId, $live]);
+    echo 'hinweis Lieferstatus des Klons nach Versand fertig: ' . var_export($deliveryState, true) . PHP_EOL;
 
     // --- Wiederholung mit gleicher externalId → dieselbe Sendung, keine zweite
     $again = $vectura->registerExternal(['source' => 'internal', 'externalId' => 'opus:' . $groupId, 'groupKey' => $done['groupKey'], 'orderId' => $cloneId,
@@ -196,7 +198,18 @@ try {
             try { $c->get('ld_ordo.archive.filesystem')->delete((string) $file['path']); } catch (\Throwable $fe) { echo 'hinweis Archivdatei nicht gelöscht: ' . $file['path'] . ' (' . $fe->getMessage() . ')' . PHP_EOL; }
             $conn->executeStatement('DELETE FROM ld_ordo_archive_file WHERE id = ?', [$file['id']]);
         }
+        // Vectura 0.13 setzt den Lieferstatus (state_machine_history order_delivery); Bestellung und Zahlung vorsorglich mit
+        $shopRefs = [
+            'order' => [hex2bin($cloneId)],
+            'order_delivery' => $conn->fetchFirstColumn('SELECT id FROM order_delivery WHERE order_id = UNHEX(?)', [$cloneId]),
+            'order_transaction' => $conn->fetchFirstColumn('SELECT id FROM order_transaction WHERE order_id = UNHEX(?)', [$cloneId]),
+        ];
         $c->get('order.repository')->delete([['id' => $cloneId]], $system);
+        foreach ($shopRefs as $entity => $ids) {
+            if ($ids !== []) {
+                $conn->executeStatement('DELETE FROM state_machine_history WHERE entity_name = ? AND referenced_id IN (?)', [$entity, $ids], [\Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ArrayParameterType::BINARY]);
+            }
+        }
         foreach ($ordoPositions as $positionId) {
             $conn->executeStatement("DELETE FROM state_machine_history WHERE entity_name = 'ld_ordo_position' AND referenced_id = ?", [$positionId]);
         }
@@ -206,13 +219,15 @@ try {
             'ordo' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_ordo_order WHERE order_id = UNHEX(?)', [$cloneId]),
             'ordoArchive' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_ordo_archive_file WHERE order_id = UNHEX(?)', [$cloneId]),
             'history' => $ordoPositions === [] ? 0 : (int) $conn->fetchOne("SELECT COUNT(*) FROM state_machine_history WHERE entity_name = 'ld_ordo_position' AND referenced_id IN (?)", [$ordoPositions], [\Doctrine\DBAL\ArrayParameterType::BINARY]),
+            'shopHistory' => array_sum(array_map(fn ($entity) => $shopRefs[$entity] === [] ? 0 : (int) $conn->fetchOne('SELECT COUNT(*) FROM state_machine_history WHERE entity_name = ? AND referenced_id IN (?)',
+                [$entity, $shopRefs[$entity]], [\Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ArrayParameterType::BINARY]), array_keys($shopRefs))),
             'opusGroups' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_shipment_group WHERE order_id = UNHEX(?)', [$cloneId]),
         ];
     }
     $left['opus'] = (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_station WHERE short_name LIKE 'ZW%'") + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_process WHERE name LIKE 'ZW %'")
         + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_routing_rule WHERE name LIKE 'ZW %'");
     foreach ($jobs as $id) { $left['opus'] += (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job WHERE id = UNHEX(?)', [$id]); }
-    $check(array_sum($left) === 0, 'aufgeräumt: Bestellung, Vectura, Ordo, Opus', $left);
+    $check(array_sum($left) === 0, 'aufgeräumt: Bestellung, Vectura, Ordo, Opus, Status-Historie', $left);
     $check($parkedShipping === null || $conn->fetchOne('SELECT code FROM ld_opus_station WHERE id = UNHEX(?)', [$parkedShipping]) === 'shipping', 'Versand-Station wiederhergestellt');
     echo 'Aufgeräumt, Reste: ' . array_sum($left) . ' (Ordo-Positionen: ' . count($ordoPositions) . ')' . PHP_EOL;
 }
