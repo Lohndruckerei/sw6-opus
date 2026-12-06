@@ -1511,7 +1511,7 @@ sich nur die Bildung von `jobNumber`, nicht die Felder.
 |---|---|---|
 | Grundnummer `baseNumber` | `270001 - 1` | Bestellnummer, „ - “ (Leerzeichen-Bindestrich-Leerzeichen), Positionsnummer = `order_line_item.position` der obersten Position (Ordo F27). Opus bildet sie selbst, ohne Ordo |
 | Art `kind` | `ND`, `REKLA` | Kürzel aus der Einstellung „Job-Arten“, 2–6 Großbuchstaben; ohne Art = normale Produktion |
-| Zähler `counter` | `2` in `ND2_` | zweiter, dritter … Job **derselben Art** an derselben Position; beim ersten weggelassen (`null`) |
+| Zähler `counter` | `2` in `ND2_` | zweiter, dritter … Job **derselben Art** an derselben Position; beim ersten weggelassen (`null`). Opus zählt bei ND und eigenen Arten; bei REKLA zählt **Ordo** (über alle Reklamationen der Position, auch beim Lieferanten) und schickt die fertige Nummer als `reference` |
 
 - Beispiele: `270001 - 1` (normal), `ND_270001 - 1`, `ND2_270001 - 1`, `REKLA_270001 - 1`, `REKLA2_270001 - 1`.
 - Die **Datenversion** (`-2`, Proba) ist **nicht** Teil der Jobnummer; sie steht getrennt in `version` (Zahl aus dem
@@ -1570,9 +1570,11 @@ Opus hört lose auf den Namen (Ordo-Vertrag 1.10, 5.7.9) und liest `getValues()[
 `baseNumber`, `quantity`, `reason`, `problemType`, `target`, `requestedAt`, `eventId`, optional `dueDate`
 (mit Ordo abgestimmt am 06.12.).
 - **Genau ein Job je `complaintId` und `orderLineItemId`**; doppelte Zustellung legt nichts an (idempotent, auch nach
-  Abbruch des REKLA-Jobs). Nummer `REKLA_<Grundnummer>`, weitere Reklamationen derselben Position `REKLA2_…`.
-- `target` nicht `internal` (Lieferant) → Opus übergeht das Ereignis still; Ordo bestellt beim Lieferanten. Position ohne
-  Mensura-Konfiguration ebenso.
+  Abbruch des REKLA-Jobs). **jobNumber = Ordos `reference` unverändert** (`REKLA_270001 - 1`, `REKLA2_…`); `counter` liest
+  Opus daraus. Passt `reference` nicht zum Muster `REKLA[n]_<Grundnummer>` oder ist sie schon an einem anderen Job
+  vergeben, bildet Opus die Nummer selbst (nächster freier Zähler) und schreibt einen Hinweis ins Shopware-Log.
+- Nur `target` `internal` legt an; `supplier` (und alles andere) übergeht Opus still, Ordo bestellt beim Lieferanten.
+  Position ohne Mensura-Konfiguration ebenso. Alle Mengen in Stück.
 - Route, Maschine und Farbeinstellungen wie beim ursprünglichen Job (neuester nicht abgebrochene Job ohne Art der Position,
   sonst der neueste; gab es keinen: Route nur aus den Regeln), wie 0.9; **ohne Datenprüfung**, mit der zuletzt
   freigegebenen Proba-Version (wie oben, sonst `blocked` „Keine freigegebenen Druckdaten“).
@@ -1583,12 +1585,25 @@ Opus hört lose auf den Namen (Ordo-Vertrag 1.10, 5.7.9) und liest `getValues()[
   REKLA, `complaintId` (Ordo verknüpft Job und Reklamation). Alle weiteren `opus.*` des Jobs tragen `complaintId`.
 - Weicht Ordos `baseNumber` von der eigenen ab, gilt die eigene (Hinweis im Shopware-Log).
 
+### Ersatz zurückgenommen (`ordo.complaint.replacement_cancelled`)
+Werte in `getValues()['replacement']`: `complaintId`, `orderLineItemId`, `reference`, `reason`, `eventId`
+(`inbound.schema.json#/$defs/ordoReplacementCancelled`). Opus sucht den REKLA-Job über `complaintId` und `orderLineItemId`:
+- **noch nicht begonnen** (kein Schritt gestartet) → Job abbrechen wie 0.6: `opus.job.cancelled` mit `cancelReasonCode`
+  `complaint_cancelled`, Grund „Ersatz von Ordo zurückgenommen: <reason>“; seine offene Sendungsgruppe wird aufgelöst.
+- **läuft schon oder fertig** → nichts abbrechen, nur Warnung: `replacement.cancelRequested` {at, reason, result warning,
+  warning} in der Akte (Hinweiszeile), Protokoll `complaint.replacement_cancelled`. Der Planer entscheidet (z. B. „Schritt
+  überspringen“ oder weiterlaufen lassen).
+- Kein Job bzw. schon zurückgenommen → nichts. Akteur integration „Ordo“.
+
 ### Versand des Ersatzes
 - Ein REKLA-Job kommt an der Sammelstation in eine **eigene neue Sendungsgruppe** (`origin` complaint), mit Lieferadresse
   und Versandart der Bestellung; nie in eine bestehende oder fertige. Andere Jobs werden nicht automatisch hinzugefügt
   (Verschieben an „Versand“ bleibt möglich).
-- Meldung an Vectura wie 0.12 mit der Menge des Ersatzes (`shipmentGroup.lineItems`) und zusätzlich `complaintId`
-  (Vectura vec-25-1: keine neuen Versandkosten, Mail „Ersatzlieferung“, Lieferstatus nicht doppelt).
+- Meldung an Vectura wie 0.12 mit der Menge des Ersatzes und zusätzlich `complaintId` und `complaintNumber` (= jobNumber
+  des REKLA-Jobs) in `registerExternal` (Vectura-Vertrag sendungen.md 7.5: keine Versandkosten, Mengen kommen zur
+  Originalmenge dazu ohne `quantity_exceeded`, Lieferstatus nicht doppelt, Mail „Ersatzlieferung zu Reklamation …“).
+- Ereignisse mit `shipmentGroup` tragen ab 0.14 `shipmentGroup.origin`, `shipmentGroup.complaintId` und
+  `shipmentGroup.complaintNumber` (bei `origin` complaint gesetzt, sonst null).
 - ND-Jobs gruppieren sich wie normale Jobs (`origin` rule).
 
 ### Suche
@@ -1616,14 +1631,16 @@ findet die umgestellten Jobs.
 - `shipping-view-complaint.json`: Versand-Ansicht mit eigener Gruppe `origin` complaint für den REKLA-Job.
 - `events/v014/job-created-rekla.json`, `job-created-normal.json`, `step-started-nd2.json`: Ereignisse mit den neuen Feldern.
 - `status/v014/for-order-base-number.json`: Stand je Position mit Grundnummer.
-- `inbound/v014/ordo-replacement-requested.json`: was Opus von Ordos Ereignis liest.
+- `inbound/v014/ordo-replacement-requested.json`, `ordo-replacement-cancelled.json`: was Opus von Ordos Ereignissen liest.
+- `events/v014/job-cancelled-complaint.json`, `step-finished-shipping-complaint.json`: Rücknahme und Versand des Ersatzes.
 
 ### Abstimmung
-- Ordo (abgestimmt 06.12., Ordo-Vertrag 1.10): Werte in `getValues()['replacement']` mit `eventId`, optional `dueDate`
-  (fehlt → Termin der Originalposition); Ordo ordnet REKLA-Jobs über `complaintId` zu, ND-Jobs über `kind`, und stellt seine
-  eigene Referenz ebenfalls auf den Zähler im Präfix um.
+- Ordo (abgestimmt 06.12., Ordo-Vertrag 1.10): Werte in `getValues()['replacement']` mit `eventId`, `reference` (REKLA-Nummer,
+  Ordo zählt), `target` internal|supplier, optional `dueDate` (fehlt → Termin der Originalposition); Mengen in Stück;
+  `ordo.complaint.replacement_cancelled`. Ordo ordnet REKLA-Jobs über `complaintId` zu, ND-Jobs über `kind`.
 - Proba: Feld `version` in `proba.artwork.released` (Proba 0.9).
-- Vectura: `complaintId` in `registerExternal` (vec-25-1).
+- Vectura: `complaintId`/`complaintNumber` in `registerExternal` und `shipmentGroup` (sw6-vectura contract/reklamation,
+  sendungen.md 7.5).
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

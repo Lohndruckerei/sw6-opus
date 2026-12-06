@@ -273,7 +273,7 @@
       "properties": {
         "action": {
           "type": "string",
-          "description": "z. B. job.created, step.started, step.finished, job.finished; Datentausch mit Proba: step.blocked, step.unblocked, step.block_reason, exchange.requested, exchange.declined, exchange.accepted, exchange.completed (Akteur integration „Proba“); später step.skipped, step.added, step.moved. 0.7: step.station_assigned (Maschine gewählt bzw. geändert, alt/neu Station). Unbekannte Aktionen zeigt die Oberfläche mit ihrem Namen an. 0.8: step.rerouted (am Ausgangsschritt; newValue mit toStation, newSteps, skipped), dazu step.added je neuem und step.skipped je beim Verschieben übersprungenem Schritt. 0.12: shipment.grouped, shipment.moved, shipment.released, shipment.finished, shipment.pickup_ready, shipment.removed, shipment.waiting, shipment.collect_waiting. 0.13.1: shipment.regrouped (Abholung, Versandart oder Lieferadresse geändert; Akteur Automatik). 0.14: job.created am Ersatz-Job mit newValue {kind, counter, replacement}; job.replacement_created am ursprünglichen Job (newValue {jobId, jobNumber, kind, quantity, reason}); job.renumbered (einmalige Umstellung der Jobnummer durch die Migration, alt/neu jobNumber, Akteur Automatik).",
+          "description": "z. B. job.created, step.started, step.finished, job.finished; Datentausch mit Proba: step.blocked, step.unblocked, step.block_reason, exchange.requested, exchange.declined, exchange.accepted, exchange.completed (Akteur integration „Proba“); später step.skipped, step.added, step.moved. 0.7: step.station_assigned (Maschine gewählt bzw. geändert, alt/neu Station). Unbekannte Aktionen zeigt die Oberfläche mit ihrem Namen an. 0.8: step.rerouted (am Ausgangsschritt; newValue mit toStation, newSteps, skipped), dazu step.added je neuem und step.skipped je beim Verschieben übersprungenem Schritt. 0.12: shipment.grouped, shipment.moved, shipment.released, shipment.finished, shipment.pickup_ready, shipment.removed, shipment.waiting, shipment.collect_waiting. 0.13.1: shipment.regrouped (Abholung, Versandart oder Lieferadresse geändert; Akteur Automatik). 0.14: job.created am Ersatz-Job mit newValue {kind, counter, replacement}; job.replacement_created am ursprünglichen Job (newValue {jobId, jobNumber, kind, quantity, reason}); job.renumbered (einmalige Umstellung der Jobnummer durch die Migration, alt/neu jobNumber, Akteur Automatik); complaint.replacement_cancelled (Ordo nimmt den Ersatz zurück; newValue {result: cancelled|warning}, Akteur integration „Ordo“).",
           "examples": ["job.created", "step.started", "step.finished", "job.finished"]
         },
         "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
@@ -391,7 +391,7 @@
     "jobKindCode": { "type": "string", "pattern": "^[A-Z]{2,6}$", "description": "0.14: Kürzel einer Job-Art (2–6 Großbuchstaben), in der Jobnummer mit optionalem Zähler und „_“ davor: Muster ^([A-Z]{2,6})([2-9]|[1-9][0-9]+)?_" },
     "replacement": {
       "type": "object",
-      "required": ["source", "reason", "quantity", "originalJob", "complaint", "requestedAt", "requestedBy", "summary"],
+      "required": ["source", "reason", "quantity", "originalJob", "complaint", "requestedAt", "requestedBy", "summary", "cancelRequested"],
       "additionalProperties": false,
       "description": "0.14: Herkunft eines Ersatz-Jobs. Schnappschuss beim Anlegen, ändert sich danach nicht",
       "properties": {
@@ -414,7 +414,14 @@
         },
         "requestedAt": { "$ref": "#/$defs/dateTime", "description": "complaint: requestedAt aus Ordo; manual: Zeitpunkt der Aktion" },
         "requestedBy": { "$ref": "#/$defs/actor", "description": "manual: der Benutzer; complaint: integration „Ordo“" },
-        "summary": { "type": "string", "description": "Hinweiszeile in der Sprache des Benutzers für Akte, Warteschlange und Laufzettel, z. B. „Ersatz für 270001 - 1: Druckfehler, 50 Stück“" }
+        "summary": { "type": "string", "description": "Hinweiszeile in der Sprache des Benutzers für Akte, Warteschlange und Laufzettel, z. B. „Ersatz für 270001 - 1: Druckfehler, 50 Stück“" },
+        "cancelRequested": {
+          "oneOf": [
+            { "type": "object", "required": ["at", "reason", "result", "warning"], "additionalProperties": false, "properties": { "at": { "$ref": "#/$defs/dateTime" }, "reason": { "type": ["string", "null"] }, "result": { "enum": ["cancelled", "warning"], "description": "cancelled = Job war noch nicht begonnen und wurde abgebrochen (cancelReasonCode complaint_cancelled); warning = Job lief schon, er läuft weiter" }, "warning": { "type": ["string", "null"], "description": "bei warning die Warnzeile für die Akte in der Sprache des Benutzers, z. B. „Ordo hat den Ersatz zurückgenommen (Kunde verzichtet) – der Job läuft schon, bitte klären“" } } },
+            { "type": "null" }
+          ],
+          "description": "0.14: Ordo hat den Ersatz zurückgenommen (ordo.complaint.replacement_cancelled); null = nein bzw. bei source manual"
+        }
       }
     },
     "repeatOf": {

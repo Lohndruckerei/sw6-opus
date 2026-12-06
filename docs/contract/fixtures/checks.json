@@ -144,5 +144,8 @@
     "events/v014/step-started-nd2.json": "events.schema.json",
     "events/v014/job-created-normal.json": "events.schema.json",
     "status/v014/for-order-base-number.json": "job-status.schema.json#/$defs/forOrderResult",
-    "inbound/v014/ordo-replacement-requested.json": "inbound.schema.json#/$defs/ordoReplacementRequested"
+    "inbound/v014/ordo-replacement-requested.json": "inbound.schema.json#/$defs/ordoReplacementRequested",
+    "inbound/v014/ordo-replacement-cancelled.json": "inbound.schema.json#/$defs/ordoReplacementCancelled",
+    "events/v014/job-cancelled-complaint.json": "events.schema.json",
+    "events/v014/step-finished-shipping-complaint.json": "events.schema.json"
 }
