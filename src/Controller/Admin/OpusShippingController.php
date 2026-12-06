@@ -43,6 +43,13 @@ class OpusShippingController extends AbstractController
         return new JsonResponse($this->shipmentActionService->release($groupId, $request->request->all(), $context));
     }
 
+    /** 0.13: „Verpacken beginnen“ */
+    #[Route(path: self::PREFIX . '/shipment-group/{groupId}/start', name: 'api.action.ld-opus.shipment-group.start', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]
+    public function start(string $groupId, Request $request, Context $context): JsonResponse
+    {
+        return new JsonResponse($this->shipmentActionService->start($groupId, $request->request->all(), $context));
+    }
+
     #[Route(path: self::PREFIX . '/shipment-group/{groupId}/finish', name: 'api.action.ld-opus.shipment-group.finish', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]
     public function finish(string $groupId, Request $request, Context $context): JsonResponse
     {

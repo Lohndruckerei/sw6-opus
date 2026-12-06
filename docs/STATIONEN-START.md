@@ -299,3 +299,14 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
 - **Simulator:** Plottfolie mit Kontur und Entgittern läuft RIP → Summa (Anschnitt) → Entgittern → Verpacken → Versand.
 - ~~Offen: Übertragungspapier~~ entschieden, siehe S16.
 - **S16 Übertragungspapier (10. Runde, 04.12.):** Plottfolie mit `entgittern = ja` → immer Übertragungspapier; keine eigene Option. Simulator: RIP → Summa (Anschnitt) → Entgittern → Übertragungspapier → Verpacken → Versand.
+
+## Umstellung N6c: Verpackung und Versand an einer Station (Vertrag 0.13)
+`startstationen.py` ruft am Ende `docker/sw bin/console ld-opus:packing-station` auf (Kern, Akteur „Automatik“,
+idempotent; `--dry-run` zeigt nur an):
+1. Abbruch mit Liste, solange an VERS eine offene Sendung Ware hat (mindestens ein Job angekommen). Erst versenden bzw.
+   auflösen. Gruppen ohne angekommene Ware lösen sich in Schritt 2 von selbst auf.
+2. Wartende VERS-Schritte offener Jobs werden übersprungen (Grund „Versand jetzt an „Verpackung“ (N6c)“). Schritte in
+   Arbeit oder angehalten werden nur gemeldet.
+3. VERS ist nicht mehr Versand-Station und nicht mehr in der Standard-Route.
+4. PACK wird Sammelstation (`shipping`) mit dem Namen „Verpackung“ (Prüfliste des Prozesses „Verpacken“ bleibt); offene
+   Jobs dort werden in Sendungen eingeordnet.

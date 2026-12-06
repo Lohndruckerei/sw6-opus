@@ -243,6 +243,25 @@ class OpusException extends HttpException
     }
 
     /**
+     * 0.13: Prüfliste unvollständig beim „Versand fertig“/„Abholbereit“ einer Gruppe (422, ohne meta.shipping).
+     *
+     * @param list<array{stepId: string, jobId: string, jobNumber: string, missing: list<string>}> $missingSteps
+     * @param list<string>                                                                          $parts       „10070-2 (Kantenschutz)“
+     */
+    public static function groupChecklistIncomplete(string $groupId, array $missingSteps, array $parts, bool $german): self
+    {
+        return new self(
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+            self::CHECKLIST_INCOMPLETE,
+            $german ? 'Prüfliste unvollständig' : 'Checklist incomplete',
+            $german
+                ? \sprintf('Bitte die Prüfliste abhaken: %s. Bei einer Abweichung „Problem melden“.', implode('; ', $parts))
+                : \sprintf('Please tick the checklist: %s. If something differs, use “Report problem”.', implode('; ', $parts)),
+            ['groupId' => $groupId, 'missingSteps' => $missingSteps],
+        );
+    }
+
+    /**
      * 422 mit Fehlern je Feld (Admin-API 0.2).
      *
      * @param list<array{path: string, message: string}> $errors

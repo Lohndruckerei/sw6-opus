@@ -1187,21 +1187,62 @@ class StepService
      * 0.12: Versand-Schritt beim „Versand fertig“ bzw. „Abholbereit“ der Gruppe erledigen (in deren Transaktion);
      * ohne Status-, „dran“- und Prüflistenprüfung, Hinweis ins Protokoll. Ereignisse versendet der Aufrufer nach dem Commit.
      *
+     * 0.13: $checked = schon geprüfte und eingefrorene Prüfliste der (letzten) Teilsendung → step.checklist.
+     *
+     * @param array<string, mixed>|null $checked
+     *
      * @return list<OpusStepEvent>
      */
-    public function finishForGroup(string $stepId, ?string $note, Actor $actor, Context $context): array
+    public function finishForGroup(string $stepId, ?string $note, Actor $actor, Context $context, ?array $checked = null): array
     {
         $done = false;
 
-        return $this->runFinishEvents($stepId, null, null, $note, $actor, $context, $done)[1];
+        return $this->runFinishEvents($stepId, null, null, $note, $actor, $context, $done, null, $checked)[1];
+    }
+
+    /**
+     * 0.13: Schritt an der Sammelstation beim „Verpacken beginnen“ der Gruppe (bzw. vor einer Teilsendung) starten,
+     * in deren Transaktion; nur aus waiting, sonst nichts. Ereignisse versendet der Aufrufer nach dem Commit.
+     *
+     * @return list<OpusStepEvent>
+     */
+    public function startForGroup(string $stepId, ?string $note, Actor $actor, Context $context): array
+    {
+        return $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($note, $actor, $context): array {
+            if ($step->getStatus() !== StepStatus::WAITING) {
+                return [];
+            }
+            $now = $this->jobNow($job);
+            $this->ldOpusJobStepRepository->update([[
+                'id' => $step->getId(),
+                'status' => StepStatus::IN_PROGRESS,
+                'startedAt' => $now,
+                ...$this->actorFields('startedBy', $actor),
+                ...$this->statusFields($step, $step->getStation()?->getStatusOnStart(), $now),
+            ]], $context);
+            $this->log($job, $step, 'step.started', ['status' => StepStatus::WAITING], ['status' => StepStatus::IN_PROGRESS], $note, $actor, $now, $context);
+
+            $productionStarted = StepFlow::productionStartedAt($sorted) !== null;
+            $step->setStatus(StepStatus::IN_PROGRESS);
+            $step->setStartedAt($now);
+            $this->updateJobStatus($job, $sorted, $actor, $now, $context);
+            $this->bump($job);
+
+            $events = [$this->event(OpusStepEvent::STEP_STARTED, $job, $step, $context, $actor, $now)];
+            if (!$productionStarted && StepFlow::productionStartedAt($sorted) !== null) {
+                $events[] = $this->event(OpusStepEvent::JOB_STARTED, $job, $step, $context, $actor, $now);
+            }
+
+            return $events;
+        })[1];
     }
 
     /**
      * @return array{0: OpusJobEntity, 1: list<OpusStepEvent>}
      */
-    private function runFinishEvents(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false, ?array $ticks = null): array
+    private function runFinishEvents(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false, ?array $ticks = null, ?array $frozen = null): array
     {
-        return $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $handoverNote, $reason, $ticks, $actor, $context, &$done): array {
+        return $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $handoverNote, $reason, $ticks, $frozen, $actor, $context, &$done): array {
             if ($expectedStatus !== null) {
                 $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS], $actor, $context);
                 // 0.12: an „Versand“ nur je Sendungsgruppe
@@ -1234,6 +1275,10 @@ class StepService
                 if ($checked !== null) {
                     $update['checklist'] = $checked;
                 }
+            } elseif ($frozen !== null) {
+                // 0.13: Prüfliste der letzten Teilsendung, geprüft von ShipmentActionService
+                $checked = $frozen;
+                $update['checklist'] = $frozen;
             }
 
             if ($step->getStatus() === StepStatus::WAITING) {
