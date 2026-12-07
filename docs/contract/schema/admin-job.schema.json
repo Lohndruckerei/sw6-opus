@@ -338,7 +338,7 @@
       "additionalProperties": false,
       "description": "0.16: ältere Protokolleinträge („Mehr laden“ in der Akte), GET job/{jobId}/log",
       "properties": {
-        "items": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/logEntry" }, "description": "neueste zuerst, direkt anschließend an den Eintrag, zu dem cursor gehört" },
+        "items": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/logEntry" }, "description": "dieselbe Reihenfolge wie job.log (neueste zuerst), direkt anschließend an den Eintrag, zu dem cursor gehört; neue Einträge seit dem Laden der Akte verschieben nichts (keine Doppelten, keine Lücken)" },
         "nextCursor": { "oneOf": [{ "$ref": "#/$defs/logCursor" }, { "type": "null" }], "description": "Marke für die nächste Seite; null = keine älteren Einträge mehr" },
         "total": { "type": "integer", "minimum": 0, "description": "Zahl aller Protokolleinträge des Jobs (wie job.logTotal)" }
       }

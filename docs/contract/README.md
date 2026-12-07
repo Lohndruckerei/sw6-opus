@@ -1844,9 +1844,16 @@ einer Sendung schon an der Schnittstelle das Recht „Mitarbeiter“. Sonst nur 
 | `admin/v016/log-page.json` | „Mehr laden“: zwei ältere Einträge, `nextCursor` gesetzt |
 | `admin/v016/log-page-last.json` | letzte Seite mit `job.created`, `nextCursor` null |
 
-Fragen an den Arbeitsplatz:
-- **F1 Seitengröße:** 50 in der Akte und je „Mehr laden“ – passt das, oder lieber mehr je Nachladen (z. B. 100)?
-- **F2 Anzeige:** „Mehr laden (noch N)“ unter dem Protokoll, angehängt unten – passt das zur Akte?
+Zusagen des Kerns zum Anhängen (Wunsch Arbeitsplatz):
+- `items` kommen in derselben Reihenfolge wie `log`, neueste zuerst. Die erste Seite beginnt direkt nach dem letzten Eintrag
+  von `log`, jede weitere direkt nach dem letzten Eintrag der vorigen Seite.
+- Eine Marke bleibt gültig, wenn inzwischen neue Einträge dazugekommen sind; sie verschiebt sich dadurch nicht. Beim Anhängen
+  gibt es also weder Doppelte noch Lücken. Neue Einträge erscheinen erst beim nächsten Laden der Akte.
+
+Vom Arbeitsplatz beantwortet (07.12.2026, eingearbeitet): F1 Seitengröße 50 (Vorgabe 50, höchstens 200). F2 „Mehr laden
+(noch N)“ unter der Liste, unten angehängt; der Knopf verschwindet bei `nextCursor` null, nach einem Neuladen der Akte
+beginnt es wieder mit den neuesten 50. o26-4: Die Oberfläche zeigt „Verschieben“ schon nur mit `move` und
+`ld_opus.worker` oder `ld_opus.planner`; am Arbeitsplatz ist nichts zu ändern.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
