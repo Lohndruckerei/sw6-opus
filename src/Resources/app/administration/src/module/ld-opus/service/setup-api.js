@@ -7,9 +7,7 @@
  * zusammenpassen. Die Stationsansicht ist davon unabhängig (opus-api.js).
  */
 import { apiError, currentActor, headers, http } from './opus-api';
-import assignmentsFixture from '../../../../../../../../docs/contract/fixtures/admin/v05/station-assignments.json';
-import processesFixture from '../../../../../../../../docs/contract/fixtures/admin/v07/processes.json';
-import settingTypesFixture from '../../../../../../../../docs/contract/fixtures/admin/v07/setting-types.json';
+// Beispielfälle des Vertrags nur über setup-demo.js (wird erst im Testbetrieb nachgeladen), nicht hier importieren.
 
 const BASE = '/_action/ld-opus';
 
@@ -27,7 +25,7 @@ async function demoData() {
 /** Testdaten der Zuordnung (Beispielfall v05), nur im Speicher; Änderungen kommen ins Protokoll dieser Sitzung. */
 function demoAssignments(d) {
     if (!d.assignments) {
-        const users = JSON.parse(JSON.stringify(assignmentsFixture.users));
+        const users = JSON.parse(JSON.stringify(d.fixtures.assignments.users));
         const logs = {};
         d.assignments = {
             list: () => ({ users: JSON.parse(JSON.stringify(users)) }),
@@ -57,8 +55,8 @@ function demoAssignments(d) {
 function demoEditor(d) {
     if (!d.editor) {
         const copy = (value) => JSON.parse(JSON.stringify(value));
-        const processes = copy(processesFixture.processes);
-        const types = copy(settingTypesFixture.settingTypes);
+        const processes = copy(d.fixtures.processes.processes);
+        const types = copy(d.fixtures.settingTypes.settingTypes);
         const logs = {};
         const id = () => Shopware.Utils.createId();
         const lang = () => (Shopware.Store.get('session').currentLocale === 'en-GB' ? 'en-GB' : 'de-DE');

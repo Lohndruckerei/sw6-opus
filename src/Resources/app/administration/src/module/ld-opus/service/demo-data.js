@@ -11,6 +11,9 @@ import stationsFixture from '../../../../../../../../docs/contract/fixtures/admi
 import queueFixture from '../../../../../../../../docs/contract/fixtures/admin/queue-laminieren.json';
 import jobFixture from '../../../../../../../../docs/contract/fixtures/admin/job-folie-laminat-freiform.json';
 import metricsFixture from '../../../../../../../../docs/contract/fixtures/admin/v04/metrics-woche.json';
+import reroutePreviewFixture from '../../../../../../../../docs/contract/fixtures/admin/v08/reroute-preview-reprint.json';
+import rerouteTargetsFixture from '../../../../../../../../docs/contract/fixtures/admin/v081/stations-targets.json';
+import shippingViewFixture from '../../../../../../../../docs/contract/fixtures/admin/v012/shipping-view-collecting.json';
 
 const FIXTURE_DAY = '2026-11-30';
 const DAY_MS = 86400000;
@@ -355,6 +358,9 @@ export function createDemo() {
     }
 
     return {
+        /** Beispielfälle, die opus-api.js unverändert ausgibt (Umleiten 0.8/0.8.1, Versand-Ansicht 0.12). */
+        fixtures: { reroutePreview: reroutePreviewFixture, rerouteTargets: rerouteTargetsFixture, shippingView: shippingViewFixture },
+
         stations() {
             return { stations: stations.filter((station) => station.active).map(stationWithCounts) };
         },

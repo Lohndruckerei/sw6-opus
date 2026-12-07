@@ -860,7 +860,7 @@
                 "check_failed": "Deviation in the check",
                 "data_missing": "No approved artwork"
             },
-            "dataMissingHint": "Opus releases the step itself as soon as Proba approves artwork for this item. If the artwork arrives another way, choose “Problem solved”."
+            "dataMissingHint": "Opus releases the step itself as soon as Proba approves artwork for this item. If the artwork arrives another way, choose “Release”."
         },
         "unblock": {
             "title": "Release {number} at {station}",

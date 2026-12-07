@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Routen der Admin-API (Bereich Arbeitsplatz, docs/ENTWICKLUNG.md). Weitere Controller-Ordner hier ergänzen. -->
 <routes xmlns="http://symfony.com/schema/routing"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://symfony.com/schema/routing
         https://symfony.com/schema/routing/routing-1.0.xsd">
+    <!-- Routen der Admin-API (Bereich Arbeitsplatz, docs/ENTWICKLUNG.md). Weitere Controller-Ordner hier ergänzen. -->
 
     <import resource="../../Controller/Admin/" type="attribute"/>
 </routes>

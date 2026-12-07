@@ -860,7 +860,7 @@
                 "check_failed": "Abweichung in der Prüfung",
                 "data_missing": "Keine freigegebenen Druckdaten"
             },
-            "dataMissingHint": "Opus gibt den Schritt selbst frei, sobald Proba Druckdaten dieser Position freigibt. Kommen die Daten anders, „Problem gelöst“ wählen."
+            "dataMissingHint": "Opus gibt den Schritt selbst frei, sobald Proba Druckdaten dieser Position freigibt. Kommen die Daten anders, „Freigeben“ wählen."
         },
         "unblock": {
             "title": "{number} an {station} freigeben",
