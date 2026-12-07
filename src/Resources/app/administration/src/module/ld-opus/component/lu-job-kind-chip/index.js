@@ -38,13 +38,14 @@ export default {
             return this.counter ? `${this.info.label} ${this.counter}` : this.info.label;
         },
         title() {
-            const params = { label: this.info.label, code: this.kind, n: this.counter || 1, number: this.jobNumber || '' };
-            // Drei Formen: ohne Zähler (erster Job), Zähler 2 („zweite“), ab 3 „{n}.“ – vue-i18n wählt bei 0 / 1 / ≥ 2 die Form 1 / 2 / 3
+            // Drei Formen: ohne Zähler (erster Job), Zähler 2 („zweite“), ab 3 „{counter}.“ – vue-i18n wählt bei 0 / 1 / ≥ 2 die
+            // Form 1 / 2 / 3. Der Parameter heißt bewusst nicht n oder count: die nähme vue-i18n 9 statt der Form als Zahl.
+            const params = { label: this.info.label, code: this.kind, counter: this.counter || '' };
             const form = !this.counter ? 0 : (this.counter === 2 ? 1 : 2);
-            if (this.kind === 'REKLA') {
-                return this.$tc('ld-opus.kind.chipHelpComplaint', form, params);
-            }
-            return this.$tc(this.kind === 'ND' ? 'ld-opus.kind.chipHelpReprint' : 'ld-opus.kind.chipHelpOwn', form, params);
+            const key = { REKLA: 'chipHelpComplaint', ND: 'chipHelpReprint' }[this.kind] || 'chipHelpOwn';
+            const text = this.$tc(`ld-opus.kind.${key}`, form, params);
+            // Ohne Jobnummer (z. B. Liste der Job-Arten) ohne den Satz „Jobnummer …“
+            return this.jobNumber ? `${text} ${this.$tc('ld-opus.kind.chipHelpNumber', 0, { number: this.jobNumber })}` : text;
         },
     },
 

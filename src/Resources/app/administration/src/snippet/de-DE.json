@@ -1364,9 +1364,10 @@
             "stationFallback": "Sammelstation"
         },
         "kind": {
-            "chipHelpReprint": "Nachdruck ({code}) nach einem Fehler, z. B. Fehldruck. Jobnummer {number}. | Zweiter Nachdruck ({code}{n}) dieser Position. Jobnummer {number}. | {n}. Nachdruck ({code}{n}) dieser Position. Jobnummer {number}.",
-            "chipHelpComplaint": "Ersatz aus einer Reklamation in Ordo ({code}). Jobnummer {number}. | Ersatz aus der zweiten Reklamation dieser Position ({code}{n}). Jobnummer {number}. | Ersatz aus der {n}. Reklamation dieser Position ({code}{n}). Jobnummer {number}.",
-            "chipHelpOwn": "Job-Art „{label}“ ({code}) aus der Einrichtung. Jobnummer {number}. | Zweiter Job der Art „{label}“ an dieser Position ({code}{n}). Jobnummer {number}. | {n}. Job der Art „{label}“ an dieser Position ({code}{n}). Jobnummer {number}."
+            "chipHelpReprint": "Nachdruck ({code}) nach einem Fehler, z. B. Fehldruck. | Zweiter Nachdruck ({code}{counter}) dieser Position. | {counter}. Nachdruck ({code}{counter}) dieser Position.",
+            "chipHelpComplaint": "Ersatz aus einer Reklamation in Ordo ({code}). | Ersatz aus der zweiten Reklamation dieser Position ({code}{counter}). | Ersatz aus der {counter}. Reklamation dieser Position ({code}{counter}).",
+            "chipHelpNumber": "Jobnummer {number}.",
+            "chipHelpOwn": "Job-Art „{label}“ ({code}) aus der Einrichtung. | Zweiter Job der Art „{label}“ an dieser Position ({code}{counter}). | {counter}. Job der Art „{label}“ an dieser Position ({code}{counter})."
         },
         "replacement": {
             "open": "Ersatz produzieren",

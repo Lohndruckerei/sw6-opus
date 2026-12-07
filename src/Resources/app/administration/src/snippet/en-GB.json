@@ -1364,9 +1364,10 @@
             "stationFallback": "collection station"
         },
         "kind": {
-            "chipHelpReprint": "Reprint ({code}) after an error, e.g. a misprint. Job number {number}. | Second reprint ({code}{n}) of this item. Job number {number}. | Reprint no. {n} ({code}{n}) of this item. Job number {number}.",
-            "chipHelpComplaint": "Replacement from a complaint in Ordo ({code}). Job number {number}. | Replacement from the second complaint of this item ({code}{n}). Job number {number}. | Replacement from complaint no. {n} of this item ({code}{n}). Job number {number}.",
-            "chipHelpOwn": "Job kind “{label}” ({code}) from the setup. Job number {number}. | Second job of kind “{label}” for this item ({code}{n}). Job number {number}. | Job no. {n} of kind “{label}” for this item ({code}{n}). Job number {number}."
+            "chipHelpReprint": "Reprint ({code}) after an error, e.g. a misprint. | Second reprint ({code}{counter}) of this item. | Reprint no. {counter} ({code}{counter}) of this item.",
+            "chipHelpComplaint": "Replacement from a complaint in Ordo ({code}). | Replacement from the second complaint of this item ({code}{counter}). | Replacement from complaint no. {counter} of this item ({code}{counter}).",
+            "chipHelpNumber": "Job number {number}.",
+            "chipHelpOwn": "Job kind “{label}” ({code}) from the setup. | Second job of kind “{label}” for this item ({code}{counter}). | Job no. {counter} of kind “{label}” for this item ({code}{counter})."
         },
         "replacement": {
             "open": "Produce replacement",
