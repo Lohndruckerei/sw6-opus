@@ -1,0 +1,18 @@
+{
+  "errors": [
+    {
+      "status": "422",
+      "code": "OPUS__VALIDATION_FAILED",
+      "title": "Regel ist noch nicht vollständig",
+      "detail": "Bitte die markierten Felder prüfen: 1 Angabe passt nicht.",
+      "meta": {
+        "errors": [
+          {
+            "path": "conditions/conditions/0/values/1",
+            "message": "Unbekannter Wert „gold“ für Weißdruck – erlaubt: kein Weiß, partiell, vollflächig."
+          }
+        ]
+      }
+    }
+  ]
+}

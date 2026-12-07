@@ -79,6 +79,10 @@ neues Protokoll `shipment.regrouped`. Form unverändert.
 Reklamation mit eigener Sendungsgruppe; Suche nach Grundnummer. Nur erweitert; die Schreibweise bestehender Jobnummern
 ändert sich einmalig per Migration.
 
+**0.15 (Entwurf 07.12.2026 vom Kern, noch nicht freigegeben)**: „Druckangaben“ – Mensuras `print` {sides, white,
+whiteOrder} wörtlich als Regelbedingung `print` und als `lineItem.print` in Warteschlange, Suche und Akte; Bezug
+„wie 10042 - 1“ (`repeatOf.reference`, `position` notfalls aus Mensura). Fehlt `print`, bleibt alles wie bisher. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -1666,6 +1670,126 @@ der Akte gehen. Rein additiv; Akte und Ereignisse unverändert.
 - Chip (Name und Farbe der Art) weiter aus `GET job-kinds` über `kind`.
 - Kennzahlen (`admin-metrics.schema.json`): `data_missing` ist ein eigener Grund in `blockReasons` (gezählt mit Dauer bis
   zur Freigabe), aber nicht in `stations[].blocked` – das Warten eines Ersatz-Jobs auf Daten ist kein Problem der Station.
+
+## 0.15 (Entwurf 07.12.2026 vom Kern, noch nicht freigegeben): Druckangaben und Bezug „wie Best.-Nr. - Pos.“ aus Mensura
+
+Mensura schreibt seit main 8dc8c41 (`sw6-mensura/docs/INTEGRATION.md` §1) zwei Dinge verlässlich in den Payload der Position:
+die Druckangaben `print` (M25-1) und beim Bezug auf eine frühere Bestellung immer `repeatOf.position` (N3, Erweiterung
+06.12.2026). Opus nutzt beides: (a) als Bedingung im Regelwerk, (b) als Anzeige in Warteschlange, Suche, Akte und
+Laufzettel. Nur erweitert; nichts aus 0.1–0.14.1 ändert sich.
+
+**Grundsatz: Fehlt `print`, bleibt das Verhalten wie heute.** Ältere Bestellungen, Positionen ohne gepflegte Angaben und
+Shops ohne Mensura ergeben `lineItem.print = null`. Keine vorhandene Regel ändert ihr Ergebnis, weil es die Bedingung
+`print` vor 0.15 nicht gibt. Eine Druck-Bedingung trifft bei fehlender Angabe nie zu, auch nicht bei `notIn`
+(wie alle Bedingungen, `conditionNode`). Route, Einstellungen, Maschinenwahl, Ereignisse und Protokoll bleiben dann
+genau wie bisher.
+
+### Eingang (Mensura, wörtlich aus INTEGRATION.md §1)
+`order_line_item.payload.ldMensura.print` = {`sides`, `white`, `whiteOrder`}; Opus liest nur und übernimmt die Werte
+unverändert, ohne eigene Werte:
+
+| Feld | Werte | Bedeutung (Mensura) |
+|---|---|---|
+| `sides` | `1` \| `2` \| `null` | bedruckte Seiten; `null` = keine Angabe |
+| `white` | `"none"` \| `"partial"` \| `"full"` \| `null` | Weißdruck: keiner, partiell (Sonderfarbe in der Datei nötig), vollflächig |
+| `whiteOrder` | `"under"` \| `"over"` \| `"only"` \| `null` | Weiß unter den Farben, darüber (Konterdruck, Day & Night) oder nur Weiß ohne 4C |
+
+- `print` fehlt, wenn Mensura keines der drei Felder bestimmen konnte → Opus: `null`.
+- Unbekannte Werte (Mensura nimmt nur neue dazu) liest Opus wie `null`, bis ein späterer Vertrag sie aufnimmt.
+- Schema: `admin-routing.schema.json#/$defs/printSpec` (mit `printSides`, `printWhite`, `printWhiteOrder`), von
+  `admin-job.schema.json` mitbenutzt.
+
+### Schnappschuss am Job
+- Beim Anlegen (`JobService::createForLineItem`) kommt `print` wie die übrige Konfiguration in den Schnappschuss
+  (`configuration.print`). Spätere Änderungen an Mensuras Optionswerten wirken nicht auf laufende Jobs.
+- Jobs von vor 0.15: Opus liest `print` beim Lesen aus dem gespeicherten Mensura-Payload des Schnappschusses, falls
+  vorhanden, sonst `null`. Keine Migration, keine Datenänderung.
+- Ersatz-Jobs (ND, REKLA, 0.14) übernehmen die Konfiguration der Position wie bisher, also auch `print`.
+
+### (a) Regelbedingung `print` (`admin-routing.schema.json#/$defs/printCondition`)
+```json
+{ "type": "print", "field": "white", "operator": "in", "values": ["partial", "full"] }
+```
+- `field`: `sides` | `white` | `whiteOrder`; `operator`: `in` | `notIn`; `values`: mindestens ein Wert aus der Tabelle oben,
+  passend zum Feld (`sides` als Zahl 1/2).
+- Wahr, wenn der Wert des Felds in `values` liegt (`in`) bzw. nicht darin (`notIn`). Ist das Feld `null`, fehlt `print`
+  oder ist der Wert unbekannt: falsch, auch bei `notIn`. Mehrere Felder verknüpft wie immer `all`/`any`.
+- Beispiel: „Weiß partiell oder vollflächig, aber nicht nur Weiß → Mimaki D bevorzugen, Hinweis an RIP“
+  (`fixtures/admin/v015/rule-white-request.json`); „beidseitig → Hinweis Wenden“ (`rule-sides-request.json`).
+- Speichern: ein Wert, der nicht zum Feld passt (z. B. `white: "gold"`), → 422 `OPUS__VALIDATION_FAILED` mit Pfad und Satz,
+  der die erlaubten Werte nennt (`rule-print-invalid.json`), wie die übrigen Prüfungen der Regel.
+- Bedingungstypen (`GET routing/conditions`): neuer Typ `print` mit `kind: "printKeys"` (Oberfläche: Feld wählen, dann
+  Werte), Operatoren `in`/`notIn`. Dazu `vocabulary.print`: feste Liste der drei Felder mit ihren Werten und Texten in der
+  Sprache des Benutzers – immer vollständig, unabhängig von `source` und davon, ob Mensura installiert ist
+  (`conditions-print.json`). Die Texte im Beispiel sind ein Vorschlag (offene Frage F4).
+- Simulator: `configuration.print` (optional, wie `lineItem.print`); mit `jobId` aus dem Schnappschuss des Jobs. Form von
+  `simulateResponse` und `trace` unverändert (`simulate-request-print.json`).
+- Zusammenfassung der Regel in der Liste (Kern-Text) z. B. „Druck: Weißdruck partiell oder vollflächig“.
+- Nicht in 0.15: `setSettingFromOrder` mit einer Druckangabe als Quelle (z. B. RIP-Weiß aus `print.white`), offene Frage F6.
+
+### (b) Anzeige
+- `lineItem.print` (`printSpec` oder `null`) in `jobBrief` und `job`, also in Warteschlange (`queueItem.job`), Suche und
+  Akte (`search-print.json`, `job-repeat-reference.json`, `queue-item-repeat-print.json`). Ab 0.15 immer gesetzt.
+- Der Kern liefert nur die Werte; Text und Ort bestimmt der Arbeitsplatz (offene Fragen F1–F3). Der Laufzettel (Kern,
+  Dokument, kein Schema) bekommt eine Zeile mit demselben Wortlaut, sobald F1 entschieden ist; ohne `print` keine Zeile.
+
+### `repeatOf.position` und Bezug „Best.-Nr. - Pos.“
+- `repeatOf.position` (seit 0.9 im Schema) bleibt `order_line_item.position` der früheren Position. Neu: Kann die
+  Position nicht mehr gelesen werden, nimmt Opus Mensuras `repeatOf.position`; erst wenn beides fehlt, `null`.
+  Eingang wie 0.9: Mensura setzt `lineItemId`, `orderNumber` und `position` immer (auch bei Eingabe von Hand), ohne
+  gültige `lineItemId` kein Bezug.
+- Neu `repeatOf.reference` (Akte, `admin-job.schema.json#/$defs/repeatOf`) und `queueItem.repeatOf.reference`
+  (Warteschlange): „<Best.-Nr.> - <Pos.>“ wie der Kunde den Bezug im Konfigurator angibt, z. B. „10042 - 1“; `null`, wenn
+  Bestellnummer oder Position fehlt. Gleiche Schreibweise wie die Grundnummer seit 0.14.
+- Vorschlag (offene Frage F5): `repeatOf.info`, Protokollgrund `job.repeat_of` und Laufzettel-Zeile nennen den Bezug in
+  dieser Schreibweise: „Wie 10042 - 1 (Job 10042 - 1): …“ bzw. „Vorauftrag 10043 - 2 nicht intern gefertigt – normales
+  Routing“ statt „Best.-Nr. 10042 Pos. 1“. Die Beispiele zeigen den Vorschlag.
+
+### Ereignisse, Protokoll, Rechte
+- Ereignisse `opus.*` unverändert; Proba und Ordo lesen `print` und `repeatOf` selbst aus dem Payload (Mensura).
+- Protokoll: keine neue Aktion; `job.created` und `job.repeat_of` wie bisher (Text nach F5).
+- Rechte unverändert (Regeln pflegen wie bisher, lesen mit `ld_opus.viewer`).
+
+### Umsetzung im Kern (nach Freigabe, ohne Migration)
+`JobService::configuration` liest `print` (prüft die Werte, Unbekanntes → null), `JobReader` (Akte, Liste, Suche, Rückfall
+auf den gespeicherten Mensura-Payload), `PrintCondition` und `RoutingConditionCatalog` (Typ und `vocabulary.print`),
+Prüfung beim Speichern der Regel, Zusammenfassung, Simulator, `JobService::previous` (Rückfall `position`, `reference`),
+Laufzettel nach F1. Shop-Test mit und ohne `print`, unbekanntem Wert und alter Bestellung.
+
+### Offene Fragen
+An den Arbeitsplatz (Anzeige, über Opus-Entwicklung):
+- **F1 Wortlaut der Druckangabe:** Vorschlag Kern: Kurzform aus den gesetzten Feldern, getrennt durch „ · “, z. B.
+  „beidseitig · Weiß partiell unter den Farben“, „einseitig · ohne Weiß“, „nur Weiß“; Felder mit `null` weglassen, ganz
+  ohne Angabe nichts anzeigen. Gewünscht stattdessen z. B. „4/4“-Schreibweise? (Die Farbigkeit selbst steht schon in
+  den Optionen.)
+- **F2 Wer bildet den Text:** Vorschlag: der Arbeitsplatz aus den Werten (eigene Snippets, de-DE/en-GB); der Kern nimmt für
+  den Laufzettel denselben Wortlaut. Alternative: der Kern liefert zusätzlich `lineItem.printLabel` (Sprache des Benutzers).
+- **F3 Wo anzeigen:** Karte in der Warteschlange (Chip, z. B. nur bei Weiß oder beidseitig?), Suche, Kopfkarte bzw.
+  Konfigurationsblock der Akte, Laufzettel.
+- **F4 Texte in `vocabulary.print`** (Regel-Editor): Vorschlag im Beispiel („Bedruckte Seiten: einseitig/beidseitig“,
+  „Weißdruck: kein Weiß/partiell/vollflächig“, „Lage des Weiß: unter den Farben/über den Farben (Konterdruck,
+  Day & Night)/nur Weiß ohne 4C“). Hilfetext soll sagen: „Ohne Angabe aus dem Konfigurator trifft die Bedingung nie zu.“
+- **F5 Bezug in neuer Schreibweise:** Kennzeichen „wie 10042 - 1“ statt „wie Best.-Nr. 10042 Pos. 1“ in Liste, Akte und
+  Laufzettel, dazu `info` und Protokollgrund wie oben?
+
+An den Benutzer:
+- **F6 Einstellung aus der Druckangabe:** Soll eine Regel später eine Einstellung direkt aus `print` setzen können
+  (z. B. RIP „Weiß“ aus `white`, Erweiterung von `setSettingFromOrder` 0.10)? Nicht Teil von 0.15.
+- **F7 „kein Weiß“ ≠ „keine Angabe“:** Eine Regel „Weißdruck in kein Weiß“ trifft auf Jobs ohne `print` nicht zu. So
+  gewollt (Vorschlag: ja, es gilt nur, was der Konfigurator sicher sagt)?
+
+### Beispielfälle (`fixtures/admin/v015/`, nur Beispiele)
+| Datei | Fall |
+|---|---|
+| `admin/v015/conditions-print.json` | Bedingungstypen mit `print` (`printKeys`) und `vocabulary.print` |
+| `admin/v015/rule-white-request.json` | Regel: Weiß partiell oder vollflächig, nicht nur Weiß → Mimaki D bevorzugen, Hinweis an RIP |
+| `admin/v015/rule-sides-request.json` | Regel: beidseitig → Hinweis Wenden |
+| `admin/v015/rule-print-invalid.json` | 422: unbekannter Wert „gold“ für Weißdruck |
+| `admin/v015/simulate-request-print.json` | Simulator mit `configuration.print` (einseitig, Weiß partiell unter) |
+| `admin/v015/search-print.json` | Suche: Job mit Weiß über den Farben, Job beidseitig ohne Weiß, Jobs ohne Angabe (`null`) |
+| `admin/v015/job-repeat-reference.json` | Akte: `lineItem.print` und `repeatOf.reference` „10042 - 1“ |
+| `admin/v015/repeat-of-position-from-mensura.json` | Vorauftrag nicht intern gefertigt, Bezug „10043 - 2“ |
+| `admin/v015/queue-item-repeat-print.json` | Listeneintrag mit `repeatOf.reference` und Druckangaben |
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

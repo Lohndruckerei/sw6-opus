@@ -1,0 +1,17 @@
+{
+  "lineItemId": "0196000000007000800000000000d043",
+  "orderNumber": "10043",
+  "position": 2,
+  "source": "reorder",
+  "filesReused": true,
+  "found": false,
+  "jobId": null,
+  "jobNumber": null,
+  "jobStatus": null,
+  "lineItemLabel": "Banner 2000 × 1000 mm, 2 Stück",
+  "settings": [],
+  "machines": [],
+  "files": [],
+  "info": "Vorauftrag 10043 - 2 nicht intern gefertigt – normales Routing.",
+  "reference": "10043 - 2"
+}

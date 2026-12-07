@@ -70,6 +70,7 @@
               "properties": {
                 "orderNumber": { "type": ["string", "null"] },
                 "position": { "type": ["integer", "null"], "minimum": 1 },
+                "reference": { "type": ["string", "null"], "description": "0.15: „<Best.-Nr.> - <Pos.>“ wie job.repeatOf.reference, z. B. „10042 - 1“; fehlt vor 0.15" },
                 "jobNumber": { "type": ["string", "null"], "description": "Job des Vorauftrags; null = nicht intern gefertigt" },
                 "found": { "type": "boolean" }
               }
