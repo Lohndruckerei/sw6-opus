@@ -1,6 +1,7 @@
 import { jobKindsApi } from '../../service/job-kinds';
 import { fieldErrors } from '../../service/setup-api';
 import { apiError } from '../../service/opus-api';
+import { foldUmlauts } from '../../format';
 
 const { Mixin } = Shopware;
 
@@ -143,7 +144,7 @@ export default {
         /** Kürzel aus dem Namen vorschlagen, z. B. „Muster“ → „MUSTER“, „Andruck Kunde“ → „ANDRUC“ */
         suggestCode() {
             if (this.isNew && !this.form.code) {
-                this.form.code = this.upper(this.form.nameDe.replace(/ä/gi, 'AE').replace(/ö/gi, 'OE').replace(/ü/gi, 'UE').replace(/ß/g, 'SS'));
+                this.form.code = this.upper(foldUmlauts(this.form.nameDe));
             }
         },
 

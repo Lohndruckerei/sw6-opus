@@ -5,7 +5,7 @@
  *
  * Testdaten: Solange GET job-kinds fehlt (404 ohne OPUS-Code), arbeitet die Liste mit dem Beispielfall v014 im Speicher.
  */
-import { apiError } from './opus-api';
+import { apiError, headers, http } from './opus-api';
 import jobKindsFixture from '../../../../../../../../docs/contract/fixtures/admin/v014/job-kinds.json';
 
 const BASE = '/_action/ld-opus';
@@ -17,8 +17,6 @@ export const KIND_PATTERN = '^([A-Z]{2,6})([2-9]|[1-9][0-9]+)?_';
 const FALLBACK_COLORS = { ND: '#d97706', REKLA: '#dc2626' };
 const FALLBACK_COLOR = '#696a6e';
 
-const http = () => Shopware.Application.getContainer('init').httpClient;
-const headers = () => ({ Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` });
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const lang = () => (Shopware.Store.get('session').currentLocale === 'en-GB' ? 'en-GB' : 'de-DE');
 

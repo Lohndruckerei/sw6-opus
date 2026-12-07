@@ -1,12 +1,12 @@
 import setupApi, { fieldErrors } from '../../service/setup-api';
 import { apiError } from '../../service/opus-api';
+import { foldUmlauts } from '../../format';
 
 const { Mixin } = Shopware;
 
 /** Vorschlag für einen technischen Schlüssel aus dem Namen, z. B. „WS+4C“ → „ws_4c“, „Max. Breite“ → „max_breite“. */
 export function slug(text, pattern = 'option') {
-    const base = String(text || '').toLowerCase()
-        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    const base = foldUmlauts(text)
         .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
         .slice(0, 64);
     return pattern === 'setting' ? base.replace(/^[0-9_]+/, '') : base;

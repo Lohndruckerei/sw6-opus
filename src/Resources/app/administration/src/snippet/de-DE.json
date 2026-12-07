@@ -1,7 +1,6 @@
 {
     "ld-opus": {
         "general": {
-            "name": "Opus",
             "mainMenuItem": "Opus",
             "description": "Interne Produktion: Stationen, Jobs, Laufzettel"
         },
@@ -62,8 +61,7 @@
             "nowAt": "jetzt bei {station}",
             "startedBy": "gestartet von {name} um {time}",
             "finishedBy": "fertig von {name} um {time}",
-            "overdueCount": "keiner überfällig | 1 überfällig | {n} überfällig",
-            "capacity": "Kapazität {n} gleichzeitig"
+            "overdueCount": "keiner überfällig | 1 überfällig | {n} überfällig"
         },
         "job": {
             "order": "Bestellung {number}",

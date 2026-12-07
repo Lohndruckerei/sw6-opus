@@ -1,3 +1,5 @@
+import { foldUmlauts } from '../../format';
+
 /** Höchstens so viele Prüfpunkte je Prozess (admin-process.schema.json#/$defs/checklistDef). */
 export const CHECKLIST_MAX = 20;
 
@@ -10,8 +12,7 @@ const MANUAL_KEY = Symbol('manualKey');
 
 /** Schlüssel aus einem Text, passend zum Muster des Vertrags, z. B. „Cut type“ → „cut_type“. */
 function slug(text) {
-    const s = String(text || '').toLowerCase()
-        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    const s = foldUmlauts(text)
         .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
     const key = /^[a-z]/.test(s) ? s : `p_${s}`;
     return key.slice(0, 32).replace(/_+$/, '') || 'pruefpunkt';

@@ -46,3 +46,8 @@ export function repeatLabel(repeatOf, tc) {
     }
     return orderNumber ? tc('ld-opus.repeat.likeOrder', 0, { order: orderNumber }) : tc('ld-opus.repeat.likeUnknown');
 }
+
+/** Klein geschrieben, Umlaute umschrieben, z. B. „Größe Ä“ → „groesse ae“ (für Schlüssel und Kürzel aus Namen). */
+export function foldUmlauts(text) {
+    return String(text || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+}

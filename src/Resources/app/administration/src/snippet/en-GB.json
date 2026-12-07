@@ -1,7 +1,6 @@
 {
     "ld-opus": {
         "general": {
-            "name": "Opus",
             "mainMenuItem": "Opus",
             "description": "In-house production: stations, jobs, job tickets"
         },
@@ -62,8 +61,7 @@
             "nowAt": "now at {station}",
             "startedBy": "started by {name} at {time}",
             "finishedBy": "done by {name} at {time}",
-            "overdueCount": "none overdue | 1 overdue | {n} overdue",
-            "capacity": "capacity {n} at a time"
+            "overdueCount": "none overdue | 1 overdue | {n} overdue"
         },
         "job": {
             "order": "Order {number}",
