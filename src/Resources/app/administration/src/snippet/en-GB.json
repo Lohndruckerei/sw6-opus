@@ -783,6 +783,7 @@
                 "codeInvalid": "Please use 2 to 6 capital letters without digits, e.g. MUSTER.",
                 "fieldColor": "Colour",
                 "helpColor": "Colour of the chip at stations, in the job file and on the job ticket: one of the four process colours, e.g. cyan for samples. ND (orange) and REKLA (red) keep their preset colour.",
+                "previewName": "New kind",
                 "colorCurrent": "current colour ({color})",
                 "fieldActive": "Active",
                 "helpActive": "Only active kinds can be chosen in “Produce replacement”. Existing jobs keep their kind, e.g. when “Sample” is no longer offered.",

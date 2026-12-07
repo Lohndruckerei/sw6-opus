@@ -783,6 +783,7 @@
                 "codeInvalid": "Bitte 2 bis 6 Großbuchstaben ohne Ziffern, z. B. MUSTER.",
                 "fieldColor": "Farbe",
                 "helpColor": "Farbe des Chips an Stationen, in der Akte und auf dem Laufzettel: eine der vier Druckfarben, z. B. Cyan für Muster. ND (Orange) und REKLA (Rot) behalten ihre vorbelegte Farbe.",
+                "previewName": "Neue Art",
                 "colorCurrent": "bisherige Farbe ({color})",
                 "fieldActive": "Aktiv",
                 "helpActive": "Nur aktive Arten sind bei „Ersatz produzieren“ wählbar. Bestehende Jobs behalten ihre Art, z. B. wenn „Muster“ nicht mehr angeboten wird.",

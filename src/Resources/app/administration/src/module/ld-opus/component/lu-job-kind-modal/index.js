@@ -19,7 +19,8 @@ export const KIND_COLORS = { c1: '#009fe3', c2: '#e5007e', c3: '#e0a800', c4: '#
 export default {
     template: `
 <sw-modal :title="isNew ? $tc('ld-opus.setup.jobKinds.create') : jobKind.label" variant="default" @modal-close="$emit('close')">
-    <div class="lu-form">
+    <!-- sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens hier setzen, sonst bleibt die Vorschau neutral -->
+    <div class="lu-form" :class="luDesignClass">
         <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.jobKinds.fieldName')" :help-text="$tc('ld-opus.setup.jobKinds.helpName')"
             :error="err('name/de-DE') || err('name')" :disabled="!canAdmin" :maxlength="60" required @blur="suggestCode" />
         <mt-text-field v-model="form.nameEn" :label="$tc('ld-opus.setup.jobKinds.fieldNameEn')" :help-text="$tc('ld-opus.setup.jobKinds.helpNameEn')"
@@ -36,7 +37,7 @@ export default {
             {{ $tc('ld-opus.setup.jobKinds.preview') }}
             <span class="lu-chip lu-kind-chip" :style="{ '--lu-t': color }">
                 <mt-icon class="lu-chip__icon" name="regular-repeat" size="12px" />
-                <span class="lu-chip__label">{{ form.nameDe.trim() || form.code || '–' }}</span>
+                <span class="lu-chip__label">{{ form.nameDe.trim() || form.code || $tc('ld-opus.setup.jobKinds.previewName') }}</span>
             </span>
             <code>{{ (form.code || 'ART') + '_270001 - 1' }}</code>
         </p>
@@ -52,7 +53,7 @@ export default {
     </template>
 </sw-modal>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lu-design')],
 
     emits: ['close', 'saved'],
 

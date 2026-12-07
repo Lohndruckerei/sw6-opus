@@ -1187,6 +1187,8 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
 /* 0.15: Druckangaben der Bestellposition im Simulator von den Konfigurator-Optionen absetzen (Gruppenüberschrift, DESIGN.md) */
 .lu-simulator__group {
+    // eigene Zeile über die ganze Breite des Rasters (lu-form--grid), die Druckfelder beginnen darunter
+    grid-column: 1 / -1;
     margin: 8px 0 -4px;
     color: $lu-text3;
     font-size: 11px;
@@ -1233,8 +1235,9 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         margin-bottom: 16px;
     }
 
+    // Label in eigener Zeile über dem Wechsler (sonst steht der Knopf eng daneben)
     &__label {
-        display: inline-flex;
+        display: flex;
         align-items: center;
         gap: 4px;
         margin-bottom: 6px;

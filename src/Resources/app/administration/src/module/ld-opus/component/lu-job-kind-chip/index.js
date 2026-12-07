@@ -39,10 +39,12 @@ export default {
         },
         title() {
             const params = { label: this.info.label, code: this.kind, n: this.counter || 1, number: this.jobNumber || '' };
+            // Drei Formen: ohne Zähler (erster Job), Zähler 2 („zweite“), ab 3 „{n}.“ – vue-i18n wählt bei 0 / 1 / ≥ 2 die Form 1 / 2 / 3
+            const form = !this.counter ? 0 : (this.counter === 2 ? 1 : 2);
             if (this.kind === 'REKLA') {
-                return this.$tc('ld-opus.kind.chipHelpComplaint', this.counter || 1, params);
+                return this.$tc('ld-opus.kind.chipHelpComplaint', form, params);
             }
-            return this.$tc(this.kind === 'ND' ? 'ld-opus.kind.chipHelpReprint' : 'ld-opus.kind.chipHelpOwn', this.counter || 1, params);
+            return this.$tc(this.kind === 'ND' ? 'ld-opus.kind.chipHelpReprint' : 'ld-opus.kind.chipHelpOwn', form, params);
         },
     },
 
