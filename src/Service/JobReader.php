@@ -12,7 +12,6 @@ use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
-use Lohndruckerei\Opus\Core\Content\Log\OpusLogEntity;
 use Lohndruckerei\Opus\Core\Content\Station\OpusStationEntity;
 use Lohndruckerei\Opus\Routing\RoutingEngine;
 use Lohndruckerei\Opus\Routing\SettingCatalog;
@@ -21,6 +20,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -50,6 +50,9 @@ class JobReader
     private ?array $briefs = null;
 
     public const SEARCH_LIMIT = 25;
+    /** 0.16: Einträge des Protokolls in der Akte und je „Mehr laden“ (Vorgabe), höchstens LOG_PAGE_MAX */
+    public const LOG_PAGE = 50;
+    public const LOG_PAGE_MAX = 200;
     /** 0.5: Aktionen, die nur an zugeordneten Stationen gehen (403 OPUS__STATION_NOT_ASSIGNED) */
     public const STATION_WORK_ACTIONS = ['start', 'finish', 'block', 'unblock', 'reroute'];
     public const QUEUE_LIMIT = 100;
@@ -452,7 +455,7 @@ class JobReader
         $criteria->addAssociation('order.orderCustomer');
         $criteria->addAssociation('orderLineItem');
         $criteria->getAssociation('steps')->addSorting(new FieldSorting('position'));
-        $criteria->getAssociation('logs')->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING));
+        // 0.16: Protokoll nicht mehr als Assoziation, sondern seitenweise (logPage)
 
         return $context->scope(Context::SYSTEM_SCOPE, fn (Context $ctx) => $this->ldOpusJobRepository->search($criteria, $ctx)->first());
     }
@@ -491,13 +494,8 @@ class JobReader
         $this->types = null;
         $this->briefs = null;
 
-        $logs = [];
-        foreach ($job->getLogs() ?? [] as $log) {
-            $logs[] = $this->formatLog($log);
-        }
-        // Sortierung der Assoziation ist nicht garantiert, wenn die Logs nachgeladen werden
-        usort($logs, static fn (array $a, array $b) => strcmp($b['_sort'], $a['_sort']));
-        $logs = array_map(static function (array $l) { unset($l['_sort']); return $l; }, $logs);
+        // 0.16 (o26-3): nur die neuesten LOG_PAGE Einträge, ältere über GET job/{jobId}/log
+        $logs = $this->logPage($job->getId(), null, self::LOG_PAGE);
 
         return [
             'id' => $job->getId(),
@@ -526,7 +524,9 @@ class JobReader
             'version' => $job->getVersion(),
             'replacement' => self::replacement($job->getReplacement(), $job->getBaseNumber(), $german),
             'steps' => $steps,
-            'log' => $logs,
+            'log' => $logs['items'],
+            'logTotal' => $logs['total'],
+            'logCursor' => $logs['nextCursor'],
         ];
     }
 
@@ -828,24 +828,97 @@ class JobReader
         ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function formatLog(OpusLogEntity $log): array
+    /** 0.16: gibt es den Job (ohne ihn zu laden)? */
+    public function exists(string $jobId): bool
     {
-        $created = $log->getCreatedAt();
+        return Uuid::isValid($jobId)
+            && $this->connection->fetchOne('SELECT 1 FROM ld_opus_job WHERE id = :id', ['id' => Uuid::fromHexToBytes($jobId)]) !== false;
+    }
+
+    /**
+     * 0.16 (admin-job.schema.json#/$defs/logPage): Protokoll eines Jobs seitenweise, neueste zuerst (Zeitpunkt, dann ID
+     * absteigend). $cursor zeigt auf den letzten schon geladenen Eintrag (Keyset), deshalb verschieben neue Einträge nichts.
+     * Ungültige oder fremde Marke → 400 FRAMEWORK__INVALID_REQUEST_PARAMETER.
+     *
+     * @return array{items: list<array<string, mixed>>, nextCursor: ?string, total: int}
+     */
+    public function logPage(string $jobId, ?string $cursor, int $limit = self::LOG_PAGE): array
+    {
+        $limit = max(1, min(self::LOG_PAGE_MAX, $limit));
+        $params = ['job' => Uuid::fromHexToBytes($jobId), 'limit' => $limit + 1];
+        $after = '';
+        if ($cursor !== null) {
+            [$at, $id] = self::decodeLogCursor($jobId, $cursor);
+            $after = ' AND (created_at < :at OR (created_at = :at AND id < :id))';
+            $params += ['at' => $at, 'id' => Uuid::fromHexToBytes($id)];
+        }
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(id)) AS id, LOWER(HEX(job_step_id)) AS job_step_id, station_name, action, old_value, new_value,
+                    reason, actor_type, LOWER(HEX(user_id)) AS user_id, actor_name, created_at
+             FROM ld_opus_log WHERE job_id = :job' . $after . '
+             ORDER BY created_at DESC, id DESC LIMIT :limit',
+            $params,
+            ['limit' => \Doctrine\DBAL\ParameterType::INTEGER],
+        );
+        $more = \count($rows) > $limit;
+        $rows = \array_slice($rows, 0, $limit);
+        $last = $rows === [] ? null : $rows[\count($rows) - 1];
 
         return [
-            'action' => $log->getAction(),
-            'stepId' => $log->getJobStepId(),
-            'stationName' => $log->getStationName(),
-            'actor' => self::actor($log->getActorType(), $log->getActorName(), $log->getUserId()) ?? Actor::system()->toArray(),
-            'oldValue' => $log->getOldValue() ?: null,
-            'newValue' => $log->getNewValue() ?: null,
-            'reason' => $log->getReason(),
-            'createdAt' => OpusTime::dateTime($created),
-            '_sort' => $created ? $created->format('Y-m-d H:i:s.u') : '',
+            'items' => array_map(self::formatLogRow(...), $rows),
+            'nextCursor' => $more && $last !== null ? self::encodeLogCursor($jobId, (string) $last['created_at'], (string) $last['id']) : null,
+            'total' => (int) $this->connection->fetchOne('SELECT COUNT(*) FROM ld_opus_log WHERE job_id = :job', ['job' => $params['job']]),
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    private static function formatLogRow(array $row): array
+    {
+        $json = static function (mixed $v): ?array {
+            $d = \is_string($v) ? json_decode($v, true) : null;
+
+            return \is_array($d) && $d !== [] ? $d : null;
+        };
+
+        return [
+            'action' => (string) $row['action'],
+            'stepId' => $row['job_step_id'] ?: null,
+            'stationName' => $row['station_name'],
+            'actor' => self::actor($row['actor_type'], $row['actor_name'], $row['user_id'] ?: null) ?? Actor::system()->toArray(),
+            'oldValue' => $json($row['old_value']),
+            'newValue' => $json($row['new_value']),
+            'reason' => $row['reason'],
+            'createdAt' => OpusTime::dateTime(new \DateTimeImmutable((string) $row['created_at'], new \DateTimeZone('UTC'))),
+        ];
+    }
+
+    /** Marke: Job (16 Byte) + Zeitpunkt als Ziffern JJJJMMTThhmmssmmm (8 Byte) + Eintrag (16 Byte), base64url */
+    private static function encodeLogCursor(string $jobId, string $createdAt, string $id): string
+    {
+        $digits = (int) preg_replace('/\D/', '', substr($createdAt, 0, 23));
+
+        return rtrim(strtr(base64_encode(hex2bin($jobId) . pack('J', $digits) . hex2bin($id)), '+/', '-_'), '=');
+    }
+
+    /**
+     * @return array{0: string, 1: string} created_at (Y-m-d H:i:s.v) und Eintrags-ID
+     */
+    private static function decodeLogCursor(string $jobId, string $cursor): array
+    {
+        $raw = preg_match('/^[A-Za-z0-9_-]{1,100}$/', $cursor) === 1 ? base64_decode(strtr($cursor, '-_', '+/'), true) : false;
+        if (!\is_string($raw) || \strlen($raw) !== 40 || bin2hex(substr($raw, 0, 16)) !== $jobId) {
+            throw RoutingException::invalidRequestParameter('cursor');
+        }
+        $digits = (string) unpack('J', substr($raw, 16, 8))[1];
+        if (preg_match('/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{3})$/', $digits, $m) !== 1) {
+            throw RoutingException::invalidRequestParameter('cursor');
+        }
+
+        return [\sprintf('%s-%s-%s %s:%s:%s.%s', $m[1], $m[2], $m[3], $m[4], $m[5], $m[6], $m[7]), bin2hex(substr($raw, 24, 16))];
     }
 
     /**

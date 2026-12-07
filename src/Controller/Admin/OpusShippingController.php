@@ -13,8 +13,8 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * Admin-API 0.12 (README „Sammelversand“, admin-shipping.schema.json): Versand-Ansicht einer Bestellung und Aktionen je
- * Sendungsgruppe. Rechte: ansehen ld_opus.viewer; verschieben ld_opus.worker an „Versand“ oder ld_opus.planner (prüft der
- * Dienst); trotzdem freigeben ld_opus.planner; Versand fertig und Abholbereit ld_opus.worker an „Versand“.
+ * Sendungsgruppe. Rechte: ansehen ld_opus.viewer; verschieben ld_opus.worker an der Schnittstelle (0.16, o26-4; Planer haben
+ * es über die Abhängigkeit), Zuordnung zur Sammelstation bzw. Planer prüft der Dienst; trotzdem freigeben ld_opus.planner; Versand fertig und Abholbereit ld_opus.worker an „Versand“.
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class OpusShippingController extends AbstractController
@@ -31,7 +31,7 @@ class OpusShippingController extends AbstractController
         return new JsonResponse($this->shipmentActionService->view($orderId, $context));
     }
 
-    #[Route(path: self::PREFIX . '/shipment-group/{groupId}/move', name: 'api.action.ld-opus.shipment-group.move', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['POST'])]
+    #[Route(path: self::PREFIX . '/shipment-group/{groupId}/move', name: 'api.action.ld-opus.shipment-group.move', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]
     public function move(string $groupId, Request $request, Context $context): JsonResponse
     {
         return new JsonResponse($this->shipmentActionService->move($groupId, $request->request->all(), $context));

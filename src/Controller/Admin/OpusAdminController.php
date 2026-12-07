@@ -121,6 +121,32 @@ class OpusAdminController extends AbstractController
         return new JsonResponse($this->filterJob($this->jobReader->job(strtolower($jobId), $context), $context));
     }
 
+    /** 0.16 (o26-3): ältere Protokolleinträge der Akte („Mehr laden“) */
+    #[Route(
+        path: self::PREFIX . '/job/{jobId}/log',
+        name: 'api.action.ld-opus.job.log',
+        defaults: ['_acl' => ['ld_opus.viewer']],
+        methods: ['GET'],
+    )]
+    public function log(string $jobId, Request $request, Context $context): JsonResponse
+    {
+        $jobId = strtolower($jobId);
+        if (!Uuid::isValid($jobId) || !$this->jobReader->exists($jobId)) {
+            throw OpusException::jobNotFound($jobId, $this->german($context));
+        }
+        $cursor = $request->query->get('cursor');
+        $limit = $request->query->get('limit');
+        if ($limit !== null && (!is_numeric($limit) || (int) $limit < 1 || (int) $limit > JobReader::LOG_PAGE_MAX)) {
+            throw RoutingException::invalidRequestParameter('limit');
+        }
+
+        return new JsonResponse($this->jobReader->logPage(
+            $jobId,
+            \is_string($cursor) && $cursor !== '' ? $cursor : null,
+            $limit !== null ? (int) $limit : JobReader::LOG_PAGE,
+        ));
+    }
+
     #[Route(
         path: self::PREFIX . '/step/{stepId}/start',
         name: 'api.action.ld-opus.step.start',
