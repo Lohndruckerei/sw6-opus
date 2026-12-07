@@ -20,7 +20,7 @@ import { TRACKING_MAX, TRACKING_MAX_LENGTH, parseTrackingCodes, vecturaDetail, v
  */
 export default {
     template: `
-<sw-modal :title="$tc(pickup ? 'ld-opus.shipping.finish.titlePickup' : 'ld-opus.shipping.finish.title', 0, { label: group.label })"
+<sw-modal :class="luDesignClass" :title="$tc(pickup ? 'ld-opus.shipping.finish.titlePickup' : 'ld-opus.shipping.finish.title', 0, { label: group.label })"
     :variant="hasChecklist ? 'large' : 'default'" @modal-close="$emit('close')">
     <p class="lu-finish__text">
         {{ $tc(pickup ? 'ld-opus.shipping.finish.textPickup' : 'ld-opus.shipping.finish.text', active.length, { n: active.length }) }}
@@ -142,6 +142,9 @@ export default {
         </mt-button>
     </template>
 </sw-modal>`,
+
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('lu-design')],
 
     emits: ['close', 'confirm', 'deviate'],
 

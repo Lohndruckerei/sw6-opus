@@ -18,9 +18,8 @@ export const KIND_COLORS = { c1: '#009fe3', c2: '#e5007e', c3: '#e0a800', c4: '#
  */
 export default {
     template: `
-<sw-modal :title="isNew ? $tc('ld-opus.setup.jobKinds.create') : jobKind.label" variant="default" @modal-close="$emit('close')">
-    <!-- sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens hier setzen, sonst bleibt die Vorschau neutral -->
-    <div class="lu-form" :class="luDesignClass">
+<sw-modal :class="luDesignClass" :title="isNew ? $tc('ld-opus.setup.jobKinds.create') : jobKind.label" variant="default" @modal-close="$emit('close')">
+    <div class="lu-form">
         <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.jobKinds.fieldName')" :help-text="$tc('ld-opus.setup.jobKinds.helpName')"
             :error="err('name/de-DE') || err('name')" :disabled="!canAdmin" :maxlength="60" required @blur="suggestCode" />
         <mt-text-field v-model="form.nameEn" :label="$tc('ld-opus.setup.jobKinds.fieldNameEn')" :help-text="$tc('ld-opus.setup.jobKinds.helpNameEn')"

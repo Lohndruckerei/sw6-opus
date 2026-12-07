@@ -4,7 +4,7 @@
  */
 export default {
     template: `
-<sw-modal :title="title" variant="small" @modal-close="$emit('close')">
+<sw-modal :class="luDesignClass" :title="title" variant="small" @modal-close="$emit('close')">
     <p class="lu-finish__text">{{ text }}</p>
     <mt-textarea
         v-model="value"
@@ -22,6 +22,9 @@ export default {
         </mt-button>
     </template>
 </sw-modal>`,
+
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('lu-design')],
 
     emits: ['close', 'confirm'],
 

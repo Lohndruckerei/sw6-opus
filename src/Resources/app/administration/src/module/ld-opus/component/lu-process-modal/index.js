@@ -13,7 +13,7 @@ const { Mixin } = Shopware;
  */
 export default {
     template: `
-<sw-modal :title="isNew ? $tc('ld-opus.setup.processes.create') : process.label" variant="large" @modal-close="$emit('close')">
+<sw-modal :class="luDesignClass" :title="isNew ? $tc('ld-opus.setup.processes.create') : process.label" variant="large" @modal-close="$emit('close')">
     <div class="lu-form">
         <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.processes.fieldName')" :help-text="$tc('ld-opus.setup.processes.helpName')"
             :error="err('name/de-DE') || err('name')" :disabled="!canAdmin" :maxlength="255" required />
@@ -51,7 +51,7 @@ export default {
     </template>
 </sw-modal>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
 
     emits: ['close', 'saved'],
 
