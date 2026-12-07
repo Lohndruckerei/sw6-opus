@@ -174,7 +174,7 @@ try {
     $check(($hit['lineItem']['printLabel'] ?? null) === 'beidseitig · Weiß partiell unter den Farben', 'Suche: jobBrief mit printLabel', $hit['lineItem'] ?? null);
     $station = $conn->fetchOne("SELECT LOWER(HEX(station_id)) FROM ld_opus_job_step WHERE job_id = UNHEX(?) AND station_id IS NOT NULL AND status = 'waiting' ORDER BY position LIMIT 1", [$withPrint]);
     if ($station) {
-        $queue = $reader->queue((string) $station, [], $admin);
+        $queue = $reader->queue((string) $station, [], Context::createDefaultContext()); // System: ohne Stationszuordnung des Admins
         $entry = array_values(array_filter([...($queue['waiting'] ?? []), ...($queue['inProgress'] ?? [])], fn ($x) => $x['job']['id'] === $withPrint))[0] ?? null;
         $check($entry === null || (($entry['job']['lineItem']['print']['white'] ?? null) === 'partial' && ($entry['repeatOf']['reference'] ?? null) === 'ZP-10042 - 3'), 'Warteschlange: print und repeatOf.reference', $entry['repeatOf'] ?? null);
     }
