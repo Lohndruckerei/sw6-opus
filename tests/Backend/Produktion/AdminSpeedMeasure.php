@@ -84,8 +84,8 @@ $changeLogBefore = (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_change_lo
 try {
     // Versand: die vorhandene Station „Versand“ (code shipping) samt Prozess nutzen, nichts daran ändern –
     // andere Sitzungen können parallel Jobs anlegen und brauchen sie unverändert
-    $shipping = $conn->fetchAssociative("SELECT LOWER(HEX(id)) id, LOWER(HEX(process_id)) process_id FROM ld_opus_station WHERE code = 'shipping'");
-    if ($shipping === false || $shipping['process_id'] === null) {
+    $shippingStation = $conn->fetchAssociative("SELECT LOWER(HEX(id)) id, LOWER(HEX(process_id)) process_id FROM ld_opus_station WHERE code = 'shipping'");
+    if ($shippingStation === false || $shippingStation['process_id'] === null) {
         throw new RuntimeException('keine Station „Versand“ mit Prozess im Shop');
     }
     foreach (['druck' => 'ZM Druck', 'schnitt' => 'ZM Schnitt'] as $k => $name) {
@@ -95,7 +95,7 @@ try {
     $st['schnitt'] = $stations->create(['name' => 'ZM Schnitt', 'shortName' => 'ZMSC', 'position' => 9720, 'processId' => $pr['schnitt']], $admin)['id'];
     $rules->create(['name' => 'ZM Messung', 'description' => 'Messung', 'priority' => 1, 'active' => true,
         'conditions' => ['type' => 'all', 'conditions' => [['type' => 'option', 'group' => 'zm_test', 'operator' => 'in', 'values' => ['ja']]]],
-        'actions' => [['type' => 'addProcess', 'processId' => $pr['druck']], ['type' => 'addProcess', 'processId' => $pr['schnitt']], ['type' => 'addProcess', 'processId' => $shipping['process_id']]]], $admin);
+        'actions' => [['type' => 'addProcess', 'processId' => $pr['druck']], ['type' => 'addProcess', 'processId' => $pr['schnitt']], ['type' => 'addProcess', 'processId' => $shippingStation['process_id']]]], $admin);
 
     $items = $conn->fetchAllAssociative("SELECT LOWER(HEX(oli.id)) id, LOWER(HEX(oli.order_id)) order_id, oli.payload FROM order_line_item oli
         JOIN `order` o ON o.id = oli.order_id AND o.version_id = oli.version_id
