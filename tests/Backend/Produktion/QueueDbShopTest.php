@@ -167,8 +167,10 @@ try {
         $jobs[] = $jobService->createForLineItem($item['id'], Context::createDefaultContext(), 'ZQ Test');
     }
     // Station mit den meisten Schritten der Testjobs
-    $station = (string) $conn->fetchOne('SELECT LOWER(HEX(station_id)) FROM ld_opus_job_step WHERE job_id IN (:ids) AND station_id IS NOT NULL
-        GROUP BY station_id ORDER BY COUNT(*) DESC, station_id LIMIT 1', ['ids' => Uuid::fromHexToBytesList($jobs)], ['ids' => ArrayParameterType::BINARY]);
+    // nicht der erste Schritt, damit „kommt noch“ (Schritt davor offen) möglich ist
+    $station = (string) $conn->fetchOne('SELECT LOWER(HEX(s.station_id)) FROM ld_opus_job_step s WHERE s.job_id IN (:ids) AND s.station_id IS NOT NULL
+          AND s.position > (SELECT MIN(p.position) FROM ld_opus_job_step p WHERE p.job_id = s.job_id)
+        GROUP BY s.station_id ORDER BY COUNT(*) DESC, s.station_id LIMIT 1', ['ids' => Uuid::fromHexToBytesList($jobs)], ['ids' => ArrayParameterType::BINARY]);
     $check($station !== '', 'Station mit Testschritten gefunden');
 
     // Gemischte Zustände: Schritt an der Station wartend (dran / noch nicht dran), in Arbeit, angehalten, heute bzw. gestern fertig;
@@ -227,8 +229,10 @@ try {
         $fresh();
         $b = $new($station, $request);
         $sizes = fn (array $r) => array_map(fn ($k) => count($r[$k]), ['waiting', 'inProgress', 'blocked', 'done']) + [4 => $r['upcoming']];
-        $check($a === $b, 'gleiche Antwort wie bisher: ' . $name . ' ' . json_encode($sizes($b)), $a === $b ? null : ['alt' => $sizes($a), 'neu' => $sizes($b),
-            'diff' => array_values(array_filter(['waiting', 'inProgress', 'blocked', 'done', 'upcoming', 'station'], fn ($k) => $a[$k] !== $b[$k]))]);
+        // Vergleich in JSON-Form (so liefert die Route aus): leere Objekte wie defaults {} sind Objekte, === vergleicht sie nach Identität
+        $same = json_encode($a) === json_encode($b);
+        $check($same, 'gleiche Antwort wie bisher: ' . $name . ' ' . json_encode($sizes($b)), $same ? null : ['alt' => $sizes($a), 'neu' => $sizes($b),
+            'diff' => array_values(array_filter(['waiting', 'inProgress', 'blocked', 'done', 'upcoming', 'station'], fn ($k) => json_encode($a[$k]) !== json_encode($b[$k])))]);
     }
     $full = $new($station, []);
     $check(count($full['waiting']) > 0 && count($full['inProgress']) > 0 && count($full['blocked']) > 0 && count($full['done']) > 0 && $full['upcoming'] > 0, 'alle Spalten und „kommt noch“ belegt', [count($full['waiting']), count($full['inProgress']), count($full['blocked']), count($full['done']), $full['upcoming']]);
