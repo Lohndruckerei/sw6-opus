@@ -320,7 +320,27 @@
         "allowedActions": { "type": "array", "items": { "$ref": "#/$defs/jobAction" }, "uniqueItems": true, "description": "0.3: Aktionen am Job, nach Rechten gefiltert" },
         "ticket": { "oneOf": [{ "$ref": "#/$defs/ticket" }, { "type": "null" }], "description": "0.3: zuletzt erzeugter Laufzettel" },
         "steps": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "nach position sortiert" },
-        "log": { "type": "array", "items": { "$ref": "#/$defs/logEntry" }, "description": "neueste zuerst" }
+        "log": { "type": "array", "items": { "$ref": "#/$defs/logEntry" }, "description": "neueste zuerst; 0.16: höchstens die neuesten 50 Einträge, ältere über GET job/{jobId}/log mit logCursor" },
+        "logTotal": { "type": "integer", "minimum": 0, "description": "0.16: Zahl aller Protokolleinträge des Jobs. Fehlt vor 0.16, ab 0.16 immer gesetzt" },
+        "logCursor": { "oneOf": [{ "$ref": "#/$defs/logCursor" }, { "type": "null" }], "description": "0.16: Marke für „Mehr laden“ (ältere Einträge nach dem letzten in log); null = log ist vollständig. Fehlt vor 0.16, ab 0.16 immer gesetzt" }
+      }
+    },
+    "logCursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "0.16: undurchsichtige Marke des Kerns für die nächste Seite des Protokolls; der Arbeitsplatz schickt sie unverändert zurück und wertet sie nicht aus. Bleibt gültig, auch wenn inzwischen neue Einträge dazukommen (keine Lücken, keine Doppelten)."
+    },
+    "logPage": {
+      "type": "object",
+      "required": ["items", "nextCursor", "total"],
+      "additionalProperties": false,
+      "description": "0.16: ältere Protokolleinträge („Mehr laden“ in der Akte), GET job/{jobId}/log",
+      "properties": {
+        "items": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/logEntry" }, "description": "neueste zuerst, direkt anschließend an den Eintrag, zu dem cursor gehört" },
+        "nextCursor": { "oneOf": [{ "$ref": "#/$defs/logCursor" }, { "type": "null" }], "description": "Marke für die nächste Seite; null = keine älteren Einträge mehr" },
+        "total": { "type": "integer", "minimum": 0, "description": "Zahl aller Protokolleinträge des Jobs (wie job.logTotal)" }
       }
     },
     "searchResponse": {

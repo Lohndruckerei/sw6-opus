@@ -1807,6 +1807,47 @@ An den Benutzer:
 | `admin/v015/repeat-of-position-from-mensura.json` | Vorauftrag nicht intern gefertigt, Bezug „10043 - 2“ |
 | `admin/v015/queue-item-repeat-print.json` | Listeneintrag mit `repeatOf.reference` und Druckangaben |
 
+## 0.16 (Entwurf 07.12.2026 vom Kern, o26-3 a und o26-4 a vom Benutzer): Protokoll in Seiten, Recht beim Verschieben
+
+Die Akte lädt heute das ganze Protokoll; bei langen Jobs (Sammelversand, Umleitungen, Datentausch) wächst es mit jedem
+Schritt. Ab 0.16 kommen in der Akte nur die neuesten 50 Einträge, ältere holt „Mehr laden“. Dazu verlangt das Verschieben
+einer Sendung schon an der Schnittstelle das Recht „Mitarbeiter“. Sonst nur erweitert.
+
+### (a) Protokoll in Seiten (o26-3)
+- `GET job/{jobId}`: `log` wie bisher, neueste zuerst, aber **höchstens 50 Einträge**. Neu `logTotal` (alle Einträge des
+  Jobs) und `logCursor` (Marke für die nächste Seite, `null` = `log` ist vollständig). Ab 0.16 immer gesetzt.
+- Neu `GET job/{jobId}/log?cursor=…&limit=50` (`limit` 1–200, Vorgabe 50, Recht `ld_opus.viewer`) →
+  `logPage` {`items`, `nextCursor`, `total`}: die nächsten älteren Einträge, neueste zuerst, direkt nach dem Eintrag, zu
+  dem die Marke gehört. Ohne `cursor` die neuesten (wie `job.log`).
+- Die Marke ist undurchsichtig (Zeichen `A–Z a–z 0–9 _ -`, höchstens 100); der Arbeitsplatz schickt sie unverändert
+  zurück. Sie zeigt auf einen Eintrag, nicht auf eine Stelle: Kommen inzwischen neue Einträge dazu, entstehen beim
+  Weiterladen weder Lücken noch Doppelte. Die neuen erscheinen beim nächsten Laden der Akte (z. B. nach einer Aktion).
+- Reihenfolge: Zeitpunkt absteigend, bei gleichem Zeitpunkt fest nach ID. Fremde oder verfälschte Marke bzw. Marke
+  eines anderen Jobs → 400 `FRAMEWORK__INVALID_REQUEST_PARAMETER`.
+- Oberfläche (Arbeitsplatz): unter dem Protokoll „Mehr laden (noch N)“ mit N = `logTotal` − geladene Einträge, solange
+  `logCursor` bzw. `nextCursor` nicht null ist; die geladenen Seiten werden unten angehängt. Lädt die Akte neu, beginnt
+  das Protokoll wieder mit den neuesten 50.
+- Andere Stellen mit Protokoll (Zuordnungs-Protokoll `user/{userId}/stations/log`, Kennzahlen) ändern sich nicht.
+
+### (b) Recht beim Verschieben einer Sendung (o26-4)
+- `POST shipment-group/{groupId}/move` verlangt an der Schnittstelle `ld_opus.worker` (bis 0.15 `ld_opus.viewer`, das
+  eigentliche Recht prüfte erst der Dienst). Gleiche Wirkung, weil `ld_opus.planner` von `ld_opus.worker` abhängt; die
+  Zuordnung des Mitarbeiters zur Sammelstation prüft weiter der Dienst (403 `OPUS__STATION_NOT_ASSIGNED`).
+- Nur „Ansehen“ ohne „Mitarbeiter“: 403 `FRAMEWORK__MISSING_PRIVILEGE_ERROR` statt bisher 403 `OPUS__STATION_NOT_ASSIGNED`.
+  Die Oberfläche zeigt „Verschieben“ ohnehin nur mit `move` in `allowedActions` der Gruppe (unverändert).
+
+### Beispielfälle (`fixtures/admin/v016/`, nur Beispiele)
+| Datei | Fall |
+|---|---|
+| `admin/v016/job-log-more.json` | Akte mit 63 Einträgen: `log` (im Beispiel gekürzt), `logTotal` 63, `logCursor` gesetzt |
+| `admin/v016/job-log-complete.json` | Akte mit kurzem Protokoll: `logTotal` = Länge von `log`, `logCursor` null |
+| `admin/v016/log-page.json` | „Mehr laden“: zwei ältere Einträge, `nextCursor` gesetzt |
+| `admin/v016/log-page-last.json` | letzte Seite mit `job.created`, `nextCursor` null |
+
+Fragen an den Arbeitsplatz:
+- **F1 Seitengröße:** 50 in der Akte und je „Mehr laden“ – passt das, oder lieber mehr je Nachladen (z. B. 100)?
+- **F2 Anzeige:** „Mehr laden (noch N)“ unter dem Protokoll, angehängt unten – passt das zur Akte?
+
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
 Stationsname in 0.1 einsprachig.

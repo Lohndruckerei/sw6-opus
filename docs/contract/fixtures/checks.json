@@ -158,6 +158,10 @@
     "admin/v015/search-print.json": "admin-job.schema.json#/$defs/searchResponse",
     "admin/v015/job-repeat-reference.json": "admin-job.schema.json",
     "admin/v015/repeat-of-position-from-mensura.json": "admin-job.schema.json#/$defs/repeatOf",
-    "admin/v015/queue-item-repeat-print.json": "admin-queue.schema.json#/$defs/queueItem"
+    "admin/v015/queue-item-repeat-print.json": "admin-queue.schema.json#/$defs/queueItem",
+    "admin/v016/job-log-more.json": "admin-job.schema.json",
+    "admin/v016/job-log-complete.json": "admin-job.schema.json",
+    "admin/v016/log-page.json": "admin-job.schema.json#/$defs/logPage",
+    "admin/v016/log-page-last.json": "admin-job.schema.json#/$defs/logPage"
 }
 
