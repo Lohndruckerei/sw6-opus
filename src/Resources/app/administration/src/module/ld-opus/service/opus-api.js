@@ -6,9 +6,7 @@
  * Oberfläche mit den Beispielfällen des Vertrags (demo-data.js). Die Oberfläche zeigt das mit einem Hinweis an;
  * Aktionen ändern dann nur den Stand im Browser. Sobald die Controller da sind, greift automatisch die echte API.
  */
-import reroutePreviewFixture from '../../../../../../../../docs/contract/fixtures/admin/v08/reroute-preview-reprint.json';
-import rerouteTargetsFixture from '../../../../../../../../docs/contract/fixtures/admin/v081/stations-targets.json';
-import shippingViewFixture from '../../../../../../../../docs/contract/fixtures/admin/v012/shipping-view-collecting.json';
+// Beispielfälle des Vertrags nur über demo-data.js (wird erst im Testbetrieb nachgeladen), nicht hier importieren.
 
 const BASE = '/_action/ld-opus';
 const TICKET_TIMEOUT_MS = 180000;
@@ -169,8 +167,8 @@ export default {
     /** 0.8: Vorschau des Umleitens (reroutePlan), ändert nichts. Testdaten: Beispiel „neu drucken“ aus dem Vertrag. */
     reroutePreview(stepId, toStationId, followUp = 'recommended') {
         return call(
-            () => {
-                const plan = reroutePreviewFixture;
+            (d) => {
+                const plan = d.fixtures.reroutePreview;
                 return { ...plan, fromStepId: stepId, followUp, steps: followUp === 'none' ? plan.steps.filter((s) => s.kind !== 'new_follow_up') : plan.steps };
             },
             (h, o) => h.post(`${BASE}/step/${stepId}/reroute-preview`, { toStationId, followUp }, o),
@@ -180,7 +178,7 @@ export default {
     /** 0.8.1: Ziele für das Umleiten (alle aktiven Stationen, auch für Mitarbeiter mit Zuordnung), nach Prozess sortiert. */
     rerouteTargets() {
         return call(
-            () => JSON.parse(JSON.stringify(rerouteTargetsFixture)),
+            (d) => JSON.parse(JSON.stringify(d.fixtures.rerouteTargets)),
             (h, o) => h.get(`${BASE}/stations/targets`, o),
         );
     },
@@ -198,7 +196,7 @@ export default {
     /** 0.12: Versand-Ansicht einer Bestellung (shippingView). Testdaten: Beispiel „2 von 3 da“ aus dem Vertrag. */
     shippingView(orderId) {
         return call(
-            () => JSON.parse(JSON.stringify(shippingViewFixture)),
+            (d) => JSON.parse(JSON.stringify(d.fixtures.shippingView)),
             (h, o) => h.get(`${BASE}/shipping/order/${orderId}`, o),
         );
     },

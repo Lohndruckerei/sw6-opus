@@ -9,6 +9,10 @@
 import stationsFixture from '../../../../../../../../docs/contract/fixtures/admin/stations.json';
 import rulesFixture from '../../../../../../../../docs/contract/fixtures/admin/routing/rules.json';
 import conditionsFixture from '../../../../../../../../docs/contract/fixtures/admin/routing/conditions.json';
+import assignmentsFixture from '../../../../../../../../docs/contract/fixtures/admin/v05/station-assignments.json';
+import processesFixture from '../../../../../../../../docs/contract/fixtures/admin/v07/processes.json';
+import settingTypesFixture from '../../../../../../../../docs/contract/fixtures/admin/v07/setting-types.json';
+import printConditionsFixture from '../../../../../../../../docs/contract/fixtures/admin/v015/conditions-print.json';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const ID_CHARS = '0123456789abcdef';
@@ -27,7 +31,10 @@ export function createSetupDemo(actor) {
     }));
     const rules = clone(rulesFixture.rules);
     const logs = {};
-    const vocabulary = clone(conditionsFixture.vocabulary);
+    // 0.15: Bedingungstyp „Druck“ und vocabulary.print aus dem Beispiel v015 dazu
+    const vocabulary = { ...clone(conditionsFixture.vocabulary), print: clone(printConditionsFixture.vocabulary.print) };
+    const conditionTypes = [...clone(conditionsFixture.types), ...clone(printConditionsFixture.types.filter((t) => t.kind === 'printKeys'))];
+    const PRINT_FIELDS = Object.fromEntries(vocabulary.print.map((f) => [f.field, f]));
 
     const brief = (s) => ({ id: s.id, name: s.name, shortName: s.shortName, color: s.color, icon: s.icon });
     const stationById = (id) => stations.find((s) => s.id === id) || null;
@@ -120,6 +127,20 @@ export function createSetupDemo(actor) {
         if (node.type === 'express') {
             return;
         }
+        if (node.type === 'print') {
+            const field = PRINT_FIELDS[node.field];
+            if (!field) {
+                errors.push({ path: `${path}/field`, message: 'Angabe wählen: Bedruckte Seiten, Weißdruck oder Lage des Weiß.' });
+                return;
+            }
+            const allowed = field.values.map((v) => v.key);
+            if (!Array.isArray(node.values) || !node.values.length) {
+                errors.push({ path: `${path}/values`, message: 'Mindestens einen Wert wählen.' });
+            } else if (node.values.some((v) => !allowed.includes(v))) {
+                errors.push({ path: `${path}/values`, message: `Erlaubt für ${field.label}: ${field.values.map((v) => v.label).join(', ')}.` });
+            }
+            return;
+        }
         errors.push({ path: `${path}/type`, message: 'Unbekannter Bedingungstyp.' });
     }
 
@@ -191,6 +212,11 @@ export function createSetupDemo(actor) {
             case 'format': return `${DIMS[node.dimension] || node.dimension} ${OPS[node.operator]} ${node.value} ${node.dimension === 'area' ? 'm²' : 'mm'}`;
             case 'quantity': return `Menge ${OPS[node.operator]} ${node.value}`;
             case 'express': return node.value ? 'Express ja' : 'Express nein';
+            case 'print': {
+                const field = PRINT_FIELDS[node.field];
+                const names = (node.values || []).map((v) => field?.values.find((x) => x.key === v)?.label || v).join(' oder ');
+                return `Druck: ${field?.label || node.field} ${node.operator === 'notIn' ? 'nicht ' : ''}${names}`;
+            }
             default: return node.type;
         }
     }
@@ -218,6 +244,7 @@ export function createSetupDemo(actor) {
             calculation: configuration?.calculation?.key || null,
             material: configuration?.material?.key || null,
             options,
+            print: configuration?.print || null,
             width: f?.widthMm ?? null,
             height: f?.heightMm ?? null,
             quantity: Math.max(1, quantity || 1),
@@ -250,6 +277,8 @@ export function createSetupDemo(actor) {
             case 'format': return compare(dimension(inp, node.dimension), node.operator, node.value);
             case 'quantity': return compare(inp.quantity, node.operator, node.value);
             case 'express': return inp.express === Boolean(node.value);
+            // 0.15: fehlt die Angabe (oder das Feld), trifft die Bedingung nie zu – auch nicht bei notIn
+            case 'print': return inList(inp.print?.[node.field] ?? null, node);
             default: return false;
         }
     }
@@ -348,6 +377,9 @@ export function createSetupDemo(actor) {
     refreshInUse();
 
     return {
+        /** Beispielfälle für Zuordnung (v05) und Stations-Editor (v07), ausgewertet in setup-api.js. */
+        fixtures: { assignments: assignmentsFixture, processes: processesFixture, settingTypes: settingTypesFixture },
+
         stations(includeInactive = true) {
             refreshInUse();
             return { stations: sortedStations().filter((s) => includeInactive || s.active).map(publicStation) };
@@ -457,7 +489,7 @@ export function createSetupDemo(actor) {
         },
 
         conditions() {
-            return clone(conditionsFixture);
+            return { ...clone(conditionsFixture), types: clone(conditionTypes), vocabulary: clone(vocabulary) };
         },
         simulate(request) {
             if (request.draftRule) {

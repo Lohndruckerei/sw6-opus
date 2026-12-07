@@ -4,9 +4,9 @@
  * lädt sie neu.
  *
  * Testdaten: Solange GET job-kinds fehlt (404 ohne OPUS-Code), arbeitet die Liste mit dem Beispielfall v014 im Speicher.
+ * Der Beispielfall wird erst dann nachgeladen, damit er nicht im Paket jeder Opus-Seite steckt.
  */
 import { apiError, headers, http } from './opus-api';
-import jobKindsFixture from '../../../../../../../../docs/contract/fixtures/admin/v014/job-kinds.json';
 
 const BASE = '/_action/ld-opus';
 
@@ -30,6 +30,14 @@ const store = () => Shopware.Store.get(STORE_ID);
 let pending = null;
 let mode = null; // 'api' | 'demo'
 let demoItems = null;
+let jobKindsFixture = null;
+
+/** Beispielfall v014 nur im Testbetrieb nachladen (eigene Datei im Build). */
+async function loadDemoFixture() {
+    if (!jobKindsFixture) {
+        jobKindsFixture = (await import('../../../../../../../../docs/contract/fixtures/admin/v014/job-kinds.json')).default;
+    }
+}
 
 function demoError(status, code, detail, meta = {}) {
     return { response: { status, data: { errors: [{ status: String(status), code, detail, meta }] } } };
@@ -102,6 +110,7 @@ async function call(demoFn, apiFn) {
             mode = 'demo';
         }
     }
+    await loadDemoFixture();
     return demoFn();
 }
 

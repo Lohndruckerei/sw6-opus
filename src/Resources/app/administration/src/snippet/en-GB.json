@@ -87,7 +87,8 @@
             "notFoundText": "This job does not exist (any more). Search at the top for the order or job number, e.g. 10061 - 1.",
             "skipReason": "Skipped: {reason}",
             "version": "Artwork version {n}",
-            "versionHelp": "Version of the artwork used for printing (from the last approval in Proba). It is not part of the job number; files carry it at the end, e.g. “ND_10061 - 1-3”."
+            "versionHelp": "Version of the artwork used for printing (from the last approval in Proba). It is not part of the job number; files carry it at the end, e.g. “ND_10061 - 1-3”.",
+            "print": "Print"
         },
         "jobStatus": {
             "waiting": "Waiting",
@@ -455,7 +456,11 @@
                     "longSide": "long side",
                     "shortSide": "short side",
                     "area": "area per piece"
-                }
+                },
+                "printField": "Detail",
+                "printFieldHelp": "Which print detail from the configurator is checked, e.g. “White ink”. Without a detail from the configurator the condition never matches, e.g. for older orders.",
+                "operatorPrintHelp": "“is” matches when the value is in the list; “is not” when it is not. If the detail is missing, neither matches.",
+                "printValuesHelp": "One or more values, e.g. white ink “partial” and “full”."
             },
             "act": {
                 "type": "Action",
@@ -601,7 +606,9 @@
                     "unmapped": "not mapped",
                     "order_value_ignored": "ignored",
                     "order_value_missing": "missing in the order"
-                }
+                },
+                "printHelp": "{field} as in the configurator, e.g. for a white-ink rule. “not specified” behaves like an older order.",
+                "printNone": "not specified"
             },
             "assign": {
                 "infoTitle": "Assign staff to stations",
@@ -860,7 +867,7 @@
                 "check_failed": "Deviation in the check",
                 "data_missing": "No approved artwork"
             },
-            "dataMissingHint": "Opus releases the step itself as soon as Proba approves artwork for this item. If the artwork arrives another way, choose “Problem solved”."
+            "dataMissingHint": "Opus releases the step itself as soon as Proba approves artwork for this item. If the artwork arrives another way, choose “Release”."
         },
         "unblock": {
             "title": "Release {number} at {station}",
@@ -1059,7 +1066,8 @@
                 "capability": "cannot do it",
                 "excluded": "excluded by rule",
                 "pinned": "station pinned by rule"
-            }
+            },
+            "likeReference": "as {reference}"
         },
         "checklist": {
             "title": "Checklist",
@@ -1379,6 +1387,16 @@
             "expressHelp": "Preset like the job. Express jobs are listed first at every station, e.g. when the customer is already waiting.",
             "dataHint": "The new job will be named about {number} (with a counter for further replacements, e.g. ND2_…) and prints with the last approved artwork. If there is none yet, the first step stays on hold until Proba approves artwork.",
             "button": "Create replacement"
+        },
+        "print": {
+            "chip": {
+                "double": "double-sided",
+                "whiteOnly": "white only",
+                "partial": "partial white",
+                "partialOver": "partial white, reverse",
+                "full": "full white",
+                "fullOver": "full white, reverse"
+            }
         }
     },
     "sw-privileges": {
