@@ -483,6 +483,8 @@ class JobService
      */
     private function previous(mixed $repeatOf): ?array
     {
+        // Notiz (07.12.2026): Uuid::isValid lehnt Großbuchstaben ab, eine lineItemId „ABCD…“ ergibt keinen Bezug. Mensura
+        // schreibt sie immer klein; strtolower vor isValid wäre billig (nächster Kern-Branch, kein Vertrag).
         if (!\is_array($repeatOf) || !\is_string($repeatOf['lineItemId'] ?? null) || !Uuid::isValid($repeatOf['lineItemId'])) {
             return null;
         }
