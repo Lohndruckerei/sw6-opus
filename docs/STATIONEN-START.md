@@ -215,12 +215,11 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
     - Schneiden von Hand: nur Endformat
   - Entgittern, Übertragungspapier, Sortieren/Bündeln, Verpacken (meldet `shipping_ready`), Versand
   - Standardstationen: RIP, Mimaki A, Laminieren, Summa T160, Verpacken, Versand. Für die neuen Veredelungsstationen sind neue Status-Schlüssel gesetzt: `weeding_started`, `application_tape_started`, `sorting_started`. Ordo kennt sie noch nicht und zeigt den Text.
-- **Regeln (13), mit den Mensura-Schlüsseln:**
+- **Regeln (12, S1d entfallen o28-1 a), mit den Mensura-Schlüsseln:**
 
 | Regel | Bedingung | Wirkung |
 |---|---|---|
-| S1a–c | `weissdruck` = weissdruck-…-4c / 4c-weissdruck-… / …-kein-4c **oder** (seit o27-1) Druckangabe Weiß partiell/vollflächig mit Lage unter / über / nur Weiß | Druckmodus Weiß + 4C / 4C + Weiß / nur Weiß → nur Mimaki D |
-| S1d | `farbigkeit` = 4-0w-*, 5-* (Platten) | Druckmodus Weiß + 4C (Vorschlag) |
+| S1a–c | Druckangabe Weiß partiell/vollflächig mit Lage unter / über / nur Weiß (seit o29-1 b nur noch die Druckangabe, Folien und Platten) | Druckmodus Weiß + 4C / 4C + Weiß / nur Weiß → nur Mimaki D |
 | S2 | `veredelung` uv-1/uv-2 oder `laminat` uv-lack-* | Druckmodus 4C + Lack → nur Mimaki D |
 | S6 | `laminat` ≠ kein-laminat/uv-lack-*, `veredelung` ≠ keine/uv-* | Prozess Laminieren |
 | S7 | `schnitt` = kontur | Schneiden, Anschnitt nach Kontur (Summa) |
@@ -234,8 +233,9 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
 `schnitt` = auf-rolle ergibt keinen Schneide-Schritt.
 
 ### Weiß-Regeln auf die Druckangaben (o27-1 c, 07.12.2026)
-Seit 0.15 liefert Mensura die Druckangaben `print` {sides, white, whiteOrder}. S1a–S1c greifen in einer Übergangszeit
-über die Option `weissdruck` **oder** die Druckangabe (Gruppe „mindestens eine“), danach nur noch über die Druckangabe.
+Seit 0.15 liefert Mensura die Druckangaben `print` {sides, white, whiteOrder}. S1a–S1c griffen in einer Übergangszeit
+über die Option `weissdruck` **oder** die Druckangabe (Gruppe „mindestens eine“). **Seit o29-1 b (07.12.2026) greifen sie
+nur noch über die Druckangabe**, S1d ist entfallen (o28-1 a); Abschnitt „Ende der Übergangszeit“ unten.
 
 | Regel | zusätzlicher Zweig (Druckangabe) |
 |---|---|
@@ -243,10 +243,13 @@ Seit 0.15 liefert Mensura die Druckangaben `print` {sides, white, whiteOrder}. S
 | S1b 4C + Weiß | Weißdruck partiell oder vollflächig **und** Lage „über den Farben (Konterdruck, Day & Night)“ |
 | S1c nur Weiß | Weißdruck partiell oder vollflächig **und** Lage „nur Weiß ohne 4C“ |
 
-- S1d (Platten, `farbigkeit`) bleibt unverändert, bis der Benutzer o28-1 entschieden hat (Empfehlung: bleibt nur mit der
-  Option und fällt später weg, weil S1a/S1b mit der Druckangabe genauer greifen).
+- S1d (Platten, `farbigkeit`) ist mit dem Ende der Übergangszeit entfallen (o28-1 a): Platten laufen über die Druckangabe
+  ihrer Farbigkeit, 4-0w-* und 5-5-* über S1a (Weiß + 4C), 5-0-dn (Day & Night) über S1b (4C + Weiß), jeweils auf Mimaki D.
 - Fehlt die Lage (`whiteOrder` null), greift keine Weiß-Regel über die Druckangabe; der RIP entscheidet wie bisher.
-- „Kein Weiß“ in der Druckangabe hebt eine Option Weiß in der Übergangszeit nicht auf (W7 in `sim.py`): Die Option greift.
+- „Kein Weiß“ (`white` none) und „nicht angegeben“ (`white` null, z. B. Folie nur mit `druck`/1-motiv ohne Gruppe
+  `weissdruck`) sind verschieden, führen aber beide zu keinem Weiß-Druckmodus: Eine Druck-Bedingung ist bei null immer
+  falsch, auch bei „ist nicht“ (o26-9). Keine Regel darf null wie none behandeln. Weißes **Material** (z. B.
+  `folie-weiss`, `kasch-whiteboard`) ist kein Weißdruck.
 - Entwicklungs-Shop: `regeln.py` ergänzt vorhandene S1a–S1c per PATCH (mit Änderungsprotokoll der Regel), nur wenn noch
   keine Druck-Bedingung darin ist; neue Anlagen bekommen den Zweig gleich mit. Prüffälle W1–W8 in `sim.py`.
 - Live-Shop: Der Planer ergänzt den Zweig im Regel-Editor: Bedingungsgruppe „mindestens eine“, darin eine Gruppe „alle“
@@ -254,7 +257,15 @@ Seit 0.15 liefert Mensura die Druckangaben `print` {sides, white, whiteOrder}. S
 
 **Ende der Übergangszeit** (Entscheidung des Benutzers): wenn beide Zahlen 0 sind, also keine offene Position ohne
 Druckangabe mehr auf ihren Job wartet und kein offener Job ohne Druckangabe mehr läuft (Umleiten rechnet die Regeln neu).
-Dann entfernt `python3 .github/scripts/startdaten/regeln.py --nur-druckangabe` die Options-Zweige aus S1a–S1c.
+Dann entfernt `python3 .github/scripts/startdaten/regeln.py --nur-druckangabe` die Options-Zweige aus S1a–S1c und löscht
+S1d; neue Anlagen bekommen nur noch die Druckangabe.
+
+**Entschieden (o29-1 b, 07.12.2026):** Die Übergangszeit endet nach dem gemeinsamen Test mit Mensura, nicht erst bei den
+Zahlen unten. In LD-DEV hat jeder Weiß-Optionswert eine Druckangabe (Mensura): `farbigkeit` 4-0w-partiell/-voll →
+partial/full unter, 5-0-dn → full über, 5-5-partiell/-voll → partial/full unter; `weissdruck` flächig/partiell 4C → unter,
+4C-Weiß → über, kein-4C → nur Weiß; 4-0, 4-4, 0-0, kein-weissdruck → none. Geprüft mit `sim.py` (W9–W15) und an echten
+Testbestellungen. Live-Shop: Der Planer entfernt im Regel-Editor die Options-Zweige aus S1a–S1c und löscht S1d, sobald
+dort die Druckangaben gepflegt sind.
 
 ```sql
 SELECT 'Positionen ohne Job, Bestellung offen, ohne Druckangabe' AS was, COUNT(*) AS anzahl

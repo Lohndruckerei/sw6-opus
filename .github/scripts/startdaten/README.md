@@ -11,6 +11,7 @@ Die Anmeldung kommt aus `../docker/zugaenge.md`; die Skripte sind nur für LD-DE
 2. `regeln.py`: Startregeln S1–S17; 0.10 ergänzt eine bestehende S6 um „Laminat aus der Bestellung“ (Option `laminat`
    bzw. `veredelung`, PATCH nur, wenn noch keine `setSettingFromOrder`-Aktion da ist) und legt S17 „Material übernehmen“ an
    o27-1 c: ergänzt S1a–S1c um den Zweig „Druckangabe“ (Weiß + Lage), nur wenn noch keine Druck-Bedingung darin ist;
-   `--nur-druckangabe` entfernt nach der Übergangszeit die Options-Zweige (docs/STATIONEN-START.md)
+   `--nur-druckangabe` entfernt nach der Übergangszeit die Options-Zweige und löscht S1d (o29-1 b, o28-1 a); neue Anlagen
+   legen S1a–S1c nur noch mit der Druckangabe und ohne S1d an (docs/STATIONEN-START.md)
 3. `zuordnung.py`: Testbenutzer zu Stationen
-4. `sim.py`: Prüffälle im Simulator, seit 0.10 mit Laminat und Material aus der Bestellung (nicht abgebildete Werte mit „!“); o27-1 c: W1–W8 Weiß über Option und Druckangabe
+4. `sim.py`: Prüffälle im Simulator, seit 0.10 mit Laminat und Material aus der Bestellung (nicht abgebildete Werte mit „!“); o27-1 c: W1–W8 Weiß über die Druckangabe (Option allein greift seit o29-1 b nicht mehr); W9–W15 gemeinsamer Test mit Mensura (Platten 4-0w, 5-0-dn, 5-5, Folie weissdruck, Gegenproben none und null)
