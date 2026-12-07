@@ -55,6 +55,9 @@ class OpusJobFileDefinition extends EntityDefinition
             new IntField('version_number', 'versionNumber', 0),
             (new StringField('kind', 'kind', 16))->addFlags(new Required()), // JobFileKind: artwork | job_sheet
             (new StringField('name', 'name', 255))->addFlags(new Required()),
+            new StringField('part', 'part', 8), // Übergabe 1.8: Teil a, b … (null = ganze Datei)
+            new StringField('internal_name', 'internalName', 255), // Übergabe 1.8: Probas interner Name
+            new StringField('file_mode', 'fileMode', 16), // Übergabe 1.8: merged | parts | null
             new IdField('archive_file_id', 'archiveFileId'), // Ordo Archiv (lose, kann nachgeliefert werden)
             new IdField('document_id', 'documentId'), // Shopware-Dokument (Probas Auftragsblatt, kind job_sheet), lose
             new StringField('path', 'path', 1000), // Rückfall: Probas privates Dateisystem
