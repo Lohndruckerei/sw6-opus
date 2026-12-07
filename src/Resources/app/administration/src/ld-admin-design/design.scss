@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 1.4.2 (d6cc0ab) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 1.6.0 (90d90be) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .lu-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Die Klasse .lu-design--b setzt das Mixin weiter, damit Plugin-Stile darauf bleiben
@@ -36,6 +36,8 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     --lu-c2: #e5007e;
     --lu-c3: #e0a800;
     --lu-c4: #2b2b33;
+    // Merkmal ohne Kategorie (p-chip color="neutral", DESIGN.md 7.3)
+    --lu-neutral: #52667a;
 }
 
 // ---------- Schalter „Markieren“ (früher „Design A | B | C“) ----------
@@ -85,139 +87,6 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     font-weight: 500;
 }
 
-// ---------- Plugin-Markierung (Testmodus, DESIGN.md 7.11) ----------
-// Bewusst ohne Präfix: gilt für alle Plugins gleich, nur aktiv mit html[data-ld-marker].
-// Attribute setzt marker.js; jedes Plugin bringt dieselben Regeln mit (Dopplung ist harmlos).
-html[data-ld-marker] {
-    [data-ld-marker-relative] {
-        position: relative;
-    }
-
-    [data-ld-marker-plugin] {
-        outline: 2px solid var(--ld-marker-color);
-        outline-offset: -2px;
-
-        &::after {
-            content: attr(data-ld-marker-plugin);
-            position: absolute;
-            top: 0;
-            right: 0;
-            z-index: 20;
-            padding: 1px 6px;
-            border-bottom-left-radius: 4px;
-            background: var(--ld-marker-color);
-            color: #fff;
-            font-size: 10px;
-            font-weight: 600;
-            line-height: 15px;
-            letter-spacing: .02em;
-            pointer-events: none;
-        }
-    }
-
-    // Menüpunkte und Reiter: nur Rahmen und Farbbalken, kein Schild (zu eng)
-    .sw-admin-menu [data-ld-marker-plugin],
-    .sw-tabs [data-ld-marker-plugin] {
-        box-shadow: inset 4px 0 0 var(--ld-marker-color);
-
-        &::after {
-            content: none;
-        }
-    }
-
-    [data-ld-marker-missing] {
-        outline: 2px dashed #e2262a;
-        outline-offset: 3px;
-        border-radius: 2px;
-    }
-
-    [data-ld-marker-missing-label]::after {
-        content: var(--ld-marker-missing-text, " ⚠");
-        color: #c20017;
-        font-size: 11px;
-        font-weight: 600;
-    }
-
-    [data-ld-marker-focus] {
-        outline-width: 4px;
-        outline-style: solid;
-    }
-}
-
-[data-ld-marker-legend] {
-    position: fixed;
-    right: 16px;
-    bottom: 16px;
-    z-index: 2000;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 210px;
-    padding: 10px 12px;
-    border: 1px solid $p-border;
-    border-radius: 8px;
-    background: $p-surface;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, .15);
-    color: $p-text;
-    font-size: 12px;
-
-    [data-ld-marker-legend-title] {
-        margin-bottom: 2px;
-        font-weight: 600;
-    }
-
-    [data-ld-marker-legend-row] {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
-    [data-ld-marker-legend-idle] {
-        color: $p-text3;
-    }
-
-    [data-ld-marker-legend-dot] {
-        width: 10px;
-        height: 10px;
-        border-radius: 3px;
-    }
-
-    [data-ld-marker-legend-dash] {
-        width: 10px;
-        height: 10px;
-        border: 2px dashed #e2262a;
-        border-radius: 2px;
-    }
-
-    [data-ld-marker-legend-missing] {
-        margin-top: 4px;
-        padding-top: 6px;
-        border-top: 1px solid $p-border;
-
-        button {
-            margin-left: auto;
-        }
-    }
-
-    button {
-        padding: 2px 8px;
-        border: 1px solid $p-border;
-        border-radius: 4px;
-        background: $p-surface;
-        color: $p-text;
-        font-size: 11.5px;
-        cursor: pointer;
-
-        &:hover {
-            background: $p-sunken;
-        }
-    }
-
-    [data-ld-marker-legend-off] {
-        margin-top: 6px;
-    }
-}
-
 // ---------- Kategorie-Chip ----------
 .lu-chip {
     --lu-t: var(--lu-c1);
@@ -262,7 +131,7 @@ html[data-ld-marker] {
     &--off { background: var(--lu-off-bg); color: var(--lu-off); }
 }
 
-// ---------- Reiter (B horizontal, C vertikal) ----------
+// ---------- Reiter ----------
 .lu-tabs {
     display: flex;
     flex-wrap: wrap;
@@ -324,55 +193,6 @@ html[data-ld-marker] {
 
     &__warn {
         color: var(--lu-warn-dot);
-    }
-
-    &--vertical {
-        position: sticky;
-        top: 12px;
-        flex-direction: column;
-        flex-wrap: nowrap;
-        gap: 2px;
-        margin: 0;
-        padding: 8px;
-        border: 1px solid $p-border;
-        border-radius: 8px;
-        background: $p-surface;
-
-        .lu-tabs__group {
-            padding: 10px 10px 4px;
-            color: $p-text3;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: .08em;
-            text-transform: uppercase;
-        }
-
-        .lu-tabs__item {
-            width: 100%;
-            margin: 0;
-            padding: 9px 10px;
-            border: 0;
-            border-radius: 6px;
-            color: $p-text;
-            text-align: left;
-
-            .lu-tabs__icon {
-                color: $p-text2;
-            }
-
-            .lu-tabs__count {
-                margin-left: auto;
-            }
-
-            &.is--active {
-                background: color-mix(in srgb, var(--lu-accent) 12%, transparent);
-                color: $p-text;
-
-                .lu-tabs__icon {
-                    color: var(--lu-accent);
-                }
-            }
-        }
     }
 }
 
@@ -455,37 +275,10 @@ html[data-ld-marker] {
     border-top: 4px solid var(--lu-brand);
 }
 
-// ---------- Detailseite C: Seitennavigation + Inhalt ----------
-.lu-split {
-    display: grid;
-    grid-template-columns: 230px minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
-
-    @media (max-width: 1000px) {
-        grid-template-columns: minmax(0, 1fr);
-
-        .lu-tabs--vertical {
-            position: static;
-            flex-direction: row;
-            flex-wrap: wrap;
-
-            .lu-tabs__group {
-                display: none;
-            }
-
-            .lu-tabs__item {
-                width: auto;
-            }
-        }
-    }
-}
-
 // ---------- Seiteninhalt über randlosen Listen ----------
 // An den Inhaltsbereich einer Listenseite setzen: Filter, Kennzahlen, Kacheln bekommen 24 px Rand.
 .lu-content {
     > .lu-filters,
-    > .lu-kpis,
     > .lu-toolbar,
     > .lu-tiles,
     > .sw-pagination {
@@ -493,8 +286,7 @@ html[data-ld-marker] {
         margin-right: 24px;
     }
 
-    > .lu-filters,
-    > .lu-kpis {
+    > .lu-filters {
         margin-top: 16px;
     }
 }
@@ -532,82 +324,12 @@ html[data-ld-marker] {
     }
 }
 
-// ---------- Liste: Kennzahlen, Werkzeugleiste, Kacheln (C) ----------
-.lu-kpis {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 16px;
-
-    @media (max-width: 1000px) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-.lu-kpi {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 16px;
-    border: 1px solid $p-border;
-    border-radius: 8px;
-    background: $p-surface;
-    color: $p-text;
-    text-align: left;
-    cursor: pointer;
-
-    b {
-        display: block;
-        font-size: 22px;
-        font-weight: 700;
-        line-height: 1.1;
-        font-variant-numeric: tabular-nums;
-    }
-
-    small {
-        color: $p-text2;
-        font-size: 12px;
-    }
-
-    &--all .mt-icon { color: var(--lu-brand-ink); }
-    &--ok .mt-icon { color: var(--lu-ok); }
-    &--warn .mt-icon { color: var(--lu-warn-dot); }
-    &--err .mt-icon { color: var(--lu-err); }
-    &--off .mt-icon { color: $p-text3; }
-
-    &.is--active {
-        border-color: var(--lu-accent);
-        box-shadow: 0 0 0 2px color-mix(in srgb, var(--lu-accent) 20%, transparent);
-    }
-}
-
+// ---------- Liste: Werkzeugleiste, Kacheln (C, entfällt in 2.0.0) ----------
 .lu-toolbar {
     display: flex;
     align-items: center;
     gap: 12px;
     margin-bottom: 12px;
-}
-
-.lu-seg {
-    display: inline-flex;
-    margin-left: auto;
-    border: 1px solid $p-border;
-    border-radius: 6px;
-    overflow: hidden;
-
-    button {
-        display: flex;
-        padding: 6px 10px;
-        border: 0;
-        background: $p-surface;
-        color: $p-text2;
-        cursor: pointer;
-
-        &.is--active {
-            background: $p-sunken;
-            color: $p-text;
-        }
-    }
 }
 
 .lu-tiles {

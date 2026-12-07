@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.4.2 (d6cc0ab) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.6.0 (90d90be) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { isWorkspaceWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
 /**

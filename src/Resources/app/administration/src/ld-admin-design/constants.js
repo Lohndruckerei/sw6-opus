@@ -1,9 +1,5 @@
-/* GENERIERT aus ld-admin-design 1.4.2 (d6cc0ab) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
-/**
- * Designrichtung: B · Druckbogen (entschieden am 02.12.2026). A und C entfallen.
- * DESIGNS und DEFAULT_DESIGN bleiben für Plugins, die sie noch abfragen.
- */
-export const DESIGNS = ['b'];
+/* GENERIERT aus ld-admin-design 1.6.0 (90d90be) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/** Designrichtung: B · Druckbogen (entschieden am 02.12.2026). Nur noch für den Store in index.js. */
 export const DEFAULT_DESIGN = 'b';
 
 export const STATES = ['ok', 'warn', 'err', 'off'];
@@ -18,6 +14,9 @@ export const STATUS_ICONS = {
 /** Kategorie-Farben c1–c4 (Druckfarben: Cyan, Magenta, Gelb, Key). */
 export const CATEGORY_COLORS = ['c1', 'c2', 'c3', 'c4'];
 
+/** Erlaubte Farben für p-chip: Kategorie-Farben plus „neutral“ für Merkmale ohne Kategorie (DESIGN.md 7.3). */
+export const CHIP_COLORS = [...CATEGORY_COLORS, 'neutral'];
+
 /**
  * Plugin-Markierung (Testmodus): feste Farbe je Plugin-Präfix (DESIGN.md 7.11).
  * Rot ist für „Hilfetext fehlt“ reserviert.
@@ -29,6 +28,7 @@ export const MARKER_COLORS = {
     lo: '#633bc6', // Ordo
     lp: '#e5007e', // Proba
     lu: '#2b2b33', // Opus
+    lz: '#65a30d', // Pecunia
 };
 export const MARKER_FALLBACK_COLOR = '#0b6e79';
 

@@ -1,11 +1,11 @@
-/* GENERIERT aus ld-admin-design 1.4.2 (d6cc0ab) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
-import { CATEGORY_COLORS } from '../../constants';
+/* GENERIERT aus ld-admin-design 1.6.0 (90d90be) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+import { CHIP_COLORS } from '../../constants';
 
 /**
- * Kategorie-Chip. Aussehen je Design: A grau mit farbigem Icon,
- * B getönt mit Farbbalken (CMYK), C farbiges Quadrat.
+ * Kategorie-Chip (DESIGN.md 7.3): getönt mit Farbbalken links.
  *
- * color: c1 | c2 | c3 | c4 (Kategorie-Farbe aus DESIGN.md)
+ * color: c1 | c2 | c3 | c4 (Kategorie-Farbe) oder neutral (Merkmal ohne Kategorie, z. B. „Ersatz für 4711“;
+ *        grau, möglichst mit Icon und title als Erklärung)
  */
 export default {
     template: `
@@ -33,7 +33,7 @@ export default {
             type: String,
             required: false,
             default: 'c1',
-            validator: (value) => CATEGORY_COLORS.includes(value),
+            validator: (value) => CHIP_COLORS.includes(value),
         },
 
         icon: {
