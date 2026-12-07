@@ -55,7 +55,8 @@
       "sides": 1,
       "white": "full",
       "whiteOrder": "under"
-    }
+    },
+    "printLabel": "einseitig · Weiß vollflächig unter den Farben"
   },
   "dueDate": "2026-12-02",
   "urgency": "normal",

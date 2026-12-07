@@ -67,7 +67,7 @@ info:
     Sendungsgruppe (`origin` complaint); Suche nach Grundnummer mit und ohne Leerzeichen. Nur erweitert; die Schreibweise der
     Jobnummer ändert sich einmalig per Migration (README 0.14).
     **0.15 (Entwurf 07.12.2026 vom Kern, Mensura main 8dc8c41):** Druckangaben aus Mensura (`ldMensura.print`
-    {sides, white, whiteOrder}) – Regelbedingung `print` (kind `printKeys`, Vokabular `vocabulary.print` wörtlich aus Mensura),
+    {sides, white, whiteOrder}) – Regelbedingung `print` (kind `printKeys`, Vokabular `vocabulary.print` wörtlich aus Mensura), `lineItem.printLabel`,
     `configuration.print` im Simulator, `lineItem.print` in Warteschlange, Suche und Akte; `repeatOf.reference`
     („10042 - 1“) und `repeatOf.position` notfalls aus Mensura. Fehlt `print`, bleibt alles wie bisher. Nur erweitert (README 0.15).
     Dienste: docs/contract/README.md.

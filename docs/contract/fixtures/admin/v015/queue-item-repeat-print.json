@@ -59,7 +59,8 @@
         "sides": 2,
         "white": "partial",
         "whiteOrder": "under"
-      }
+      },
+      "printLabel": "beidseitig · Weiß partiell unter den Farben"
     },
     "dueDate": "2026-11-27",
     "urgency": "overdue",

@@ -139,6 +139,7 @@
         },
         "motifs": { "type": ["integer", "null"], "minimum": 1 },
         "print": { "oneOf": [{ "$ref": "admin-routing.schema.json#/$defs/printSpec" }, { "type": "null" }], "description": "0.15: Druckangaben aus Mensura (ldMensura.print, Schnappschuss beim Anlegen des Jobs); null = keine Angabe (ältere Bestellung oder nicht gepflegt). Steht in Warteschlange, Suche und Akte. Fehlt vor 0.15, ab 0.15 immer gesetzt" },
+        "printLabel": { "type": ["string", "null"], "description": "0.15: Druckangaben als Text in der Sprache des Benutzers (README 0.15 „Wortlaut“), z. B. „beidseitig · Weiß partiell unter den Farben“; gleicher Text wie auf dem Laufzettel. null, wenn print null ist bzw. kein Feld einen Wert hat. Fehlt vor 0.15, ab 0.15 immer gesetzt" },
         "options": {
           "type": "array",
           "items": {

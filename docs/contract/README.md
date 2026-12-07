@@ -1721,7 +1721,7 @@ unverändert, ohne eigene Werte:
 - Bedingungstypen (`GET routing/conditions`): neuer Typ `print` mit `kind: "printKeys"` (Oberfläche: Feld wählen, dann
   Werte), Operatoren `in`/`notIn`. Dazu `vocabulary.print`: feste Liste der drei Felder mit ihren Werten und Texten in der
   Sprache des Benutzers – immer vollständig, unabhängig von `source` und davon, ob Mensura installiert ist
-  (`conditions-print.json`). Die Texte im Beispiel sind ein Vorschlag (offene Frage F4).
+  (`conditions-print.json`). Texte wie im Beispiel (de-DE; en-GB siehe „Offene Fragen“, F4 beantwortet).
 - Simulator: `configuration.print` (optional, wie `lineItem.print`); mit `jobId` aus dem Schnappschuss des Jobs. Form von
   `simulateResponse` und `trace` unverändert (`simulate-request-print.json`).
 - Zusammenfassung der Regel in der Liste (Kern-Text) z. B. „Druck: Weißdruck partiell oder vollflächig“.
@@ -1730,8 +1730,29 @@ unverändert, ohne eigene Werte:
 ### (b) Anzeige
 - `lineItem.print` (`printSpec` oder `null`) in `jobBrief` und `job`, also in Warteschlange (`queueItem.job`), Suche und
   Akte (`search-print.json`, `job-repeat-reference.json`, `queue-item-repeat-print.json`). Ab 0.15 immer gesetzt.
-- Der Kern liefert nur die Werte; Text und Ort bestimmt der Arbeitsplatz (offene Fragen F1–F3). Der Laufzettel (Kern,
-  Dokument, kein Schema) bekommt eine Zeile mit demselben Wortlaut, sobald F1 entschieden ist; ohne `print` keine Zeile.
+- `lineItem.printLabel` (string|null, Antwort Arbeitsplatz F2): der Text in der Sprache des Benutzers, gebildet vom Kern
+  aus denselben Bausteinen wie `vocabulary.print`. Eine Quelle für Akte, Laufzettel und Regel-Zusammenfassung, keine
+  doppelten Texte in JS und PHP. `null`, wenn `print` null ist oder kein Feld einen Wert hat.
+- **Wortlaut** (Antwort F1, keine „4/4“-Schreibweise, die mit der Farbigkeit der Optionen verwechselt würde): zuerst die
+  Seiten, dann Weiß mit Lage, getrennt durch „ · “; Felder mit `null` fallen weg.
+
+  | Baustein | de-DE | en-GB |
+  |---|---|---|
+  | `sides` 1 / 2 | einseitig / beidseitig | single-sided / double-sided |
+  | `white` none | ohne Weiß | no white |
+  | `white` partial / full | Weiß partiell / Weiß vollflächig | partial white / full white |
+  | dazu `whiteOrder` under | … unter den Farben | … under the colours |
+  | dazu `whiteOrder` over | … über den Farben (Konterdruck, Day & Night) | … over the colours (reverse print, day & night) |
+  | `whiteOrder` only (bei white partial/full/null) | nur Weiß (ohne Weiß-Art) | white only |
+
+  - `whiteOrder` null: nur die Weiß-Art, z. B. „Weiß partiell“. Bei `white` none zählt `whiteOrder` nicht.
+  - Beispiele: „beidseitig · Weiß partiell unter den Farben“, „einseitig · ohne Weiß“,
+    „Weiß vollflächig über den Farben (Konterdruck, Day & Night)“ (ohne Seiten), „nur Weiß“.
+- **Wo** (Antwort F3, entscheidet der Arbeitsplatz anhand von `print`; kein eigenes Feld nötig):
+  - Akte: Zeile „Druck“ im Konfigurationsblock mit `printLabel`, nicht in der Kopfkarte.
+  - Warteschlange und Suche: Chip nur, wenn die Angabe Arbeit auslöst (Weiß partiell, vollflächig oder nur Weiß, oder
+    beidseitig); Tooltip mit dem ganzen `printLabel`. Kein Chip bei einseitig ohne Weiß und ohne Angabe.
+  - Laufzettel (Kern, Dokument, kein Schema): Zeile „Druck“/„Print“ mit `printLabel`; ohne `print` keine Zeile.
 
 ### `repeatOf.position` und Bezug „Best.-Nr. - Pos.“
 - `repeatOf.position` (seit 0.9 im Schema) bleibt `order_line_item.position` der früheren Position. Neu: Kann die
@@ -1741,36 +1762,31 @@ unverändert, ohne eigene Werte:
 - Neu `repeatOf.reference` (Akte, `admin-job.schema.json#/$defs/repeatOf`) und `queueItem.repeatOf.reference`
   (Warteschlange): „<Best.-Nr.> - <Pos.>“ wie der Kunde den Bezug im Konfigurator angibt, z. B. „10042 - 1“; `null`, wenn
   Bestellnummer oder Position fehlt. Gleiche Schreibweise wie die Grundnummer seit 0.14.
-- Vorschlag (offene Frage F5): `repeatOf.info`, Protokollgrund `job.repeat_of` und Laufzettel-Zeile nennen den Bezug in
-  dieser Schreibweise: „Wie 10042 - 1 (Job 10042 - 1): …“ bzw. „Vorauftrag 10043 - 2 nicht intern gefertigt – normales
-  Routing“ statt „Best.-Nr. 10042 Pos. 1“. Die Beispiele zeigen den Vorschlag.
+- `repeatOf.info`, Protokollgrund `job.repeat_of` und Laufzettel-Zeile nennen den Bezug in dieser Schreibweise (Antwort
+  F5): „Wie 10042 - 1 (Job 10042 - 1): …“ bzw. „Vorauftrag 10043 - 2 nicht intern gefertigt – normales Routing“ statt
+  „Best.-Nr. 10042 Pos. 1“; en-GB „As 10042 - 1 (job …)“ bzw. „Previous 10043 - 2 not produced in-house – normal routing“.
+  Die Klammer nennt immer die Nummer des früheren Jobs, auch wenn sie anders lautet, z. B. „(Job ND_10042 - 1)“.
+  Ist `reference` null, bleibt die bisherige Form. Der Arbeitsplatz zeigt das Kennzeichen der Karte mit `reference`
+  (Rückfall auf die bisherige Form bei null).
 
 ### Ereignisse, Protokoll, Rechte
 - Ereignisse `opus.*` unverändert; Proba und Ordo lesen `print` und `repeatOf` selbst aus dem Payload (Mensura).
-- Protokoll: keine neue Aktion; `job.created` und `job.repeat_of` wie bisher (Text nach F5).
+- Protokoll: keine neue Aktion; `job.created` und `job.repeat_of` wie bisher, Grund in der neuen Schreibweise (F5).
 - Rechte unverändert (Regeln pflegen wie bisher, lesen mit `ld_opus.viewer`).
 
 ### Umsetzung im Kern (nach Freigabe, ohne Migration)
 `JobService::configuration` liest `print` (prüft die Werte, Unbekanntes → null), `JobReader` (Akte, Liste, Suche, Rückfall
 auf den gespeicherten Mensura-Payload), `PrintCondition` und `RoutingConditionCatalog` (Typ und `vocabulary.print`),
 Prüfung beim Speichern der Regel, Zusammenfassung, Simulator, `JobService::previous` (Rückfall `position`, `reference`),
-Laufzettel nach F1. Shop-Test mit und ohne `print`, unbekanntem Wert und alter Bestellung.
+`printLabel` (eine Klasse für Akte, Laufzettel, Zusammenfassung und `vocabulary.print`, de-DE/en-GB), Laufzettel-Zeilen
+„Druck“ und „Vorauftrag“. Shop-Test mit und ohne `print`, unbekanntem Wert und alter Bestellung.
 
 ### Offene Fragen
-An den Arbeitsplatz (Anzeige, über Opus-Entwicklung):
-- **F1 Wortlaut der Druckangabe:** Vorschlag Kern: Kurzform aus den gesetzten Feldern, getrennt durch „ · “, z. B.
-  „beidseitig · Weiß partiell unter den Farben“, „einseitig · ohne Weiß“, „nur Weiß“; Felder mit `null` weglassen, ganz
-  ohne Angabe nichts anzeigen. Gewünscht stattdessen z. B. „4/4“-Schreibweise? (Die Farbigkeit selbst steht schon in
-  den Optionen.)
-- **F2 Wer bildet den Text:** Vorschlag: der Arbeitsplatz aus den Werten (eigene Snippets, de-DE/en-GB); der Kern nimmt für
-  den Laufzettel denselben Wortlaut. Alternative: der Kern liefert zusätzlich `lineItem.printLabel` (Sprache des Benutzers).
-- **F3 Wo anzeigen:** Karte in der Warteschlange (Chip, z. B. nur bei Weiß oder beidseitig?), Suche, Kopfkarte bzw.
-  Konfigurationsblock der Akte, Laufzettel.
-- **F4 Texte in `vocabulary.print`** (Regel-Editor): Vorschlag im Beispiel („Bedruckte Seiten: einseitig/beidseitig“,
-  „Weißdruck: kein Weiß/partiell/vollflächig“, „Lage des Weiß: unter den Farben/über den Farben (Konterdruck,
-  Day & Night)/nur Weiß ohne 4C“). Hilfetext soll sagen: „Ohne Angabe aus dem Konfigurator trifft die Bedingung nie zu.“
-- **F5 Bezug in neuer Schreibweise:** Kennzeichen „wie 10042 - 1“ statt „wie Best.-Nr. 10042 Pos. 1“ in Liste, Akte und
-  Laufzettel, dazu `info` und Protokollgrund wie oben?
+Vom Arbeitsplatz beantwortet (07.12.2026, eingearbeitet): F1 Wortlaut (Kurzform, keine „4/4“), F2 `printLabel` vom Kern,
+F3 Ort (Akte Konfigurationsblock, Chip nur bei Arbeit, Laufzettel), F4 Texte in `vocabulary.print` wie vorgeschlagen, dazu
+en-GB („Printed sides: single-sided/double-sided“, „White ink: none/partial/full“, „White position: under the colours/
+over the colours (reverse print, day & night)/white only, no CMYK“), Hilfetext „Ohne Angabe aus dem Konfigurator trifft
+die Bedingung nie zu, z. B. bei älteren Bestellungen.“, F5 Bezug „wie 10042 - 1“.
 
 An den Benutzer:
 - **F6 Einstellung aus der Druckangabe:** Soll eine Regel später eine Einstellung direkt aus `print` setzen können
@@ -1786,8 +1802,8 @@ An den Benutzer:
 | `admin/v015/rule-sides-request.json` | Regel: beidseitig → Hinweis Wenden |
 | `admin/v015/rule-print-invalid.json` | 422: unbekannter Wert „gold“ für Weißdruck |
 | `admin/v015/simulate-request-print.json` | Simulator mit `configuration.print` (einseitig, Weiß partiell unter) |
-| `admin/v015/search-print.json` | Suche: Job mit Weiß über den Farben, Job beidseitig ohne Weiß, Jobs ohne Angabe (`null`) |
-| `admin/v015/job-repeat-reference.json` | Akte: `lineItem.print` und `repeatOf.reference` „10042 - 1“ |
+| `admin/v015/search-print.json` | Suche: Job mit Weiß über den Farben, Job beidseitig ohne Weiß, Job ohne Angabe (`print`, `printLabel` null) |
+| `admin/v015/job-repeat-reference.json` | Akte: `lineItem.print`/`printLabel` und `repeatOf.reference` „10042 - 1“ |
 | `admin/v015/repeat-of-position-from-mensura.json` | Vorauftrag nicht intern gefertigt, Bezug „10043 - 2“ |
 | `admin/v015/queue-item-repeat-print.json` | Listeneintrag mit `repeatOf.reference` und Druckangaben |
 

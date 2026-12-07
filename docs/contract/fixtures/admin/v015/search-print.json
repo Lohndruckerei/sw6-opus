@@ -57,7 +57,8 @@
           "sides": 1,
           "white": "partial",
           "whiteOrder": "over"
-        }
+        },
+        "printLabel": "einseitig · Weiß partiell über den Farben (Konterdruck, Day & Night)"
       },
       "dueDate": "2026-12-02",
       "urgency": "normal",
@@ -134,7 +135,8 @@
           "sides": 2,
           "white": "none",
           "whiteOrder": null
-        }
+        },
+        "printLabel": "beidseitig · ohne Weiß"
       },
       "dueDate": "2026-12-02",
       "urgency": "normal",
@@ -207,7 +209,8 @@
             "valueLabel": "nein"
           }
         ],
-        "print": null
+        "print": null,
+        "printLabel": null
       },
       "dueDate": "2026-12-02",
       "urgency": "normal",

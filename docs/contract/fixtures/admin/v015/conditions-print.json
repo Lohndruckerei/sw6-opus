@@ -84,7 +84,7 @@
     {
       "type": "print",
       "label": "Druck",
-      "help": "Wie gedruckt wird (Angaben aus dem Konfigurator), z. B. Weißdruck partiell oder beidseitig. Ohne Angabe trifft die Bedingung nie zu.",
+      "help": "Wie gedruckt wird (Angaben aus dem Konfigurator), z. B. Weißdruck partiell oder beidseitig. Ohne Angabe aus dem Konfigurator trifft die Bedingung nie zu, z. B. bei älteren Bestellungen.",
       "kind": "printKeys",
       "operators": [
         "in",
