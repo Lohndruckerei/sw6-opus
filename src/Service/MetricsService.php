@@ -113,20 +113,24 @@ class MetricsService
         );
         $reasons = [];
         foreach ($rows as $row) {
+            $value = \is_string($row['new_value']) ? json_decode($row['new_value'], true) : null;
+            if (\is_array($value) && ($value['blockReasonCode'] ?? null) === BlockReason::JOB_CANCELLED) {
+                continue; // 0.6: Halt beim Abbruch ist kein Problem der Station
+            }
+            $code = \is_array($value) && \is_string($value['blockReasonCode'] ?? null) && \in_array($value['blockReasonCode'], [...BlockReason::MANUAL, BlockReason::EXCHANGE, BlockReason::DATA_MISSING], true)
+                ? $value['blockReasonCode']
+                : BlockReason::EXCHANGE; // vor 0.3 hielt nur der Datentausch an
+            $until = $row['unblocked_at'] !== null ? (string) $row['unblocked_at'] : $openUntil->format(self::UTC);
+            $duration = $seconds((string) $row['created_at'], $until);
+            if ($code === BlockReason::DATA_MISSING) {
+                $reasons[$code][] = $duration; // 0.14.1: eigener Grund in blockReasons, aber kein Problem der Station
+                continue;
+            }
             if ($row['station_id'] === null) {
                 continue;
             }
             $sid = (string) $row['station_id'];
             $stationOf($sid);
-            $value = \is_string($row['new_value']) ? json_decode($row['new_value'], true) : null;
-            if (\is_array($value) && ($value['blockReasonCode'] ?? null) === BlockReason::JOB_CANCELLED) {
-                continue; // 0.6: Halt beim Abbruch ist kein Problem der Station
-            }
-            $code = \is_array($value) && \is_string($value['blockReasonCode'] ?? null) && \in_array($value['blockReasonCode'], [...BlockReason::MANUAL, BlockReason::EXCHANGE], true)
-                ? $value['blockReasonCode']
-                : BlockReason::EXCHANGE; // vor 0.3 hielt nur der Datentausch an
-            $until = $row['unblocked_at'] !== null ? (string) $row['unblocked_at'] : $openUntil->format(self::UTC);
-            $duration = $seconds((string) $row['created_at'], $until);
             $perStation[$sid]['blocks'][] = $duration;
             $perStation[$sid]['reasons'][$code][] = $duration;
             $reasons[$code][] = $duration;

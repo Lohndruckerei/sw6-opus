@@ -64,6 +64,9 @@ class StepEventBuilder
             'customerEmail' => $customer?->getEmail(),
             'customerName' => $customer !== null ? trim($customer->getFirstName() . ' ' . $customer->getLastName()) : null,
             'shipmentGroup' => null,
+            // 0.14
+            ...JobNumber::fields($job->getBaseNumber(), $job->getKind(), $job->getCounter(), $job->getComplaintId()),
+            'version' => $job->getVersion(),
         ], array_intersect_key($extra, array_flip(self::EXTRA))));
     }
 }

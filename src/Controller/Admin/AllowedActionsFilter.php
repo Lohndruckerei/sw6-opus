@@ -12,14 +12,14 @@ use Shopware\Core\Framework\Context;
  * Die Produktion berechnet allowedActions ohne Rechte (docs/contract/README.md, Dienste).
  *
  * worker:  start, finish, block, unblock, ticket, 0.8 reroute (Zuordnung prüft der Kern) · planner: skip, move, addStep,
- * 0.7 assignStation (Maschine wählen)
+ * 0.7 assignStation (Maschine wählen), 0.14 replacement (Ersatz produzieren)
  */
 final class AllowedActionsFilter
 {
     public const WORKER = 'ld_opus.worker';
     public const PLANNER = 'ld_opus.planner';
     public const WORKER_ACTIONS = ['start', 'finish', 'block', 'unblock', 'ticket', 'reroute'];
-    public const PLANNER_ACTIONS = ['skip', 'move', 'addStep', 'assignStation'];
+    public const PLANNER_ACTIONS = ['skip', 'move', 'addStep', 'assignStation', 'replacement'];
 
     private function __construct()
     {

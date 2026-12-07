@@ -153,6 +153,8 @@ class JobReader
     /**
      * Suche (admin-job.schema.json#/$defs/searchResponse): Bestellnummer findet alle Jobs der Bestellung,
      * Jobnummer genau diesen, eine 32-stellige ID (QR-Code) den Job. Höchstens 25, laufende zuerst.
+     * 0.14: Grundnummer („270001 - 1“, „270001-1“, „REKLA2_270001 - 1-3_a“) findet alle Jobs der Position, die genau
+     * passende Jobnummer zuerst.
      *
      * @return array{items: list<array<string, mixed>>}
      */
@@ -168,14 +170,22 @@ class JobReader
         } else {
             $sql = 'SELECT LOWER(HEX(j.id)) FROM ld_opus_job j
                     JOIN `order` o ON o.id = j.order_id AND o.version_id = j.order_version_id
+                    LEFT JOIN order_line_item oli ON oli.id = j.order_line_item_id AND oli.version_id = j.order_line_item_version_id
                     WHERE j.job_number = :term OR o.order_number = :term';
             $params = ['term' => $term];
+            // 0.14: Grundnummer mit und ohne Leerzeichen, Präfix und Suffix übergangen → alle Jobs der Position
+            $base = JobNumber::searchBase($term);
+            if ($base !== null) {
+                $sql .= ' OR j.base_number = :base OR (o.order_number = :orderNumber AND oli.position = :position)';
+                $params += ['base' => JobNumber::base($base['orderNumber'], $base['position']), 'orderNumber' => $base['orderNumber'], 'position' => $base['position']];
+            }
             if (!str_contains($term, '-')) {
-                // Bestellnummer: auch Jobs mit Zähler (Nachdruck) bzw. ohne passende Bestellnummer
+                // Bestellnummer: auch Jobs ohne passende Bestellnummer (alte Schreibweise)
                 $sql .= ' OR j.job_number LIKE :prefix';
                 $params['prefix'] = addcslashes($term, '%_\\') . '-%';
             }
-            $sql .= ' ORDER BY FIELD(j.status, :order), j.created_at DESC LIMIT ' . self::SEARCH_LIMIT;
+            // genau passende Jobnummer zuerst, dann laufende
+            $sql .= ' ORDER BY j.job_number = :term DESC, FIELD(j.status, :order), j.created_at DESC LIMIT ' . self::SEARCH_LIMIT;
             $params['order'] = self::SEARCH_STATUS_ORDER;
             $ids = $this->connection->fetchFirstColumn($sql, $params, ['order' => ArrayParameterType::STRING]);
         }
@@ -213,6 +223,58 @@ class JobReader
             'express' => $job->isExpress(),
             'priority' => $job->getPriority(),
             'currentStation' => $current?->getStation() ? $this->stationBrief($current->getStation()) : null,
+            // 0.14
+            ...JobNumber::fields($job->getBaseNumber(), $job->getKind(), $job->getCounter(), $job->getComplaintId()),
+            // 0.14.1: Hinweiszeile und Warnung „von Ordo zurückgenommen, läuft schon“ für Warteschlange und Suche
+            'replacementSummary' => self::replacement($job->getReplacement(), $job->getBaseNumber(), $this->actorResolver->resolve($context)->german)['summary'] ?? null,
+            'cancelRequested' => ($job->getReplacement()['cancelRequested']['result'] ?? null) === 'warning',
+        ];
+    }
+
+    /**
+     * 0.14: job.replacement in Vertragsform; summary in der Sprache des Benutzers.
+     *
+     * @param array<string, mixed>|null $snapshot
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function replacement(?array $snapshot, ?string $baseNumber, bool $german): ?array
+    {
+        if ($snapshot === null || !isset($snapshot['source'])) {
+            return null;
+        }
+        $quantity = max(1, (int) ($snapshot['quantity'] ?? 1));
+        $original = \is_array($snapshot['originalJob'] ?? null) ? $snapshot['originalJob'] : null;
+        $complaint = \is_array($snapshot['complaint'] ?? null) ? $snapshot['complaint'] : null;
+        $cancel = \is_array($snapshot['cancelRequested'] ?? null) ? $snapshot['cancelRequested'] : null;
+        $for = $original['jobNumber'] ?? $baseNumber ?? '';
+        $reason = (string) ($snapshot['reason'] ?? '');
+
+        return [
+            'source' => (string) $snapshot['source'],
+            'reason' => $reason,
+            'quantity' => $quantity,
+            'originalJob' => $original !== null ? ['jobId' => (string) $original['jobId'], 'jobNumber' => (string) $original['jobNumber'], 'status' => (string) $original['status']] : null,
+            'complaint' => $complaint !== null ? [
+                'complaintId' => (string) $complaint['complaintId'],
+                'complaintNumber' => $complaint['complaintNumber'] ?? null,
+                'problemType' => $complaint['problemType'] ?? null,
+            ] : null,
+            'requestedAt' => (string) ($snapshot['requestedAt'] ?? ''),
+            'requestedBy' => \is_array($snapshot['requestedBy'] ?? null) ? $snapshot['requestedBy'] : ['type' => 'system', 'name' => 'Automatik', 'userId' => null],
+            'summary' => $german
+                ? \sprintf('Ersatz für %s: %s, %d Stück', $for, $reason, $quantity)
+                : \sprintf('Replacement for %s: %s, %d pcs', $for, $reason, $quantity),
+            'cancelRequested' => $cancel !== null ? [
+                'at' => (string) $cancel['at'],
+                'reason' => $cancel['reason'] ?? null,
+                'result' => (string) $cancel['result'],
+                'warning' => $cancel['result'] === 'warning'
+                    ? ($german
+                        ? 'Ordo hat den Ersatz zurückgenommen' . (($cancel['reason'] ?? null) ? ' (' . $cancel['reason'] . ')' : '') . ' – der Job läuft schon, bitte klären'
+                        : 'Ordo has withdrawn the replacement' . (($cancel['reason'] ?? null) ? ' (' . $cancel['reason'] . ')' : '') . ' – the job is already running, please clarify')
+                    : null,
+            ] : null,
         ];
     }
 
@@ -448,6 +510,10 @@ class JobReader
             'offRoute' => $job->getOffRoute(),
             // 0.9: Folgeauftrag (Schnappschuss beim Anlegen); null = kein Bezug
             'repeatOf' => $repeatOf,
+            // 0.14: Nummernschema, Datenversion, Ersatz
+            ...JobNumber::fields($job->getBaseNumber(), $job->getKind(), $job->getCounter(), $job->getComplaintId()),
+            'version' => $job->getVersion(),
+            'replacement' => self::replacement($job->getReplacement(), $job->getBaseNumber(), $german),
             'steps' => $steps,
             'log' => $logs,
         ];

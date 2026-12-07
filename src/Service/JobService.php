@@ -11,6 +11,7 @@ use Lohndruckerei\Opus\Core\Content\JobFile\JobFileKind;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\LogActor;
+use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
 use Lohndruckerei\Opus\Routing\RoutingEngine;
 use Lohndruckerei\Opus\Routing\RoutingInput;
@@ -30,6 +31,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  *   (für die Regeln). Termin aus `ldDeliveryDate` bzw. dem Gesamttermin der Bestellung, Express aus der Lieferart.
  *   Spätere Änderungen an Regeln oder Position ändern den Job nicht.
  * - Ohne Mensura (anderes Produkt) entsteht der Job trotzdem, nur ohne Konfiguration.
+ * - 0.14: Jobnummer „<Best.-Nr.> - <Pos.>“ (JobNumber); Ersatz-Jobs (ND, REKLA, eigene Arten) über createReplacement().
  */
 class JobService
 {
@@ -65,35 +67,22 @@ class JobService
             ? new Actor(LogActor::INTEGRATION, $integrationName)
             : $this->actorResolver->resolve($context);
 
-        $created = false;
-        $createdAt = null;
-        $jobId = $this->connection->transactional(function () use ($orderLineItemId, $actor, $reason, $context, &$created, &$createdAt): string {
-            // Sperre auf die Position: zwei gleichzeitige Aufrufe (Ordo und Proba) legen nicht zwei Jobs an
-            $item = $this->connection->fetchAssociative(
-                'SELECT oli.id, oli.order_id, oli.label, oli.quantity, oli.position, oli.payload,
-                        o.order_number, o.custom_fields AS order_custom_fields
-                 FROM order_line_item oli
-                 JOIN `order` o ON o.id = oli.order_id AND o.version_id = oli.order_version_id
-                 WHERE oli.id = :id AND oli.version_id = :version
-                 FOR UPDATE',
-                ['id' => Uuid::fromHexToBytes($orderLineItemId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
-            );
-            if ($item === false) {
-                throw JobCreationException::lineItemNotFound($orderLineItemId);
-            }
+        $created = null;
+        $jobId = $this->connection->transactional(function () use ($orderLineItemId, $actor, $reason, $context, &$created): string {
+            $item = $this->lockLineItem($orderLineItemId);
 
+            // 0.14: nur der normale Job (ohne Art) zählt; Ersatz-Jobs (ND, REKLA) laufen daneben
             $existing = $this->connection->fetchOne(
-                'SELECT LOWER(HEX(id)) FROM ld_opus_job WHERE order_line_item_id = :id AND order_line_item_version_id = :version AND status <> :cancelled ORDER BY created_at LIMIT 1',
+                'SELECT LOWER(HEX(id)) FROM ld_opus_job WHERE order_line_item_id = :id AND order_line_item_version_id = :version AND status <> :cancelled AND kind IS NULL ORDER BY created_at LIMIT 1',
                 ['id' => $item['id'], 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION), 'cancelled' => JobStatus::CANCELLED],
             );
             if (\is_string($existing)) {
                 return $existing;
             }
 
-            $payload = \is_string($item['payload']) ? (json_decode($item['payload'], true) ?: []) : [];
+            $payload = self::payload($item);
             $mensura = \is_array($payload['ldMensura'] ?? null) ? $payload['ldMensura'] : null;
             $configuration = $mensura !== null ? self::configuration($mensura) : null;
-            $orderFields = \is_string($item['order_custom_fields']) ? (json_decode($item['order_custom_fields'], true) ?: []) : [];
             $express = self::isExpress($mensura);
             $quantity = max(1, (int) $item['quantity']);
 
@@ -108,117 +97,380 @@ class JobService
             }
             $now = OpusTime::now();
             $jobId = Uuid::randomHex();
+            // 0.14: Grundnummer; eindeutig nur unter nicht abgebrochenen Jobs (ein zweiter normaler Job nach Abbruch bekommt sie wieder)
+            $base = JobNumber::base((string) $item['order_number'], (int) $item['position']);
 
-            $steps = [];
-            foreach ($route['steps'] as $index => $routeStep) {
-                $steps[] = [
-                    'id' => Uuid::randomHex(),
-                    'stationId' => $routeStep['stationId'], // 0.7: null = Schritt ohne Maschine
-                    'processId' => $routeStep['processId'],
-                    'settings' => $routeStep['settings'],
-                    'machine' => $routeStep['machine'],
-                    'position' => $index + 1,
-                    'status' => StepStatus::WAITING,
-                    'originType' => $routeStep['origin']['type'],
-                    'originRuleId' => $routeStep['origin']['ruleId'],
-                    'originRuleName' => $routeStep['origin']['ruleName'] !== null ? mb_substr($routeStep['origin']['ruleName'], 0, 255) : null,
-                    'note' => $routeStep['note'] !== null ? mb_substr($routeStep['note'], 0, 1000) : null,
-                    'readyAt' => $index === 0 ? $now : null,
-                ];
-            }
-            $ruleNames = array_map(static fn (array $r) => '„' . $r['name'] . '“', $route['rules']);
-            $reason = trim(($reason ?? '') . ($ruleNames !== [] ? ($reason !== null ? '; ' : '') . 'Regeln ' . implode(', ', $ruleNames) : ''));
-            $reason = $reason === '' ? null : $reason;
-
-            // System-Scope: der Aufrufer (Ordo, Proba) braucht keine Entity-Rechte auf ld_opus_*; protokolliert wird er trotzdem
-            $context->scope(Context::SYSTEM_SCOPE, fn () => $this->ldOpusJobRepository->create([[
+            $this->insertJob($context, [
                 'id' => $jobId,
                 'orderId' => Uuid::fromBytesToHex($item['order_id']),
                 'orderLineItemId' => $orderLineItemId,
-                'jobNumber' => $this->jobNumber((string) $item['order_number'], (int) $item['position']),
-                'status' => JobStatus::WAITING,
+                'jobNumber' => $base,
+                'baseNumber' => $base,
+                'kind' => null,
+                'counter' => null,
                 'label' => mb_substr((string) $item['label'], 0, 255),
                 'quantity' => $quantity,
-                'dueAt' => self::dueAt($payload['ldDeliveryDate'] ?? null) ?? self::dueAt($orderFields['ld_delivery_date'] ?? null),
+                'dueAt' => $this->positionDueAt($item, $payload),
                 'priority' => $route['priority'],
                 'express' => $express,
-                'route' => [
-                    'type' => $route['rules'] === [] ? 'standard' : 'rules',
-                    'stations' => array_values(array_filter(array_column($route['steps'], 'stationId'))),
-                    'processes' => array_column($route['steps'], 'processId'),
-                    'rules' => $route['rules'],
-                ],
                 'configuration' => $configuration,
                 'repeatOf' => $repeatOf,
-                'steps' => $steps,
-                'logs' => [...[[
-                    'action' => 'job.created',
-                    'oldValue' => null,
-                    'newValue' => ['status' => JobStatus::WAITING, 'route' => array_map(static fn (array $s) => $s['stationId'] !== null ? $s['shortName'] : $s['processName'] . ' (ohne Maschine)', $route['steps'])],
-                    'reason' => $reason !== null ? mb_substr($reason, 0, 1000) : null,
-                    'actorType' => $actor->type,
-                    'userId' => $actor->userId,
-                    'actorName' => $actor->name,
-                    'createdAt' => $now,
-                ]], ...($repeatOf !== null ? [self::repeatLog($repeatOf, $actor, $now)] : [])],
-            ]], $context));
-            $created = true;
-            $createdAt = $now;
+            ], $route, self::withRules($reason, $route), ['status' => JobStatus::WAITING], $actor, $now, $repeatOf !== null ? [self::repeatLog($repeatOf, $actor, $now)] : []);
+            $created = $now;
 
             return $jobId;
         });
 
-        if ($created) {
-            $job = $this->connection->fetchAssociative(
-                'SELECT j.job_number, LOWER(HEX(j.order_id)) AS order_id, j.label, j.status, LOWER(HEX(o.sales_channel_id)) AS sales_channel_id,
-                        oc.email, oc.first_name, oc.last_name
-                 FROM ld_opus_job j
-                 JOIN `order` o ON o.id = j.order_id AND o.version_id = j.order_version_id
-                 LEFT JOIN order_customer oc ON oc.order_id = o.id AND oc.order_version_id = o.version_id
-                 WHERE j.id = :id',
-                ['id' => Uuid::fromHexToBytes($jobId)],
-            );
-            $details = [
-                'occurredAt' => $createdAt,
-                'actor' => $actor->toArray(),
-                'lineItemLabel' => $job['label'],
-                'jobStatus' => $job['status'],
-                'salesChannelId' => $job['sales_channel_id'],
-                'customerEmail' => $job['email'],
-                'customerName' => trim(($job['first_name'] ?? '') . ' ' . ($job['last_name'] ?? '')),
-            ];
-            $this->eventDispatcher->dispatch(
-                OpusStepEvent::create(OpusStepEvent::JOB_CREATED, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, null, null, $context, $details),
-                OpusStepEvent::JOB_CREATED,
-            );
-            // 0.6: der erste Schritt ist dran
-            $first = $this->connection->fetchAssociative(
-                'SELECT LOWER(HEX(s.id)) AS id, LOWER(HEX(s.station_id)) AS station_id, st.name, s.note, LOWER(HEX(s.process_id)) AS process_id, p.name AS process_name
-                 FROM ld_opus_job_step s LEFT JOIN ld_opus_station st ON st.id = s.station_id LEFT JOIN ld_opus_process p ON p.id = s.process_id
-                 WHERE s.job_id = :id ORDER BY s.position LIMIT 1',
-                ['id' => Uuid::fromHexToBytes($jobId)],
-            );
-            if ($first !== false) {
-                $this->eventDispatcher->dispatch(
-                    OpusStepEvent::create(OpusStepEvent::STEP_READY, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, (string) $first['id'], $first['station_id'] ?: null, $context, [
-                        'stationName' => $first['station_id'] ? (string) $first['name'] : null, 'note' => $first['note'],
-                        'processId' => $first['process_id'] ?: null, 'processName' => $first['process_name'],
-                    ] + $details),
-                    OpusStepEvent::STEP_READY,
-                );
-            }
-            // 0.12: Job mit Versand-Schritt in seine Sendungsgruppe (macht eine vollständige Gruppe wieder unvollständig)
-            $groupEvents = $this->connection->transactional(function () use ($jobId, $actor, $context): array {
-                $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
-
-                return $context->scope(Context::SYSTEM_SCOPE, fn () => $this->shipmentGroupKeeper->afterChange($jobId, [], $actor, $context));
-            });
-            foreach ($groupEvents as $event) {
-                $this->eventDispatcher->dispatch($event, $event->getName());
-            }
+        if ($created !== null) {
+            $this->afterCreate($jobId, $orderLineItemId, $actor, $created, $context);
         }
 
         return $jobId;
+    }
+
+    /**
+     * 0.14: Ersatz-Job derselben Position (README „Ersatz produzieren“ und „REKLA_-Job aus Ordo“).
+     *
+     * Route aus denselben Regeln mit Maschine und Farbeinstellungen des ursprünglichen Jobs (wie 0.9, Herkunft repeat),
+     * ohne Schritte an Stationen mit Code data_check; Menge, Termin und Express aus $spec. Dateien übernimmt der Aufrufer
+     * (ReplacementService), ebenso den Halt „Keine freigegebenen Druckdaten“.
+     *
+     * @param array{
+     *     kind: string, reference?: ?string, quantity: int, dueAt?: ?\DateTimeImmutable, express?: bool|string|null, reason: string,
+     *     source: string, originalJobId?: ?string, complaint?: ?array<string, mixed>, complaintId?: ?string,
+     *     requestedAt?: ?\DateTimeImmutable, logReason?: ?string
+     * } $spec
+     *
+     * @return array{jobId: string, created: bool, originalJobId: ?string, warnings: list<string>}
+     */
+    public function createReplacement(string $orderLineItemId, array $spec, Actor $actor, Context $context): array
+    {
+        if (!Uuid::isValid($orderLineItemId)) {
+            throw JobCreationException::lineItemNotFound($orderLineItemId);
+        }
+        $orderLineItemId = strtolower($orderLineItemId);
+        $warnings = [];
+        $created = null;
+        $original = null;
+        $jobId = $this->connection->transactional(function () use ($orderLineItemId, $spec, $actor, $context, &$warnings, &$created, &$original): string {
+            $item = $this->lockLineItem($orderLineItemId);
+            $complaintId = isset($spec['complaintId']) && \is_string($spec['complaintId']) && Uuid::isValid($spec['complaintId']) ? strtolower($spec['complaintId']) : null;
+            if ($complaintId !== null) {
+                // genau ein Job je Reklamation und Position, auch nach Abbruch (idempotent)
+                $existing = $this->connection->fetchOne(
+                    'SELECT LOWER(HEX(id)) FROM ld_opus_job WHERE complaint_id = :c AND order_line_item_id = :li',
+                    ['c' => Uuid::fromHexToBytes($complaintId), 'li' => $item['id']],
+                );
+                if (\is_string($existing)) {
+                    return $existing;
+                }
+            }
+
+            // ursprünglicher Job: von Hand der gewählte, sonst neuester nicht abgebrochener ohne Art, sonst der neueste
+            $originalId = $spec['originalJobId'] ?? null;
+            $original = $this->connection->fetchAssociative(
+                'SELECT LOWER(HEX(id)) AS id, job_number, status, label, version, express FROM ld_opus_job
+                 WHERE order_line_item_id = :li AND order_line_item_version_id = :version' . ($originalId !== null ? ' AND id = :job' : '') . '
+                 ORDER BY kind IS NULL AND status <> :cancelled DESC, created_at DESC LIMIT 1',
+                ['li' => $item['id'], 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION), 'cancelled' => JobStatus::CANCELLED]
+                    + ($originalId !== null ? ['job' => Uuid::fromHexToBytes($originalId)] : []),
+            ) ?: null;
+
+            $payload = self::payload($item);
+            $mensura = \is_array($payload['ldMensura'] ?? null) ? $payload['ldMensura'] : null;
+            $configuration = $mensura !== null ? self::configuration($mensura) : null;
+            // Express: true/false ausdrücklich; 'position' = wie die Position; null = wie der ursprüngliche Job
+            $express = match (true) {
+                \is_bool($spec['express'] ?? null) => $spec['express'],
+                ($spec['express'] ?? null) === 'position' || $original === null => self::isExpress($mensura),
+                default => (bool) $original['express'],
+            };
+            $quantity = max(1, (int) $spec['quantity']);
+            $routing = $original !== null ? $this->routingOf($original) : null;
+            $route = $this->routingEngine->route(RoutingInput::fromConfiguration($configuration, $quantity, $express)->withRepeat($routing));
+            // ohne Datenprüfung: die Daten sind schon freigegeben (bzw. der erste Schritt wartet auf sie)
+            $checkStations = array_map('strtolower', $this->connection->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_station WHERE code = :code', ['code' => StationCode::DATA_CHECK]));
+            $route['steps'] = array_values(array_filter($route['steps'], static fn (array $s) => $s['stationId'] === null || !\in_array(strtolower((string) $s['stationId']), $checkStations, true)));
+            if ($route['steps'] === []) {
+                throw JobCreationException::noActiveStation();
+            }
+
+            // Datenversion der zuletzt freigegebenen Druckdaten der Position (gleiche Quelle wie die Dateiübernahme),
+            // damit schon opus.job.created sie trägt; ohne freigegebene Daten null
+            $source = $this->connection->fetchAssociative(
+                'SELECT j.version, f.version_number FROM ld_opus_job_file f JOIN ld_opus_job j ON j.id = f.job_id
+                 WHERE j.order_line_item_id = :li AND f.superseded_at IS NULL AND f.kind = :kind
+                 ORDER BY f.version_number IS NULL, f.version_number DESC, f.created_at DESC LIMIT 1',
+                ['li' => $item['id'], 'kind' => JobFileKind::ARTWORK],
+            );
+            $dataVersion = $source === false ? null : ((int) ($source['version'] ?? $source['version_number'] ?? 0) ?: null);
+
+            $base = JobNumber::base((string) $item['order_number'], (int) $item['position']);
+            $kind = $spec['kind'];
+            [$number, $counter] = $this->replacementNumber($item['id'], $kind, $base, $spec['reference'] ?? null, $warnings);
+            $now = OpusTime::now();
+            $jobId = Uuid::randomHex();
+            $originalJob = $original !== null ? ['jobId' => $original['id'], 'jobNumber' => (string) $original['job_number'], 'status' => (string) $original['status']] : null;
+            $replacement = [
+                'source' => $spec['source'],
+                'reason' => mb_substr(trim($spec['reason']), 0, 1000),
+                'quantity' => $quantity,
+                'originalJob' => $originalJob,
+                'complaint' => $spec['complaint'] ?? null,
+                'requestedAt' => OpusTime::dateTime($spec['requestedAt'] ?? $now),
+                'requestedBy' => $actor->toArray(),
+                'cancelRequested' => null,
+            ];
+
+            $this->insertJob($context, [
+                'id' => $jobId,
+                'orderId' => Uuid::fromBytesToHex($item['order_id']),
+                'orderLineItemId' => $orderLineItemId,
+                'jobNumber' => $number,
+                'baseNumber' => $base,
+                'kind' => $kind,
+                'counter' => $counter,
+                'complaintId' => $complaintId,
+                'replacement' => $replacement,
+                'version' => $dataVersion,
+                'label' => mb_substr((string) $item['label'], 0, 255),
+                'quantity' => $quantity,
+                // dueAt angegeben (auch null = kein Termin) gilt; fehlt es, der Termin der Position
+                'dueAt' => \array_key_exists('dueAt', $spec) ? $spec['dueAt'] : $this->positionDueAt($item, $payload),
+                'priority' => $route['priority'],
+                'express' => $express,
+                'configuration' => $configuration,
+                'repeatOf' => null,
+            ], $route, self::withRules($spec['logReason'] ?? $replacement['reason'], $route), [
+                'status' => JobStatus::WAITING, 'kind' => $kind, 'counter' => $counter, 'replacement' => [
+                    'source' => $replacement['source'], 'quantity' => $quantity, 'originalJobNumber' => $originalJob['jobNumber'] ?? null,
+                    'complaintId' => $complaintId,
+                ],
+            ], $actor, $now);
+
+            if ($original !== null) {
+                $this->connection->insert('ld_opus_log', [
+                    'id' => Uuid::randomBytes(),
+                    'job_id' => Uuid::fromHexToBytes($original['id']),
+                    'action' => 'job.replacement_created',
+                    'new_value' => json_encode(['jobId' => $jobId, 'jobNumber' => $number, 'kind' => $kind, 'quantity' => $quantity, 'reason' => $replacement['reason']], \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR),
+                    'reason' => $replacement['reason'],
+                    'actor_type' => $actor->type,
+                    'user_id' => $actor->userId !== null ? Uuid::fromHexToBytes($actor->userId) : null,
+                    'actor_name' => $actor->name,
+                    'created_at' => ShipmentGroupKeeper::storage($now),
+                ]);
+                $this->connection->executeStatement('UPDATE ld_opus_job SET revision = revision + 1 WHERE id = :id', ['id' => Uuid::fromHexToBytes($original['id'])]);
+            }
+            $created = $now;
+
+            return $jobId;
+        });
+
+        if ($created !== null) {
+            $this->afterCreate($jobId, $orderLineItemId, $actor, $created, $context);
+        }
+
+        return ['jobId' => $jobId, 'created' => $created !== null, 'originalJobId' => $original['id'] ?? null, 'warnings' => $warnings];
+    }
+
+    /**
+     * 0.14: Nummer eines Ersatz-Jobs. Opus zählt (ND, eigene Arten; abgebrochene zählen mit); bei REKLA gilt Ordos
+     * reference, wenn sie zum Muster REKLA[n]_<Grundnummer> passt und frei ist – sonst nächster freier Zähler mit Hinweis.
+     *
+     * @param list<string> $warnings
+     *
+     * @return array{0: string, 1: ?int}
+     */
+    private function replacementNumber(string $lineItemIdBytes, string $kind, string $base, ?string $reference, array &$warnings): array
+    {
+        $taken = fn (string $number) => $this->connection->fetchOne('SELECT 1 FROM ld_opus_job WHERE job_number = :n', ['n' => $number]) !== false;
+        if ($reference !== null && $reference !== '') {
+            $parsed = JobNumber::parse($reference);
+            if ($parsed !== null && $parsed['kind'] === $kind && $parsed['base'] === $base && !$taken($reference)) {
+                return [$reference, $parsed['counter']];
+            }
+            $warnings[] = $parsed === null || $parsed['kind'] !== $kind || $parsed['base'] !== $base
+                ? \sprintf('Nummer „%s“ passt nicht zu %s_%s', $reference, $kind, $base)
+                : \sprintf('Nummer „%s“ ist schon vergeben', $reference);
+        }
+        $counters = $this->connection->fetchFirstColumn(
+            'SELECT COALESCE(counter, 1) FROM ld_opus_job WHERE order_line_item_id = :li AND kind = :kind',
+            ['li' => $lineItemIdBytes, 'kind' => $kind],
+        );
+        $next = $counters === [] ? 1 : max(array_map('intval', $counters)) + 1;
+        for (;; ++$next) {
+            $counter = $next >= 2 ? $next : null;
+            $number = JobNumber::format($kind, $counter, $base);
+            if (!$taken($number)) {
+                return [$number, $counter];
+            }
+        }
+    }
+
+    /**
+     * Position sperren und lesen: zwei gleichzeitige Aufrufe (Ordo und Proba) legen nicht zwei Jobs an.
+     *
+     * @return array<string, mixed>
+     */
+    private function lockLineItem(string $orderLineItemId): array
+    {
+        $item = $this->connection->fetchAssociative(
+            'SELECT oli.id, oli.order_id, oli.label, oli.quantity, oli.position, oli.payload,
+                    o.order_number, o.custom_fields AS order_custom_fields
+             FROM order_line_item oli
+             JOIN `order` o ON o.id = oli.order_id AND o.version_id = oli.order_version_id
+             WHERE oli.id = :id AND oli.version_id = :version
+             FOR UPDATE',
+            ['id' => Uuid::fromHexToBytes($orderLineItemId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
+        );
+        if ($item === false) {
+            throw JobCreationException::lineItemNotFound($orderLineItemId);
+        }
+
+        return $item;
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     *
+     * @return array<string, mixed>
+     */
+    private static function payload(array $item): array
+    {
+        return \is_string($item['payload']) ? (json_decode($item['payload'], true) ?: []) : [];
+    }
+
+    /**
+     * Termin der Position: Liefertermin der Position, sonst Gesamttermin der Bestellung.
+     *
+     * @param array<string, mixed> $item
+     * @param array<string, mixed> $payload
+     */
+    private function positionDueAt(array $item, array $payload): ?\DateTimeImmutable
+    {
+        $orderFields = \is_string($item['order_custom_fields']) ? (json_decode($item['order_custom_fields'], true) ?: []) : [];
+
+        return self::dueAt($payload['ldDeliveryDate'] ?? null) ?? self::dueAt($orderFields['ld_delivery_date'] ?? null);
+    }
+
+    /**
+     * @param array<string, mixed> $route
+     */
+    private static function withRules(?string $reason, array $route): ?string
+    {
+        $ruleNames = array_map(static fn (array $r) => '„' . $r['name'] . '“', $route['rules']);
+        $reason = trim(($reason ?? '') . ($ruleNames !== [] ? ($reason !== null ? '; ' : '') . 'Regeln ' . implode(', ', $ruleNames) : ''));
+
+        return $reason === '' ? null : mb_substr($reason, 0, 1000);
+    }
+
+    /**
+     * Job mit Schritten und Protokoll job.created anlegen (System-Scope: der Aufrufer braucht keine Entity-Rechte).
+     *
+     * @param array<string, mixed>       $fields   Job-Felder ohne status, route, steps, logs
+     * @param array<string, mixed>       $route    Ergebnis der RoutingEngine
+     * @param array<string, mixed>       $newValue newValue von job.created (ohne route)
+     * @param list<array<string, mixed>> $moreLogs weitere Protokolleinträge (z. B. job.repeat_of)
+     */
+    private function insertJob(Context $context, array $fields, array $route, ?string $reason, array $newValue, Actor $actor, \DateTimeImmutable $now, array $moreLogs = []): void
+    {
+        $steps = [];
+        foreach ($route['steps'] as $index => $routeStep) {
+            $steps[] = [
+                'id' => Uuid::randomHex(),
+                'stationId' => $routeStep['stationId'], // 0.7: null = Schritt ohne Maschine
+                'processId' => $routeStep['processId'],
+                'settings' => $routeStep['settings'],
+                'machine' => $routeStep['machine'],
+                'position' => $index + 1,
+                'status' => StepStatus::WAITING,
+                'originType' => $routeStep['origin']['type'],
+                'originRuleId' => $routeStep['origin']['ruleId'],
+                'originRuleName' => $routeStep['origin']['ruleName'] !== null ? mb_substr($routeStep['origin']['ruleName'], 0, 255) : null,
+                'note' => $routeStep['note'] !== null ? mb_substr($routeStep['note'], 0, 1000) : null,
+                'readyAt' => $index === 0 ? $now : null,
+            ];
+        }
+
+        $context->scope(Context::SYSTEM_SCOPE, fn () => $this->ldOpusJobRepository->create([$fields + [
+            'status' => JobStatus::WAITING,
+            'route' => [
+                'type' => $route['rules'] === [] ? 'standard' : 'rules',
+                'stations' => array_values(array_filter(array_column($route['steps'], 'stationId'))),
+                'processes' => array_column($route['steps'], 'processId'),
+                'rules' => $route['rules'],
+            ],
+            'steps' => $steps,
+            'logs' => [[
+                'action' => 'job.created',
+                'oldValue' => null,
+                'newValue' => $newValue + ['route' => array_map(static fn (array $s) => $s['stationId'] !== null ? $s['shortName'] : $s['processName'] . ' (ohne Maschine)', $route['steps'])],
+                'reason' => $reason,
+                'actorType' => $actor->type,
+                'userId' => $actor->userId,
+                'actorName' => $actor->name,
+                'createdAt' => $now,
+            ], ...$moreLogs],
+        ]], $context));
+    }
+
+    /**
+     * Nach dem Anlegen: opus.job.created, opus.step.ready des ersten Schritts, Sendungsgruppe (0.12).
+     */
+    private function afterCreate(string $jobId, string $orderLineItemId, Actor $actor, \DateTimeImmutable $createdAt, Context $context): void
+    {
+        $job = $this->connection->fetchAssociative(
+            'SELECT j.job_number, LOWER(HEX(j.order_id)) AS order_id, j.label, j.status, LOWER(HEX(o.sales_channel_id)) AS sales_channel_id,
+                    j.base_number, j.kind, j.counter, LOWER(HEX(j.complaint_id)) AS complaint_id, j.version,
+                    oc.email, oc.first_name, oc.last_name
+             FROM ld_opus_job j
+             JOIN `order` o ON o.id = j.order_id AND o.version_id = j.order_version_id
+             LEFT JOIN order_customer oc ON oc.order_id = o.id AND oc.order_version_id = o.version_id
+             WHERE j.id = :id',
+            ['id' => Uuid::fromHexToBytes($jobId)],
+        );
+        $details = [
+            'occurredAt' => $createdAt,
+            'actor' => $actor->toArray(),
+            'lineItemLabel' => $job['label'],
+            'jobStatus' => $job['status'],
+            'salesChannelId' => $job['sales_channel_id'],
+            'customerEmail' => $job['email'],
+            'customerName' => trim(($job['first_name'] ?? '') . ' ' . ($job['last_name'] ?? '')),
+            // 0.14
+            ...JobNumber::fields($job['base_number'], $job['kind'], $job['counter'] !== null ? (int) $job['counter'] : null, $job['complaint_id']),
+            'version' => $job['version'] !== null ? (int) $job['version'] : null,
+        ];
+        $this->eventDispatcher->dispatch(
+            OpusStepEvent::create(OpusStepEvent::JOB_CREATED, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, null, null, $context, $details),
+            OpusStepEvent::JOB_CREATED,
+        );
+        // 0.6: der erste Schritt ist dran
+        $first = $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(s.id)) AS id, LOWER(HEX(s.station_id)) AS station_id, st.name, s.note, LOWER(HEX(s.process_id)) AS process_id, p.name AS process_name
+             FROM ld_opus_job_step s LEFT JOIN ld_opus_station st ON st.id = s.station_id LEFT JOIN ld_opus_process p ON p.id = s.process_id
+             WHERE s.job_id = :id ORDER BY s.position LIMIT 1',
+            ['id' => Uuid::fromHexToBytes($jobId)],
+        );
+        if ($first !== false) {
+            $this->eventDispatcher->dispatch(
+                OpusStepEvent::create(OpusStepEvent::STEP_READY, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, (string) $first['id'], $first['station_id'] ?: null, $context, [
+                    'stationName' => $first['station_id'] ? (string) $first['name'] : null, 'note' => $first['note'],
+                    'processId' => $first['process_id'] ?: null, 'processName' => $first['process_name'],
+                ] + $details),
+                OpusStepEvent::STEP_READY,
+            );
+        }
+        // 0.12: Job mit Versand-Schritt in seine Sendungsgruppe (macht eine vollständige Gruppe wieder unvollständig)
+        $groupEvents = $this->connection->transactional(function () use ($jobId, $actor, $context): array {
+            $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
+
+            return $context->scope(Context::SYSTEM_SCOPE, fn () => $this->shipmentGroupKeeper->afterChange($jobId, [], $actor, $context));
+        });
+        foreach ($groupEvents as $event) {
+            $this->eventDispatcher->dispatch($event, $event->getName());
+        }
     }
 
     /**
@@ -263,6 +515,35 @@ class JobService
         }
         $input['lineItemLabel'] ??= $job['label'] !== null ? (string) $job['label'] : null;
 
+        $routing = $this->routingOf($job);
+
+        $files = array_map(static fn (array $f) => [
+            'name' => (string) $f['name'],
+            'versionNumber' => $f['version_number'] !== null ? (int) $f['version_number'] : null,
+            'pageCount' => $f['page_count'] !== null ? (int) $f['page_count'] : null,
+        ], $this->connection->fetchAllAssociative(
+            'SELECT name, version_number, page_count FROM ld_opus_job_file WHERE job_id = :job AND superseded_at IS NULL AND kind = :kind ORDER BY name',
+            ['job' => Uuid::fromHexToBytes($job['id']), 'kind' => JobFileKind::ARTWORK],
+        ));
+
+        return [
+            'input' => $input,
+            'job' => $job,
+            'files' => $files,
+            'routing' => $routing,
+        ];
+    }
+
+    /**
+     * 0.9: Einstellungen und Station je Prozess eines Jobs (für RoutingInput::withRepeat). Je Prozess zählt der letzte
+     * erledigte Schritt, sonst der letzte nicht übersprungene.
+     *
+     * @param array<string, mixed> $job mit id, job_number
+     *
+     * @return array{jobNumber: string, processes: array<string, array<string, mixed>>}
+     */
+    private function routingOf(array $job): array
+    {
         $processes = [];
         $done = [];
         foreach ($this->connection->fetchAllAssociative(
@@ -295,21 +576,7 @@ class JobService
             }
         }
 
-        $files = array_map(static fn (array $f) => [
-            'name' => (string) $f['name'],
-            'versionNumber' => $f['version_number'] !== null ? (int) $f['version_number'] : null,
-            'pageCount' => $f['page_count'] !== null ? (int) $f['page_count'] : null,
-        ], $this->connection->fetchAllAssociative(
-            'SELECT name, version_number, page_count FROM ld_opus_job_file WHERE job_id = :job AND superseded_at IS NULL AND kind = :kind ORDER BY name',
-            ['job' => Uuid::fromHexToBytes($job['id']), 'kind' => JobFileKind::ARTWORK],
-        ));
-
-        return [
-            'input' => $input,
-            'job' => $job,
-            'files' => $files,
-            'routing' => ['jobNumber' => (string) $job['job_number'], 'processes' => $processes],
-        ];
+        return ['jobNumber' => (string) $job['job_number'], 'processes' => $processes];
     }
 
     /**
@@ -366,20 +633,6 @@ class JobService
             'actorName' => $actor->name,
             'createdAt' => $now->modify('+1 millisecond'), // gleich nach job.created
         ];
-    }
-
-    /**
-     * {Bestellnummer}-{Position}; ist die Nummer schon vergeben (Nachdruck), mit Zähler: 10061-1-2.
-     */
-    private function jobNumber(string $orderNumber, int $position): string
-    {
-        $base = $orderNumber . '-' . max(1, $position);
-        $number = $base;
-        for ($i = 2; $this->connection->fetchOne('SELECT 1 FROM ld_opus_job WHERE job_number = :n', ['n' => $number]) !== false; ++$i) {
-            $number = $base . '-' . $i;
-        }
-
-        return $number;
     }
 
     /**

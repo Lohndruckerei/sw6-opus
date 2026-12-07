@@ -84,6 +84,13 @@ class OpusJobDefinition extends EntityDefinition
             new StringField('cancel_reason_code', 'cancelReasonCode', 32), // 0.6: CancelReason (target_changed, position_cancelled)
             new StringField('cancel_reason', 'cancelReason', 1000),
             new DateTimeField('cancelled_at', 'cancelledAt'),
+            // 0.14: Nummernschema und Ersatz (README 0.14); active_job_number ist eine generierte Spalte, nicht im DAL
+            new StringField('base_number', 'baseNumber', 64), // „<Best.-Nr.> - <Pos.>“
+            new StringField('kind', 'kind', 6), // null | ND | REKLA | eigene Art (ld_opus_job_kind)
+            new IntField('counter', 'counter'), // null | 2…
+            new IntField('version', 'version'), // Datenversion aus proba.artwork.released
+            new IdField('complaint_id', 'complaintId'), // Ordo-Reklamation (nur REKLA, ohne Fremdschlüssel)
+            new JsonField('replacement', 'replacement'), // Schnappschuss des Ersatzes (admin-job.schema.json#/$defs/replacement)
             new ManyToOneAssociationField('order', 'order_id', OrderDefinition::class, 'id', false),
             new ManyToOneAssociationField('orderLineItem', 'order_line_item_id', OrderLineItemDefinition::class, 'id', false),
             (new OneToManyAssociationField('steps', OpusJobStepDefinition::class, 'job_id'))->addFlags(new CascadeDelete()),

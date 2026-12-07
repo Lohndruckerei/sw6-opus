@@ -201,8 +201,8 @@ final class StepFlow
     {
         return match ($jobStatus) {
             JobStatus::CANCELLED => [],
-            JobStatus::DONE => ['ticket'],
-            default => ['addStep', 'ticket'],
+            JobStatus::DONE => ['ticket', 'replacement'], // 0.14: Ersatz auch nach Abschluss (Fehldruck fällt später auf)
+            default => ['addStep', 'ticket', 'replacement'],
         };
     }
 }

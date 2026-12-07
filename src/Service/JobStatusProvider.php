@@ -67,7 +67,7 @@ class JobStatusProvider
         }
 
         $entries = array_values($this->load(new EqualsFilter('orderId', $orderId), $context));
-        // nach Position der Bestellung (Jobnummer {Bestellnummer}-{Position}[-Zähler])
+        // nach Position der Bestellung (Jobnummer „{Bestellnummer} - {Position}“, natürlich sortiert)
         usort($entries, static fn (array $a, array $b) => strnatcmp((string) $a['jobNumber'], (string) $b['jobNumber']));
 
         return $entries;
@@ -102,6 +102,10 @@ class JobStatusProvider
 
         $winners = [];
         foreach ($jobs as $job) {
+            // 0.14: Ersatz-Jobs (ND, REKLA, eigene Arten) zählen nicht – der Stand bleibt der der normalen Produktion
+            if ($job->getKind() !== null) {
+                continue;
+            }
             $key = strtolower($job->getOrderLineItemId());
             $existing = $winners[$key] ?? null;
             // neuester nicht abgebrochener Job gewinnt; abgebrochene nur, wenn es nichts anderes gibt
@@ -148,6 +152,9 @@ class JobStatusProvider
             'updatedAt' => OpusTime::dateTime($lastLog !== null ? new \DateTimeImmutable($lastLog, new \DateTimeZone('UTC')) : ($job->getUpdatedAt() ?? $job->getCreatedAt())),
             // 0.8: mindestens einmal umgeleitet („verlässt den geplanten Weg“)
             'offRoute' => $job->getOffRoute() !== null,
+            // 0.14
+            ...JobNumber::fields($job->getBaseNumber(), $job->getKind(), $job->getCounter(), $job->getComplaintId()),
+            'version' => $job->getVersion(),
         ];
     }
 
