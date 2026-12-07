@@ -333,17 +333,17 @@ export function createDemo() {
 
     function guard(job, step, expected, allowed) {
         if (job.status === 'cancelled') {
-            throw opusError(409, 'OPUS__JOB_CANCELLED', `Der Job ${job.jobNumber} wurde storniert.`, { stepId: step.id, job: clone(job) });
+            throw opusError(409, 'OPUS__JOB_CANCELLED', `Der Job ${job.jobNumber} wurde storniert.`, { stepId: step.id, job: jobFile(job) });
         }
         if (step.status !== expected || !allowed.includes(expected)) {
             const who = step.startedBy?.name;
             throw opusError(409, 'OPUS__STEP_STATUS_CHANGED', who && step.status === 'in_progress'
                 ? `${who} hat „${step.station.name}“ für ${job.jobNumber} inzwischen gestartet. Die Liste wurde aktualisiert.`
                 : `„${step.station.name}“ für ${job.jobNumber} wurde inzwischen geändert. Die Liste wurde aktualisiert.`,
-            { stepId: step.id, expectedStatus: expected, currentStatus: step.status, job: clone(job) });
+            { stepId: step.id, expectedStatus: expected, currentStatus: step.status, job: jobFile(job) });
         }
         if (!step.ready) {
-            throw opusError(409, 'OPUS__STEP_NOT_READY', `Ein früherer Schritt von ${job.jobNumber} ist noch nicht fertig.`, { stepId: step.id, job: clone(job) });
+            throw opusError(409, 'OPUS__STEP_NOT_READY', `Ein früherer Schritt von ${job.jobNumber} ist noch nicht fertig.`, { stepId: step.id, job: jobFile(job) });
         }
     }
 
@@ -354,6 +354,21 @@ export function createDemo() {
         const pad = (n) => String(Math.floor(Math.abs(n))).padStart(2, '0');
         return `${localDay(date)}T${date.toTimeString().slice(0, 8)}${sign}${pad(tz / 60)}:${pad(tz % 60)}`;
     };
+
+    // 0.16: Protokoll in Seiten. In den Testdaten 5 statt 50 Einträge je Seite, damit „Mehr laden“ zu sehen ist. Die Marke
+    // zählt die älteren Einträge, die noch fehlen; neue Einträge kommen vorne dazu und verschieben sie nicht.
+    const DEMO_LOG_LIMIT = 5;
+    const logPage = (job, remaining, limit) => {
+        const start = job.log.length - remaining;
+        const items = job.log.slice(start, start + limit);
+        const left = remaining - items.length;
+        return { items: clone(items), nextCursor: left > 0 ? `r${left}` : null, total: job.log.length };
+    };
+    function jobFile(job) {
+        const file = clone(job);
+        const page = logPage(job, job.log.length, DEMO_LOG_LIMIT);
+        return { ...file, log: page.items, logTotal: page.total, logCursor: page.nextCursor };
+    }
 
     function logEntry(job, action, step, actor, oldValue, newValue, reason = null) {
         job.log.unshift({
@@ -409,7 +424,20 @@ export function createDemo() {
             if (!job) {
                 throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Job ist unbekannt.');
             }
-            return clone(job);
+            return jobFile(job);
+        },
+
+        /** 0.16: ältere Protokolleinträge („Mehr laden“); fremde Marke → 400 wie beim Kern. */
+        jobLog(jobId, cursor = null, limit = DEMO_LOG_LIMIT) {
+            const job = jobs.find((j) => j.id === jobId);
+            if (!job) {
+                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Job ist unbekannt.');
+            }
+            const remaining = cursor === null ? job.log.length : Number(/^r(\d+)$/.exec(cursor)?.[1] ?? NaN);
+            if (!Number.isInteger(remaining) || remaining < 1 || remaining > job.log.length) {
+                throw opusError(400, 'FRAMEWORK__INVALID_REQUEST_PARAMETER', 'Die Marke für das Protokoll ist ungültig.');
+            }
+            return logPage(job, remaining, limit);
         },
 
         /** 0.14: Grundnummer mit und ohne Leerzeichen, Präfix (ND2_, REKLA_) und Suffix (-Version, _Datei) übergehen. */
@@ -435,7 +463,7 @@ export function createDemo() {
             logEntry(job, 'step.started', step, actor, { status: 'waiting' }, { status: 'in_progress' });
             job.revision += 1;
             recompute(job);
-            return clone(job);
+            return jobFile(job);
         },
 
         finish(stepId, expectedStatus, note, actor) {
@@ -467,7 +495,7 @@ export function createDemo() {
                 job.finishedAt = now;
                 logEntry(job, 'job.finished', null, actor, { status: 'in_progress' }, { status: 'done' });
             }
-            return clone(job);
+            return jobFile(job);
         },
 
         // ---------------- 0.3: Problem melden, Schritte von Hand, Laufzettel ----------------
@@ -488,7 +516,7 @@ export function createDemo() {
             logEntry(job, 'step.blocked', step, actor, { status: step.statusBeforeBlock }, { status: 'blocked', blockReasonCode: reasonCode }, text || null);
             job.revision += 1;
             recompute(job);
-            return clone(job);
+            return jobFile(job);
         },
 
         unblock(stepId, expectedStatus, note, actor) {
@@ -496,7 +524,7 @@ export function createDemo() {
             if (step.status === 'blocked' && step.blockReasonCode === 'exchange') {
                 throw opusError(409, 'OPUS__STEP_BLOCKED_BY_EXCHANGE',
                     `„${step.station.name}“ für ${job.jobNumber} ist wegen eines Datentauschs angehalten. Freigeben kann nur die Datenprüfung in Proba.`,
-                    { stepId, currentStatus: 'blocked', job: clone(job) });
+                    { stepId, currentStatus: 'blocked', job: jobFile(job) });
             }
             guard(job, step, expectedStatus, ['blocked']);
             const back = step.statusBeforeBlock || 'waiting';
@@ -505,7 +533,7 @@ export function createDemo() {
             delete step.statusBeforeBlock;
             job.revision += 1;
             recompute(job);
-            return clone(job);
+            return jobFile(job);
         },
 
         skip(stepId, expectedStatus, reason, actor) {
@@ -528,7 +556,7 @@ export function createDemo() {
                 job.finishedAt = nowIso();
                 logEntry(job, 'job.finished', null, actor, { status: 'in_progress' }, { status: 'done' });
             }
-            return clone(job);
+            return jobFile(job);
         },
 
         addStep(jobId, stationId, position, note, expectedRevision, actor) {
@@ -559,7 +587,7 @@ export function createDemo() {
                 step.waitingSince = nowIso();
             }
             logEntry(job, 'step.added', step, actor, null, { position: step.position, origin: 'manual' }, step.note);
-            return clone(job);
+            return jobFile(job);
         },
 
         /** 0.14: „Ersatz produzieren“ – neuer ND-Job (bzw. eigene Art) derselben Position, alle Schritte offen. */
@@ -616,7 +644,7 @@ export function createDemo() {
             logEntry(original, 'job.replacement_created', null, actor, null,
                 { jobId: job.id, jobNumber: job.jobNumber, kind, quantity: request.quantity, reason: job.replacement.reason }, job.replacement.reason);
             original.revision += 1;
-            return clone(job);
+            return jobFile(job);
         },
 
         move(stepId, position, expectedRevision, actor) {
@@ -635,7 +663,7 @@ export function createDemo() {
             recompute(job);
             job.steps.filter((s) => s.status === 'waiting' && s.ready && !s.waitingSince).forEach((s) => { s.waitingSince = nowIso(); });
             logEntry(job, 'step.moved', step, actor, { position: old }, { position: step.position });
-            return clone(job);
+            return jobFile(job);
         },
 
         ticket(jobId, actor) {
