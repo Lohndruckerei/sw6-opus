@@ -608,6 +608,8 @@
                     "order_value_missing": "fehlt in der Bestellung"
                 },
                 "printHelp": "{field} wie im Konfigurator, z. B. für eine Regel zum Weißdruck. „keine Angabe“ verhält sich wie eine ältere Bestellung.",
+                "printGroup": "Druckangaben (aus der Bestellposition)",
+                "printGroupHelp": "Seiten und Weißdruck, wie sie der Kern aus der Bestellposition liest – getrennt von den Konfigurator-Optionen darüber, auch wenn sie gleich heißen, z. B. „Weißdruck“. Für Regeln mit der Bedingung „Druck“.",
                 "printNone": "keine Angabe"
             },
             "assign": {

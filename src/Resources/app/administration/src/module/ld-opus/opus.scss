@@ -2,6 +2,7 @@
 // hier nur Aufbau der Arbeitsoberfläche. Keine Hex-Farben (DESIGN.md 8).
 
 $lu-text2: var(--color-text-secondary-default, #52667a);
+$lu-text3: var(--color-text-tertiary-default, #8a97a6);
 $lu-border: var(--color-border-primary-default, #d1d9e0);
 $lu-surface: var(--color-elevation-surface-raised, #ffffff);
 $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
@@ -1182,6 +1183,16 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
             padding: 2px 0;
         }
     }
+}
+
+/* 0.15: Druckangaben der Bestellposition im Simulator von den Konfigurator-Optionen absetzen (Gruppenüberschrift, DESIGN.md) */
+.lu-simulator__group {
+    margin: 8px 0 -4px;
+    color: $lu-text3;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
 }
 
 .lu-simulator__nomachine,

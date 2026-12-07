@@ -608,6 +608,8 @@
                     "order_value_missing": "missing in the order"
                 },
                 "printHelp": "{field} as in the configurator, e.g. for a white-ink rule. “not specified” behaves like an older order.",
+                "printGroup": "Print details (from the order line item)",
+                "printGroupHelp": "Sides and white ink as the core reads them from the order line item – separate from the configurator options above, even if they share a name, e.g. “White ink”. For rules with the “Print” condition.",
                 "printNone": "not specified"
             },
             "assign": {
