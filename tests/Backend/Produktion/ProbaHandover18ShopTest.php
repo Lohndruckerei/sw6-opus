@@ -59,7 +59,14 @@ $st = []; $pr = [];
 $jobA = $hex('00c801'); $jobB = $hex('00c802');
 $active = fn (string $jobId) => $conn->fetchAllAssociative(
     'SELECT kind, name, part, internal_name, file_mode, version_number FROM ld_opus_job_file WHERE job_id = UNHEX(?) AND superseded_at IS NULL ORDER BY kind, name', [$jobId]);
-$logs = fn (string $jobId) => array_map(fn (array $r) => ['old' => json_decode((string) $r['old_value'], true), 'new' => json_decode((string) $r['new_value'], true), 'reason' => $r['reason']],
+// MySQL speichert JSON mit eigener Schlüsselreihenfolge: Schlüssel sortieren, Listen bleiben, wie sie sind
+$sortKeys = function (mixed $v) use (&$sortKeys): mixed {
+    if (!is_array($v)) { return $v; }
+    $v = array_map($sortKeys, $v);
+    if (!array_is_list($v)) { ksort($v); }
+    return $v;
+};
+$logs = fn (string $jobId) => array_map(fn (array $r) => ['old' => $sortKeys(json_decode((string) $r['old_value'], true)), 'new' => $sortKeys(json_decode((string) $r['new_value'], true)), 'reason' => $r['reason']],
     $conn->fetchAllAssociative("SELECT old_value, new_value, reason FROM ld_opus_log WHERE job_id = UNHEX(?) AND action = 'files.version' ORDER BY created_at, id", [$jobId]));
 $released = function (string $li, int $v, array $files, array $extra = []) use ($handover, $hex) {
     return $handover->released(['target' => 'opus', 'lineItemId' => $li, 'artworkId' => $hex('00ca01'), 'versionId' => $hex(sprintf('00cb%02d', $v)),
@@ -94,7 +101,7 @@ try {
     $check($r === $jobA && count($files) === 2 && array_unique(array_merge(array_column($files, 'part'), array_column($files, 'internal_name'), array_column($files, 'file_mode'))) === [null],
         'ohne 1.8-Felder: zwei Dateien, part/internalName/fileMode null', $files);
     $l = $logs($jobA);
-    $check(count($l) === 1 && $l[0]['new'] === ['versionNumber' => 1, 'files' => ['10001_1_motiv_10x_100x50.pdf'], 'jobSheets' => ['10001_1_auftragsblatt.pdf']] && $l[0]['old'] === null,
+    $check(count($l) === 1 && $l[0]['new'] === $sortKeys(['versionNumber' => 1, 'files' => ['10001_1_motiv_10x_100x50.pdf'], 'jobSheets' => ['10001_1_auftragsblatt.pdf']]) && $l[0]['old'] === null,
         'ohne 1.8-Felder: Protokoll files.version unverändert (keine neuen Schlüssel)', $l);
 
     // 2. 1.8 zusammengeführt (merged): eine Druckdatei ohne Teil, interner Name übernommen
@@ -109,8 +116,8 @@ try {
     ], 'merged: Druckdatei und Auftragsblatt mit internalName und fileMode, Version 2', $files);
     $check((int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job_file WHERE job_id = UNHEX(?) AND superseded_at IS NOT NULL', [$jobA]) === 2, 'merged: Version 1 ersetzt (bleibt erhalten)');
     $l = $logs($jobA);
-    $check(($l[1]['new'] ?? null) === ['versionNumber' => 2, 'files' => ['270001 - 1.pdf'], 'jobSheets' => ['270001 - 1_Auftragsblatt.pdf'], 'baseNumber' => '270001 - 1', 'fileMode' => 'merged']
-        && ($l[1]['old'] ?? null) === ['versionNumber' => 1, 'files' => ['10001_1_motiv_10x_100x50.pdf'], 'jobSheets' => ['10001_1_auftragsblatt.pdf']],
+    $check(($l[1]['new'] ?? null) === $sortKeys(['versionNumber' => 2, 'files' => ['270001 - 1.pdf'], 'jobSheets' => ['270001 - 1_Auftragsblatt.pdf'], 'baseNumber' => '270001 - 1', 'fileMode' => 'merged'])
+        && ($l[1]['old'] ?? null) === $sortKeys(['versionNumber' => 1, 'files' => ['10001_1_motiv_10x_100x50.pdf'], 'jobSheets' => ['10001_1_auftragsblatt.pdf']]),
         'merged: Protokoll mit baseNumber und fileMode, alter Stand ohne', $l[1] ?? null);
 
     // 3. 1.8 in Teilen (parts): alle Teile samt Auftragsblatt in einem Ereignis → eine Version
@@ -126,8 +133,8 @@ try {
     ], 'parts: Teile a und b plus Auftragsblatt als eine Version', $files);
     $check((int) $conn->fetchOne('SELECT version FROM ld_opus_job WHERE id = UNHEX(?)', [$jobA]) === 3, 'parts: Datenversion 3 am Job');
     $l = $logs($jobA);
-    $check(count($l) === 3 && $l[2]['new'] === ['versionNumber' => 3, 'files' => ['270001 - 1_a.pdf', '270001 - 1_b.pdf'], 'jobSheets' => ['270001 - 1_Auftragsblatt.pdf'],
-        'baseNumber' => '270001 - 1', 'fileMode' => 'parts', 'parts' => ['a', 'b']] && $l[2]['old']['fileMode'] === 'merged' && !isset($l[2]['old']['parts']),
+    $check(count($l) === 3 && $l[2]['new'] === $sortKeys(['versionNumber' => 3, 'files' => ['270001 - 1_a.pdf', '270001 - 1_b.pdf'], 'jobSheets' => ['270001 - 1_Auftragsblatt.pdf'],
+        'baseNumber' => '270001 - 1', 'fileMode' => 'parts', 'parts' => ['a', 'b']]) && $l[2]['old']['fileMode'] === 'merged' && !isset($l[2]['old']['parts']),
         'parts: ein Protokolleintrag mit parts [a, b]; alter Stand merged', $l[2] ?? null);
 
     // 4. dieselbe Version noch einmal (doppelte Zustellung): nichts
@@ -145,7 +152,7 @@ try {
         ['x_a.pdf', null, null, null], ['x_b.pdf', 'b', 255, null], ['x_blatt.pdf', null, null, null],
     ], 'ungültig: Teil nur a–z am Druckdatei-Eintrag, interner Name gekürzt bzw. null, fileMode null', $files);
     $l = $logs($jobB);
-    $check(($l[0]['new'] ?? null) === ['versionNumber' => 1, 'files' => ['x_a.pdf', 'x_b.pdf'], 'jobSheets' => ['x_blatt.pdf'], 'parts' => ['b']], 'ungültig: Protokoll ohne baseNumber/fileMode', $l[0] ?? null);
+    $check(($l[0]['new'] ?? null) === $sortKeys(['versionNumber' => 1, 'files' => ['x_a.pdf', 'x_b.pdf'], 'jobSheets' => ['x_blatt.pdf'], 'parts' => ['b']]), 'ungültig: Protokoll ohne baseNumber/fileMode', $l[0] ?? null);
 
     // 6. anderes Ziel: nichts
     $check($handover->released(['target' => 'supplier', 'lineItemId' => $liA, 'fileMode' => 'parts', 'files' => $parts], Context::createDefaultContext()) === null
