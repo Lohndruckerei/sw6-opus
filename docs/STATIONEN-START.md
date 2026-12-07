@@ -219,7 +219,7 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
 
 | Regel | Bedingung | Wirkung |
 |---|---|---|
-| S1a–c | `weissdruck` = weissdruck-…-4c / 4c-weissdruck-… / …-kein-4c | Druckmodus Weiß + 4C / 4C + Weiß / nur Weiß → nur Mimaki D |
+| S1a–c | `weissdruck` = weissdruck-…-4c / 4c-weissdruck-… / …-kein-4c **oder** (seit o27-1) Druckangabe Weiß partiell/vollflächig mit Lage unter / über / nur Weiß | Druckmodus Weiß + 4C / 4C + Weiß / nur Weiß → nur Mimaki D |
 | S1d | `farbigkeit` = 4-0w-*, 5-* (Platten) | Druckmodus Weiß + 4C (Vorschlag) |
 | S2 | `veredelung` uv-1/uv-2 oder `laminat` uv-lack-* | Druckmodus 4C + Lack → nur Mimaki D |
 | S6 | `laminat` ≠ kein-laminat/uv-lack-*, `veredelung` ≠ keine/uv-* | Prozess Laminieren |
@@ -232,6 +232,48 @@ Skripte: `.github/scripts/startdaten/` (idempotent). DB-Dump vorher: `docker/bac
 | S13 | kurze Seite > 1.600 mm | alle Plotter ausschließen → Schneiden von Hand |
 
 `schnitt` = auf-rolle ergibt keinen Schneide-Schritt.
+
+### Weiß-Regeln auf die Druckangaben (o27-1 c, 07.12.2026)
+Seit 0.15 liefert Mensura die Druckangaben `print` {sides, white, whiteOrder}. S1a–S1c greifen in einer Übergangszeit
+über die Option `weissdruck` **oder** die Druckangabe (Gruppe „mindestens eine“), danach nur noch über die Druckangabe.
+
+| Regel | zusätzlicher Zweig (Druckangabe) |
+|---|---|
+| S1a Weiß + 4C | Weißdruck partiell oder vollflächig **und** Lage des Weiß „unter den Farben“ |
+| S1b 4C + Weiß | Weißdruck partiell oder vollflächig **und** Lage „über den Farben (Konterdruck, Day & Night)“ |
+| S1c nur Weiß | Weißdruck partiell oder vollflächig **und** Lage „nur Weiß ohne 4C“ |
+
+- S1d (Platten, `farbigkeit`) bleibt unverändert, bis der Benutzer o28-1 entschieden hat (Empfehlung: bleibt nur mit der
+  Option und fällt später weg, weil S1a/S1b mit der Druckangabe genauer greifen).
+- Fehlt die Lage (`whiteOrder` null), greift keine Weiß-Regel über die Druckangabe; der RIP entscheidet wie bisher.
+- „Kein Weiß“ in der Druckangabe hebt eine Option Weiß in der Übergangszeit nicht auf (W7 in `sim.py`): Die Option greift.
+- Entwicklungs-Shop: `regeln.py` ergänzt vorhandene S1a–S1c per PATCH (mit Änderungsprotokoll der Regel), nur wenn noch
+  keine Druck-Bedingung darin ist; neue Anlagen bekommen den Zweig gleich mit. Prüffälle W1–W8 in `sim.py`.
+- Live-Shop: Der Planer ergänzt den Zweig im Regel-Editor: Bedingungsgruppe „mindestens eine“, darin eine Gruppe „alle“
+  mit „Druck: Weißdruck ist partiell oder vollflächig“ und „Druck: Lage des Weiß ist …“.
+
+**Ende der Übergangszeit** (Entscheidung des Benutzers): wenn beide Zahlen 0 sind, also keine offene Position ohne
+Druckangabe mehr auf ihren Job wartet und kein offener Job ohne Druckangabe mehr läuft (Umleiten rechnet die Regeln neu).
+Dann entfernt `python3 .github/scripts/startdaten/regeln.py --nur-druckangabe` die Options-Zweige aus S1a–S1c.
+
+```sql
+SELECT 'Positionen ohne Job, Bestellung offen, ohne Druckangabe' AS was, COUNT(*) AS anzahl
+FROM order_line_item oli
+JOIN `order` o ON o.id = oli.order_id AND o.version_id = oli.order_version_id
+JOIN state_machine_state st ON st.id = o.state_id
+WHERE oli.version_id = UNHEX('0FA91CE3E96A4BC2BE4BD9CE752C3425') AND oli.type = 'product' AND oli.parent_id IS NULL
+  AND st.technical_name NOT IN ('completed', 'cancelled')
+  AND JSON_EXTRACT(oli.payload, '$.ldMensura') IS NOT NULL
+  AND COALESCE(JSON_TYPE(JSON_EXTRACT(oli.payload, '$.ldMensura.print')), 'NULL') <> 'OBJECT'
+  AND NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.order_line_item_id = oli.id)
+UNION ALL
+SELECT 'Offene Jobs ohne Druckangabe', COUNT(*)
+FROM ld_opus_job j
+WHERE j.status IN ('waiting', 'in_progress', 'blocked')
+  AND (CASE WHEN JSON_CONTAINS_PATH(j.configuration, 'one', '$.print')
+            THEN COALESCE(JSON_TYPE(JSON_EXTRACT(j.configuration, '$.print')), 'NULL')
+            ELSE COALESCE(JSON_TYPE(JSON_EXTRACT(j.configuration, '$.mensura.print')), 'NULL') END) <> 'OBJECT';
+```
 
 - **Zuordnung:**
   - test-produktion: RIP, Druck, Laminieren, alle Schneidestationen, Entgittern, Übertragungspapier, Sortieren
