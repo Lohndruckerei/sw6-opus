@@ -40,6 +40,8 @@ export default {
                 <mt-number-field v-model="config.quantity" number-type="int" :min="1" :label="$tc('ld-opus.job.quantity')" :help-text="$tc('ld-opus.setup.sim.quantityHelp')" />
                 <mt-select v-for="group in vocabulary.options" :key="group.group" v-model="config.options[group.group]" :label="group.label"
                     :help-text="$tc('ld-opus.setup.sim.optionHelp', 0, { group: group.label })" :options="optionValues(group)" />
+                <mt-select v-for="field in vocabulary.print || []" :key="'print-' + field.field" v-model="config.print[field.field]" :label="field.label"
+                    :help-text="$tc('ld-opus.setup.sim.printHelp', 0, { field: field.label })" :options="printValues(field)" />
                 <mt-select v-model="config.express" :label="$tc('ld-opus.job.express')" :help-text="$tc('ld-opus.setup.sim.expressHelp')" :options="expressOptions" />
             </template>
         </div>
@@ -108,8 +110,8 @@ export default {
 
     data() {
         return {
-            vocabulary: { calculation: [], material: [], options: [] },
-            config: { calculation: 'folie', material: '', widthMm: 500, heightMm: 300, quantity: 50, options: {}, express: 'auto' },
+            vocabulary: { calculation: [], material: [], options: [], print: [] },
+            config: { calculation: 'folie', material: '', widthMm: 500, heightMm: 300, quantity: 50, options: {}, print: { sides: '', white: '', whiteOrder: '' }, express: 'auto' },
             jobTerm: '',
             job: null,
             result: null,
@@ -140,6 +142,11 @@ export default {
                     format: c.widthMm > 0 && c.heightMm > 0 ? { widthMm: Number(c.widthMm), heightMm: Number(c.heightMm) } : null,
                     options: Object.entries(c.options).filter(([, v]) => v).map(([group, value]) => ({ group, value })),
                 };
+                // 0.15: Druckangaben nur mitschicken, wenn mindestens ein Feld gewählt ist (sonst wie eine Bestellung ohne Angabe)
+                const print = Object.fromEntries(Object.entries(c.print).map(([field, v]) => [field, v === '' ? null : v]));
+                if (Object.values(print).some((v) => v !== null)) {
+                    configuration.print = print;
+                }
                 Object.assign(request, {
                     configuration,
                     quantity: Math.max(1, Number(c.quantity) || 1),
@@ -202,6 +209,10 @@ export default {
     methods: {
         keyOptions(type) {
             return [{ value: '', label: this.$tc('ld-opus.setup.sim.none') }, ...(this.vocabulary[type] || []).map((v) => ({ value: v.key, label: v.label }))];
+        },
+        /** 0.15: Werte eines Felds der Druckangabe, „keine Angabe“ zuerst */
+        printValues(field) {
+            return [{ value: '', label: this.$tc('ld-opus.setup.sim.printNone') }, ...field.values.map((v) => ({ value: v.key, label: v.label }))];
         },
         optionValues(group) {
             return [{ value: '', label: this.$tc('ld-opus.setup.sim.none') }, ...group.values.map((v) => ({ value: v.key, label: v.label }))];

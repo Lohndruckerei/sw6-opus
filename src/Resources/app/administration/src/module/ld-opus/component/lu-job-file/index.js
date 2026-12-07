@@ -290,6 +290,9 @@ export default {
                         <template v-for="option in job.lineItem.options" :key="option.group">
                             <dt>{{ option.groupLabel }}</dt><dd>{{ option.valueLabel }}</dd>
                         </template>
+                        <template v-if="job.lineItem.printLabel">
+                            <dt>{{ $tc('ld-opus.job.print') }}</dt><dd>{{ job.lineItem.printLabel }}</dd>
+                        </template>
                     </dl>
                 </mt-card>
 

@@ -111,7 +111,7 @@ export default {
             processes: [],
             settingTypes: [],
             types: [],
-            vocabulary: { calculation: [], material: [], options: [] },
+            vocabulary: { calculation: [], material: [], options: [], print: [] },
             errors: {},
             isLoading: false,
             isSaving: false,

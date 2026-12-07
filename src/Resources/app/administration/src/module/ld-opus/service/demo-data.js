@@ -14,6 +14,7 @@ import metricsFixture from '../../../../../../../../docs/contract/fixtures/admin
 import reroutePreviewFixture from '../../../../../../../../docs/contract/fixtures/admin/v08/reroute-preview-reprint.json';
 import rerouteTargetsFixture from '../../../../../../../../docs/contract/fixtures/admin/v081/stations-targets.json';
 import shippingViewFixture from '../../../../../../../../docs/contract/fixtures/admin/v012/shipping-view-collecting.json';
+import printQueueFixture from '../../../../../../../../docs/contract/fixtures/admin/v015/queue-item-repeat-print.json';
 
 const FIXTURE_DAY = '2026-11-30';
 const DAY_MS = 86400000;
@@ -223,6 +224,10 @@ export function createDemo() {
         job.complaintId = job.complaintId ?? null;
         job.version = job.version ?? null;
         job.replacement = job.replacement ?? null;
+        // 0.15: Druckangaben (Beispiel v015 an Job 10058-2: beidseitig, Weiß partiell unter den Farben), sonst ohne Angabe
+        const printed = printQueueFixture.job.id === job.id ? printQueueFixture.job.lineItem : null;
+        job.lineItem.print = job.lineItem.print ?? printed?.print ?? null;
+        job.lineItem.printLabel = job.lineItem.printLabel ?? printed?.printLabel ?? null;
         if (!job.kind && /^\S+-\d+$/.test(job.jobNumber)) {
             job.jobNumber = job.baseNumber;
         }

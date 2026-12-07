@@ -87,7 +87,8 @@
             "notFoundText": "Den Job gibt es nicht oder nicht mehr. Suche oben nach der Bestell- oder Jobnummer, z. B. 10061 - 1.",
             "skipReason": "Übersprungen: {reason}",
             "version": "Datenversion {n}",
-            "versionHelp": "Version der Druckdaten, mit der gedruckt wird (aus der letzten Freigabe in Proba). Sie gehört nicht zur Jobnummer; auf Dateien steht sie hinten, z. B. „ND_10061 - 1-3“."
+            "versionHelp": "Version der Druckdaten, mit der gedruckt wird (aus der letzten Freigabe in Proba). Sie gehört nicht zur Jobnummer; auf Dateien steht sie hinten, z. B. „ND_10061 - 1-3“.",
+            "print": "Druck"
         },
         "jobStatus": {
             "waiting": "Wartet",
@@ -455,7 +456,11 @@
                     "longSide": "lange Seite",
                     "shortSide": "kurze Seite",
                     "area": "Fläche je Stück"
-                }
+                },
+                "printField": "Angabe",
+                "printFieldHelp": "Welche Druckangabe aus dem Konfigurator geprüft wird, z. B. „Weißdruck“. Ohne Angabe aus dem Konfigurator trifft die Bedingung nie zu, z. B. bei älteren Bestellungen.",
+                "operatorPrintHelp": "„ist“ trifft zu, wenn der Wert in der Liste steht; „ist nicht“, wenn nicht. Fehlt die Angabe, trifft beides nicht zu.",
+                "printValuesHelp": "Einer oder mehrere Werte, z. B. Weißdruck „partiell“ und „vollflächig“."
             },
             "act": {
                 "type": "Aktion",
@@ -601,7 +606,9 @@
                     "unmapped": "nicht abgebildet",
                     "order_value_ignored": "ignoriert",
                     "order_value_missing": "fehlt in der Bestellung"
-                }
+                },
+                "printHelp": "{field} wie im Konfigurator, z. B. für eine Regel zum Weißdruck. „keine Angabe“ verhält sich wie eine ältere Bestellung.",
+                "printNone": "keine Angabe"
             },
             "assign": {
                 "infoTitle": "Mitarbeiter den Stationen zuordnen",
@@ -1059,7 +1066,8 @@
                 "capability": "kann es nicht",
                 "excluded": "per Regel ausgeschlossen",
                 "pinned": "Regel legt Station fest"
-            }
+            },
+            "likeReference": "wie {reference}"
         },
         "checklist": {
             "title": "Prüfliste",
@@ -1379,6 +1387,16 @@
             "expressHelp": "Vorbelegt wie der Job. Eilaufträge stehen an jeder Station oben, z. B. wenn der Kunde schon wartet.",
             "dataHint": "Der neue Job heißt etwa {number} (bei weiteren Ersatz-Jobs mit Zähler, z. B. ND2_…) und druckt mit den zuletzt freigegebenen Daten. Gibt es noch keine, wartet der erste Schritt angehalten, bis Proba Daten freigibt.",
             "button": "Ersatz anlegen"
+        },
+        "print": {
+            "chip": {
+                "double": "beidseitig",
+                "whiteOnly": "nur Weiß",
+                "partial": "Weiß partiell",
+                "partialOver": "Weiß partiell, Konter",
+                "full": "Weiß vollflächig",
+                "fullOver": "Weiß vollflächig, Konter"
+            }
         }
     },
     "sw-privileges": {

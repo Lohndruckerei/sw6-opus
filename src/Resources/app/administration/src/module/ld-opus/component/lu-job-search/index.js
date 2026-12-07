@@ -1,4 +1,5 @@
 import opusApi, { apiError } from '../../service/opus-api';
+import { printChip } from '../../format';
 
 const { Mixin } = Shopware;
 
@@ -30,6 +31,7 @@ export default {
                 <strong>{{ hit.jobNumber }}</strong>
                 <lu-job-kind-chip :kind="hit.kind || null" :counter="hit.counter || null" :job-number="hit.jobNumber" />
                 <lu-status v-if="hit.status === 'cancelled'" state="off" :label="$tc('ld-opus.jobStatus.cancelled')" />
+                <lu-chip v-if="printChipOf(hit)" color="c4" icon="regular-printer" :label="printChipOf(hit)" :title="hit.lineItem.printLabel || printChipOf(hit)" />
                 <span class="lu-muted">{{ hit.lineItem.label }}</span>
                 <span class="lu-muted">{{ hit.currentStation ? hit.currentStation.name : $tc('ld-opus.jobStatus.' + hit.status) }}</span>
             </button>
@@ -46,6 +48,11 @@ export default {
     },
 
     methods: {
+        /** 0.15: Chip zur Druckangabe wie in der Warteschlange (nur bei Weiß oder beidseitig) */
+        printChipOf(hit) {
+            return printChip(hit.lineItem?.print, this.$tc.bind(this));
+        },
+
         async search() {
             const term = this.term.trim();
             if (term.length < 2) {

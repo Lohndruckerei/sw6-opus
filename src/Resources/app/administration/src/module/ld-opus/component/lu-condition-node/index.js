@@ -1,6 +1,6 @@
 /**
  * Eine Bedingung oder Gruppe im Regel-Editor (rekursiv, höchstens 5 Ebenen). Arbeitet direkt auf dem übergebenen
- * Objekt des Editors. Eingaben je Art aus routing/conditions (kind: keys, optionKeys, number, boolean); bekannte
+ * Objekt des Editors. Eingaben je Art aus routing/conditions (kind: keys, optionKeys, printKeys, number, boolean); bekannte
  * Schlüssel aus vocabulary, freie Eingabe bleibt möglich. Fehler aus 422 stehen am Feld (Pfad wie im Vertrag).
  */
 const MAX_DEPTH = 5;
@@ -72,6 +72,15 @@ export default {
                     :help-text="$tc('ld-opus.setup.cond.freeValueHelp')" @keydown.enter.prevent="addFreeValue" />
             </template>
 
+            <template v-if="kind === 'printKeys'">
+                <mt-select v-model="node.field" :label="$tc('ld-opus.setup.cond.printField')" :help-text="$tc('ld-opus.setup.cond.printFieldHelp')"
+                    :options="printFieldOptions" :error="err('/field')" :disabled="disabled" @update:model-value="node.values = []" />
+                <mt-select v-model="node.operator" :label="$tc('ld-opus.setup.cond.operator')" :help-text="$tc('ld-opus.setup.cond.operatorPrintHelp')"
+                    :options="listOperators" :disabled="disabled" />
+                <mt-select v-model="node.values" :label="$tc('ld-opus.setup.cond.values')" :help-text="$tc('ld-opus.setup.cond.printValuesHelp')"
+                    :options="printValueOptions" enable-multi-selection :error="err('/values')" :disabled="disabled" />
+            </template>
+
             <template v-if="kind === 'number'">
                 <mt-select v-if="type && type.dimensions && type.dimensions.length" v-model="node.dimension" :label="$tc('ld-opus.setup.cond.dimension')"
                     :help-text="$tc('ld-opus.setup.cond.dimensionHelp')" :options="dimensionOptions" :error="err('/dimension')" :disabled="disabled" />
@@ -101,7 +110,7 @@ export default {
     props: {
         node: { type: Object, required: true },
         types: { type: Array, default: () => [] },
-        vocabulary: { type: Object, default: () => ({ calculation: [], material: [], options: [] }) },
+        vocabulary: { type: Object, default: () => ({ calculation: [], material: [], options: [], print: [] }) },
         errors: { type: Object, default: () => ({}) },
         path: { type: String, default: 'conditions' },
         depth: { type: Number, default: 0 },
@@ -166,6 +175,26 @@ export default {
             });
             return list;
         },
+        /** 0.15: Felder der Druckangabe (vocabulary.print, immer vollständig) */
+        printFieldOptions() {
+            const known = this.vocabulary.print || [];
+            const list = known.map((f) => ({ value: f.field, label: f.label }));
+            if (this.node.field && !known.some((f) => f.field === this.node.field)) {
+                list.push({ value: this.node.field, label: this.node.field });
+            }
+            return list;
+        },
+        /** 0.15: Werte des gewählten Felds, z. B. Weißdruck „partiell“, „vollflächig“; sides als Zahl 1/2 */
+        printValueOptions() {
+            const known = (this.vocabulary.print || []).find((f) => f.field === this.node.field)?.values || [];
+            const list = known.map((v) => ({ value: v.key, label: v.label }));
+            (this.node.values || []).forEach((v) => {
+                if (!list.some((o) => o.value === v)) {
+                    list.push({ value: v, label: String(v) });
+                }
+            });
+            return list;
+        },
         valueLabel() {
             const unit = this.node.dimension === 'area' ? 'm²' : (this.type?.unit || '');
             return unit ? `${this.$tc('ld-opus.setup.cond.value')} (${unit})` : this.$tc('ld-opus.setup.cond.value');
@@ -189,6 +218,8 @@ export default {
                 if (type.kind === 'optionKeys') {
                     node.group = this.vocabulary.options?.[0]?.group || '';
                 }
+            } else if (type.kind === 'printKeys') {
+                Object.assign(node, { field: this.vocabulary.print?.[0]?.field || 'sides', operator: 'in', values: [] });
             } else if (type.kind === 'number') {
                 Object.assign(node, { operator: 'gte', value: 0 });
                 if (type.dimensions?.length) {
