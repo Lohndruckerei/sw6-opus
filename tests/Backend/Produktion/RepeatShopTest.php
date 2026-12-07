@@ -256,6 +256,21 @@ try {
     $q = $reader->queue($st['A'], [], $admin);
     $item = array_values(array_filter($q['waiting'] ?? [], fn ($x) => $x['job']['id'] === $newId))[0] ?? null;
     $check(($item['repeatOf']['found'] ?? null) === false && array_key_exists('jobNumber', $item['repeatOf'] ?? []) && $item['repeatOf']['jobNumber'] === null, 'Liste ZR A: Kennzeichen found false', $item['repeatOf'] ?? null);
+
+    // 11. Nachbestellung (Partnerportal, source reorder): Bestellnummer fehlt im Payload, filesReused nicht als bool
+    $setRepeat($items[3], ['lineItemId' => $items[0]['id'], 'source' => 'reorder', 'filesReused' => 'true']);
+    $jobs[] = $newId = $jobService->createForLineItem($items[3]['id'], Context::createDefaultContext(), 'ZR Test');
+    $job = $reader->job($newId, $admin);
+    $ro = $job['repeatOf'];
+    $check($ro['found'] === true && $ro['jobNumber'] === 'ZR-1' && $ro['lineItemId'] === $items[0]['id'], 'reorder: Vorauftrag gefunden', $ro);
+    $check($ro['source'] === 'reorder' && $ro['filesReused'] === false, 'reorder: filesReused nur bei echtem true', [$ro['source'], $ro['filesReused']]);
+    $check($ro['orderNumber'] === $items[0]['order_number'] && $ro['position'] === (int) $items[0]['position'], 'reorder: Bestellnummer und Position aus der Bestellung', [$ro['orderNumber'], $ro['position']]);
+    $ticket = fn (string $locale) => array_values(array_filter(
+        \Lohndruckerei\Opus\Document\JobTicketData::build($job, null, null, $locale, new \DateTimeImmutable())['configuration'] ?? [],
+        fn ($row) => in_array($row['label'] ?? null, ['Vorauftrag', 'Previous order'], true),
+    ))[0]['value'] ?? null;
+    $check($ticket('de-DE') === 'Wie Best.-Nr. ' . $items[0]['order_number'] . ' Pos. ' . $items[0]['position'] . ' (Job ZR-1)', 'Laufzettel: Zeile Vorauftrag (de)', $ticket('de-DE'));
+    $check($ticket('en-GB') === 'As order no. ' . $items[0]['order_number'] . ' item ' . $items[0]['position'] . ' (job ZR-1)', 'Laufzettel: Zeile Vorauftrag (en)', $ticket('en-GB'));
 } catch (\Throwable $e) {
     $check(false, 'Abbruch: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
 } finally {
