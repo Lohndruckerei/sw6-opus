@@ -5,8 +5,11 @@ import { foldUmlauts } from '../../format';
 
 const { Mixin } = Shopware;
 
-/** Vorschlag für Farben neuer Arten (gut lesbar als Chip-Balken), reihum. */
-const COLOR_SUGGESTIONS = ['#2563eb', '#7c3aed', '#059669', '#db2777', '#0891b2', '#65a30d'];
+/**
+ * Feste Chip-Farben c1–c4 aus dem Admin-Design (DESIGN.md, Kategorie-Farben), gespeichert als Hex-Wert (Vertrag 0.14).
+ * Eigene Arten bekommen keine freie Farbe; ND und REKLA behalten ihre vorbelegten Farben, bis jemand c1–c4 wählt.
+ */
+export const KIND_COLORS = { c1: '#009fe3', c2: '#e5007e', c3: '#e0a800', c4: '#2b2b33' };
 
 /**
  * 0.14: Job-Art anlegen oder bearbeiten (POST job-kind, PATCH job-kind/{code}). Das Kürzel (2–6 Großbuchstaben) steht
@@ -15,7 +18,7 @@ const COLOR_SUGGESTIONS = ['#2563eb', '#7c3aed', '#059669', '#db2777', '#0891b2'
  */
 export default {
     template: `
-<sw-modal :title="isNew ? $tc('ld-opus.setup.jobKinds.create') : jobKind.label" variant="default" @modal-close="$emit('close')">
+<sw-modal :class="luDesignClass" :title="isNew ? $tc('ld-opus.setup.jobKinds.create') : jobKind.label" variant="default" @modal-close="$emit('close')">
     <div class="lu-form">
         <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.jobKinds.fieldName')" :help-text="$tc('ld-opus.setup.jobKinds.helpName')"
             :error="err('name/de-DE') || err('name')" :disabled="!canAdmin" :maxlength="60" required @blur="suggestCode" />
@@ -23,8 +26,8 @@ export default {
             :error="err('name/en-GB')" :disabled="!canAdmin" :maxlength="60" />
         <mt-text-field :model-value="form.code" :label="$tc('ld-opus.setup.jobKinds.fieldCode')" :help-text="$tc('ld-opus.setup.jobKinds.helpCode')"
             :error="err('code') || codeError" :disabled="!canAdmin || !isNew" :maxlength="6" required @update:model-value="form.code = upper($event)" />
-        <mt-colorpicker v-model="form.color" :label="$tc('ld-opus.setup.jobKinds.fieldColor')" :help-text="$tc('ld-opus.setup.jobKinds.helpColor')"
-            :error="err('color')" color-output="hex" :alpha="false" :disabled="!canAdmin" required />
+        <mt-select v-model="form.color" :label="$tc('ld-opus.setup.jobKinds.fieldColor')" :help-text="$tc('ld-opus.setup.jobKinds.helpColor')"
+            :options="colorOptions" :error="err('color')" :disabled="!canAdmin" required />
         <mt-switch v-model="form.active" :label="$tc('ld-opus.setup.jobKinds.fieldActive')"
             :help-text="$tc(jobKind.code === 'REKLA' ? 'ld-opus.setup.jobKinds.helpActiveRekla' : 'ld-opus.setup.jobKinds.helpActive')"
             :disabled="!canAdmin || jobKind.code === 'REKLA'" />
@@ -33,7 +36,7 @@ export default {
             {{ $tc('ld-opus.setup.jobKinds.preview') }}
             <span class="lu-chip lu-kind-chip" :style="{ '--lu-t': color }">
                 <mt-icon class="lu-chip__icon" name="regular-repeat" size="12px" />
-                <span class="lu-chip__label">{{ form.nameDe.trim() || form.code || '–' }}</span>
+                <span class="lu-chip__label">{{ form.nameDe.trim() || form.code || $tc('ld-opus.setup.jobKinds.previewName') }}</span>
             </span>
             <code>{{ (form.code || 'ART') + '_270001 - 1' }}</code>
         </p>
@@ -49,7 +52,7 @@ export default {
     </template>
 </sw-modal>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lu-design')],
 
     emits: ['close', 'saved'],
 
@@ -68,7 +71,7 @@ export default {
                 code: k.code || '',
                 nameDe: k.name?.['de-DE'] || '',
                 nameEn: k.name?.['en-GB'] || '',
-                color: k.color || COLOR_SUGGESTIONS[this.count % COLOR_SUGGESTIONS.length],
+                color: normalizeColor(k.color) || Object.values(KIND_COLORS)[this.count % 4],
                 active: k.active ?? true,
             },
             errors: {},
@@ -83,6 +86,14 @@ export default {
         /** Farbe klein geschrieben als #rrggbb (Vertrag), aus dem Farbwähler ggf. umgerechnet */
         color() {
             return normalizeColor(this.form.color);
+        },
+        /** c1–c4; eine bisherige andere Farbe (ND, REKLA, ältere Arten) bleibt wählbar und wird nicht umgestellt. */
+        colorOptions() {
+            const fixed = Object.entries(KIND_COLORS).map(([c, hex]) => ({ value: hex, label: this.$tc(`ld-opus.setup.stations.colors.${c}`) }));
+            const current = normalizeColor(this.jobKind.color);
+            return current && !Object.values(KIND_COLORS).includes(current)
+                ? [{ value: current, label: this.$tc('ld-opus.setup.jobKinds.colorCurrent', 0, { color: current }) }, ...fixed]
+                : fixed;
         },
         codeError() {
             if (!this.isNew || !this.form.code || /^[A-Z]{2,6}$/.test(this.form.code)) {

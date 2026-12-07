@@ -105,7 +105,7 @@ export default {
     </div>
 
     <div v-if="deleting">
-        <sw-modal :title="$tc('ld-opus.setup.settingTypes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
+        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.settingTypes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
             <p>{{ $tc('ld-opus.setup.settingTypes.deleteText') }}</p>
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
@@ -115,7 +115,7 @@ export default {
     </div>
 
     <div v-if="logFor">
-        <sw-modal :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
+        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
             <lu-change-log kind="settingType" :item-id="logFor.id" />
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
@@ -124,7 +124,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
 
     emits: ['changed'],
 

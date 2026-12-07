@@ -7,7 +7,7 @@ import { RELEASE_REASONS } from '../../constants';
  */
 export default {
     template: `
-<sw-modal :title="$tc('ld-opus.shipping.release.title', 0, { label: group.label })" variant="default" @modal-close="$emit('close')">
+<sw-modal :class="luDesignClass" :title="$tc('ld-opus.shipping.release.title', 0, { label: group.label })" variant="default" @modal-close="$emit('close')">
     <p class="lu-finish__text">{{ $tc('ld-opus.shipping.release.text') }}</p>
 
     <div class="lu-shipment-modal__split">
@@ -52,6 +52,9 @@ export default {
         </mt-button>
     </template>
 </sw-modal>`,
+
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('lu-design')],
 
     emits: ['close', 'confirm'],
 

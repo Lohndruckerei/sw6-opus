@@ -91,7 +91,7 @@ export default {
     </div>
 
     <div v-if="deleting">
-        <sw-modal :title="$tc('ld-opus.setup.jobKinds.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
+        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.jobKinds.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
             <p>{{ $tc('ld-opus.setup.jobKinds.deleteText', 0, { code: deleting.code }) }}</p>
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
@@ -101,7 +101,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
 
     props: {
         canAdmin: { type: Boolean, default: false },

@@ -15,6 +15,7 @@ import reroutePreviewFixture from '../../../../../../../../docs/contract/fixture
 import rerouteTargetsFixture from '../../../../../../../../docs/contract/fixtures/admin/v081/stations-targets.json';
 import shippingViewFixture from '../../../../../../../../docs/contract/fixtures/admin/v012/shipping-view-collecting.json';
 import printQueueFixture from '../../../../../../../../docs/contract/fixtures/admin/v015/queue-item-repeat-print.json';
+import collectQueueFixture from '../../../../../../../../docs/contract/fixtures/admin/v012/queue-item-collecting.json';
 
 const FIXTURE_DAY = '2026-11-30';
 const DAY_MS = 86400000;
@@ -161,7 +162,49 @@ export function createDemo() {
     const others = [...queueData.waiting, ...queueData.inProgress, ...queueData.done]
         .filter((item) => item.job.id !== job1.id)
         .map(synthesize);
-    const jobs = [job1, ...others];
+
+    // 0.12: Sammelversand – 10070-1 wartet am Versand auf die übrigen Teile der Sendung (Beispiel „2 von 3 da“)
+    function collectingJob() {
+        const item = shiftDates(clone(collectQueueFixture), offset);
+        const route = ['DP', 'RIP', 'DR', 'LA', 'SH', 'VP', 'VS'];
+        // Zeiten wie die übrigen Beispiele (heute, mit Zeitzone): Verpacken fertig 1 Std. vor dem ersten Eintrag an Laminieren
+        const anchor = [...queueData.waiting, ...queueData.inProgress].map((entry) => entry.waitingSince).find(Boolean);
+        const finishedVp = minus(anchor, 1);
+        const steps = route.map((short, index) => {
+            const position = index + 1;
+            const finished = minus(finishedVp, (route.length - 2 - index) * 1.5);
+            const last = short === 'VS';
+            return {
+                id: last ? item.stepId : `${ID_PREFIX}0000b7${String(position).padStart(2, '0')}`,
+                position,
+                station: brief(byShort[short]),
+                status: last ? 'waiting' : 'done',
+                ready: false,
+                origin: { type: 'route', ruleId: null, ruleName: null },
+                waitingSince: last ? finishedVp : minus(finished, 1.25),
+                startedAt: last ? null : minus(finished, 0.75),
+                startedBy: last ? null : (workers[short] || null),
+                finishedAt: last ? null : finished,
+                finishedBy: last ? null : (workers[short] || null),
+                note: last ? item.note : null,
+                blockReason: null,
+                allowedActions: [],
+                collect: last ? item.collect : null,
+            };
+        });
+        return {
+            ...item.job,
+            // Nummer wie in der Versand-Ansicht des Beispiels (10070-1 bis 10070-4)
+            baseNumber: '10070 - 1',
+            currentStepId: null,
+            createdAt: steps[0].waitingSince,
+            finishedAt: null,
+            steps,
+            log: [{ action: 'job.created', stepId: null, stationName: null, actor: { type: 'integration', name: 'Ordo', userId: null }, oldValue: null, newValue: { status: 'waiting' }, reason: null, createdAt: steps[0].waitingSince }],
+        };
+    }
+
+    const jobs = [job1, ...others, collectingJob()];
 
     // ---------- Regeln des Vertrags ----------
     const urgencyOf = (dueDate) => {
@@ -193,6 +236,15 @@ export function createDemo() {
                 step.allowedActions = step.blockReasonCode === 'exchange' ? [] : ['unblock'];
             } else {
                 step.allowedActions = [];
+            }
+            // 0.8: Umleiten vom Schritt, an dem der Job ist (ready; waiting, in_progress oder blocked außer Datentausch)
+            if (step.ready && ['waiting', 'in_progress', 'blocked'].includes(step.status) && step.blockReasonCode !== 'exchange') {
+                step.allowedActions.push('reroute');
+            }
+            // 0.12: Solange die Sendung sammelt, wird am Versand nicht gestartet oder fertig gemeldet (das geht über die Versand-Ansicht)
+            step.collect = step.collect ?? null;
+            if (step.collect?.status === 'collecting') {
+                step.allowedActions = step.allowedActions.filter((action) => !['start', 'finish'].includes(action));
             }
             previousDone = previousDone && ['done', 'skipped'].includes(step.status);
         });
@@ -301,6 +353,7 @@ export function createDemo() {
             previousStation: previous ? clone(previous.station) : null,
             nextStation: next ? clone(next.station) : null,
             allowedActions: [...step.allowedActions],
+            collect: step.collect ? clone(step.collect) : null,
         };
     }
 

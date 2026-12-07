@@ -9,7 +9,7 @@ import { BLOCK_REASONS } from '../../constants';
  */
 export default {
     template: `
-<sw-modal :title="$tc('ld-opus.problem.title', 0, { number: jobNumber, station: stationName })" :variant="checklist ? 'default' : 'small'" @modal-close="$emit('close')">
+<sw-modal :class="luDesignClass" :title="$tc('ld-opus.problem.title', 0, { number: jobNumber, station: stationName })" :variant="checklist ? 'default' : 'small'" @modal-close="$emit('close')">
     <p class="lu-finish__text">{{ $tc('ld-opus.problem.text') }}</p>
     <mt-select
         v-model="reasonCode"
@@ -51,6 +51,9 @@ export default {
         </mt-button>
     </template>
 </sw-modal>`,
+
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('lu-design')],
 
     emits: ['close', 'confirm'],
 

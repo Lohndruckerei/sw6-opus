@@ -20,7 +20,7 @@ const KIND_DESIGN = { new_target: 'ok', new_follow_up: 'ok', reused_target: 'ok'
  */
 export default {
     template: `
-<sw-modal
+<sw-modal :class="luDesignClass"
     class="lu-reroute"
     :title="$tc('ld-opus.reroute.title', 0, { number: jobNumber, station: fromName })"
     variant="large"
@@ -41,6 +41,7 @@ export default {
                 class="lu-reroute__picker"
                 :items="targetItems"
                 :active="toStationId"
+                :placeholder="$tc('ld-opus.reroute.targetPlaceholder')"
                 @select="selectTarget"
             />
             <p v-else class="lu-muted">{{ $tc('ld-opus.reroute.noTargets') }}</p>
@@ -130,6 +131,9 @@ export default {
         </mt-button>
     </template>
 </sw-modal>`,
+
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('lu-design')],
 
     emits: ['close', 'done', 'conflict'],
 

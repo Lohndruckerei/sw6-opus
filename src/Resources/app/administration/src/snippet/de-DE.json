@@ -608,6 +608,8 @@
                     "order_value_missing": "fehlt in der Bestellung"
                 },
                 "printHelp": "{field} wie im Konfigurator, z. B. für eine Regel zum Weißdruck. „keine Angabe“ verhält sich wie eine ältere Bestellung.",
+                "printGroup": "Druckangaben (aus der Bestellposition)",
+                "printGroupHelp": "Seiten und Weißdruck, wie sie der Kern aus der Bestellposition liest – getrennt von den Konfigurator-Optionen darüber, auch wenn sie gleich heißen, z. B. „Weißdruck“. Für Regeln mit der Bedingung „Druck“.",
                 "printNone": "keine Angabe"
             },
             "assign": {
@@ -780,7 +782,9 @@
                 "helpCode": "2 bis 6 Großbuchstaben, steht vor der Jobnummer, z. B. „MUSTER“ → „MUSTER_270001 - 1“. Nach dem Anlegen nicht mehr änderbar.",
                 "codeInvalid": "Bitte 2 bis 6 Großbuchstaben ohne Ziffern, z. B. MUSTER.",
                 "fieldColor": "Farbe",
-                "helpColor": "Farbe des Chips an Stationen, in der Akte und auf dem Laufzettel, z. B. Blau für Muster. Gut unterscheidbar von Orange (ND) und Rot (REKLA) wählen.",
+                "helpColor": "Farbe des Chips an Stationen, in der Akte und auf dem Laufzettel: eine der vier Druckfarben, z. B. Cyan für Muster. ND (Orange) und REKLA (Rot) behalten ihre vorbelegte Farbe.",
+                "previewName": "Neue Art",
+                "colorCurrent": "bisherige Farbe ({color})",
                 "fieldActive": "Aktiv",
                 "helpActive": "Nur aktive Arten sind bei „Ersatz produzieren“ wählbar. Bestehende Jobs behalten ihre Art, z. B. wenn „Muster“ nicht mehr angeboten wird.",
                 "helpActiveRekla": "REKLA bleibt immer aktiv, weil Ordo Reklamationen jederzeit schicken kann.",
@@ -971,6 +975,7 @@
             "title": "{number} von {station} umleiten",
             "text": "Leitet den Job von hier auf eine andere Station um, z. B. zurück zum Druck, wenn das Laminat wellt, oder nach vorn, wenn ein Schritt entfällt. Dieser Schritt wird übersprungen, erledigte Schritte bleiben, wie sie sind. Erst sehen Sie die Vorschau, dann bestätigen Sie mit dem Häkchen.",
             "target": "Ziel",
+            "targetPlaceholder": "Station wählen …",
             "targetHelp": "Station, an der es weitergeht. Jede aktive Station ist möglich, auch eine außerhalb der Route, z. B. Entgittern. Gegliedert nach Prozess; die Suche findet z. B. „Mimaki“.",
             "noTargets": "Keine andere aktive Station verfügbar.",
             "reason": "Grund",
@@ -1359,9 +1364,10 @@
             "stationFallback": "Sammelstation"
         },
         "kind": {
-            "chipHelpReprint": "Nachdruck ({code}) nach einem Fehler, z. B. Fehldruck. Jobnummer {number}. | Zweiter Nachdruck ({code}{n}) dieser Position. Jobnummer {number}. | {n}. Nachdruck ({code}{n}) dieser Position. Jobnummer {number}.",
-            "chipHelpComplaint": "Ersatz aus einer Reklamation in Ordo ({code}). Jobnummer {number}. | Ersatz aus der zweiten Reklamation dieser Position ({code}{n}). Jobnummer {number}. | Ersatz aus der {n}. Reklamation dieser Position ({code}{n}). Jobnummer {number}.",
-            "chipHelpOwn": "Job-Art „{label}“ ({code}) aus der Einrichtung. Jobnummer {number}. | Zweiter Job der Art „{label}“ an dieser Position ({code}{n}). Jobnummer {number}. | {n}. Job der Art „{label}“ an dieser Position ({code}{n}). Jobnummer {number}."
+            "chipHelpReprint": "Nachdruck ({code}) nach einem Fehler, z. B. Fehldruck. | Zweiter Nachdruck ({code}{counter}) dieser Position. | {counter}. Nachdruck ({code}{counter}) dieser Position.",
+            "chipHelpComplaint": "Ersatz aus einer Reklamation in Ordo ({code}). | Ersatz aus der zweiten Reklamation dieser Position ({code}{counter}). | Ersatz aus der {counter}. Reklamation dieser Position ({code}{counter}).",
+            "chipHelpNumber": "Jobnummer {number}.",
+            "chipHelpOwn": "Job-Art „{label}“ ({code}) aus der Einrichtung. | Zweiter Job der Art „{label}“ an dieser Position ({code}{counter}). | {counter}. Job der Art „{label}“ an dieser Position ({code}{counter})."
         },
         "replacement": {
             "open": "Ersatz produzieren",

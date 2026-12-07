@@ -40,9 +40,12 @@ export default {
                 <mt-number-field v-model="config.quantity" number-type="int" :min="1" :label="$tc('ld-opus.job.quantity')" :help-text="$tc('ld-opus.setup.sim.quantityHelp')" />
                 <mt-select v-for="group in vocabulary.options" :key="group.group" v-model="config.options[group.group]" :label="group.label"
                     :help-text="$tc('ld-opus.setup.sim.optionHelp', 0, { group: group.label })" :options="optionValues(group)" />
+                <mt-select v-model="config.express" :label="$tc('ld-opus.job.express')" :help-text="$tc('ld-opus.setup.sim.expressHelp')" :options="expressOptions" />
+                <p v-if="(vocabulary.print || []).length" class="lu-simulator__group">
+                    {{ $tc('ld-opus.setup.sim.printGroup') }} <sw-help-text :text="$tc('ld-opus.setup.sim.printGroupHelp')" />
+                </p>
                 <mt-select v-for="field in vocabulary.print || []" :key="'print-' + field.field" v-model="config.print[field.field]" :label="field.label"
                     :help-text="$tc('ld-opus.setup.sim.printHelp', 0, { field: field.label })" :options="printValues(field)" />
-                <mt-select v-model="config.express" :label="$tc('ld-opus.job.express')" :help-text="$tc('ld-opus.setup.sim.expressHelp')" :options="expressOptions" />
             </template>
         </div>
         <mt-button v-if="!compact" variant="primary" :disabled="isRunning" @click="run">

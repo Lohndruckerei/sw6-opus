@@ -4,7 +4,7 @@
  */
 export default {
     template: `
-<sw-modal :title="$tc('ld-opus.addStep.title', 0, { number: job.jobNumber })" variant="small" @modal-close="$emit('close')">
+<sw-modal :class="luDesignClass" :title="$tc('ld-opus.addStep.title', 0, { number: job.jobNumber })" variant="small" @modal-close="$emit('close')">
     <mt-select
         v-model="stationId"
         :label="$tc('ld-opus.addStep.station')"
@@ -34,6 +34,9 @@ export default {
         </mt-button>
     </template>
 </sw-modal>`,
+
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('lu-design')],
 
     emits: ['close', 'confirm'],
 

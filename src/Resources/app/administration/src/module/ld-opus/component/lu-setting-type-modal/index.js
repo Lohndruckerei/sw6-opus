@@ -20,7 +20,7 @@ export function slug(text, pattern = 'option') {
  */
 export default {
     template: `
-<sw-modal :title="isNew ? $tc('ld-opus.setup.settingTypes.create') : settingType.label" @modal-close="$emit('close')">
+<sw-modal :class="luDesignClass" :title="isNew ? $tc('ld-opus.setup.settingTypes.create') : settingType.label" @modal-close="$emit('close')">
     <div class="lu-form">
         <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.settingTypes.fieldName')" :help-text="$tc('ld-opus.setup.settingTypes.helpName')"
             :error="err('name/de-DE') || err('name')" :disabled="!canAdmin" :maxlength="255" required @blur="suggestKey" />
@@ -76,7 +76,7 @@ export default {
     </template>
 </sw-modal>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
 
     emits: ['close', 'saved'],
 

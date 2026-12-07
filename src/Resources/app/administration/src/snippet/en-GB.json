@@ -608,6 +608,8 @@
                     "order_value_missing": "missing in the order"
                 },
                 "printHelp": "{field} as in the configurator, e.g. for a white-ink rule. “not specified” behaves like an older order.",
+                "printGroup": "Print details (from the order line item)",
+                "printGroupHelp": "Sides and white ink as the core reads them from the order line item – separate from the configurator options above, even if they share a name, e.g. “White ink”. For rules with the “Print” condition.",
                 "printNone": "not specified"
             },
             "assign": {
@@ -780,7 +782,9 @@
                 "helpCode": "2 to 6 capital letters, prefixes the job number, e.g. “MUSTER” → “MUSTER_270001 - 1”. Cannot be changed after creation.",
                 "codeInvalid": "Please use 2 to 6 capital letters without digits, e.g. MUSTER.",
                 "fieldColor": "Colour",
-                "helpColor": "Colour of the chip at stations, in the job file and on the job ticket, e.g. blue for samples. Choose one that is easy to tell apart from orange (ND) and red (REKLA).",
+                "helpColor": "Colour of the chip at stations, in the job file and on the job ticket: one of the four process colours, e.g. cyan for samples. ND (orange) and REKLA (red) keep their preset colour.",
+                "previewName": "New kind",
+                "colorCurrent": "current colour ({color})",
                 "fieldActive": "Active",
                 "helpActive": "Only active kinds can be chosen in “Produce replacement”. Existing jobs keep their kind, e.g. when “Sample” is no longer offered.",
                 "helpActiveRekla": "REKLA always stays active because Ordo can send complaints at any time.",
@@ -971,6 +975,7 @@
             "title": "Reroute {number} from {station}",
             "text": "Sends the job from here to another station, e.g. back to printing when the laminate ripples, or forward when a step is not needed. This step is skipped; finished steps stay as they are. You see the preview first, then confirm with the checkbox.",
             "target": "Target",
+            "targetPlaceholder": "Choose station …",
             "targetHelp": "Station where work continues. Any active station is possible, even one outside the route, e.g. weeding. Grouped by process; search finds e.g. “Mimaki”.",
             "noTargets": "No other active station available.",
             "reason": "Reason",
@@ -1359,9 +1364,10 @@
             "stationFallback": "collection station"
         },
         "kind": {
-            "chipHelpReprint": "Reprint ({code}) after an error, e.g. a misprint. Job number {number}. | Second reprint ({code}{n}) of this item. Job number {number}. | Reprint no. {n} ({code}{n}) of this item. Job number {number}.",
-            "chipHelpComplaint": "Replacement from a complaint in Ordo ({code}). Job number {number}. | Replacement from the second complaint of this item ({code}{n}). Job number {number}. | Replacement from complaint no. {n} of this item ({code}{n}). Job number {number}.",
-            "chipHelpOwn": "Job kind “{label}” ({code}) from the setup. Job number {number}. | Second job of kind “{label}” for this item ({code}{n}). Job number {number}. | Job no. {n} of kind “{label}” for this item ({code}{n}). Job number {number}."
+            "chipHelpReprint": "Reprint ({code}) after an error, e.g. a misprint. | Second reprint ({code}{counter}) of this item. | Reprint no. {counter} ({code}{counter}) of this item.",
+            "chipHelpComplaint": "Replacement from a complaint in Ordo ({code}). | Replacement from the second complaint of this item ({code}{counter}). | Replacement from complaint no. {counter} of this item ({code}{counter}).",
+            "chipHelpNumber": "Job number {number}.",
+            "chipHelpOwn": "Job kind “{label}” ({code}) from the setup. | Second job of kind “{label}” for this item ({code}{counter}). | Job no. {counter} of kind “{label}” for this item ({code}{counter})."
         },
         "replacement": {
             "open": "Produce replacement",

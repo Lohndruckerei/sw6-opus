@@ -7,7 +7,7 @@
  */
 export default {
     template: `
-<sw-modal :title="$tc('ld-opus.finish.title', 0, { number: jobNumber, station: stationName })" :variant="checklist ? 'large' : 'small'" @modal-close="$emit('close')">
+<sw-modal :class="luDesignClass" :title="$tc('ld-opus.finish.title', 0, { number: jobNumber, station: stationName })" :variant="checklist ? 'large' : 'small'" @modal-close="$emit('close')">
     <mt-loader v-if="loading" size="24px" />
 
     <section v-if="checklist" class="lu-finish__checklist" :aria-label="$tc('ld-opus.checklist.title')">
@@ -50,6 +50,9 @@ export default {
         </mt-button>
     </template>
 </sw-modal>`,
+
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('lu-design')],
 
     emits: ['close', 'confirm', 'deviate'],
 

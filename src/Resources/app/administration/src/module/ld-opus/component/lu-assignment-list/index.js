@@ -93,7 +93,7 @@ export default {
     </div>
 
     <div v-if="logFor">
-        <sw-modal :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.name })" @modal-close="logFor = null">
+        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.name })" @modal-close="logFor = null">
             <lu-change-log kind="user" :item-id="logFor.userId" />
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
@@ -102,7 +102,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
 
     data() {
         return { users: [], stations: [], isLoading: false, filter: 'all', editing: null, logFor: null };

@@ -21,7 +21,7 @@ const MARK_KEY = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
  */
 export default {
     template: `
-<sw-modal :title="title" variant="large" @modal-close="$emit('close')">
+<sw-modal :class="luDesignClass" :title="title" variant="large" @modal-close="$emit('close')">
     <lu-tabs class="lu-station-modal__tabs" :items="tabItems" :active="tab" :aria-label="title" @select="tab = $event" />
 
     <div v-show="tab === 'general'" class="lu-form lu-form--grid">
@@ -164,7 +164,7 @@ export default {
     </template>
 </sw-modal>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
 
     emits: ['close', 'saved'],
 

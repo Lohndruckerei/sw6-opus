@@ -2,6 +2,7 @@
 // hier nur Aufbau der Arbeitsoberfläche. Keine Hex-Farben (DESIGN.md 8).
 
 $lu-text2: var(--color-text-secondary-default, #52667a);
+$lu-text3: var(--color-text-tertiary-default, #8a97a6);
 $lu-border: var(--color-border-primary-default, #d1d9e0);
 $lu-surface: var(--color-elevation-surface-raised, #ffffff);
 $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
@@ -1184,6 +1185,18 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     }
 }
 
+/* 0.15: Druckangaben der Bestellposition im Simulator von den Konfigurator-Optionen absetzen (Gruppenüberschrift, DESIGN.md) */
+.lu-simulator__group {
+    // eigene Zeile über die ganze Breite des Rasters (lu-form--grid), die Druckfelder beginnen darunter
+    grid-column: 1 / -1;
+    margin: 8px 0 -4px;
+    color: $lu-text3;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+
 .lu-simulator__nomachine,
 .lu-job-file__nomachine {
     color: var(--lu-warn);
@@ -1222,8 +1235,9 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         margin-bottom: 16px;
     }
 
+    // Label in eigener Zeile über dem Wechsler (sonst steht der Knopf eng daneben)
     &__label {
-        display: inline-flex;
+        display: flex;
         align-items: center;
         gap: 4px;
         margin-bottom: 6px;
