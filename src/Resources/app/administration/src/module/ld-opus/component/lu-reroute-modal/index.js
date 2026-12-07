@@ -41,6 +41,7 @@ export default {
                 class="lu-reroute__picker"
                 :items="targetItems"
                 :active="toStationId"
+                :placeholder="$tc('ld-opus.reroute.targetPlaceholder')"
                 @select="selectTarget"
             />
             <p v-else class="lu-muted">{{ $tc('ld-opus.reroute.noTargets') }}</p>

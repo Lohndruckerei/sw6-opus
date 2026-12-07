@@ -975,6 +975,7 @@
             "title": "Reroute {number} from {station}",
             "text": "Sends the job from here to another station, e.g. back to printing when the laminate ripples, or forward when a step is not needed. This step is skipped; finished steps stay as they are. You see the preview first, then confirm with the checkbox.",
             "target": "Target",
+            "targetPlaceholder": "Choose station …",
             "targetHelp": "Station where work continues. Any active station is possible, even one outside the route, e.g. weeding. Grouped by process; search finds e.g. “Mimaki”.",
             "noTargets": "No other active station available.",
             "reason": "Reason",

@@ -975,6 +975,7 @@
             "title": "{number} von {station} umleiten",
             "text": "Leitet den Job von hier auf eine andere Station um, z. B. zurück zum Druck, wenn das Laminat wellt, oder nach vorn, wenn ein Schritt entfällt. Dieser Schritt wird übersprungen, erledigte Schritte bleiben, wie sie sind. Erst sehen Sie die Vorschau, dann bestätigen Sie mit dem Häkchen.",
             "target": "Ziel",
+            "targetPlaceholder": "Station wählen …",
             "targetHelp": "Station, an der es weitergeht. Jede aktive Station ist möglich, auch eine außerhalb der Route, z. B. Entgittern. Gegliedert nach Prozess; die Suche findet z. B. „Mimaki“.",
             "noTargets": "Keine andere aktive Station verfügbar.",
             "reason": "Grund",
