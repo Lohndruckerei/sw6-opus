@@ -1,0 +1,187 @@
+import { jobKindsApi } from '../../service/job-kinds';
+import { fieldErrors } from '../../service/setup-api';
+import { apiError } from '../../service/opus-api';
+import { foldUmlauts } from '../../format';
+
+const { Mixin } = Shopware;
+
+/** Vorschlag für Farben neuer Arten (gut lesbar als Chip-Balken), reihum. */
+const COLOR_SUGGESTIONS = ['#2563eb', '#7c3aed', '#059669', '#db2777', '#0891b2', '#65a30d'];
+
+/**
+ * 0.14: Job-Art anlegen oder bearbeiten (POST job-kind, PATCH job-kind/{code}). Das Kürzel (2–6 Großbuchstaben) steht
+ * danach in Jobnummern, z. B. „MUSTER_270001 - 1“, und ist deshalb nach dem Anlegen fest. ND und REKLA sind vorbelegt:
+ * Name und Farbe änderbar; REKLA bleibt immer aktiv. Warnungen beim Speichern (DESIGN.md 7.9).
+ */
+export default {
+    template: `
+<sw-modal :title="isNew ? $tc('ld-opus.setup.jobKinds.create') : jobKind.label" variant="default" @modal-close="$emit('close')">
+    <div class="lu-form">
+        <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.jobKinds.fieldName')" :help-text="$tc('ld-opus.setup.jobKinds.helpName')"
+            :error="err('name/de-DE') || err('name')" :disabled="!canAdmin" :maxlength="60" required @blur="suggestCode" />
+        <mt-text-field v-model="form.nameEn" :label="$tc('ld-opus.setup.jobKinds.fieldNameEn')" :help-text="$tc('ld-opus.setup.jobKinds.helpNameEn')"
+            :error="err('name/en-GB')" :disabled="!canAdmin" :maxlength="60" />
+        <mt-text-field :model-value="form.code" :label="$tc('ld-opus.setup.jobKinds.fieldCode')" :help-text="$tc('ld-opus.setup.jobKinds.helpCode')"
+            :error="err('code') || codeError" :disabled="!canAdmin || !isNew" :maxlength="6" required @update:model-value="form.code = upper($event)" />
+        <mt-colorpicker v-model="form.color" :label="$tc('ld-opus.setup.jobKinds.fieldColor')" :help-text="$tc('ld-opus.setup.jobKinds.helpColor')"
+            :error="err('color')" color-output="hex" :alpha="false" :disabled="!canAdmin" required />
+        <mt-switch v-model="form.active" :label="$tc('ld-opus.setup.jobKinds.fieldActive')"
+            :help-text="$tc(jobKind.code === 'REKLA' ? 'ld-opus.setup.jobKinds.helpActiveRekla' : 'ld-opus.setup.jobKinds.helpActive')"
+            :disabled="!canAdmin || jobKind.code === 'REKLA'" />
+
+        <p class="lu-muted">
+            {{ $tc('ld-opus.setup.jobKinds.preview') }}
+            <span class="lu-chip lu-kind-chip" :style="{ '--lu-t': color }">
+                <mt-icon class="lu-chip__icon" name="regular-repeat" size="12px" />
+                <span class="lu-chip__label">{{ form.nameDe.trim() || form.code || '–' }}</span>
+            </span>
+            <code>{{ (form.code || 'ART') + '_270001 - 1' }}</code>
+        </p>
+
+        <mt-banner v-for="warning in warnings" :key="warning" variant="attention">{{ warning }}</mt-banner>
+    </div>
+
+    <template #modal-footer>
+        <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc(canAdmin ? 'global.default.cancel' : 'ld-opus.setup.close') }}</mt-button>
+        <mt-button v-if="canAdmin" variant="primary" size="small" :disabled="isSaving || !changed || !valid" @click="save">
+            {{ $tc(isNew ? 'ld-opus.setup.jobKinds.createButton' : 'ld-opus.setup.save') }}
+        </mt-button>
+    </template>
+</sw-modal>`,
+
+    mixins: [Mixin.getByName('notification')],
+
+    emits: ['close', 'saved'],
+
+    props: {
+        /** {} = neu, sonst die Art aus GET job-kinds */
+        jobKind: { type: Object, required: true },
+        canAdmin: { type: Boolean, default: false },
+        /** Anzahl vorhandener Arten, für den Farbvorschlag */
+        count: { type: Number, default: 0 },
+    },
+
+    data() {
+        const k = this.jobKind;
+        return {
+            form: {
+                code: k.code || '',
+                nameDe: k.name?.['de-DE'] || '',
+                nameEn: k.name?.['en-GB'] || '',
+                color: k.color || COLOR_SUGGESTIONS[this.count % COLOR_SUGGESTIONS.length],
+                active: k.active ?? true,
+            },
+            errors: {},
+            isSaving: false,
+        };
+    },
+
+    computed: {
+        isNew() {
+            return !this.jobKind.code;
+        },
+        /** Farbe klein geschrieben als #rrggbb (Vertrag), aus dem Farbwähler ggf. umgerechnet */
+        color() {
+            return normalizeColor(this.form.color);
+        },
+        codeError() {
+            if (!this.isNew || !this.form.code || /^[A-Z]{2,6}$/.test(this.form.code)) {
+                return null;
+            }
+            return { detail: this.$tc('ld-opus.setup.jobKinds.codeInvalid') };
+        },
+        valid() {
+            return !!this.form.nameDe.trim() && /^[A-Z]{2,6}$/.test(this.form.code) && !!this.color;
+        },
+        payload() {
+            const f = this.form;
+            const payload = {
+                name: { 'de-DE': f.nameDe.trim(), 'en-GB': f.nameEn.trim() || null },
+                color: this.color,
+                active: this.jobKind.code === 'REKLA' ? true : f.active,
+            };
+            return this.isNew ? { code: f.code, ...payload } : payload;
+        },
+        changes() {
+            if (this.isNew) {
+                return this.payload;
+            }
+            const k = this.jobKind;
+            const before = {
+                name: { 'de-DE': k.name?.['de-DE'] || '', 'en-GB': k.name?.['en-GB'] || null },
+                color: k.color,
+                active: k.active,
+            };
+            return Object.fromEntries(Object.entries(this.payload).filter(([key, v]) => JSON.stringify(v) !== JSON.stringify(before[key])));
+        },
+        changed() {
+            return Object.keys(this.changes).length > 0;
+        },
+        warnings() {
+            const list = [];
+            if (this.isNew && this.form.code) {
+                list.push(this.$tc('ld-opus.setup.jobKinds.warnCodeFixed', 0, { code: this.form.code }));
+            }
+            if (!this.isNew && this.jobKind.active && !this.form.active) {
+                list.push(this.$tc('ld-opus.setup.jobKinds.warnDeactivate', this.jobKind.jobCount || 0, { n: this.jobKind.jobCount || 0 }));
+            }
+            if (!this.isNew && this.changes.color && this.jobKind.jobCount) {
+                list.push(this.$tc('ld-opus.setup.jobKinds.warnColor'));
+            }
+            return list;
+        },
+    },
+
+    methods: {
+        err(field) {
+            return this.errors[field] ? { detail: this.errors[field] } : null;
+        },
+
+        upper(value) {
+            return String(value || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+        },
+
+        /** Kürzel aus dem Namen vorschlagen, z. B. „Muster“ → „MUSTER“, „Andruck Kunde“ → „ANDRUC“ */
+        suggestCode() {
+            if (this.isNew && !this.form.code) {
+                this.form.code = this.upper(foldUmlauts(this.form.nameDe));
+            }
+        },
+
+        async save() {
+            this.isSaving = true;
+            this.errors = {};
+            try {
+                const saved = this.isNew
+                    ? await jobKindsApi.create(this.payload)
+                    : await jobKindsApi.update(this.jobKind.code, this.changes);
+                this.createNotificationSuccess({ message: this.$tc('ld-opus.setup.jobKinds.saved', 0, { name: saved.label }) });
+                this.$emit('saved', saved);
+            } catch (error) {
+                const { status, detail } = apiError(error);
+                if (status === 422) {
+                    this.errors = fieldErrors(error);
+                }
+                this.createNotificationError({ message: detail || this.$tc('ld-opus.errors.action') });
+            } finally {
+                this.isSaving = false;
+            }
+        },
+    },
+};
+
+/** „#D97706“, „#d97706“ oder „rgb(217, 119, 6)“ → „#d97706“; sonst null. */
+export function normalizeColor(value) {
+    const text = String(value || '').trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(text)) {
+        return text;
+    }
+    if (/^#[0-9a-f]{3}$/.test(text)) {
+        return `#${text.slice(1).split('').map((c) => c + c).join('')}`;
+    }
+    const rgb = text.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    if (rgb) {
+        return `#${rgb.slice(1, 4).map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}`;
+    }
+    return null;
+}

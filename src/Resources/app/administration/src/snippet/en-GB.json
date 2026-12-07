@@ -1,7 +1,6 @@
 {
     "ld-opus": {
         "general": {
-            "name": "Opus",
             "mainMenuItem": "Opus",
             "description": "In-house production: stations, jobs, job tickets"
         },
@@ -14,7 +13,7 @@
             "backTo": "Back to {station}",
             "pickTitle": "Choose a station",
             "infoTitle": "How to work with Opus",
-            "infoText": "Choose your station: each tile shows what is open there, the bar inside what is in progress, waiting or blocked. The bar at the very top shows the flow per process; a click jumps there. “With work” groups idle stations. At the station, take a job with “Start”; “Done” passes it on to the next station. Use the search at the top to find any job by order or job number, e.g. 10061 or 10061-1.",
+            "infoText": "Choose your station: each tile shows what is open there, the bar inside what is in progress, waiting or blocked. The bar at the very top shows the flow per process; a click jumps there. “With work” groups idle stations. At the station, take a job with “Start”; “Done” passes it on to the next station. Use the search at the top to find any job by order or job number, e.g. 10061 or 10061 - 1.",
             "noStationsTitle": "No stations yet",
             "noStationsText": "Stations such as printing, laminating or cutting are created by production management. They appear here afterwards.",
             "demoTitle": "Test data",
@@ -62,8 +61,7 @@
             "nowAt": "now at {station}",
             "startedBy": "started by {name} at {time}",
             "finishedBy": "done by {name} at {time}",
-            "overdueCount": "none overdue | 1 overdue | {n} overdue",
-            "capacity": "capacity {n} at a time"
+            "overdueCount": "none overdue | 1 overdue | {n} overdue"
         },
         "job": {
             "order": "Order {number}",
@@ -86,8 +84,10 @@
                 "reroute": "created when rerouting"
             },
             "notFoundTitle": "Job not found",
-            "notFoundText": "This job does not exist (any more). Search at the top for the order or job number, e.g. 10061-1.",
-            "skipReason": "Skipped: {reason}"
+            "notFoundText": "This job does not exist (any more). Search at the top for the order or job number, e.g. 10061 - 1.",
+            "skipReason": "Skipped: {reason}",
+            "version": "Artwork version {n}",
+            "versionHelp": "Version of the artwork used for printing (from the last approval in Proba). It is not part of the job number; files carry it at the end, e.g. “ND_10061 - 1-3”."
         },
         "jobStatus": {
             "waiting": "Waiting",
@@ -132,8 +132,8 @@
         },
         "search": {
             "label": "Find job",
-            "help": "Order number (10061), job number (10061-1) or QR code from the job ticket. A single hit opens the job file directly.",
-            "placeholder": "e.g. 10061-1",
+            "help": "Order number (10061), job number (10061 - 1, also 10061-1 or ND_10061 - 1) or QR code from the job ticket. The base number finds all jobs of the item. A single hit opens the job file directly.",
+            "placeholder": "e.g. 10061 - 1",
             "button": "Search",
             "hits": "Results",
             "none": "No job found for “{term}”."
@@ -148,7 +148,8 @@
             "stepAdded": "Step added to {number}.",
             "ticket": "Job ticket {number} created.",
             "stationAssigned": "{number}: machine {station} chosen.",
-            "rerouted": "{number} has been rerouted to {station}."
+            "rerouted": "{number} has been rerouted to {station}.",
+            "replacementCreated": "{number} created as replacement for {original}."
         },
         "errors": {
             "load": "The data could not be loaded. Please reload; if that does not help, inform production management.",
@@ -162,7 +163,9 @@
                 "ticket": "Job ticket created",
                 "repeat_of": "Previous order checked",
                 "cancelled": "Job cancelled",
-                "cancel_ignored": "Cancellation ignored (job already finished)"
+                "cancel_ignored": "Cancellation ignored (job already finished)",
+                "replacement_created": "Replacement job created",
+                "renumbered": "Job number changed"
             },
             "step": {
                 "started": "Started",
@@ -192,6 +195,9 @@
                 "waiting": "Shipment waiting for line items again",
                 "collect_waiting": "Waiting for other line items",
                 "regrouped": "Shipment updated"
+            },
+            "complaint": {
+                "replacement_cancelled": "Replacement withdrawn by Ordo"
             }
         },
         "time": {
@@ -209,7 +215,8 @@
                 "simulator": "Simulator",
                 "assignments": "Staff",
                 "processes": "Processes",
-                "settingTypes": "Setting types"
+                "settingTypes": "Setting types",
+                "jobKinds": "Job kinds"
             },
             "noPermission": "No permission: stations and rules are maintained by users with the right “Opus – maintain stations and routing rules”.",
             "columnActions": "Actions",
@@ -545,7 +552,7 @@
                 "testTitle": "Test rule",
                 "inputTitle": "Configuration",
                 "job": "Job (optional)",
-                "jobHelp": "Job or order number, e.g. 10061-1; its configuration is used then.",
+                "jobHelp": "Job or order number, e.g. 10061 - 1; its configuration is used then.",
                 "takeJob": "Use",
                 "usingJob": "Configuration of {number}.",
                 "clearJob": "Own configuration",
@@ -738,6 +745,42 @@
                 "none": "not specified",
                 "yes": "yes",
                 "no": "no"
+            },
+            "jobKinds": {
+                "infoTitle": "How job kinds work",
+                "infoText": "The kind prefixes the job number and appears as a coloured chip at every station: “270001 - 1” is normal production, “ND_270001 - 1” a reprint, “REKLA_270001 - 1” a replacement from a complaint, “ND2_…” the second reprint of the same item. ND and REKLA are preset; their name and colour can be changed. Own kinds such as “MUSTER” can be chosen in “Produce replacement”. The code is fixed once created.",
+                "demoText": "The job kinds route is not available yet. The contract examples are shown; changes only apply in this browser until reload.",
+                "create": "Create job kind",
+                "createButton": "Create",
+                "columnName": "Job kind",
+                "columnExample": "Job number",
+                "columnJobs": "Jobs",
+                "system": "preset",
+                "emptyTitle": "No job kinds yet",
+                "emptyText": "Opus creates ND and REKLA on installation. If they are missing, please check the migration.",
+                "deleteTitle": "Delete “{name}”?",
+                "deleteText": "Kind {code} is removed and can no longer be chosen in “Produce replacement”. This is only possible while no job carries it.",
+                "deleteButton": "Delete",
+                "deleted": "“{name}” deleted.",
+                "saved": "“{name}” saved.",
+                "systemHint": "ND and REKLA are preset and cannot be deleted.",
+                "inUseHint": "One job carries this kind – deactivate it instead. | {n} jobs carry this kind – deactivate it instead.",
+                "fieldName": "Name",
+                "helpName": "Shown on the chip and in lists, e.g. “Sample” or “Proof print”.",
+                "fieldNameEn": "Name (English)",
+                "helpNameEn": "For users with an English interface, e.g. “Sample”. Empty = German name.",
+                "fieldCode": "Code",
+                "helpCode": "2 to 6 capital letters, prefixes the job number, e.g. “MUSTER” → “MUSTER_270001 - 1”. Cannot be changed after creation.",
+                "codeInvalid": "Please use 2 to 6 capital letters without digits, e.g. MUSTER.",
+                "fieldColor": "Colour",
+                "helpColor": "Colour of the chip at stations, in the job file and on the job ticket, e.g. blue for samples. Choose one that is easy to tell apart from orange (ND) and red (REKLA).",
+                "fieldActive": "Active",
+                "helpActive": "Only active kinds can be chosen in “Produce replacement”. Existing jobs keep their kind, e.g. when “Sample” is no longer offered.",
+                "helpActiveRekla": "REKLA always stays active because Ordo can send complaints at any time.",
+                "preview": "Preview:",
+                "warnCodeFixed": "The code {code} will then appear in job numbers and can no longer be changed.",
+                "warnDeactivate": "Once deactivated, the kind can no longer be chosen in “Produce replacement”. Existing jobs keep it. | Once deactivated, the kind can no longer be chosen in “Produce replacement”. The one job with this kind keeps it. | Once deactivated, the kind can no longer be chosen in “Produce replacement”. The {n} jobs with this kind keep it.",
+                "warnColor": "The new colour applies immediately to existing jobs of this kind too; printed job tickets stay as they are."
             }
         },
         "metrics": {
@@ -814,8 +857,10 @@
                 "machine_defect": "Machine defect",
                 "other": "Other",
                 "job_cancelled": "Order cancelled",
-                "check_failed": "Deviation in the check"
-            }
+                "check_failed": "Deviation in the check",
+                "data_missing": "No approved artwork"
+            },
+            "dataMissingHint": "Opus releases the step itself as soon as Proba approves artwork for this item. If the artwork arrives another way, choose “Problem solved”."
         },
         "unblock": {
             "title": "Release {number} at {station}",
@@ -1161,7 +1206,9 @@
                 "releaseHelp": "This shipment was released despite missing line items and split off from the original one.",
                 "partial": "Partial shipment",
                 "partialHelp": "Rest of a partial shipment: part of the quantity has already gone with another shipment, this rest follows here.",
-                "partialHelpFrom": "Rest of a partial shipment: part of the quantity already went with “{label}”, this rest follows here."
+                "partialHelpFrom": "Rest of a partial shipment: part of the quantity already went with “{label}”, this rest follows here.",
+                "complaint": "Replacement delivery",
+                "complaintHelp": "Replacement from a complaint: its own shipment with the order's delivery address and shipping method. Other jobs are not added automatically; moving is possible."
             },
             "job": {
                 "arrived": "arrived",
@@ -1302,6 +1349,36 @@
             "startButton": "Start packing",
             "startHelp": "Starts all line items of this shipment that have not started yet, e.g. when everything is on the packing table. The checklist is ticked at “Shipped”.",
             "stationFallback": "collection station"
+        },
+        "kind": {
+            "chipHelpReprint": "Reprint ({code}) after an error, e.g. a misprint. Job number {number}. | Second reprint ({code}{n}) of this item. Job number {number}. | Reprint no. {n} ({code}{n}) of this item. Job number {number}.",
+            "chipHelpComplaint": "Replacement from a complaint in Ordo ({code}). Job number {number}. | Replacement from the second complaint of this item ({code}{n}). Job number {number}. | Replacement from complaint no. {n} of this item ({code}{n}). Job number {number}.",
+            "chipHelpOwn": "Job kind “{label}” ({code}) from the setup. Job number {number}. | Second job of kind “{label}” for this item ({code}{n}). Job number {number}. | Job no. {n} of kind “{label}” for this item ({code}{n}). Job number {number}."
+        },
+        "replacement": {
+            "open": "Produce replacement",
+            "notAllowed": "A replacement is only possible from a running or finished job, not from a cancelled one.",
+            "openOriginal": "Open original job {number}",
+            "complaintNumber": "Complaint {number}",
+            "cancelRequestedTitle": "Ordo has withdrawn the replacement",
+            "cancelRequestedText": "Ordo has withdrawn the replacement ({reason}) – the job is already running.",
+            "cancelRequestedHint": "Please clarify whether it should continue. If not: skip the open steps (planner).",
+            "cancelRequestedShort": "Replacement withdrawn by Ordo – please check with the planner",
+            "title": "Produce replacement for {number}",
+            "text": "Creates a new job for the same item, e.g. when a misprint is only noticed after completion. Route, machine and colour settings are taken from this job; the artwork check is skipped. Customer complaints go through Ordo.",
+            "reason": "Reason",
+            "reasonHelp": "Required. It appears in the log of both jobs and as a note at every station, e.g. “Misprint noticed after completion: laminate is wavy”.",
+            "reasonPlaceholder": "e.g. misprint: colour too pale",
+            "quantity": "Quantity (pieces)",
+            "quantityHelp": "How many pieces are produced again. Default is the job quantity ({n}); fewer is fine, e.g. 10 if only 10 pieces are faulty.",
+            "kind": "Kind",
+            "kindHelp": "Prefixes the job number, e.g. “ND_10061 - 1”. Default is ND “Reprint”; create own kinds such as “Sample” under Setup › Job kinds. Complaints (REKLA) only come from Ordo.",
+            "dueDate": "Due date",
+            "dueDateHelp": "Optional. When the replacement must be done, e.g. tomorrow. Empty = no due date.",
+            "express": "Express",
+            "expressHelp": "Preset like the job. Express jobs are listed first at every station, e.g. when the customer is already waiting.",
+            "dataHint": "The new job will be named about {number} (with a counter for further replacements, e.g. ND2_…) and prints with the last approved artwork. If there is none yet, the first step stays on hold until Proba approves artwork.",
+            "button": "Create replacement"
         }
     },
     "sw-privileges": {

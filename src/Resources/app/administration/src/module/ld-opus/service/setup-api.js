@@ -6,7 +6,7 @@
  * mit den Beispielfällen des Vertrags (setup-demo.js) – auch für die Stationen, damit Regeln und Stationen
  * zusammenpassen. Die Stationsansicht ist davon unabhängig (opus-api.js).
  */
-import { apiError } from './opus-api';
+import { apiError, currentActor, headers, http } from './opus-api';
 import assignmentsFixture from '../../../../../../../../docs/contract/fixtures/admin/v05/station-assignments.json';
 import processesFixture from '../../../../../../../../docs/contract/fixtures/admin/v07/processes.json';
 import settingTypesFixture from '../../../../../../../../docs/contract/fixtures/admin/v07/setting-types.json';
@@ -15,15 +15,6 @@ const BASE = '/_action/ld-opus';
 
 let mode = null; // 'api' | 'demo'
 let demo = null;
-
-const http = () => Shopware.Application.getContainer('init').httpClient;
-const headers = () => ({ Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` });
-
-function currentActor() {
-    const user = Shopware.Store.get('session').currentUser;
-    const name = user ? (`${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username) : 'Test';
-    return { type: 'user', name, userId: user?.id || null };
-}
 
 async function demoData() {
     if (!demo) {

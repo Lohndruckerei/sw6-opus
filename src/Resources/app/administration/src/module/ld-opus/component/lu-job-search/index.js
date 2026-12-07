@@ -6,6 +6,8 @@ const { Mixin } = Shopware;
  * Suche in der Kopfleiste (GET job/search): Bestellnummer, Jobnummer oder Inhalt des QR-Codes vom Laufzettel.
  * Ein Treffer öffnet direkt die Akte, mehrere zeigen eine Auswahl. Ein QR-Leser, der wie eine Tastatur tippt und
  * Enter sendet, funktioniert damit ohne weitere Einrichtung.
+ * 0.14: Die Grundnummer findet alle Jobs der Position (normal, ND, REKLA), mit und ohne Leerzeichen („270001 - 1“,
+ * „270001-1“); die Treffer zeigen den Chip der Art, abgebrochene sind gekennzeichnet.
  */
 export default {
     template: `
@@ -26,6 +28,8 @@ export default {
         <li v-for="hit in hits" :key="hit.id">
             <button type="button" @click="open(hit)">
                 <strong>{{ hit.jobNumber }}</strong>
+                <lu-job-kind-chip :kind="hit.kind || null" :counter="hit.counter || null" :job-number="hit.jobNumber" />
+                <lu-status v-if="hit.status === 'cancelled'" state="off" :label="$tc('ld-opus.jobStatus.cancelled')" />
                 <span class="lu-muted">{{ hit.lineItem.label }}</span>
                 <span class="lu-muted">{{ hit.currentStation ? hit.currentStation.name : $tc('ld-opus.jobStatus.' + hit.status) }}</span>
             </button>

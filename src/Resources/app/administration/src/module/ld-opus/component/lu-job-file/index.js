@@ -30,6 +30,7 @@ export default {
             <div class="lu-header__main">
                 <h1 class="lu-header__title">
                     {{ job.jobNumber }}
+                    <lu-job-kind-chip :kind="job.kind || null" :counter="job.counter || null" :job-number="job.jobNumber" />
                     <lu-status :state="jobDesign" :label="$tc('ld-opus.jobStatus.' + job.status)" />
                     <lu-status v-if="urgencyState" :state="urgencyState" :label="$tc('ld-opus.urgency.' + job.urgency)" />
                     <lu-chip v-if="job.express" color="c2" icon="regular-exclamation-triangle" :label="$tc('ld-opus.job.express')" />
@@ -45,6 +46,23 @@ export default {
                     · {{ customerName }}
                     · {{ $tc('ld-opus.job.dueDate') }} {{ formatDate(job.dueDate) }}
                     <template v-if="job.currentStation"> · {{ $tc('ld-opus.station.nowAt', 0, { station: job.currentStation.name }) }}</template>
+                    <span v-if="job.version" :title="$tc('ld-opus.job.versionHelp')"> · {{ $tc('ld-opus.job.version', 0, { n: job.version }) }}</span>
+                </p>
+                <p v-if="job.replacement" class="lu-replacement-line">
+                    <mt-icon :name="job.replacement.source === 'complaint' ? 'regular-exclamation-circle' : 'regular-repeat'" size="12px" />
+                    <span>
+                        {{ job.replacement.summary }}
+                        <template v-if="job.replacement.originalJob">
+                            ·
+                            <a href="#" @click.prevent="openRepeatJob(job.replacement.originalJob.jobId)">
+                                {{ $tc('ld-opus.replacement.openOriginal', 0, { number: job.replacement.originalJob.jobNumber }) }}</a>
+                            <template v-if="job.replacement.originalJob.status === 'cancelled'"> ({{ $tc('ld-opus.jobStatus.cancelled') }})</template>
+                        </template>
+                        <template v-if="job.replacement.complaint && job.replacement.complaint.complaintNumber">
+                            · {{ $tc('ld-opus.replacement.complaintNumber', 0, { number: job.replacement.complaint.complaintNumber }) }}
+                        </template>
+                        · {{ job.replacement.requestedBy?.name || '–' }}, {{ formatTime(job.replacement.requestedAt) }}
+                    </span>
                 </p>
                 <p v-if="job.offRoute" class="lu-job-file__offroute">
                     <mt-icon name="regular-shuffle" size="12px" />
@@ -59,7 +77,29 @@ export default {
                     </span>
                 </p>
             </div>
+            <div v-if="canPlan && job.status !== 'cancelled'" class="lu-header__chips">
+                <mt-button
+                    v-tooltip="{ message: $tc('ld-opus.replacement.notAllowed'), disabled: jobActions.includes('replacement') }"
+                    variant="secondary"
+                    size="small"
+                    :disabled="busy || !jobActions.includes('replacement')"
+                    @click="replacing = true"
+                >
+                    <mt-icon name="regular-repeat" size="14px" /> {{ $tc('ld-opus.replacement.open') }}
+                </mt-button>
+            </div>
         </header>
+
+        <mt-banner
+            v-if="cancelWarning"
+            class="lu-job-file__banner"
+            variant="attention"
+            :title="$tc('ld-opus.replacement.cancelRequestedTitle')"
+        >
+            {{ cancelWarning }}
+            <template v-if="job.replacement.cancelRequested.at"> · {{ formatTime(job.replacement.cancelRequested.at) }}</template>
+            <br>{{ $tc('ld-opus.replacement.cancelRequestedHint') }}
+        </mt-banner>
 
         <div class="lu-job-file__grid">
             <mt-card :title="$tc('ld-opus.job.stepsTitle')" position-identifier="lu-job-file-steps">
@@ -111,6 +151,7 @@ export default {
                                     {{ step.blockReason || $tc('ld-opus.station.blockedNoReason') }}
                                     <template v-if="step.blockedBy"> · {{ step.blockedBy.name }}, {{ formatTime(step.blockedAt) }}</template>
                                     <template v-if="step.blockReasonCode === 'exchange'"><br>{{ $tc('ld-opus.problem.exchangeHint') }}</template>
+                                    <template v-if="step.blockReasonCode === 'data_missing'"><br>{{ $tc('ld-opus.problem.dataMissingHint') }}</template>
                                 </span>
                             </p>
                             <p v-if="step.reroute" class="lu-job-file__rerouted">
@@ -363,6 +404,17 @@ export default {
         />
     </div>
 
+    <div v-if="replacing">
+        <lu-replacement-modal
+            :job="job"
+            :busy="busy"
+            :error="modalError"
+            :errors="replacementErrors"
+            @close="replacing = false; modalError = null; replacementErrors = {}"
+            @confirm="createReplacement"
+        />
+    </div>
+
     <div v-if="adding">
         <lu-add-step-modal
             :job="job"
@@ -391,7 +443,7 @@ export default {
             job: null, isLoading: false, busy: false, finishing: null,
             blocking: null, unblocking: null, skipping: null, adding: false,
             modalError: null, addErrors: {}, stations: [], assigning: null, rerouting: null,
-            presetKeys: null, reroutePreset: null,
+            presetKeys: null, reroutePreset: null, replacing: false, replacementErrors: {},
         };
     },
 
@@ -413,6 +465,14 @@ export default {
         },
         jobActions() {
             return permittedActions(this.job?.allowedActions, this.rights);
+        },
+        /** 0.14: Ordo hat den Ersatz zurückgenommen, der Job lief aber schon (result warning) */
+        cancelWarning() {
+            const cancel = this.job?.replacement?.cancelRequested;
+            if (!cancel || cancel.result !== 'warning') {
+                return null;
+            }
+            return cancel.warning || this.$tc('ld-opus.replacement.cancelRequestedText', 0, { reason: cancel.reason || '–' });
         },
     },
 
@@ -665,6 +725,32 @@ export default {
         },
 
         /** 0.9: Akte des Vorauftrags öffnen (gleiche Station im Pfad, sonst „-“ wie bei der Suche). */
+        /** 0.14: „Ersatz produzieren“ – neuer Job derselben Position; danach in dessen Akte wechseln. */
+        async createReplacement(request) {
+            this.busy = true;
+            this.modalError = null;
+            this.replacementErrors = {};
+            try {
+                const created = await opusApi.replacement(this.job.id, { ...request, expectedRevision: this.job.revision });
+                this.replacing = false;
+                this.createNotificationSuccess({
+                    message: this.$tc('ld-opus.notify.replacementCreated', 0, { number: created.jobNumber, original: this.job.jobNumber }),
+                });
+                this.openRepeatJob(created.id);
+            } catch (error) {
+                const { status, code, detail, meta } = apiError(error);
+                if (status === 422 && meta?.errors?.length) {
+                    this.replacementErrors = Object.fromEntries(meta.errors.map((e) => [e.path, e.message]));
+                }
+                this.modalError = detail || this.$tc('ld-opus.errors.action');
+                if (code === 'OPUS__JOB_CHANGED' || code === 'OPUS__REPLACEMENT_NOT_ALLOWED') {
+                    this.load();
+                }
+            } finally {
+                this.busy = false;
+            }
+        },
+
         openRepeatJob(jobId) {
             this.$router.push({ name: 'ld.opus.job', params: { stationId: this.$route.params.stationId || '-', jobId } });
         },

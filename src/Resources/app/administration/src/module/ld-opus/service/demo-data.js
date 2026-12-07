@@ -210,6 +210,19 @@ export function createDemo() {
             job.status = job.steps.some((step) => step.startedAt) ? 'in_progress' : 'waiting';
         }
         job.allowedActions = ['done', 'cancelled'].includes(job.status) ? ['ticket'] : ['addStep', 'ticket'];
+        if (job.status !== 'cancelled') {
+            job.allowedActions.push('replacement');
+        }
+        // 0.14: Nummernschema – Grundnummer „<Best.-Nr.> - <Pos.>“, Art, Zähler; alte Schreibweise „10061-1“ umstellen
+        job.baseNumber = job.baseNumber || `${job.order.orderNumber} - ${job.lineItem.position}`;
+        job.kind = job.kind ?? null;
+        job.counter = job.counter ?? null;
+        job.complaintId = job.complaintId ?? null;
+        job.version = job.version ?? null;
+        job.replacement = job.replacement ?? null;
+        if (!job.kind && /^\S+-\d+$/.test(job.jobNumber)) {
+            job.jobNumber = job.baseNumber;
+        }
     }
     jobs.forEach(recompute);
 
@@ -225,6 +238,13 @@ export function createDemo() {
         express: job.express,
         priority: job.priority,
         currentStation: job.currentStation ? clone(job.currentStation) : null,
+        baseNumber: job.baseNumber,
+        kind: job.kind,
+        counter: job.counter,
+        complaintId: job.complaintId,
+        // 0.14.1: Hinweiszeile und Warnung an der Station
+        replacementSummary: job.replacement?.summary || null,
+        cancelRequested: job.replacement?.cancelRequested?.result === 'warning',
     });
 
     const stepsAt = (stationId) => jobs.flatMap((job) => job.steps
@@ -381,13 +401,17 @@ export function createDemo() {
             return clone(job);
         },
 
+        /** 0.14: Grundnummer mit und ohne Leerzeichen, Präfix (ND2_, REKLA_) und Suffix (-Version, _Datei) übergehen. */
         search(term) {
             const value = String(term || '').trim().toLowerCase();
+            const base = baseOf(value);
             const items = jobs.filter((job) => job.id === value
                 || job.jobNumber.toLowerCase() === value
                 || job.order.orderNumber.toLowerCase() === value
+                || (base && baseOf(job.baseNumber.toLowerCase()) === base)
                 || (value.length >= 3 && job.jobNumber.toLowerCase().startsWith(value)));
-            items.sort((a, b) => (a.status === 'done') - (b.status === 'done'));
+            items.sort((a, b) => (b.jobNumber.toLowerCase() === value) - (a.jobNumber.toLowerCase() === value)
+                || (a.status === 'done') - (b.status === 'done'));
             return { items: items.slice(0, 25).map(jobBrief) };
         },
 
@@ -527,6 +551,63 @@ export function createDemo() {
             return clone(job);
         },
 
+        /** 0.14: „Ersatz produzieren“ – neuer ND-Job (bzw. eigene Art) derselben Position, alle Schritte offen. */
+        replacement(jobId, request, actor) {
+            const original = jobs.find((j) => j.id === jobId);
+            if (!original) {
+                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Job ist unbekannt.');
+            }
+            if (original.status === 'cancelled') {
+                throw opusError(409, 'OPUS__REPLACEMENT_NOT_ALLOWED', `${original.jobNumber} ist abgebrochen. Ersatz geht nur von einem laufenden oder fertigen Job.`, { jobId });
+            }
+            checkRevision(original, request.expectedRevision);
+            const errors = [];
+            if (String(request.reason || '').trim().length < 3) errors.push({ path: 'reason', message: 'Bitte einen Grund mit mindestens 3 Zeichen angeben.' });
+            if (!(request.quantity >= 1)) errors.push({ path: 'quantity', message: 'Menge mindestens 1 Stück.' });
+            if (request.kind === 'REKLA') errors.push({ path: 'kind', message: 'Reklamationen kommen aus Ordo.' });
+            if (errors.length) {
+                throw opusError(422, 'OPUS__VALIDATION_FAILED', 'Bitte die markierten Felder prüfen.', { errors });
+            }
+            const kind = request.kind || 'ND';
+            const same = jobs.filter((j) => j.baseNumber === original.baseNumber && j.kind === kind).length;
+            const counter = same ? same + 1 : null;
+            const now = nowIso();
+            const job = clone(original);
+            Object.assign(job, {
+                id: `${ID_PREFIX}${Math.random().toString(16).slice(2, 10).padEnd(8, '0')}`,
+                jobNumber: `${kind}${counter || ''}_${original.baseNumber}`,
+                kind, counter, complaintId: null, revision: 0, ticket: null, createdAt: now, finishedAt: null,
+                dueDate: request.dueDate || null,
+                express: request.express ?? original.express,
+                replacement: {
+                    source: 'manual', reason: request.reason.trim(), quantity: request.quantity,
+                    originalJob: { jobId: original.id, jobNumber: original.jobNumber, status: original.status },
+                    complaint: null, requestedAt: now, requestedBy: clone(actor),
+                    summary: `Ersatz für ${original.jobNumber}: ${request.reason.trim()}, ${request.quantity} Stück`,
+                    cancelRequested: null,
+                },
+                log: [],
+            });
+            job.steps = job.steps.filter((step) => step.status !== 'skipped').map((step, index) => ({
+                ...step,
+                id: `${ID_PREFIX}${Math.random().toString(16).slice(2, 10).padEnd(8, '0')}`,
+                status: index === 0 && !original.version ? 'blocked' : 'waiting',
+                blockReason: index === 0 && !original.version ? 'Keine freigegebenen Druckdaten' : null,
+                blockReasonCode: index === 0 && !original.version ? 'data_missing' : null,
+                blockedAt: index === 0 && !original.version ? now : null,
+                blockedBy: index === 0 && !original.version ? { type: 'system', name: 'Automatik', userId: null } : null,
+                waitingSince: index === 0 ? now : null,
+                startedAt: null, startedBy: null, finishedAt: null, finishedBy: null, note: null, checklist: step.checklist ? { ...step.checklist, items: [] } : null,
+            }));
+            recompute(job);
+            jobs.push(job);
+            logEntry(job, 'job.created', null, actor, null, { kind, counter, replacement: clone(job.replacement) }, job.replacement.reason);
+            logEntry(original, 'job.replacement_created', null, actor, null,
+                { jobId: job.id, jobNumber: job.jobNumber, kind, quantity: request.quantity, reason: job.replacement.reason }, job.replacement.reason);
+            original.revision += 1;
+            return clone(job);
+        },
+
         move(stepId, position, expectedRevision, actor) {
             const { job, step } = findStep(stepId);
             checkRevision(job, expectedRevision);
@@ -569,6 +650,13 @@ const BLOCK_LABELS = {
     data_error: 'Datenfehler', material_missing: 'Material fehlt', misprint: 'Fehldruck', machine_defect: 'Maschine defekt', other: 'Sonstiges',
 };
 let ticketCounter = 0;
+
+/** 0.14: Grundnummer aus einer Eingabe – Präfix bis „_“, „-Version“ und „_Datei“ ohne Leerzeichen davor weg, Leerzeichen um „-“ egal. */
+function baseOf(value) {
+    const m = String(value || '').trim().replace(/^[a-z]{2,6}([2-9]|[1-9][0-9]+)?_/i, '')
+        .match(/^(\S+?)\s*-\s*(\d+)/);
+    return m ? `${m[1]}-${m[2]}` : null;
+}
 
 function firstFreePosition(job) {
     const fixed = job.steps.filter((s) => s.status !== 'waiting').map((s) => s.position);

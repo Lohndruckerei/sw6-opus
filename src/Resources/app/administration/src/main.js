@@ -2,8 +2,6 @@
 import './ld-admin-design';
 import './module/ld-opus';
 
-import deDE from './snippet/de-DE.json';
-import enGB from './snippet/en-GB.json';
-
-Shopware.Locale.extend('de-DE', deDE);
-Shopware.Locale.extend('en-GB', enGB);
+// Snippets (snippet/de-DE.json, en-GB.json) nicht importieren: Shopware liefert sie beim Start über
+// GET /api/_admin/snippets aus (SnippetFinder sucht in src/ jedes Plugins). Ein Import legte die ~150 KB Texte
+// zusätzlich in den Einstieg, den jede Admin-Seite lädt – auch außerhalb von Opus.
