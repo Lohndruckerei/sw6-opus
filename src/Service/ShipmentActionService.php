@@ -7,6 +7,7 @@ namespace Lohndruckerei\Opus\Service;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
+use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
 use Psr\Container\ContainerInterface;
@@ -84,6 +85,17 @@ class ShipmentActionService
                 $stored[$row['id']] = \is_array($data) ? $data : [];
             }
         }
+        // Jobs, deren Prüfliste frisch gebraucht wird, in einer Abfrage laden (statt je Job)
+        $needed = [];
+        foreach ($view['groups'] as $group) {
+            $done = $group['status'] === ShipmentGroupReader::DONE;
+            foreach ($group['jobs'] as $job) {
+                if ($job['stepId'] !== null && $job['jobStatus'] !== JobStatus::CANCELLED && !($done && \is_array($stored[$group['id']][$job['jobId']] ?? null))) {
+                    $needed[$job['jobId']] = true;
+                }
+            }
+        }
+        $loaded = $this->jobReader->loadMany(array_keys($needed), $context);
         foreach ($view['groups'] as &$group) {
             $done = $group['status'] === ShipmentGroupReader::DONE;
             foreach ($group['jobs'] as &$job) {
@@ -94,7 +106,7 @@ class ShipmentActionService
                     $job['checklist'] = $stored[$group['id']][$job['jobId']];
                     continue;
                 }
-                $list = $this->freshList($job['jobId'], $job['stepId'], $context, $german);
+                $list = $this->freshList($job['jobId'], $job['stepId'], $context, $german, $loaded->get($job['jobId']));
                 $job['checklist'] = $list !== null && !$done ? self::forQuantity($list, $job['groupQuantity'], $job['quantity'], $german) : $list;
             }
             unset($job);
@@ -109,9 +121,9 @@ class ShipmentActionService
      *
      * @return array<string, mixed>|null
      */
-    private function freshList(string $jobId, string $stepId, Context $context, bool $german): ?array
+    private function freshList(string $jobId, string $stepId, Context $context, bool $german, ?OpusJobEntity $job = null): ?array
     {
-        $job = $this->jobReader->load($jobId, $context);
+        $job ??= $this->jobReader->load($jobId, $context);
         $step = $job?->getSteps()?->get($stepId);
         if ($job === null || $step === null) {
             return null;
@@ -650,13 +662,14 @@ class ShipmentActionService
         }
         $plan = ['quantities' => [], 'partial' => [], 'checklists' => []];
         $lists = [];
+        $loaded = $this->jobReader->loadMany(array_map('strval', array_keys($active)), $context);
         foreach ($active as $jobId => $m) {
             $quantity = $wanted[$jobId] ?? $m['groupQuantity'];
             $plan['quantities'][$jobId] = $quantity;
             if ($quantity < $m['groupQuantity']) {
                 $plan['partial'][$jobId] = $m['groupQuantity'] - $quantity;
             }
-            $list = $this->freshList($jobId, $m['stepId'], $context, $german);
+            $list = $this->freshList($jobId, $m['stepId'], $context, $german, $loaded->get((string) $jobId));
             $lists[$jobId] = $list !== null ? self::forQuantity($list, $quantity, $m['quantity'], $german) : null;
             if ($list === null && isset($ticks[$jobId]) && $ticks[$jobId]['keys'] !== []) {
                 $errors[] = ['path' => 'checklists/' . $ticks[$jobId]['index'] . '/checklist', 'message' => $german ? 'Dieser Schritt hat keine Prüfliste.' : 'This step has no checklist.'];
@@ -852,7 +865,11 @@ class ShipmentActionService
             $name = (string) $this->connection->fetchOne('SELECT name FROM ld_opus_station WHERE id = :id', ['id' => Uuid::fromHexToBytes($station)]);
             throw OpusException::stationNotAssigned($station, $name, $german);
         }
-        throw OpusException::validationFailed([['path' => '', 'message' => $german ? 'Dafür fehlt das Recht (Planer).' : 'You lack the permission (planner).']], $german);
+        // Start, Fertig und „bereit zur Abholung“ sind Arbeit an „Versand“ (Mitarbeiter), nicht Planung
+        $message = $workerOnly && !$plannerOnly
+            ? ($german ? 'Dafür fehlt das Recht (Mitarbeiter an „Versand“).' : 'You lack the permission (worker at “Shipping”).')
+            : ($german ? 'Dafür fehlt das Recht (Planer).' : 'You lack the permission (planner).');
+        throw OpusException::validationFailed([['path' => '', 'message' => $message]], $german);
     }
 
     /**

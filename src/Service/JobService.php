@@ -8,7 +8,6 @@ use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
 use Lohndruckerei\Opus\Core\Content\JobFile\JobFileKind;
-use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\LogActor;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
@@ -115,7 +114,7 @@ class JobService
                 'express' => $express,
                 'configuration' => $configuration,
                 'repeatOf' => $repeatOf,
-            ], $route, self::withRules($reason, $route), ['status' => JobStatus::WAITING], $actor, $now, $repeatOf !== null ? [self::repeatLog($repeatOf, $actor, $now)] : []);
+            ], $route, self::withRules($reason, $route, $actor->german), ['status' => JobStatus::WAITING], $actor, $now, $repeatOf !== null ? [self::repeatLog($repeatOf, $actor, $now)] : []);
             $created = $now;
 
             return $jobId;
@@ -241,7 +240,7 @@ class JobService
                 'express' => $express,
                 'configuration' => $configuration,
                 'repeatOf' => null,
-            ], $route, self::withRules($spec['logReason'] ?? $replacement['reason'], $route), [
+            ], $route, self::withRules($spec['logReason'] ?? $replacement['reason'], $route, $actor->german), [
                 'status' => JobStatus::WAITING, 'kind' => $kind, 'counter' => $counter, 'replacement' => [
                     'source' => $replacement['source'], 'quantity' => $quantity, 'originalJobNumber' => $originalJob['jobNumber'] ?? null,
                     'complaintId' => $complaintId,
@@ -357,10 +356,11 @@ class JobService
     /**
      * @param array<string, mixed> $route
      */
-    private static function withRules(?string $reason, array $route): ?string
+    private static function withRules(?string $reason, array $route, bool $german = true): ?string
     {
-        $ruleNames = array_map(static fn (array $r) => '„' . $r['name'] . '“', $route['rules']);
-        $reason = trim(($reason ?? '') . ($ruleNames !== [] ? ($reason !== null ? '; ' : '') . 'Regeln ' . implode(', ', $ruleNames) : ''));
+        $ruleNames = array_map(static fn (array $r) => ($german ? '„' : '“') . $r['name'] . ($german ? '“' : '”'), $route['rules']);
+        $reason = trim($reason ?? '');
+        $reason = trim($reason . ($ruleNames !== [] ? ($reason !== '' ? '; ' : '') . ($german ? 'Regeln ' : 'Rules ') . implode(', ', $ruleNames) : ''));
 
         return $reason === '' ? null : mb_substr($reason, 0, 1000);
     }
@@ -611,7 +611,7 @@ class JobService
      */
     private static function repeatLog(array $repeatOf, Actor $actor, \DateTimeImmutable $now): array
     {
-        $reference = 'Best.-Nr. ' . ($repeatOf['orderNumber'] ?? '?') . ($repeatOf['position'] !== null ? ' Pos. ' . $repeatOf['position'] : '');
+        $reference = ($actor->german ? 'Best.-Nr. ' : 'order ') . ($repeatOf['orderNumber'] ?? '?') . ($repeatOf['position'] !== null ? ($actor->german ? ' Pos. ' : ' item ') . $repeatOf['position'] : '');
         $chosen = array_values(array_filter($repeatOf['machines'], static fn (array $m) => $m['result'] === 'chosen'));
 
         return [
@@ -625,9 +625,12 @@ class JobService
                 'applied' => array_values(array_unique(array_column(array_filter($repeatOf['settings'], static fn (array $s) => $s['result'] === 'applied'), 'key'))),
                 'preferredStation' => $chosen !== [] ? $chosen[0]['stationName'] : null,
             ],
-            'reason' => $repeatOf['found']
-                ? 'Einstellungen wie ' . $reference . ' (Job ' . $repeatOf['jobNumber'] . ')'
-                : 'Vorauftrag ' . $reference . ' nicht intern gefertigt – normales Routing',
+            'reason' => match (true) {
+                $repeatOf['found'] && $actor->german => 'Einstellungen wie ' . $reference . ' (Job ' . $repeatOf['jobNumber'] . ')',
+                $repeatOf['found'] => 'Settings as in ' . $reference . ' (job ' . $repeatOf['jobNumber'] . ')',
+                $actor->german => 'Vorauftrag ' . $reference . ' nicht intern gefertigt – normales Routing',
+                default => 'Previous ' . $reference . ' not produced in-house – normal routing',
+            },
             'actorType' => $actor->type,
             'userId' => $actor->userId,
             'actorName' => $actor->name,

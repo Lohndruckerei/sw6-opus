@@ -400,13 +400,19 @@ class ShipmentGroupKeeper
                 $oldName = $oldMethod !== null ? $this->methodName($oldMethod) : null;
                 $newName = $delivery['shippingMethod']['name'] ?? null;
                 $reasons = [];
+                $de = $actor->german;
                 if ($methodChanged) {
-                    $reasons[] = \sprintf('Versandart geändert: %s → %s', $oldName ?? '–', $newName ?? '–');
+                    $reasons[] = \sprintf($de ? 'Versandart geändert: %s → %s' : 'Shipping method changed: %s → %s', $oldName ?? '–', $newName ?? '–');
                 } elseif ($pickupChanged) {
-                    $reasons[] = $now['pickup'] ? 'Abholung statt Versand' : 'Versand statt Abholung';
+                    $reasons[] = match (true) {
+                        $now['pickup'] && $de => 'Abholung statt Versand',
+                        $now['pickup'] => 'Pickup instead of shipping',
+                        $de => 'Versand statt Abholung',
+                        default => 'Shipping instead of pickup',
+                    };
                 }
                 if ($addressChanged) {
-                    $reasons[] = 'Lieferadresse geändert';
+                    $reasons[] = $de ? 'Lieferadresse geändert' : 'Delivery address changed';
                 }
                 $at = OpusTime::now();
                 foreach ($group['members'] as $m) {
