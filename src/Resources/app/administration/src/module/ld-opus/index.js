@@ -1,5 +1,4 @@
 import './acl';
-import './opus.scss';
 import { installWorkspaceGuard } from './workspace-guard';
 
 // lu-info-card kommt seit ld-admin-design 1.2.0 aus dem gemeinsamen Design (gleiche Props und Speicher-Schlüssel)

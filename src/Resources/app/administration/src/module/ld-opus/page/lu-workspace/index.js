@@ -1,3 +1,6 @@
+// Stile von Opus erst mit der Arbeitsoberfläche laden (eigene CSS-Datei, lädt Vite beim Nachladen mit). Alle Routen
+// von Opus zeigen lu-workspace; fremde Admin-Seiten laden so nur noch das gemeinsame Admin-Design.
+import '../../opus.scss';
 import opusApi, { apiError } from '../../service/opus-api';
 import setupApi from '../../service/setup-api';
 import { LAST_STATION_KEY, RECENT_STATIONS_KEY } from '../../constants';
