@@ -70,6 +70,8 @@
             "stepsTitle": "Work steps",
             "configurationTitle": "Configuration",
             "logTitle": "Log",
+            "logMore": "Load more ({n} left) | Load more ({n} left)",
+            "logMoreHelp": "Loads the next older entries and appends them below, e.g. the first steps of a long job. Entries added since opening appear after reloading the job file.",
             "calculation": "Calculation",
             "material": "Material",
             "format": "Format",

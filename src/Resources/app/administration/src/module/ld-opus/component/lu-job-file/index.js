@@ -298,7 +298,7 @@ export default {
 
                 <mt-card :title="$tc('ld-opus.job.logTitle')" position-identifier="lu-job-file-log">
                     <ul class="lu-job-file__log">
-                        <li v-for="(entry, index) in job.log" :key="index">
+                        <li v-for="(entry, index) in logEntries" :key="index">
                             <div>
                                 <strong>{{ logLabel(entry) }}</strong>
                                 <template v-if="entry.stationName"> · {{ entry.stationName }}</template>
@@ -307,6 +307,12 @@ export default {
                             <div v-if="entry.reason" class="lu-job-file__reason">{{ entry.reason }}</div>
                         </li>
                     </ul>
+                    <div v-if="logCursor" class="lu-job-file__more">
+                        <mt-button variant="secondary" size="small" :is-loading="logLoading" :disabled="logLoading" @click="loadMoreLog">
+                            {{ $tc('ld-opus.job.logMore', logRemaining, { n: logRemaining }) }}
+                        </mt-button>
+                        <sw-help-text :text="$tc('ld-opus.job.logMoreHelp')" />
+                    </div>
                 </mt-card>
             </div>
         </div>
@@ -447,6 +453,8 @@ export default {
             blocking: null, unblocking: null, skipping: null, adding: false,
             modalError: null, addErrors: {}, stations: [], assigning: null, rerouting: null,
             presetKeys: null, reroutePreset: null, replacing: false, replacementErrors: {},
+            // 0.16: nachgeladene ältere Protokolleinträge und Marke der nächsten Seite
+            olderLog: [], logCursor: null, logLoading: false,
         };
     },
 
@@ -462,6 +470,14 @@ export default {
         },
         customerName() {
             return this.job.customer.company ? `${this.job.customer.company} (${this.job.customer.name})` : this.job.customer.name;
+        },
+        /** 0.16: Protokoll der Akte plus nachgeladene Seiten, unten angehängt (neueste zuerst). */
+        logEntries() {
+            return [...(this.job?.log || []), ...this.olderLog];
+        },
+        logRemaining() {
+            const total = this.job?.logTotal ?? this.logEntries.length;
+            return Math.max(total - this.logEntries.length, 0);
         },
         rights() {
             return { canWork: this.canWork, canPlan: this.canPlan };
@@ -510,7 +526,25 @@ export default {
 
         setJob(job) {
             this.job = job;
+            // Neu geladene Akte: Protokoll beginnt wieder mit den neuesten Einträgen (Vertrag 0.16); vor 0.16 ohne Marke
+            this.olderLog = [];
+            this.logCursor = job?.logCursor || null;
             this.$emit('loaded', job);
+        },
+
+        async loadMoreLog() {
+            this.logLoading = true;
+            try {
+                const page = await opusApi.jobLog(this.job.id, this.logCursor);
+                this.olderLog = [...this.olderLog, ...page.items];
+                this.logCursor = page.nextCursor;
+                this.job = { ...this.job, logTotal: page.total };
+            } catch (error) {
+                const { detail } = apiError(error);
+                this.createNotificationError({ message: detail || this.$tc('ld-opus.errors.load') });
+            } finally {
+                this.logLoading = false;
+            }
         },
 
         actions(step) {

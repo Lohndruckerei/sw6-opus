@@ -97,6 +97,14 @@ export default {
         return call((d) => d.job(jobId), (h, o) => h.get(`${BASE}/job/${jobId}`, o));
     },
 
+    /** 0.16: ältere Protokolleinträge der Akte (logPage); cursor aus job.logCursor bzw. nextCursor, unverändert. */
+    jobLog(jobId, cursor, limit = 50) {
+        return call(
+            (d) => d.jobLog(jobId, cursor),
+            (h, o) => h.get(`${BASE}/job/${jobId}/log`, { ...o, params: { cursor, limit } }),
+        );
+    },
+
     search(term) {
         return call((d) => d.search(term), (h, o) => h.get(`${BASE}/job/search`, { ...o, params: { term } }));
     },

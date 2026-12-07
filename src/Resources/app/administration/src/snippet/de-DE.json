@@ -70,6 +70,8 @@
             "stepsTitle": "Arbeitsschritte",
             "configurationTitle": "Konfiguration",
             "logTitle": "Protokoll",
+            "logMore": "Mehr laden (noch {n}) | Mehr laden (noch {n})",
+            "logMoreHelp": "Lädt die nächsten älteren Einträge und hängt sie unten an, z. B. die ersten Schritte eines langen Jobs. Neue Einträge seit dem Öffnen erscheinen nach dem Neuladen der Akte.",
             "calculation": "Kalkulation",
             "material": "Material",
             "format": "Format",
