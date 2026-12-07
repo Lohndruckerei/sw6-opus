@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.6.0 (90d90be) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.7.0 (62281af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /** Designrichtung: B · Druckbogen (entschieden am 02.12.2026). Nur noch für den Store in index.js. */
 export const DEFAULT_DESIGN = 'b';
 
