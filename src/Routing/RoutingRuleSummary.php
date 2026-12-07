@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Routing;
 
+use Lohndruckerei\Opus\Service\PrintSpec;
+
 /**
  * Lesbare Kurzform einer Regel für Liste und App (Admin-API 0.2, rule.summary, Punkt 4): Bedingungen und Aktionen
  * als Satz in der Sprache des Benutzers, Stationsnamen statt IDs, Anzeige der Schlüssel aus vocabulary.
@@ -87,6 +89,14 @@ final class RoutingRuleSummary
                 return ($german ? 'Menge ' : 'Quantity ') . (self::OPERATORS[$lang][$node['operator'] ?? ''] ?? '?') . ' ' . self::number($node['value'] ?? null) . ($german ? ' Stück' : ' pcs');
             case 'express':
                 return ($node['value'] ?? true) ? ($german ? 'Express ja' : 'Express yes') : ($german ? 'Express nein' : 'Express no');
+            case 'print': // 0.15, z. B. „Druck: Weißdruck ist „partiell“ oder „vollflächig““
+                $field = (string) ($node['field'] ?? '');
+                $map = [];
+                foreach (PrintSpec::FIELDS[$field] ?? [] as $v) {
+                    $map[(string) $v] = PrintSpec::valueLabel($field, $v, $german);
+                }
+
+                return ($german ? 'Druck: ' : 'Print: ') . PrintSpec::fieldLabel($field, $german) . ' ' . $is((string) ($node['operator'] ?? 'in')) . ' ' . $values((array) ($node['values'] ?? []), $map);
             default:
                 return (string) $type;
         }

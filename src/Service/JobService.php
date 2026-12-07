@@ -483,12 +483,11 @@ class JobService
      */
     private function previous(mixed $repeatOf): ?array
     {
-        // Notiz (07.12.2026): Uuid::isValid lehnt Großbuchstaben ab, eine lineItemId „ABCD…“ ergibt keinen Bezug. Mensura
-        // schreibt sie immer klein; strtolower vor isValid wäre billig (nächster Kern-Branch, kein Vertrag).
-        if (!\is_array($repeatOf) || !\is_string($repeatOf['lineItemId'] ?? null) || !Uuid::isValid($repeatOf['lineItemId'])) {
+        // Uuid::isValid lehnt Großbuchstaben ab: erst klein schreiben (Mensura schreibt sie ohnehin klein)
+        $lineItemId = \is_array($repeatOf) && \is_string($repeatOf['lineItemId'] ?? null) ? strtolower($repeatOf['lineItemId']) : null;
+        if ($lineItemId === null || !Uuid::isValid($lineItemId)) {
             return null;
         }
-        $lineItemId = strtolower($repeatOf['lineItemId']);
         $item = $this->connection->fetchAssociative(
             'SELECT oli.position, oli.label, o.order_number FROM order_line_item oli
              JOIN `order` o ON o.id = oli.order_id AND o.version_id = oli.order_version_id
@@ -500,7 +499,9 @@ class JobService
         $input = [
             'lineItemId' => $lineItemId,
             'orderNumber' => $orderNumber,
-            'position' => $item !== false && (int) $item['position'] > 0 ? (int) $item['position'] : null,
+            // 0.15: Position aus der Bestellung, sonst Mensuras repeatOf.position
+            'position' => $item !== false && (int) $item['position'] > 0 ? (int) $item['position']
+                : (\is_int($repeatOf['position'] ?? null) && $repeatOf['position'] > 0 ? $repeatOf['position'] : null),
             'source' => ($repeatOf['source'] ?? null) === 'reorder' ? 'reorder' : 'configurator',
             'filesReused' => ($repeatOf['filesReused'] ?? false) === true,
             'lineItemLabel' => $item !== false && $item['label'] !== null ? (string) $item['label'] : null,
@@ -613,7 +614,7 @@ class JobService
      */
     private static function repeatLog(array $repeatOf, Actor $actor, \DateTimeImmutable $now): array
     {
-        $reference = ($actor->german ? 'Best.-Nr. ' : 'order ') . ($repeatOf['orderNumber'] ?? '?') . ($repeatOf['position'] !== null ? ($actor->german ? ' Pos. ' : ' item ') . $repeatOf['position'] : '');
+        $reference = JobReader::repeatReference($repeatOf, $actor->german); // 0.15: „10042 - 1“
         $chosen = array_values(array_filter($repeatOf['machines'], static fn (array $m) => $m['result'] === 'chosen'));
 
         return [
@@ -682,6 +683,7 @@ class JobService
             'material' => $material,
             'format' => $format,
             'motifs' => isset($mensura['motifs']) ? (int) $mensura['motifs'] : null,
+            'print' => PrintSpec::normalize($mensura['print'] ?? null), // 0.15
             'options' => $options,
             'delivery' => $mensura['delivery'] ?? null,
             'mensura' => $mensura,

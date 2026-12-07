@@ -224,7 +224,7 @@ class JobReader
             'status' => $job->getStatus(),
             'order' => $this->formatOrder($job, $context),
             'customer' => $this->formatCustomer($job),
-            'lineItem' => $this->formatLineItem($job),
+            'lineItem' => $this->formatLineItem($job, $this->actorResolver->resolve($context)->german),
             'dueDate' => OpusTime::date($job->getDueAt()),
             'urgency' => OpusTime::urgency($job->getDueAt()),
             'express' => $job->isExpress(),
@@ -370,17 +370,19 @@ class JobReader
      *
      * @param array<string, mixed>|null $repeatOf
      *
-     * @return array{orderNumber: ?string, position: ?int, jobNumber: ?string, found: bool}|null
+     * @return array{orderNumber: ?string, position: ?int, reference: ?string, jobNumber: ?string, found: bool}|null
      */
     private static function repeatMark(?array $repeatOf): ?array
     {
         if ($repeatOf === null) {
             return null;
         }
+        $position = isset($repeatOf['position']) ? (int) $repeatOf['position'] : null;
 
         return [
             'orderNumber' => $repeatOf['orderNumber'] ?? null,
-            'position' => isset($repeatOf['position']) ? (int) $repeatOf['position'] : null,
+            'position' => $position,
+            'reference' => self::reference($repeatOf['orderNumber'] ?? null, $position), // 0.15
             'jobNumber' => $repeatOf['jobNumber'] ?? null,
             'found' => (bool) ($repeatOf['found'] ?? false),
         ];
@@ -503,7 +505,7 @@ class JobReader
             'status' => $job->getStatus(),
             'order' => $this->formatOrder($job, $context),
             'customer' => $this->formatCustomer($job),
-            'lineItem' => $this->formatLineItem($job),
+            'lineItem' => $this->formatLineItem($job, $german),
             'dueDate' => OpusTime::date($job->getDueAt()),
             'urgency' => OpusTime::urgency($job->getDueAt()),
             'express' => $job->isExpress(),
@@ -664,6 +666,7 @@ class JobReader
             'lineItemId' => (string) $snapshot['lineItemId'],
             'orderNumber' => $snapshot['orderNumber'] ?? null,
             'position' => isset($snapshot['position']) ? (int) $snapshot['position'] : null,
+            'reference' => self::reference($snapshot['orderNumber'] ?? null, isset($snapshot['position']) ? (int) $snapshot['position'] : null), // 0.15
             'source' => ($snapshot['source'] ?? null) === 'reorder' ? 'reorder' : 'configurator',
             'filesReused' => (bool) ($snapshot['filesReused'] ?? false),
             'found' => (bool) ($snapshot['found'] ?? false),
@@ -685,7 +688,28 @@ class JobReader
     }
 
     /**
-     * 0.9: Satz zu repeatOf, z. B. „Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1): Druckmodus und RIP-Vorlage übernommen,
+     * 0.15: Bezug „<Best.-Nr.> - <Pos.>“ wie im Konfigurator, z. B. „10042 - 1“; null ohne Bestellnummer oder Position.
+     */
+    public static function reference(?string $orderNumber, ?int $position): ?string
+    {
+        return $orderNumber !== null && $orderNumber !== '' && $position !== null && $position > 0 ? JobNumber::base($orderNumber, $position) : null;
+    }
+
+    /**
+     * Bezug für Sätze (info, Protokoll, Laufzettel): ab 0.15 „10042 - 1“, ohne Position wie bisher „Best.-Nr. 10042“.
+     *
+     * @param array<string, mixed> $repeatOf mit orderNumber, position
+     */
+    public static function repeatReference(array $repeatOf, bool $german): string
+    {
+        $position = isset($repeatOf['position']) ? (int) $repeatOf['position'] : null;
+
+        return self::reference($repeatOf['orderNumber'] ?? null, $position)
+            ?? ($german ? 'Best.-Nr. ' : 'order no. ') . ($repeatOf['orderNumber'] ?? '?') . ($position !== null ? ($german ? ' Pos. ' : ' item ') . $position : '');
+    }
+
+    /**
+     * 0.9: Satz zu repeatOf, z. B. „Wie 10042 - 1 (Job 10042 - 1): Druckmodus und RIP-Vorlage übernommen,
      * Mimaki D wieder gewählt.“
      *
      * @param array<string, mixed>       $repeatOf
@@ -693,8 +717,7 @@ class JobReader
      */
     public static function repeatInfo(array $repeatOf, array $steps, bool $german): string
     {
-        $reference = ($german ? 'Best.-Nr. ' : 'order no. ') . ($repeatOf['orderNumber'] ?? '?')
-            . ($repeatOf['position'] !== null ? ($german ? ' Pos. ' : ' item ') . $repeatOf['position'] : '');
+        $reference = self::repeatReference($repeatOf, $german);
         if (!$repeatOf['found']) {
             return $german
                 ? 'Vorauftrag ' . $reference . ' nicht intern gefertigt – normales Routing.'
@@ -903,7 +926,7 @@ class JobReader
      *
      * @return array<string, mixed>
      */
-    private function formatLineItem(OpusJobEntity $job): array
+    private function formatLineItem(OpusJobEntity $job, bool $german = true): array
     {
         $lineItem = $job->getOrderLineItem();
         $config = $job->getConfiguration() ?? [];
@@ -919,6 +942,8 @@ class JobReader
                 ? ['widthMm' => $config['format']['widthMm'], 'heightMm' => $config['format']['heightMm']]
                 : null,
             'motifs' => isset($config['motifs']) && (int) $config['motifs'] >= 1 ? (int) $config['motifs'] : null,
+            'print' => $print = PrintSpec::fromConfiguration($config), // 0.15
+            'printLabel' => PrintSpec::label($print, $german),
             'options' => array_values(array_map(
                 static fn (array $o) => [
                     'group' => (string) ($o['group'] ?? ''),

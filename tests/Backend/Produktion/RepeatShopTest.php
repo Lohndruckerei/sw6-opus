@@ -220,7 +220,7 @@ try {
     $jobs[] = $newId = $jobService->createForLineItem($items[1]['id'], Context::createDefaultContext(), 'ZR Test', 'Test Folgeauftrag');
     $job = $reader->job($newId, $admin);
     $ro = $job['repeatOf'];
-    $ref = 'Best.-Nr. ' . $items[0]['order_number'] . ' Pos. ' . $items[0]['position'];
+    $ref = $items[0]['order_number'] . ' - ' . $items[0]['position']; // 0.15: „Best.-Nr. - Pos.“
     $check($ro !== null && $ro['found'] === true && $ro['jobId'] === $jobPrev && $ro['jobNumber'] === 'ZR-1' && $ro['jobStatus'] === 'in_progress', 'Akte: Vorauftrag ZR-1 gefunden (nicht der neuere abgebrochene)', $ro);
     $check($ro['lineItemId'] === $items[0]['id'] && $ro['orderNumber'] === $items[0]['order_number'] && $ro['position'] === (int) $items[0]['position'] && $ro['source'] === 'reorder' && $ro['filesReused'] === true && $ro['lineItemLabel'] === $items[0]['label'], 'Akte: Bezug aus Mensura und Position', $ro);
     $check(array_map(fn ($x) => [$x['processLabel'], $x['key'], $x['label'], $x['valueLabel'], $x['result']], $ro['settings']) === [['ZR Druck', 'zr_mode', 'ZR Modus', 'B', 'applied'], ['ZR Druck', 'zr_preset', 'ZR Vorlage', 'P1', 'applied'], ['ZR Lack', 'zr_preset', 'ZR Vorlage', 'L1', 'not_in_route']], 'Akte: settings (letzter erledigter Schritt je Prozess)', $ro['settings']);
@@ -238,7 +238,7 @@ try {
     $check($sorted($rl['newValue'] ?? null) === $sorted(['found' => true, 'jobNumber' => 'ZR-1', 'orderNumber' => $items[0]['order_number'], 'position' => (int) $items[0]['position'], 'applied' => ['zr_mode', 'zr_preset'], 'preferredStation' => 'ZR B']), 'Protokoll: newValue', $rl['newValue'] ?? null);
     $q = $reader->queue($st['B'], [], $admin);
     $item = array_values(array_filter($q['waiting'] ?? [], fn ($x) => $x['job']['id'] === $newId))[0] ?? null;
-    $check(($item['repeatOf'] ?? null) === ['orderNumber' => $items[0]['order_number'], 'position' => (int) $items[0]['position'], 'jobNumber' => 'ZR-1', 'found' => true], 'Liste ZR B: Kennzeichen repeatOf', $item['repeatOf'] ?? $q);
+    $check(($item['repeatOf'] ?? null) === ['orderNumber' => $items[0]['order_number'], 'position' => (int) $items[0]['position'], 'reference' => $ref, 'jobNumber' => 'ZR-1', 'found' => true], 'Liste ZR B: Kennzeichen repeatOf mit reference (0.15)', $item['repeatOf'] ?? $q);
     $check($jobService->createForLineItem($items[1]['id'], Context::createDefaultContext(), 'ZR Test') === $newId, 'zweiter Aufruf: derselbe Job (idempotent)');
 
     // 10. nicht gefunden (Position ohne Opus-Job)
@@ -246,7 +246,7 @@ try {
     $jobs[] = $newId = $jobService->createForLineItem($items[2]['id'], Context::createDefaultContext(), 'ZR Test');
     $job = $reader->job($newId, $admin);
     $ro = $job['repeatOf'];
-    $ref = 'Best.-Nr. ZR-TEST Pos. ' . $items[3]['position'];
+    $ref = 'ZR-TEST - ' . $items[3]['position'];
     $check($ro['found'] === false && $ro['jobId'] === null && $ro['jobNumber'] === null && $ro['jobStatus'] === null && $ro['settings'] === [] && $ro['machines'] === [] && $ro['files'] === [] && $ro['source'] === 'configurator' && $ro['filesReused'] === false, 'nicht gefunden: found false, leer, source unbekannt → configurator', $ro);
     $check($ro['info'] === 'Vorauftrag ' . $ref . ' nicht intern gefertigt – normales Routing.', 'nicht gefunden: info', $ro['info']);
     $d = array_values(array_filter($job['steps'], fn ($x) => ($x['process']['id'] ?? null) === $pr['druck']))[0];
@@ -269,8 +269,9 @@ try {
         \Lohndruckerei\Opus\Document\JobTicketData::build($job, null, null, $locale, new \DateTimeImmutable())['configuration'] ?? [],
         fn ($row) => in_array($row['label'] ?? null, ['Vorauftrag', 'Previous order'], true),
     ))[0]['value'] ?? null;
-    $check($ticket('de-DE') === 'Wie Best.-Nr. ' . $items[0]['order_number'] . ' Pos. ' . $items[0]['position'] . ' (Job ZR-1)', 'Laufzettel: Zeile Vorauftrag (de)', $ticket('de-DE'));
-    $check($ticket('en-GB') === 'As order no. ' . $items[0]['order_number'] . ' item ' . $items[0]['position'] . ' (job ZR-1)', 'Laufzettel: Zeile Vorauftrag (en)', $ticket('en-GB'));
+    $check($ticket('de-DE') === 'Wie ' . $items[0]['order_number'] . ' - ' . $items[0]['position'] . ' (Job ZR-1)', 'Laufzettel: Zeile Vorauftrag (de, 0.15)', $ticket('de-DE'));
+    $check($ticket('en-GB') === 'As ' . $items[0]['order_number'] . ' - ' . $items[0]['position'] . ' (job ZR-1)', 'Laufzettel: Zeile Vorauftrag (en, 0.15)', $ticket('en-GB'));
+    $check(($job['repeatOf']['reference'] ?? null) === $items[0]['order_number'] . ' - ' . $items[0]['position'], 'Akte: repeatOf.reference (0.15)', $job['repeatOf']['reference'] ?? null);
 } catch (\Throwable $e) {
     $check(false, 'Abbruch: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
 } finally {

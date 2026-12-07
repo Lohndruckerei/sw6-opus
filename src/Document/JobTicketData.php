@@ -19,8 +19,8 @@ final class JobTicketData
             'position' => 'Position', 'quantity' => 'Menge', 'due' => 'Termin', 'express' => 'EXPRESS', 'priority' => 'Priorität',
             'configuration' => 'Konfiguration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motive',
             'route' => 'Route', 'station' => 'Station', 'note' => 'Hinweis', 'done' => 'erledigt', 'by' => 'von',
-            'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie Best.-Nr. %s%s (Job %s)', 'repeat_position' => ' Pos. %s',
-            'repeat_not_found' => 'Best.-Nr. %s%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag', 'order_setting' => 'aus Bestellung',
+            'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie %s (Job %s)', 'print' => 'Druck',
+            'repeat_not_found' => '%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag', 'order_setting' => 'aus Bestellung',
             'version' => 'Datenversion',
             'attachment' => 'Anlage', 'job_sheet' => 'Auftragsblatt Druckdaten', 'no_job_sheet' => 'kein Auftragsblatt aus Proba',
             'scan' => 'QR-Code = Job-ID (Suche im Arbeitsplatz)', 'printed' => 'gedruckt', 'pieces' => 'Stück',
@@ -31,8 +31,8 @@ final class JobTicketData
             'position' => 'Item', 'quantity' => 'Quantity', 'due' => 'Due', 'express' => 'EXPRESS', 'priority' => 'Priority',
             'configuration' => 'Configuration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motifs',
             'route' => 'Route', 'station' => 'Station', 'note' => 'Note', 'done' => 'done', 'by' => 'by',
-            'repeat' => 'Previous order', 'repeat_line' => 'As order no. %s%s (job %s)', 'repeat_position' => ' item %s',
-            'repeat_not_found' => 'Order no. %s%s not produced in-house', 'repeat_setting' => 'as previous order', 'order_setting' => 'from order',
+            'repeat' => 'Previous order', 'repeat_line' => 'As %s (job %s)', 'print' => 'Print',
+            'repeat_not_found' => '%s not produced in-house', 'repeat_setting' => 'as previous order', 'order_setting' => 'from order',
             'version' => 'Artwork version',
             'attachment' => 'Attachment', 'job_sheet' => 'Artwork job sheet', 'no_job_sheet' => 'no job sheet from Proba',
             'scan' => 'QR code = job ID (search in the workplace)', 'printed' => 'printed', 'pieces' => 'pcs',
@@ -60,13 +60,13 @@ final class JobTicketData
 
         $li = $job['lineItem'] ?? [];
         $configuration = [];
-        // 0.9: Folgeauftrag „Wie Best.-Nr. 10042 Pos. 1 (Job 10042-1)“
+        // 0.9: Folgeauftrag, ab 0.15 „Wie 10042 - 1 (Job 10042 - 1)“ (Klammer: Nummer des früheren Jobs)
         $repeat = $job['repeatOf'] ?? null;
         if (\is_array($repeat)) {
-            $position = $repeat['position'] !== null ? \sprintf($labels['repeat_position'], $repeat['position']) : '';
+            $reference = JobReader::repeatReference($repeat, $de);
             $configuration[] = ['label' => $labels['repeat'], 'value' => $repeat['found']
-                ? \sprintf($labels['repeat_line'], $repeat['orderNumber'] ?? '?', $position, $repeat['jobNumber'])
-                : \sprintf($labels['repeat_not_found'], $repeat['orderNumber'] ?? '?', $position)];
+                ? \sprintf($labels['repeat_line'], $reference, $repeat['jobNumber'])
+                : \sprintf($labels['repeat_not_found'], $reference)];
         }
         // 0.14: Datenversion (nicht Teil der Jobnummer); Chip und Hinweiszeile stehen im Kopf
         if (($job['version'] ?? null) !== null) {
@@ -80,6 +80,10 @@ final class JobTicketData
         }
         if (($li['motifs'] ?? null) !== null) {
             $configuration[] = ['label' => $labels['motifs'], 'value' => (string) $li['motifs']];
+        }
+        // 0.15: Druckangaben, ohne print keine Zeile
+        if (($li['printLabel'] ?? null) !== null) {
+            $configuration[] = ['label' => $labels['print'], 'value' => $li['printLabel']];
         }
         foreach ($li['options'] ?? [] as $option) {
             $configuration[] = ['label' => $option['groupLabel'], 'value' => $option['valueLabel']];

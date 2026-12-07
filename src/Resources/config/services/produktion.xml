@@ -40,6 +40,7 @@
         <service id="Lohndruckerei\Opus\Routing\Condition\FormatCondition"><tag name="opus.routing_condition"/></service>
         <service id="Lohndruckerei\Opus\Routing\Condition\QuantityCondition"><tag name="opus.routing_condition"/></service>
         <service id="Lohndruckerei\Opus\Routing\Condition\ExpressCondition"><tag name="opus.routing_condition"/></service>
+        <service id="Lohndruckerei\Opus\Routing\Condition\PrintCondition"><tag name="opus.routing_condition"/></service>
         <service id="Lohndruckerei\Opus\Routing\RoutingEngine" public="true">
             <argument key="$conditions" type="tagged_iterator" tag="opus.routing_condition"/>
         </service>

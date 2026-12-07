@@ -6,6 +6,7 @@ namespace Lohndruckerei\Opus\Routing;
 
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Service\ActorResolver;
+use Lohndruckerei\Opus\Service\PrintSpec;
 use Shopware\Core\Framework\Context;
 
 /**
@@ -35,6 +36,10 @@ class RoutingConditionCatalog
             'de' => ['Menge', 'Bestellte Stückzahl der Position, z. B. mehr als 100.'], 'en' => ['Quantity', 'Ordered quantity of the item, e.g. more than 100.']],
         'express' => ['kind' => 'boolean', 'operators' => [], 'dimensions' => [], 'unit' => null,
             'de' => ['Express', 'Ob die Position als Express bestellt wurde.'], 'en' => ['Express', 'Whether the item was ordered as express.']],
+        // 0.15: Druckangaben aus Mensura (PrintSpec), Hilfetext vom Arbeitsplatz (F4)
+        'print' => ['kind' => 'printKeys', 'operators' => ['in', 'notIn'], 'dimensions' => [], 'unit' => null,
+            'de' => ['Druck', 'Wie gedruckt wird (Angaben aus dem Konfigurator), z. B. Weißdruck partiell oder beidseitig. Ohne Angabe aus dem Konfigurator trifft die Bedingung nie zu, z. B. bei älteren Bestellungen.'],
+            'en' => ['Print', 'How it is printed (details from the configurator), e.g. partial white or double-sided. Without details from the configurator the condition never applies, e.g. for older orders.']],
     ];
 
     public function __construct(
@@ -64,7 +69,8 @@ class RoutingConditionCatalog
         }
         $result = $this->vocabularyWithSource($german);
 
-        return ['types' => $types, 'vocabulary' => $result['vocabulary'], 'source' => $result['source']];
+        // 0.15: vocabulary.print – feste Liste, unabhängig von source
+        return ['types' => $types, 'vocabulary' => $result['vocabulary'] + ['print' => PrintSpec::vocabulary($german)], 'source' => $result['source']];
     }
 
     /**
