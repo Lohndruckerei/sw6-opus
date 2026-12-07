@@ -46,4 +46,7 @@ Gesamtablauf der Familie Ordo/Proba/Opus: ../sw6-ordo/docs/KONZEPT.md
 - Zugriff über Deploy-Key `~/.ssh/opus_deploy` (in `core.sshCommand` hinterlegt, ohne Passphrase)
 - Nach jedem abgeschlossenen und im Shop getesteten Schritt committen und den aktuellen Branch pushen;
   halbfertige Zwischenstände nicht pushen. Kurz melden, was gepusht wurde (Commit-Hash).
+- Merges nach `main` und Pushes laufen ohne Rückfrage, wenn die Tests grün sind, der Shop-Test ok ist und keine
+  Vertragsänderung dabei ist (gemeinsame CLAUDE.md, vom Benutzer am 2026-12-07 bestätigt). Vertragsänderungen
+  (`contract/…`) und neue Plugin-Versionen nur mit Freigabe des Benutzers. Regeln zum Hauptordner gelten unverändert.
 - Nie force-pushen und keine Historie umschreiben, außer der Benutzer verlangt es ausdrücklich.
