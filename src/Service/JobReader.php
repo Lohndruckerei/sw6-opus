@@ -168,22 +168,29 @@ class JobReader
         if (Uuid::isValid($term)) {
             $ids = [strtolower($term)];
         } else {
-            $sql = 'SELECT LOWER(HEX(j.id)) FROM ld_opus_job j
-                    JOIN `order` o ON o.id = j.order_id AND o.version_id = j.order_version_id
-                    LEFT JOIN order_line_item oli ON oli.id = j.order_line_item_id AND oli.version_id = j.order_line_item_version_id
-                    WHERE j.job_number = :term OR o.order_number = :term';
+            // Teilabfragen je Index (UNION) statt OR über mehrere Tabellen, das keinen Index nutzen kann
+            $parts = [
+                'SELECT id FROM ld_opus_job WHERE job_number = :term',
+                'SELECT j.id FROM `order` o JOIN ld_opus_job j ON j.order_id = o.id AND j.order_version_id = o.version_id WHERE o.order_number = :term',
+            ];
             $params = ['term' => $term];
             // 0.14: Grundnummer mit und ohne Leerzeichen, Präfix und Suffix übergangen → alle Jobs der Position
             $base = JobNumber::searchBase($term);
             if ($base !== null) {
-                $sql .= ' OR j.base_number = :base OR (o.order_number = :orderNumber AND oli.position = :position)';
+                $parts[] = 'SELECT id FROM ld_opus_job WHERE base_number = :base';
+                $parts[] = 'SELECT j.id FROM `order` o JOIN ld_opus_job j ON j.order_id = o.id AND j.order_version_id = o.version_id
+                    JOIN order_line_item oli ON oli.id = j.order_line_item_id AND oli.version_id = j.order_line_item_version_id
+                    WHERE o.order_number = :orderNumber AND oli.position = :position';
                 $params += ['base' => JobNumber::base($base['orderNumber'], $base['position']), 'orderNumber' => $base['orderNumber'], 'position' => $base['position']];
             }
             if (!str_contains($term, '-')) {
                 // Bestellnummer: auch Jobs ohne passende Bestellnummer (alte Schreibweise)
-                $sql .= ' OR j.job_number LIKE :prefix';
+                $parts[] = 'SELECT id FROM ld_opus_job WHERE job_number LIKE :prefix';
                 $params['prefix'] = addcslashes($term, '%_\\') . '-%';
             }
+            $sql = 'SELECT LOWER(HEX(j.id)) FROM (' . implode(' UNION ', $parts) . ') m
+                    JOIN ld_opus_job j ON j.id = m.id
+                    JOIN `order` o ON o.id = j.order_id AND o.version_id = j.order_version_id';
             // genau passende Jobnummer zuerst, dann laufende
             $sql .= ' ORDER BY j.job_number = :term DESC, FIELD(j.status, :order), j.created_at DESC LIMIT ' . self::SEARCH_LIMIT;
             $params['order'] = self::SEARCH_STATUS_ORDER;
@@ -279,9 +286,11 @@ class JobReader
     }
 
     /**
+     * Mehrere Jobs auf einmal, wie load() aber ohne Protokoll (für Listen und gesammelte Prüflisten).
+     *
      * @param list<string> $jobIds
      */
-    private function loadMany(array $jobIds, Context $context): OpusJobCollection
+    public function loadMany(array $jobIds, Context $context): OpusJobCollection
     {
         if ($jobIds === []) {
             return new OpusJobCollection();

@@ -65,8 +65,11 @@ class ShipmentGroupReader
             ['ids' => ArrayParameterType::BINARY],
         );
         $result = [];
-        foreach ($this->groups($groupIds) as $group) {
-            $brief = $this->brief($group, $context);
+        $groups = $this->groups($groupIds);
+        // Rechte einmal je Aufruf, nicht je Gruppe (je zwei Abfragen)
+        $rights = $context !== null && $groups !== [] ? $this->rights($context) : null;
+        foreach ($groups as $group) {
+            $brief = $this->brief($group, $context, $rights);
             foreach ($group['members'] as $member) {
                 if (!\in_array($member['jobId'], $jobIds, true)) {
                     continue;
@@ -209,7 +212,7 @@ class ShipmentGroupReader
      *
      * @return array<string, mixed>
      */
-    public function brief(array $group, ?Context $context = null): array
+    public function brief(array $group, ?Context $context = null, ?array $rights = null): array
     {
         $waiting = [];
         if ($group['status'] === self::COLLECTING) {
@@ -228,7 +231,7 @@ class ShipmentGroupReader
             'total' => max(1, $group['total']),
             'pickup' => $group['pickup'],
             'started' => $group['startedCount'],
-            'allowedActions' => $context !== null ? $this->groupActions($group, $this->rights($context)) : [],
+            'allowedActions' => $context !== null ? $this->groupActions($group, $rights ?? $this->rights($context)) : [],
             'waitingFor' => $waiting,
         ];
     }
@@ -343,6 +346,7 @@ class ShipmentGroupReader
         );
         $source = $context->getSource();
         $mayOpenOrder = !$source instanceof AdminApiSource || $source->isAllowed('order:read');
+        $rights = $this->rights($context);
 
         return [
             'order' => [
@@ -353,7 +357,7 @@ class ShipmentGroupReader
             ],
             'pickup' => $pickup,
             'vectura' => $vectura,
-            'groups' => array_map(fn (array $g) => $this->format($g, $delivery, $context), $groups),
+            'groups' => array_map(fn (array $g) => $this->format($g, $delivery, $rights), $groups),
             'externalLineItems' => max(0, $lineItems - $internal),
         ];
     }
@@ -440,9 +444,8 @@ class ShipmentGroupReader
      *
      * @return array<string, mixed>
      */
-    private function format(array $group, array $delivery, Context $context): array
+    private function format(array $group, array $delivery, array $rights): array
     {
-        $rights = $this->rights($context);
         $actions = $this->groupActions($group, $rights);
 
         return [
