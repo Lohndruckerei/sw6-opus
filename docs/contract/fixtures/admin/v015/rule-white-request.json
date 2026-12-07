@@ -1,0 +1,39 @@
+{
+  "name": "Weißdruck → Mimaki D",
+  "description": "Partielles oder vollflächiges Weiß nur auf der Maschine mit Weiß-Tinte.",
+  "priority": 20,
+  "active": true,
+  "conditions": {
+    "type": "all",
+    "conditions": [
+      {
+        "type": "print",
+        "field": "white",
+        "operator": "in",
+        "values": [
+          "partial",
+          "full"
+        ]
+      },
+      {
+        "type": "print",
+        "field": "whiteOrder",
+        "operator": "notIn",
+        "values": [
+          "only"
+        ]
+      }
+    ]
+  },
+  "actions": [
+    {
+      "type": "preferStation",
+      "stationId": "01960000000070008000000000005114"
+    },
+    {
+      "type": "setNote",
+      "stationId": "01960000000070008000000000005102",
+      "note": "Weiß: Sonderfarbe „Spot_White“ in der Datei prüfen"
+    }
+  ]
+}

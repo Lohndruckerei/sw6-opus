@@ -1,0 +1,26 @@
+{
+  "name": "Beidseitig → Hinweis Wenden",
+  "description": null,
+  "priority": 5,
+  "active": true,
+  "conditions": {
+    "type": "all",
+    "conditions": [
+      {
+        "type": "print",
+        "field": "sides",
+        "operator": "in",
+        "values": [
+          2
+        ]
+      }
+    ]
+  },
+  "actions": [
+    {
+      "type": "setNote",
+      "stationId": "01960000000070008000000000005102",
+      "note": "Beidseitig: nach Seite 1 wenden, Passermarken beachten"
+    }
+  ]
+}

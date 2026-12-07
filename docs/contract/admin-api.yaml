@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.14.1
+  version: 0.15.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -66,6 +66,10 @@ info:
     (`job/{jobId}/replacement`, ND-Job mit Pflicht-Grund); REKLA_-Job aus `ordo.complaint.replacement_requested` mit eigener
     Sendungsgruppe (`origin` complaint); Suche nach Grundnummer mit und ohne Leerzeichen. Nur erweitert; die Schreibweise der
     Jobnummer ändert sich einmalig per Migration (README 0.14).
+    **0.15 (Entwurf 07.12.2026 vom Kern, Mensura main 8dc8c41):** Druckangaben aus Mensura (`ldMensura.print`
+    {sides, white, whiteOrder}) – Regelbedingung `print` (kind `printKeys`, Vokabular `vocabulary.print` wörtlich aus Mensura), `lineItem.printLabel`,
+    `configuration.print` im Simulator, `lineItem.print` in Warteschlange, Suche und Akte; `repeatOf.reference`
+    („10042 - 1“) und `repeatOf.position` notfalls aus Mensura. Fehlt `print`, bleibt alles wie bisher. Nur erweitert (README 0.15).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -198,6 +202,7 @@ paths:
               examples:
                 wartetAufLaminieren: { externalValue: 'fixtures/admin/job-folie-laminat-freiform.json' }
                 wieVorauftrag: { externalValue: 'fixtures/admin/v09/job-repeat-found.json' }
+                druckangabenVorauftrag: { externalValue: 'fixtures/admin/v015/job-repeat-reference.json' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /_action/ld-opus/job/search:
@@ -224,6 +229,7 @@ paths:
                 bestellung: { externalValue: 'fixtures/admin/search-10061.json' }
                 grundnummer: { externalValue: 'fixtures/admin/v014/search-base-number.json' }
                 ersatz: { externalValue: 'fixtures/admin/v0141/search-replacement.json' }
+                druckangaben: { externalValue: 'fixtures/admin/v015/search-print.json' }
 
   /_action/ld-opus/step/{stepId}/start:
     post:
@@ -803,6 +809,8 @@ paths:
             schema: { $ref: 'schema/admin-routing.schema.json#/$defs/ruleWrite' }
             examples:
               grossformat: { externalValue: 'fixtures/admin/routing/rule-create-request.json' }
+              weissdruck: { externalValue: 'fixtures/admin/v015/rule-white-request.json' }
+              beidseitig: { externalValue: 'fixtures/admin/v015/rule-sides-request.json' }
       responses:
         '201':
           description: neue Regel
@@ -816,6 +824,7 @@ paths:
               schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
               examples:
                 ungueltig: { externalValue: 'fixtures/admin/routing/rule-invalid.json' }
+                druckWertUnbekannt: { externalValue: 'fixtures/admin/v015/rule-print-invalid.json' }
 
   /_action/ld-opus/routing-rule/{ruleId}:
     get:
@@ -902,6 +911,7 @@ paths:
               schema: { $ref: 'schema/admin-routing.schema.json#/$defs/routingConditionsResponse' }
               examples:
                 standard: { externalValue: 'fixtures/admin/routing/conditions.json' }
+                mitDruck: { externalValue: 'fixtures/admin/v015/conditions-print.json' }
 
   /_action/ld-opus/routing/simulate:
     post:
@@ -921,6 +931,7 @@ paths:
             examples:
               folie: { externalValue: 'fixtures/admin/routing/simulate-request-folie.json' }
               entwurf: { externalValue: 'fixtures/admin/routing/simulate-request-draft.json' }
+              druckangaben: { externalValue: 'fixtures/admin/v015/simulate-request-print.json' }
       responses:
         '200':
           description: Route mit Ablauf je Regel

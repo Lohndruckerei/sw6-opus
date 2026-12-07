@@ -138,6 +138,8 @@
           ]
         },
         "motifs": { "type": ["integer", "null"], "minimum": 1 },
+        "print": { "oneOf": [{ "$ref": "admin-routing.schema.json#/$defs/printSpec" }, { "type": "null" }], "description": "0.15: Druckangaben aus Mensura (ldMensura.print, Schnappschuss beim Anlegen des Jobs); null = keine Angabe (ältere Bestellung oder nicht gepflegt). Steht in Warteschlange, Suche und Akte. Fehlt vor 0.15, ab 0.15 immer gesetzt" },
+        "printLabel": { "type": ["string", "null"], "description": "0.15: Druckangaben als Text in der Sprache des Benutzers (README 0.15 „Wortlaut“), z. B. „beidseitig · Weiß partiell unter den Farben“; gleicher Text wie auf dem Laufzettel. null, wenn print null ist bzw. kein Feld einen Wert hat. Fehlt vor 0.15, ab 0.15 immer gesetzt" },
         "options": {
           "type": "array",
           "items": {
@@ -434,7 +436,8 @@
       "properties": {
         "lineItemId": { "$ref": "#/$defs/id", "description": "aus Mensura repeatOf.lineItemId: die frühere Position" },
         "orderNumber": { "type": ["string", "null"], "description": "Bestellnummer der früheren Bestellung (Mensura)" },
-        "position": { "type": ["integer", "null"], "minimum": 1, "description": "Positionsnummer in der früheren Bestellung; null, wenn die Position nicht mehr gelesen werden kann" },
+        "position": { "type": ["integer", "null"], "minimum": 1, "description": "Positionsnummer in der früheren Bestellung (order_line_item.position); kann die Position nicht mehr gelesen werden, ab 0.15 Mensuras repeatOf.position, sonst null" },
+        "reference": { "type": ["string", "null"], "pattern": "^\\S.* - [0-9]+$", "description": "0.15: Bezug zum Anzeigen wie im Konfigurator „<Best.-Nr.> - <Pos.>“, z. B. „10042 - 1“; null, wenn orderNumber oder position fehlt. Fehlt vor 0.15" },
         "source": { "enum": ["configurator", "reorder"], "description": "aus Mensura; unbekannte Werte liest Opus als configurator" },
         "filesReused": { "type": "boolean", "description": "aus Mensura: Druckdaten der früheren Position unverändert übernommen (nur reorder)" },
         "found": { "type": "boolean", "description": "true = zur früheren Position gibt es einen Opus-Job; false = nicht intern gefertigt (z. B. Lieferant), normales Routing" },

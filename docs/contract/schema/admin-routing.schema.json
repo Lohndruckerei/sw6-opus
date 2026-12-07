@@ -25,6 +25,7 @@
         { "$ref": "#/$defs/formatCondition" },
         { "$ref": "#/$defs/quantityCondition" },
         { "$ref": "#/$defs/expressCondition" },
+        { "$ref": "#/$defs/printCondition" },
         { "$ref": "#/$defs/customCondition" }
       ]
     },
@@ -79,11 +80,63 @@
         "value": { "type": "boolean" }
       }
     },
+    "printSides": { "enum": [1, 2], "description": "0.15: bedruckte Seiten (Mensura print.sides, INTEGRATION.md §1)" },
+    "printWhite": { "enum": ["none", "partial", "full"], "description": "0.15: Weißdruck (Mensura print.white): none = keiner, partial = partiell (Sonderfarbe in der Datei nötig), full = vollflächig" },
+    "printWhiteOrder": { "enum": ["under", "over", "only"], "description": "0.15: Lage des Weiß (Mensura print.whiteOrder): under = unter den Farben, over = darüber (Konterdruck, Day & Night), only = nur Weiß ohne 4C" },
+    "printSpec": {
+      "type": "object",
+      "required": ["sides", "white", "whiteOrder"],
+      "additionalProperties": false,
+      "description": "0.15: Druckangaben der Position, unverändert aus Mensura ldMensura.print (INTEGRATION.md §1). Je Feld null = keine Angabe; unbekannte Werte liest Opus als null",
+      "properties": {
+        "sides": { "oneOf": [{ "$ref": "#/$defs/printSides" }, { "type": "null" }] },
+        "white": { "oneOf": [{ "$ref": "#/$defs/printWhite" }, { "type": "null" }] },
+        "whiteOrder": { "oneOf": [{ "$ref": "#/$defs/printWhiteOrder" }, { "type": "null" }] }
+      }
+    },
+    "printCondition": {
+      "description": "0.15: Bedingung auf die Druckangaben (Mensura print). Ist das Feld null, fehlt print oder ist der Wert unbekannt, ist die Bedingung falsch – auch bei notIn (wie bei allen Bedingungen).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "field", "operator", "values"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "print" },
+            "field": { "const": "sides" },
+            "operator": { "enum": ["in", "notIn"] },
+            "values": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/printSides" } }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "field", "operator", "values"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "print" },
+            "field": { "const": "white" },
+            "operator": { "enum": ["in", "notIn"] },
+            "values": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/printWhite" } }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "field", "operator", "values"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "print" },
+            "field": { "const": "whiteOrder" },
+            "operator": { "enum": ["in", "notIn"] },
+            "values": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/printWhiteOrder" } }
+          }
+        }
+      ]
+    },
     "customCondition": {
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "not": { "enum": ["all", "any", "calculation", "material", "option", "format", "quantity", "express"] }, "type": "string" }
+        "type": { "not": { "enum": ["all", "any", "calculation", "material", "option", "format", "quantity", "express", "print"] }, "type": "string" }
       }
     },
 
@@ -290,10 +343,10 @@
       "additionalProperties": false,
       "description": "Wie die Oberfläche eine Bedingung zum Bearbeiten anbietet",
       "properties": {
-        "type": { "type": "string", "examples": ["calculation", "material", "option", "format", "quantity", "express"] },
+        "type": { "type": "string", "examples": ["calculation", "material", "option", "format", "quantity", "express", "print"] },
         "label": { "type": "string", "description": "Anzeige, z. B. „Option“" },
         "help": { "type": ["string", "null"], "description": "ein Satz mit Beispiel" },
-        "kind": { "enum": ["keys", "optionKeys", "number", "boolean", "custom"], "description": "keys: values aus vocabulary[type]; optionKeys: group + values aus vocabulary.options; number: value (bei format mit dimension); boolean: value; custom: eigene Felder nach fields" },
+        "kind": { "enum": ["keys", "optionKeys", "number", "boolean", "custom", "printKeys"], "description": "keys: values aus vocabulary[type]; optionKeys: group + values aus vocabulary.options; number: value (bei format mit dimension); boolean: value; custom: eigene Felder nach fields; printKeys (0.15): field + values aus vocabulary.print" },
         "operators": { "type": "array", "items": { "enum": ["in", "notIn", "gt", "gte", "lt", "lte", "eq"] } },
         "dimensions": { "type": "array", "items": { "enum": ["width", "height", "longSide", "shortSide", "area"] } },
         "unit": { "type": ["string", "null"], "examples": ["mm", "m²", "Stück"] },
@@ -332,6 +385,31 @@
                   "values": { "type": "array", "items": { "$ref": "#/$defs/vocabularyEntry" } }
                 }
               }
+            },
+            "print": {
+              "type": "array",
+              "description": "0.15: feste Liste der Druckangaben (Werte wörtlich aus Mensura INTEGRATION.md §1, Texte in der Sprache des Benutzers), unabhängig von source. Fehlt vor 0.15",
+              "items": {
+                "type": "object",
+                "required": ["field", "label", "values"],
+                "additionalProperties": false,
+                "properties": {
+                  "field": { "enum": ["sides", "white", "whiteOrder"] },
+                  "label": { "type": "string", "description": "z. B. „Bedruckte Seiten“" },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["key", "label"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": { "oneOf": [{ "$ref": "#/$defs/printSides" }, { "$ref": "#/$defs/printWhite" }, { "$ref": "#/$defs/printWhiteOrder" }] },
+                        "label": { "type": "string", "description": "z. B. „beidseitig“, „partiell“" }
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -353,6 +431,7 @@
           ]
         },
         "motifs": { "type": ["integer", "null"], "minimum": 1 },
+        "print": { "oneOf": [{ "$ref": "#/$defs/printSpec" }, { "type": "null" }], "description": "0.15: Druckangaben (Mensura print); null/fehlt = keine Angabe, Druck-Bedingungen sind dann falsch" },
         "options": {
           "type": "array",
           "items": {

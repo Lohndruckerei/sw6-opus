@@ -1,0 +1,111 @@
+{
+  "stepId": "0196000000007000800000000000b204",
+  "status": "waiting",
+  "ready": true,
+  "job": {
+    "id": "0196000000007000800000000000a002",
+    "jobNumber": "10058-2",
+    "status": "in_progress",
+    "order": {
+      "id": "0196000000007000800000000000c058",
+      "orderNumber": "10058",
+      "orderDate": "2026-11-25T10:30:00+01:00",
+      "adminUrl": "#/sw/order/detail/0196000000007000800000000000c058"
+    },
+    "customer": {
+      "name": "Ben Kunde",
+      "company": "Kunde & Co. KG",
+      "customerNumber": "10031"
+    },
+    "lineItem": {
+      "id": "0196000000007000800000000000d058",
+      "position": 2,
+      "label": "Folie 1000 × 700 mm, 10 Stück, matt laminiert, rechteckig",
+      "quantity": 10,
+      "calculation": {
+        "key": "folie",
+        "label": "Folie"
+      },
+      "material": {
+        "key": "folie-monomer-weiss",
+        "label": "Folie monomer weiß glänzend"
+      },
+      "format": {
+        "widthMm": 1000,
+        "heightMm": 700
+      },
+      "motifs": 1,
+      "options": [
+        {
+          "group": "laminat",
+          "value": "matt",
+          "groupLabel": "Laminat",
+          "valueLabel": "matt"
+        },
+        {
+          "group": "schnitt",
+          "value": "rechteckig",
+          "groupLabel": "Schnitt",
+          "valueLabel": "rechteckig"
+        },
+        {
+          "group": "express",
+          "value": "ja",
+          "groupLabel": "Express",
+          "valueLabel": "ja (48 h)"
+        }
+      ],
+      "print": {
+        "sides": 2,
+        "white": "partial",
+        "whiteOrder": "under"
+      },
+      "printLabel": "beidseitig · Weiß partiell unter den Farben"
+    },
+    "dueDate": "2026-11-27",
+    "urgency": "overdue",
+    "express": true,
+    "priority": 10,
+    "currentStation": {
+      "id": "01960000000070008000000000005104",
+      "name": "Laminieren",
+      "shortName": "LA",
+      "color": "c3",
+      "icon": "regular-layer-group"
+    }
+  },
+  "waitingSince": "2026-11-29T16:20:00+01:00",
+  "startedAt": null,
+  "startedBy": null,
+  "finishedAt": null,
+  "finishedBy": null,
+  "note": "Laminat matt",
+  "previousStation": {
+    "id": "01960000000070008000000000005103",
+    "name": "Druck",
+    "shortName": "DR",
+    "color": "c2",
+    "icon": "regular-printer"
+  },
+  "nextStation": {
+    "id": "01960000000070008000000000005106",
+    "name": "Schneiden (Hand)",
+    "shortName": "SH",
+    "color": "c4",
+    "icon": "regular-crop"
+  },
+  "allowedActions": [
+    "start",
+    "finish",
+    "block",
+    "skip",
+    "move"
+  ],
+  "repeatOf": {
+    "orderNumber": "10042",
+    "position": 1,
+    "jobNumber": "10042-1",
+    "found": true,
+    "reference": "10042 - 1"
+  }
+}

@@ -1,0 +1,220 @@
+{
+  "types": [
+    {
+      "type": "calculation",
+      "label": "Kalkulation",
+      "help": "Welche Produktart, z. B. Folie oder Platte.",
+      "kind": "keys",
+      "operators": [
+        "in",
+        "notIn"
+      ],
+      "dimensions": [],
+      "unit": null
+    },
+    {
+      "type": "material",
+      "label": "Material",
+      "help": "Welches Material, z. B. Folie monomer weiß.",
+      "kind": "keys",
+      "operators": [
+        "in",
+        "notIn"
+      ],
+      "dimensions": [],
+      "unit": null
+    },
+    {
+      "type": "option",
+      "label": "Option",
+      "help": "Eine Auswahl im Konfigurator, z. B. Laminat = glänzend.",
+      "kind": "optionKeys",
+      "operators": [
+        "in",
+        "notIn"
+      ],
+      "dimensions": [],
+      "unit": null
+    },
+    {
+      "type": "format",
+      "label": "Format",
+      "help": "Maß eines Stücks, z. B. lange Seite ab 1500 mm oder Fläche über 1 m².",
+      "kind": "number",
+      "operators": [
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "eq"
+      ],
+      "dimensions": [
+        "width",
+        "height",
+        "longSide",
+        "shortSide",
+        "area"
+      ],
+      "unit": "mm"
+    },
+    {
+      "type": "quantity",
+      "label": "Menge",
+      "help": "Bestellte Stückzahl der Position, z. B. mehr als 100.",
+      "kind": "number",
+      "operators": [
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "eq"
+      ],
+      "dimensions": [],
+      "unit": "Stück"
+    },
+    {
+      "type": "express",
+      "label": "Express",
+      "help": "Ob die Position als Express bestellt wurde.",
+      "kind": "boolean",
+      "operators": [],
+      "dimensions": [],
+      "unit": null
+    },
+    {
+      "type": "print",
+      "label": "Druck",
+      "help": "Wie gedruckt wird (Angaben aus dem Konfigurator), z. B. Weißdruck partiell oder beidseitig. Ohne Angabe aus dem Konfigurator trifft die Bedingung nie zu, z. B. bei älteren Bestellungen.",
+      "kind": "printKeys",
+      "operators": [
+        "in",
+        "notIn"
+      ],
+      "dimensions": [],
+      "unit": null
+    }
+  ],
+  "vocabulary": {
+    "calculation": [
+      {
+        "key": "folie",
+        "label": "Folie"
+      },
+      {
+        "key": "platte",
+        "label": "Platte (Schild)"
+      }
+    ],
+    "material": [
+      {
+        "key": "folie-monomer-weiss",
+        "label": "Folie monomer weiß glänzend"
+      },
+      {
+        "key": "folie-polymer-transparent",
+        "label": "Folie polymer transparent"
+      }
+    ],
+    "options": [
+      {
+        "group": "laminat",
+        "label": "Laminat",
+        "values": [
+          {
+            "key": "ohne",
+            "label": "ohne"
+          },
+          {
+            "key": "glaenzend",
+            "label": "glänzend"
+          },
+          {
+            "key": "matt",
+            "label": "matt"
+          }
+        ]
+      },
+      {
+        "group": "schnitt",
+        "label": "Schnitt",
+        "values": [
+          {
+            "key": "rechteckig",
+            "label": "rechteckig"
+          },
+          {
+            "key": "freiform",
+            "label": "Freiformschnitt"
+          }
+        ]
+      },
+      {
+        "group": "express",
+        "label": "Express",
+        "values": [
+          {
+            "key": "nein",
+            "label": "nein"
+          },
+          {
+            "key": "ja",
+            "label": "ja (48 h)"
+          }
+        ]
+      }
+    ],
+    "print": [
+      {
+        "field": "sides",
+        "label": "Bedruckte Seiten",
+        "values": [
+          {
+            "key": 1,
+            "label": "einseitig"
+          },
+          {
+            "key": 2,
+            "label": "beidseitig"
+          }
+        ]
+      },
+      {
+        "field": "white",
+        "label": "Weißdruck",
+        "values": [
+          {
+            "key": "none",
+            "label": "kein Weiß"
+          },
+          {
+            "key": "partial",
+            "label": "partiell"
+          },
+          {
+            "key": "full",
+            "label": "vollflächig"
+          }
+        ]
+      },
+      {
+        "field": "whiteOrder",
+        "label": "Lage des Weiß",
+        "values": [
+          {
+            "key": "under",
+            "label": "unter den Farben"
+          },
+          {
+            "key": "over",
+            "label": "über den Farben (Konterdruck, Day & Night)"
+          },
+          {
+            "key": "only",
+            "label": "nur Weiß ohne 4C"
+          }
+        ]
+      }
+    ]
+  },
+  "source": "jobs"
+}
