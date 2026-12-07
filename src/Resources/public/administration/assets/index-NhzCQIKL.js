@@ -1,0 +1,46 @@
+import{d as t}from"./constants-C-S6xf4b.js";const l={template:`
+<sw-modal :title="$tc('ld-opus.shipping.release.title', 0, { label: group.label })" variant="default" @modal-close="$emit('close')">
+    <p class="lu-finish__text">{{ $tc('ld-opus.shipping.release.text') }}</p>
+
+    <div class="lu-shipment-modal__split">
+        <div>
+            <strong><mt-icon name="regular-truck" size="12px" /> {{ $tc('ld-opus.shipping.release.goes', goes.length, { n: goes.length }) }}</strong>
+            <ul><li v-for="job in goes" :key="job.jobId">{{ job.jobNumber }} · {{ job.lineItemLabel }}</li></ul>
+        </div>
+        <div>
+            <strong><mt-icon name="regular-clock" size="12px" /> {{ $tc('ld-opus.shipping.release.waits', waits.length, { n: waits.length }) }}</strong>
+            <ul>
+                <li v-for="job in waits" :key="job.jobId">
+                    {{ job.jobNumber }} · {{ job.lineItemLabel }}
+                    <span v-if="job.currentStation" class="lu-muted">({{ job.currentStation.name }})</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <mt-select
+        v-model="reasonCode"
+        :label="$tc('ld-opus.shipping.release.reason')"
+        :help-text="$tc('ld-opus.shipping.release.reasonHelp')"
+        :options="reasonOptions"
+        :disabled="busy"
+        required
+    />
+    <mt-textarea
+        v-model="note"
+        :label="$tc(reasonCode === 'other' ? 'ld-opus.shipping.release.noteRequired' : 'ld-opus.shipping.release.note')"
+        :help-text="$tc('ld-opus.shipping.release.noteHelp')"
+        :placeholder="$tc('ld-opus.shipping.release.notePlaceholder')"
+        :error="error ? { detail: error } : null"
+        :maxlength="1000"
+        :required="reasonCode === 'other'"
+        :disabled="busy"
+    />
+
+    <template #modal-footer>
+        <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
+        <mt-button variant="primary" size="small" :disabled="busy || !canSubmit" @click="submit">
+            {{ $tc('ld-opus.shipping.release.button', goes.length, { n: goes.length }) }}
+        </mt-button>
+    </template>
+</sw-modal>`,emits:["close","confirm"],props:{group:{type:Object,required:!0},busy:{type:Boolean,default:!1},error:{type:String,default:null}},data(){return{reasonCode:"partial_delivery",note:""}},computed:{open(){return this.group.jobs.filter(e=>e.jobStatus!=="cancelled")},goes(){return this.open.filter(e=>e.arrived)},waits(){return this.open.filter(e=>!e.arrived)},reasonOptions(){return t.map(e=>({value:e,label:this.$tc(`ld-opus.shipping.release.reasons.${e}`)}))},canSubmit(){return this.goes.length>0&&(this.reasonCode!=="other"||this.note.trim()!=="")}},methods:{submit(){this.$emit("confirm",{reasonCode:this.reasonCode,note:this.note.trim()||null})}}};export{l as default};
