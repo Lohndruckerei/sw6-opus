@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Routing;
 
+use Lohndruckerei\Opus\Service\PrintSpec;
+
 /**
  * Was die Regeln sehen: nur technische Schlüssel aus der Konfiguration (Schnappschuss in Vertragsform, siehe
  * JobService::configuration), damit Umbenennungen in Mensura nichts brechen.
@@ -17,6 +19,7 @@ final class RoutingInput
      *        0.9: Vorauftrag (gefundener Job): je Prozess Station und Einstellungen des maßgeblichen Schritts
      * @param array<string, array{groupLabel: ?string, valueLabel: ?string}> $optionLabels
      *        0.10: Namen aus der Bestellung je Gruppe (nur für setSettingFromOrder; Bedingungen sehen sie nicht)
+     * @param array{sides: ?int, white: ?string, whiteOrder: ?string}|null $print 0.15: Druckangaben (PrintSpec), null = keine Angabe
      */
     public function __construct(
         public readonly ?string $calculation,
@@ -31,6 +34,7 @@ final class RoutingInput
         public readonly ?array $repeat = null,
         public readonly ?string $materialLabel = null,
         public readonly array $optionLabels = [],
+        public readonly ?array $print = null,
     ) {
     }
 
@@ -41,7 +45,7 @@ final class RoutingInput
      */
     public function withRepeat(?array $repeat): self
     {
-        return new self($this->calculation, $this->material, $this->options, $this->widthMm, $this->heightMm, $this->quantity, $this->motifs, $this->express, $this->raw, $repeat, $this->materialLabel, $this->optionLabels);
+        return new self($this->calculation, $this->material, $this->options, $this->widthMm, $this->heightMm, $this->quantity, $this->motifs, $this->express, $this->raw, $repeat, $this->materialLabel, $this->optionLabels, $this->print);
     }
 
     /**
@@ -74,6 +78,7 @@ final class RoutingInput
             null,
             $text($configuration['material']['label'] ?? null),
             $optionLabels,
+            PrintSpec::fromConfiguration($configuration),
         );
     }
 
