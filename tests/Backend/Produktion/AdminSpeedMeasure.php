@@ -2,7 +2,7 @@
 // Messung: Abfragen und Zeit der häufigen Admin-Lesepfade (Warteschlange je Station, Suche, Versand-Ansicht, Job-Akte,
 // Kennzahlen, Vokabular). Gezählt wird über SHOW SESSION STATUS 'Questions' (Anweisungen dieser Verbindung, Messabfrage
 // abgezogen); Zeit = Median aus drei Läufen nach einem Aufwärmlauf, je Lauf wie eine neue Anfrage (reset()).
-// Testdaten (Präfix ZM): eigene Prozesse, Stationen und Regel, Jobs für bis zu MEASURE_ITEMS Positionen der neuesten
+// Testdaten (Präfix ZM): eigene Prozesse, Stationen (Druck, Schnitt) und Regel, Versand über die vorhandene Station, Jobs für bis zu MEASURE_ITEMS Positionen der neuesten
 // Bestellungen (Payload vorübergehend mit ldMensura), Schritte in gemischten Zuständen, 30 Protokollzeilen je Job.
 // Eigener Dispatcher: keine Ereignisse an andere Plugins. Räumt alles ab und stellt die Payloads wieder her.
 //
@@ -67,7 +67,7 @@ $measure = function (string $name, callable $fn, int $repeat = 3) use ($question
         $q = $questions() - $before - 1;
     }
     sort($times);
-    $results[$name] = ['queries' => $q, 'ms' => round($times[intdiv(count($times), 2)], 1), 'size' => is_array($out) ? strlen((string) json_encode($out)) : 0];
+    $results[$name] = ['queries' => $q, 'ms' => round($times[intdiv(count($times), 2)], 1), 'size' => is_array($out) ? strlen((string) json_encode($out)) : 0, 'out' => $out];
 };
 
 const ITEMS = 120;
@@ -77,25 +77,25 @@ $jobService = new JobService($c->get('ld_opus_job.repository'), $prop($c->get(Jo
 $processes = $c->get(ProcessService::class);
 $stations = $c->get(StationService::class);
 $rules = $c->get(RoutingRuleService::class);
-$payloads = []; $orders = []; $pr = []; $st = []; $parkedShipping = null;
+$payloads = []; $orders = []; $pr = []; $st = [];
 $groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
 $changeLogBefore = (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_change_log');
 
 try {
-    $parked = $conn->fetchOne("SELECT LOWER(HEX(id)) FROM ld_opus_station WHERE code = 'shipping'");
-    if (is_string($parked)) {
-        $parkedShipping = $parked;
-        $conn->executeStatement("UPDATE ld_opus_station SET code = 'zm_parked_shipping' WHERE id = UNHEX(?)", [$parked]);
+    // Versand: die vorhandene Station „Versand“ (code shipping) samt Prozess nutzen, nichts daran ändern –
+    // andere Sitzungen können parallel Jobs anlegen und brauchen sie unverändert
+    $shipping = $conn->fetchAssociative("SELECT LOWER(HEX(id)) id, LOWER(HEX(process_id)) process_id FROM ld_opus_station WHERE code = 'shipping'");
+    if ($shipping === false || $shipping['process_id'] === null) {
+        throw new RuntimeException('keine Station „Versand“ mit Prozess im Shop');
     }
-    foreach (['druck' => 'ZM Druck', 'schnitt' => 'ZM Schnitt', 'pack' => 'ZM Versand'] as $k => $name) {
+    foreach (['druck' => 'ZM Druck', 'schnitt' => 'ZM Schnitt'] as $k => $name) {
         $pr[$k] = $processes->create(['name' => ['de-DE' => $name, 'en-GB' => $name . ' EN'], 'position' => 9700 + 10 * count($pr), 'mode' => 'rule'], $admin)['id'];
     }
     $st['druck'] = $stations->create(['name' => 'ZM Druck', 'shortName' => 'ZMDR', 'position' => 9710, 'processId' => $pr['druck']], $admin)['id'];
     $st['schnitt'] = $stations->create(['name' => 'ZM Schnitt', 'shortName' => 'ZMSC', 'position' => 9720, 'processId' => $pr['schnitt']], $admin)['id'];
-    $st['pack'] = $stations->create(['name' => 'ZM Versand', 'shortName' => 'ZMVS', 'position' => 9730, 'processId' => $pr['pack'], 'shipping' => true], $admin)['id'];
     $rules->create(['name' => 'ZM Messung', 'description' => 'Messung', 'priority' => 1, 'active' => true,
         'conditions' => ['type' => 'all', 'conditions' => [['type' => 'option', 'group' => 'zm_test', 'operator' => 'in', 'values' => ['ja']]]],
-        'actions' => [['type' => 'addProcess', 'processId' => $pr['druck']], ['type' => 'addProcess', 'processId' => $pr['schnitt']], ['type' => 'addProcess', 'processId' => $pr['pack']]]], $admin);
+        'actions' => [['type' => 'addProcess', 'processId' => $pr['druck']], ['type' => 'addProcess', 'processId' => $pr['schnitt']], ['type' => 'addProcess', 'processId' => $shipping['process_id']]]], $admin);
 
     $items = $conn->fetchAllAssociative("SELECT LOWER(HEX(oli.id)) id, LOWER(HEX(oli.order_id)) order_id, oli.payload FROM order_line_item oli
         JOIN `order` o ON o.id = oli.order_id AND o.version_id = oli.version_id
@@ -145,7 +145,7 @@ try {
     // Stationen mit den meisten offenen Schritten
     foreach ($conn->fetchAllAssociative("SELECT LOWER(HEX(s.id)) id, s.name, COUNT(st.id) n FROM ld_opus_station s
         LEFT JOIN ld_opus_job_step st ON st.station_id = s.id AND st.status IN ('waiting', 'in_progress', 'blocked')
-        WHERE s.active = 1 AND s.short_name LIKE 'ZM%' GROUP BY s.id ORDER BY n DESC") as $s) {
+        WHERE s.active = 1 AND (s.short_name LIKE 'ZM%' OR s.code = 'shipping') GROUP BY s.id ORDER BY n DESC") as $s) {
         $measure('Warteschlange ' . $s['name'] . ' (' . $s['n'] . ' offen)', fn () => $reader->queue($s['id'], ['limit' => 50], $admin));
     }
 
@@ -165,6 +165,10 @@ try {
     $measure('Kennzahlen 30 Tage', fn () => $metrics->summary((new DateTimeImmutable('-30 days'))->format('Y-m-d'), (new DateTimeImmutable('today'))->format('Y-m-d'), $admin));
     $measure('Vokabular der Regeln', fn () => $catalog->vocabulary(true));
 
+    // MEASURE_DUMP=<Datei>: Ausgaben zum Vergleich zweier Stände (IDs und Zeiten unterscheiden sich je Lauf)
+    if (is_string(getenv('MEASURE_DUMP')) && getenv('MEASURE_DUMP') !== '') {
+        file_put_contents(getenv('MEASURE_DUMP'), json_encode(array_map(fn ($r) => $r['out'], $results), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+    }
     foreach ($results as $name => $r) {
         printf("%-60s %5d Abfragen %8.1f ms %8d Bytes\n", $name, $r['queries'], $r['ms'], $r['size']);
     }
@@ -186,9 +190,6 @@ try {
     $conn->executeStatement("UPDATE ld_opus_process SET default_station_id = NULL WHERE name LIKE 'ZM %'");
     $conn->executeStatement("DELETE FROM ld_opus_station WHERE short_name LIKE 'ZM%'");
     $conn->executeStatement("DELETE FROM ld_opus_process WHERE name LIKE 'ZM %'");
-    if ($parkedShipping !== null) {
-        $conn->executeStatement("UPDATE ld_opus_station SET code = 'shipping' WHERE id = UNHEX(?)", [$parkedShipping]);
-    }
     foreach ([...array_values($st), ...array_values($pr), ...$ruleIds] as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_change_log WHERE subject_id = UNHEX(?)', [$id]);
     }
