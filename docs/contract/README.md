@@ -1655,6 +1655,18 @@ findet die umgestellten Jobs.
 - Vectura: `complaintId`/`complaintNumber` in `registerExternal` und `shipmentGroup` (sw6-vectura contract/reklamation,
   sendungen.md 7.5).
 
+## 0.14.1 (Nachtrag 06.12.2026 vom Kern, Rückfrage Arbeitsplatz): Ersatz in Warteschlange und Suche
+`jobBrief` (Warteschlange `queueItem.job`, Suche) bekommt zwei Felder, damit Chip, Hinweiszeile und Warnung ohne Laden
+der Akte gehen. Rein additiv; Akte und Ereignisse unverändert.
+- `replacementSummary` (string|null): wie `job.replacement.summary` in der Sprache des Benutzers, z. B.
+  „Ersatz für 270001 - 1: Druckfehler, 50 Stück“; null bei normalen Jobs.
+- `cancelRequested` (bool): true, wenn Ordo den Ersatz zurückgenommen hat und der Job schon lief
+  (`job.replacement.cancelRequested.result` warning); sonst false. Bei `cancelled` zeigt `status` den Abbruch.
+- Beispiel: `fixtures/admin/v0141/search-replacement.json` (REKLA mit Warnung, ND, normaler Job).
+- Chip (Name und Farbe der Art) weiter aus `GET job-kinds` über `kind`.
+- Kennzahlen (`admin-metrics.schema.json`): `data_missing` ist ein eigener Grund in `blockReasons` (gezählt mit Dauer bis
+  zur Freigabe), aber nicht in `stations[].blocked` – das Warten eines Ersatz-Jobs auf Daten ist kein Problem der Station.
+
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
 Stationsname in 0.1 einsprachig.
