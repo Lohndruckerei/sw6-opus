@@ -7,8 +7,9 @@ def fmt(d, op, v): return {'type': 'format', 'dimension': d, 'operator': op, 'va
 def all_(*c): return {'type': 'all', 'conditions': list(c)}
 def any_(*c): return {'type': 'any', 'conditions': list(c)}
 def pr(field, *v, op='in'): return {'type': 'print', 'field': field, 'operator': op, 'values': list(v)}  # 0.15 Druckangaben
-# o27-1 c: Weiß-Regeln greifen über die Option ODER die Druckangabe (Mensura ldMensura.print); nach der Übergangszeit
-# nur noch die Druckangabe (Aufruf mit --nur-druckangabe, erst nach Entscheidung des Benutzers)
+# o27-1 c: Weiß-Regeln greifen über die Druckangabe (Mensura ldMensura.print). Die Übergangszeit mit Option ODER
+# Druckangabe ist seit o29-1 b (07.12.2026) beendet: neue Anlagen nur noch mit der Druckangabe, S1d fällt weg (o28-1 a).
+# Leere Druckangabe (null) heißt „nicht angegeben“ und lässt jede print-Bedingung scheitern (PrintCondition), nie „kein Weiß“.
 def white(order): return all_(pr('white', 'partial', 'full'), pr('whiteOrder', order))
 WHITE = {'S1a ': white('under'), 'S1b ': white('over'), 'S1c ': white('only')}
 ONLY_PRINT = __import__('sys').argv[1:] == ['--nur-druckangabe']
@@ -26,14 +27,12 @@ S6_ACTIONS = [{'type': 'addProcess', 'processId': P['Laminieren']},
               from_order('Laminieren', 'laminate', {'type': 'option', 'group': 'veredelung'}, VER_MAP)]
 LAM_FOLIE = ['kein-laminat', 'uv-lack-1-seitig-glanz', 'uv-lack-1-seitig-matt', 'uv-lack-2-seitig-glanz', 'uv-lack-2-seitig-matt']
 R = [
- ('S1a Weiß unter 4C (Weiß + 4C)', 'Weißdruck zuerst, dann 4C. Geht nur auf Mimaki D (Fähigkeit Druckmodus).', 50,
-  any_(opt('weissdruck', 'weissdruck-partiell-4c', 'weissdruck-flaechig-4c'), WHITE['S1a ']), [setp('Druck', 'print_mode', 'ws_4c')]),
- ('S1b 4C unter Weiß (4C + Weiß)', '4C zuerst, dann Weiß, z. B. Hinterglasdruck. Nur Mimaki D.', 50,
-  any_(opt('weissdruck', '4c-weissdruck-partiell', '4c-weissdruck-flaechig'), WHITE['S1b ']), [setp('Druck', 'print_mode', '4c_ws')]),
+ ('S1a Weiß unter 4C (Weiß + 4C)', 'Weißdruck zuerst, dann 4C (Druckangabe Weiß unter den Farben, auch Platten 4-0w und 5-5). Geht nur auf Mimaki D (Fähigkeit Druckmodus).', 50,
+  any_(WHITE['S1a ']), [setp('Druck', 'print_mode', 'ws_4c')]),
+ ('S1b 4C unter Weiß (4C + Weiß)', '4C zuerst, dann Weiß, z. B. Hinterglasdruck, Day & Night (5-0-dn). Nur Mimaki D.', 50,
+  any_(WHITE['S1b ']), [setp('Druck', 'print_mode', '4c_ws')]),
  ('S1c Nur Weiß', 'Weiß ohne 4C. Nur Mimaki D.', 50,
-  any_(opt('weissdruck', 'weissdruck-partiell-kein-4c', 'weissdruck-flaechig-kein-4c'), WHITE['S1c ']), [setp('Druck', 'print_mode', 'ws_only')]),
- ('S1d Platte mit Weiß (Farbigkeit w / 5. Farbe)', 'Platten mit Weiß in der Farbigkeit. Druckmodus Weiß + 4C als Vorschlag, RIP prüft. Nur Mimaki D.', 40,
-  any_(opt('farbigkeit', '4-0w-partiell', '4-0w-voll', '5-0-dn', '5-5-partiell', '5-5-voll')), [setp('Druck', 'print_mode', 'ws_4c')]),
+  any_(WHITE['S1c ']), [setp('Druck', 'print_mode', 'ws_only')]),
  ('S2 Lack (UV-Lack)', 'UV-Lack geht nur auf Mimaki D, auf jedem Medium.', 30,
   any_(opt('veredelung', 'uv-1', 'uv-2'), opt('laminat', 'uv-lack-1-seitig-glanz', 'uv-lack-1-seitig-matt', 'uv-lack-2-seitig-glanz', 'uv-lack-2-seitig-matt')),
   [setp('Druck', 'print_mode', '4c_varnish')]),
@@ -85,8 +84,8 @@ for r in api('GET', '/routing-rules').get('rules', []):
         if added:
             api('PATCH', '/routing-rule/' + r['id'], {'actions': actions, 'expectedUpdatedAt': r['updatedAt']})
             print('Regel', r['name'], '+ Zuordnung', ', '.join(added))
-# o27-1 c: vorhandene S1a–S1c um den Zweig „Druckangabe“ ergänzen (nur wenn noch keine print-Bedingung darin ist);
-# S1d bleibt unverändert (o28-1). Mit --nur-druckangabe die Options-Zweige entfernen (Ende der Übergangszeit).
+# o27-1 c: vorhandene S1a–S1c um den Zweig „Druckangabe“ ergänzen (nur wenn noch keine print-Bedingung darin ist).
+# Mit --nur-druckangabe (Ende der Übergangszeit, o29-1 b) die Options-Zweige entfernen und S1d löschen (o28-1 a).
 def has_print(c): return c.get('type') == 'print' or any(has_print(x) for x in c.get('conditions', []))
 for r in api('GET', '/routing-rules').get('rules', []):
     key = next((k for k in WHITE if r['name'].startswith(k)), None)
@@ -101,6 +100,11 @@ for r in api('GET', '/routing-rules').get('rules', []):
     elif not has_print(cond):
         api('PATCH', '/routing-rule/' + r['id'], {'conditions': any_(*cond['conditions'], WHITE[key]), 'expectedUpdatedAt': r['updatedAt']})
         print('Regel', r['name'], '+ Druckangabe (Weiß', WHITE[key]['conditions'][1]['values'][0] + ')')
+if ONLY_PRINT:
+    for r in api('GET', '/routing-rules').get('rules', []):
+        if r['name'].startswith('S1d '):
+            api('DELETE', '/routing-rule/' + r['id'])
+            print('Regel', r['name'], 'gelöscht (o28-1 a: S1a/S1b greifen über die Druckangabe)')
 for name, desc, prio, cond, actions in R:
     if name in have or ONLY_PRINT: continue
     api('POST', '/routing-rule', {'name': name, 'description': desc, 'priority': prio, 'active': True, 'conditions': cond, 'actions': actions})
