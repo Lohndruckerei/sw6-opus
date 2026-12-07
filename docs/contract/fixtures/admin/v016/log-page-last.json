@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "action": "job.created",
+      "stepId": null,
+      "stationName": null,
+      "actor": {
+        "type": "system",
+        "name": "Automatik",
+        "userId": null
+      },
+      "oldValue": null,
+      "newValue": {
+        "jobNumber": "10061 - 1",
+        "steps": 5
+      },
+      "reason": "Bestellung 10061 freigegeben",
+      "createdAt": "2026-11-27T14:05:10+01:00"
+    }
+  ],
+  "nextCursor": null,
+  "total": 63
+}

@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "action": "step.station_assigned",
+      "stepId": "0196000000007000800000000000b103",
+      "stationName": "Druck",
+      "actor": {
+        "type": "system",
+        "name": "Automatik",
+        "userId": null
+      },
+      "oldValue": {
+        "station": "Druck"
+      },
+      "newValue": {
+        "station": "Mimaki UJF"
+      },
+      "reason": null,
+      "createdAt": "2026-11-27T14:05:30+01:00"
+    },
+    {
+      "action": "shipment.grouped",
+      "stepId": null,
+      "stationName": "Versand",
+      "actor": {
+        "type": "system",
+        "name": "Automatik",
+        "userId": null
+      },
+      "oldValue": null,
+      "newValue": {
+        "groupId": "01960000000070008000000000001001"
+      },
+      "reason": null,
+      "createdAt": "2026-11-27T14:05:20+01:00"
+    }
+  ],
+  "nextCursor": "MjAyNjExMjcxNDA1MjAuMDAwMDAwfDAxOTYwMDAwMDAwMDcwMDA4MDAwMDAwMDAwMDBlMDEy",
+  "total": 63
+}

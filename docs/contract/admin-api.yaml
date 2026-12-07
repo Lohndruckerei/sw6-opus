@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.15.0
+  version: 0.16.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -70,6 +70,10 @@ info:
     {sides, white, whiteOrder}) – Regelbedingung `print` (kind `printKeys`, Vokabular `vocabulary.print` wörtlich aus Mensura), `lineItem.printLabel`,
     `configuration.print` im Simulator, `lineItem.print` in Warteschlange, Suche und Akte; `repeatOf.reference`
     („10042 - 1“) und `repeatOf.position` notfalls aus Mensura. Fehlt `print`, bleibt alles wie bisher. Nur erweitert (README 0.15).
+    **0.16 (Entwurf 07.12.2026 vom Kern, o26-3 a, o26-4 a):** Protokoll in der Akte in Seiten – `log` mit höchstens den
+    neuesten 50 Einträgen, dazu `logTotal` und `logCursor`; ältere über `job/{jobId}/log` („Mehr laden“). Verschieben einer
+    Sendung (`shipment-group/{groupId}/move`) verlangt schon an der Schnittstelle `ld_opus.worker`. Sonst nur erweitert
+    (README 0.16).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -189,6 +193,9 @@ paths:
   /_action/ld-opus/job/{jobId}:
     get:
       summary: Job-Akte mit allen Schritten und Protokoll
+      description: |
+        0.16: `log` enthält höchstens die neuesten 50 Einträge; `logTotal` zählt alle, `logCursor` (null = vollständig)
+        holt ältere über `GET job/{jobId}/log`.
       operationId: opusJobGet
       x-acl: ld_opus.viewer
       parameters:
@@ -203,6 +210,34 @@ paths:
                 wartetAufLaminieren: { externalValue: 'fixtures/admin/job-folie-laminat-freiform.json' }
                 wieVorauftrag: { externalValue: 'fixtures/admin/v09/job-repeat-found.json' }
                 druckangabenVorauftrag: { externalValue: 'fixtures/admin/v015/job-repeat-reference.json' }
+                protokollMitMehr: { externalValue: 'fixtures/admin/v016/job-log-more.json' }
+                protokollVollstaendig: { externalValue: 'fixtures/admin/v016/job-log-complete.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /_action/ld-opus/job/{jobId}/log:
+    get:
+      summary: Ältere Protokolleinträge der Akte („Mehr laden“, 0.16)
+      description: |
+        Neueste zuerst, direkt nach dem Eintrag, zu dem `cursor` gehört (aus `job.logCursor` bzw. `nextCursor` der vorigen
+        Seite). Ohne `cursor` die neuesten Einträge (wie `job.log`). Neue Einträge, die inzwischen dazugekommen sind,
+        verschieben nichts: keine Lücken, keine Doppelten; sie erscheinen beim nächsten Laden der Akte. Eine Marke, die
+        nicht vom Kern stammt oder zu einem anderen Job gehört, ergibt 400 `FRAMEWORK__INVALID_REQUEST_PARAMETER`.
+      operationId: opusJobLog
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: cursor, in: query, required: false, schema: { $ref: 'schema/admin-job.schema.json#/$defs/logCursor' } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: Seite des Protokolls
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json#/$defs/logPage' }
+              examples:
+                weitere: { externalValue: 'fixtures/admin/v016/log-page.json' }
+                letzteSeite: { externalValue: 'fixtures/admin/v016/log-page-last.json' }
+        '400': { description: 'Marke ungültig (`FRAMEWORK__INVALID_REQUEST_PARAMETER`)' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /_action/ld-opus/job/search:
@@ -1283,6 +1318,10 @@ paths:
         Nur offene Gruppen derselben Bestellung (nicht done). `toGroupId` null = neue Gruppe (origin manual). Danach prüft
         Opus beide Gruppen: vollständige werden dran (`opus.step.ready`), unvollständige warten (wieder). Protokoll
         `shipment.moved` je Job.
+        0.16 (o26-4): Die Schnittstelle verlangt `ld_opus.worker` (bis 0.15 nur `ld_opus.viewer`, das Recht prüfte erst
+        der Dienst). Gleiche Wirkung: `ld_opus.planner` enthält `ld_opus.worker`; ob ein Mitarbeiter der Sammelstation
+        zugeordnet ist, prüft weiter der Dienst (403 `OPUS__STATION_NOT_ASSIGNED`). Ohne das Recht 403
+        `FRAMEWORK__MISSING_PRIVILEGE_ERROR` statt bisher 403 vom Dienst.
       operationId: opusShipmentGroupMove
       x-acl: ld_opus.worker (der Sammelstation zugeordnet, z. B. „Verpackung“) oder ld_opus.planner
       parameters:
