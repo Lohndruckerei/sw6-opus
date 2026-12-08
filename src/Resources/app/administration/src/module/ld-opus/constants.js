@@ -73,13 +73,14 @@ export const TRACKING_MAX_LENGTH = 64;
 
 /**
  * Feste Carrier-Farben aus dem Admin-Design (DESIGN.md 3, Versanddienstleister). Die Versandart kommt als Name
- * (shippingMethod.name), daher Erkennung am Namen; unbekannte Carrier ohne Farbe (Chip in c4).
+ * (shippingMethod.name), daher Erkennung am Namen. Deutsche Post wie DHL in c3 (Admin-Design 1.8.2); unbekannte Carrier
+ * bekommen den neutralen Chip, bis sie in DESIGN.md eingetragen sind.
  */
-const CARRIER_COLORS = [['gls', 'c1'], ['dpd', 'c2'], ['dhl', 'c3'], ['ups', 'c4']];
+const CARRIER_COLORS = [['gls', 'c1'], ['dpd', 'c2'], ['dhl', 'c3'], ['post', 'c3'], ['ups', 'c4']];
 
 export function carrierColor(name) {
     const lower = String(name || '').toLowerCase();
-    return CARRIER_COLORS.find(([key]) => new RegExp(`\\b${key}\\b`).test(lower))?.[1] || 'c4';
+    return CARRIER_COLORS.find(([key]) => new RegExp(`\\b${key}\\b`).test(lower))?.[1] || 'neutral';
 }
 
 /**
