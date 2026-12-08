@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.7.0 (62281af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /** Designrichtung: B · Druckbogen (entschieden am 02.12.2026). Nur noch für den Store in index.js. */
 export const DEFAULT_DESIGN = 'b';
 
@@ -52,3 +52,45 @@ export const TRANSPORTS = {
     soap: { color: 'c4', icon: 'regular-code' },
     webhook: { color: 'c4', icon: 'regular-plug' },
 };
+
+/**
+ * Arbeitsplätze für den Sprung „In … öffnen“ (DESIGN.md 7.15, Ü1). Die Einsprünge melden die Sitzungen
+ * (fragenkatalog/KOORDINATION-BEDIENUNG.md). `target({ orderId, lineItemId, orderNumber, positionNumber })` gibt eine
+ * Router-Adresse zurück oder null, wenn die nötigen Angaben fehlen (dann kein Knopf).
+ */
+export const WORKPLACES = [
+    {
+        key: 'ordo',
+        prefix: 'lo',
+        module: 'ld-ordo',
+        icon: 'regular-list',
+        target: ({ orderId, lineItemId }) => (orderId
+            ? { path: '/ld/ordo/list', query: { order: orderId, ...(lineItemId ? { lineItem: lineItemId } : {}) } }
+            : null),
+    },
+    {
+        key: 'proba',
+        prefix: 'lp',
+        module: 'ld-proba',
+        icon: 'regular-file-text',
+        target: ({ orderId, lineItemId }) => (orderId
+            ? { path: '/ld-proba/proba', query: { order: orderId, ...(lineItemId ? { lineItem: lineItemId } : {}) } }
+            : null),
+    },
+    {
+        key: 'opus',
+        prefix: 'lu',
+        module: 'ld-opus',
+        icon: 'regular-cog',
+        target: ({ orderNumber, positionNumber }) => (orderNumber
+            ? { path: '/opus', query: { term: positionNumber ? `${orderNumber}-${positionNumber}` : String(orderNumber) } }
+            : null),
+    },
+    {
+        key: 'vectura',
+        prefix: 'lv',
+        module: 'ld-vectura',
+        icon: 'regular-truck',
+        target: ({ orderId }) => (orderId ? { name: 'sw.order.detail.general', params: { id: orderId } } : null),
+    },
+];
