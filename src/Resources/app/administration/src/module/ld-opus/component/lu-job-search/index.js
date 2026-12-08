@@ -9,6 +9,9 @@ const { Mixin } = Shopware;
  * Enter sendet, funktioniert damit ohne weitere Einrichtung.
  * 0.14: Die Grundnummer findet alle Jobs der Position (normal, ND, REKLA), mit und ohne Leerzeichen („270001 - 1“,
  * „270001-1“); die Treffer zeigen den Chip der Art, abgebrochene sind gekennzeichnet.
+ * Ü1 (DESIGN 7.15): initialTerm kommt aus der Adresse (#/opus?term=10061-1, Sprung aus Ordo, Proba, Versand) und
+ * sucht sofort. Ein Treffer öffnet die Akte und ersetzt dabei die Adresse (Zurück springt nicht erneut), sonst meldet
+ * „term-handled“ die Zahl der Treffer, damit die Seite term aus der Adresse nimmt; die Trefferliste bleibt offen.
  */
 export default {
     template: `
@@ -41,10 +44,26 @@ export default {
 
     mixins: [Mixin.getByName('notification')],
 
-    emits: ['open-job'],
+    props: {
+        initialTerm: { type: String, default: null },
+    },
+
+    emits: ['open-job', 'term-handled'],
 
     data() {
         return { term: '', hits: [], isLoading: false };
+    },
+
+    watch: {
+        initialTerm: {
+            immediate: true,
+            handler(value) {
+                if (value && value.trim().length >= 2) {
+                    this.term = value.trim();
+                    this.search({ fromAddress: true });
+                }
+            },
+        },
     },
 
     methods: {
@@ -53,17 +72,19 @@ export default {
             return printChip(hit.lineItem?.print, this.$tc.bind(this));
         },
 
-        async search() {
+        async search({ fromAddress = false } = {}) {
             const term = this.term.trim();
             if (term.length < 2) {
                 return;
             }
             this.isLoading = true;
+            let count = 0;
             try {
                 const { items } = await opusApi.search(term);
                 this.hits = items;
+                count = items.length;
                 if (items.length === 1) {
-                    this.open(items[0]);
+                    this.open(items[0], fromAddress);
                 } else if (!items.length) {
                     this.createNotificationInfo({ message: this.$tc('ld-opus.search.none', 0, { term }) });
                 }
@@ -71,13 +92,18 @@ export default {
                 this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.errors.load') });
             } finally {
                 this.isLoading = false;
+                // Ein Treffer: Die Akte ersetzt die Adresse schon; sonst term aus der Adresse nehmen
+                if (fromAddress && count !== 1) {
+                    this.$emit('term-handled', count);
+                }
             }
         },
 
-        open(hit) {
+        /** replace: Sprung aus der Adresse, die Akte ersetzt den Eintrag mit term im Verlauf. */
+        open(hit, replace = false) {
             this.hits = [];
             this.term = '';
-            this.$emit('open-job', hit);
+            this.$emit('open-job', hit, replace);
         },
     },
 };

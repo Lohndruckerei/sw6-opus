@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.7.0 (62281af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Kachelübersicht mit Durchlaufbalken (DESIGN.md 7.13), z. B. Stationen je Prozess.
  *

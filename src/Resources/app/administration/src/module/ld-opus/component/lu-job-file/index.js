@@ -77,8 +77,16 @@ export default {
                     </span>
                 </p>
             </div>
-            <div v-if="canPlan && job.status !== 'cancelled'" class="lu-header__chips">
+            <div class="lu-header__chips lu-job-file__header-actions">
+                <!-- Ü1 (DESIGN 7.15): derselbe Auftrag in Ordo, Proba, Versand; Opus selbst erscheint nicht -->
+                <lu-workplace-jump
+                    :order-id="job.order.id || null"
+                    :order-number="job.order.orderNumber || null"
+                    :line-item-id="job.lineItem.id || null"
+                    :position-number="job.lineItem.position || null"
+                />
                 <mt-button
+                    v-if="canPlan && job.status !== 'cancelled'"
                     v-tooltip="{ message: $tc('ld-opus.replacement.notAllowed'), disabled: jobActions.includes('replacement') }"
                     variant="secondary"
                     size="small"

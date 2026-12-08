@@ -12,6 +12,8 @@ const { Mixin } = Shopware;
  * Arbeitsoberfläche von Opus (KONZEPT 3): Vollbild ohne Shopware-Menü, große Knöpfe, am PC/Laptop.
  * Kopfleiste mit Stations-Wechsler (lu-picker, DESIGN 7.14: nach Prozess gegliedert, Zähler „offen“, Warnung bei
  * Überfälligem oder Angehaltenem, die letzten drei Stationen als Chips), Suche, Design-Schalter.
+ * Ü1 (DESIGN 7.15): #/opus?term=<Bestellnr>-<Pos> sucht wie die Suche; ein Treffer öffnet die Akte an der aktuellen
+ * Station, sonst bleibt die Trefferliste offen. term verschwindet danach aus der Adresse.
  * Ohne Station: Kachelübersicht je Prozess mit Durchlaufbalken (lu-tile-board, DESIGN 7.13); ohne Zuordnung (0.5) der Hinweis aus visibility.hint als leerer Zustand. Mit Station: Stationsansicht. Mit Job: Job-Akte.
  */
 export default {
@@ -32,7 +34,7 @@ export default {
             @select="onPick"
         />
         <span class="lu-workspace__spacer"></span>
-        <lu-job-search @open-job="openJob($event.id, $event.currentStation?.id)" />
+        <lu-job-search :initial-term="addressTerm" @open-job="onSearchOpen" @term-handled="clearAddressTerm" />
         <mt-button
             v-if="canMetrics"
             :variant="metrics ? 'primary' : 'secondary'"
@@ -174,6 +176,11 @@ export default {
     },
 
     computed: {
+        /** Ü1: Suchbegriff aus der Adresse (Sprung aus einem anderen Arbeitsplatz). */
+        addressTerm() {
+            const term = this.$route.query.term;
+            return typeof term === 'string' && term.trim() ? term.trim() : null;
+        },
         activeStation() {
             return this.stations.find((station) => station.id === this.stationId) || null;
         },
@@ -316,7 +323,8 @@ export default {
 
         /** Nur beim ersten Öffnen ohne Station: zuletzt benutzte Station dieses Browsers vorschlagen (Komfort). */
         openLastStation() {
-            if (this.$route.query.pick) {
+            // Ü1: Beim Sprung mit term entscheidet die Suche, wohin es geht
+            if (this.$route.query.pick || this.$route.query.term) {
                 return;
             }
             let last = null;
@@ -419,8 +427,26 @@ export default {
             this.$router.push({ name: 'ld.opus.workspace', params: { stationId: null }, query: { pick: '1' } });
         },
 
-        openJob(jobId, stationId) {
-            this.$router.push({ name: 'ld.opus.job', params: { stationId: this.stationId || stationId || '-', jobId } });
+        openJob(jobId, stationId, replace = false) {
+            const route = { name: 'ld.opus.job', params: { stationId: this.stationId || stationId || '-', jobId } };
+            return replace ? this.$router.replace(route) : this.$router.push(route);
+        },
+
+        /** Treffer der Suche: Akte an der aktuellen Station des Jobs; replace beim Sprung aus der Adresse (Ü1). */
+        onSearchOpen(hit, replace = false) {
+            this.openJob(hit.id, hit.currentStation?.id, replace);
+        },
+
+        /**
+         * Ü1: Kein oder mehrere Treffer: term aus der Adresse nehmen, die Trefferliste in der Kopfleiste bleibt.
+         * pick=1, damit die Übersicht nicht nachträglich die zuletzt benutzte Station öffnet.
+         */
+        clearAddressTerm() {
+            if (!this.$route.query.term) {
+                return;
+            }
+            const query = Object.fromEntries(Object.entries(this.$route.query).filter(([key]) => key !== 'term'));
+            this.$router.replace({ ...this.$route, query: this.stationId ? query : { ...query, pick: '1' } });
         },
 
         /**

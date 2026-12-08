@@ -61,6 +61,16 @@
             "search": "Search",
             "recent": "Recent:",
             "none": "Nothing found"
+        },
+        "workplaceJump": {
+            "label": "Open in another workplace",
+            "open": "Open in {name}",
+            "names": {
+                "ordo": "Ordo",
+                "proba": "Proba",
+                "opus": "Opus",
+                "vectura": "Shipping"
+            }
         }
     }
 }
