@@ -1,5 +1,25 @@
 # Changelog LdOpus
 
+## 0.3.0 – 2026-12-08 (round 32)
+
+Contract core ↔ workspace unchanged: Admin API 0.16.0 (`docs/contract/`).
+
+### Production (core)
+- Proba handover 1.8: part, internal name and file mode per print file; a package replaces all previous files as one
+  version (migration 1796002100).
+- White rules S1a–S1c match only via the print specification, S1d is dropped (o29-1 b).
+
+### Workspace (administration)
+- Jump from other workspaces (Ü1): `#/opus?term=<order no>-<pos>` opens the job file for a single hit, otherwise the hit
+  list or a notice.
+- The job file links to Ordo, Proba and shipping.
+- Shipping colour for Deutsche Post (like DHL), unknown carriers neutral. Admin design 1.8.2.
+
+### Tested together (2026-12-08)
+- Repeat order N3 via the Mensura configurator and via "Reorder" in the partner portal: the machine of the previous job
+  is taken over.
+- "Ready for pickup" with partial quantities: Vectura's mail per partial shipment.
+
 ## 0.2.0 – 2026-12-07 (round 27)
 
 First versioned release. Contract core ↔ workspace: Admin API 0.16.0 (`docs/contract/`).

@@ -1,5 +1,25 @@
 # Changelog LdOpus
 
+## 0.3.0 – 2026-12-08 (Runde 32)
+
+Vertrag Kern ↔ Arbeitsplatz unverändert: Admin-API 0.16.0 (`docs/contract/`).
+
+### Produktion (Kern)
+- Probas Übergabe 1.8: Teil, interner Name und Dateimodus je Druckdatei; ein Paket ersetzt alle vorigen Dateien als eine
+  Version (Migration 1796002100).
+- Weiß-Regeln S1a–S1c greifen nur noch über die Druckangabe, S1d entfällt (o29-1 b).
+
+### Arbeitsplatz (Administration)
+- Sprung aus anderen Arbeitsplätzen (Ü1): `#/opus?term=<Bestellnr>-<Pos>` öffnet bei einem Treffer die Akte, sonst die
+  Trefferliste oder einen Hinweis.
+- In der Akte führen Links zu Ordo, Proba und Versand.
+- Versandfarbe für Deutsche Post (wie DHL), unbekannte Versanddienste neutral. Admin-Design 1.8.2.
+
+### Gemeinsam getestet (2026-12-08)
+- Folgeauftrag N3 über den Mensura-Konfigurator und über „Nachbestellen“ im Partnerportal: Maschine des Vorauftrags
+  wird übernommen.
+- „Abholbereit“ mit Teilmengen: Vecturas Mail je Teilsendung.
+
 ## 0.2.0 – 2026-12-07 (Runde 27)
 
 Erster versionierter Stand. Vertrag Kern ↔ Arbeitsplatz: Admin-API 0.16.0 (`docs/contract/`).
