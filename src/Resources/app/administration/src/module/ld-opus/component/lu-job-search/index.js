@@ -11,7 +11,8 @@ const { Mixin } = Shopware;
  * „270001-1“); die Treffer zeigen den Chip der Art, abgebrochene sind gekennzeichnet.
  * Ü1 (DESIGN 7.15): initialTerm kommt aus der Adresse (#/opus?term=10061-1, Sprung aus Ordo, Proba, Versand) und
  * sucht sofort. Ein Treffer öffnet die Akte und ersetzt dabei die Adresse (Zurück springt nicht erneut), sonst meldet
- * „term-handled“ die Zahl der Treffer, damit die Seite term aus der Adresse nimmt; die Trefferliste bleibt offen.
+ * „term-handled“ die Zahl der Treffer und den Begriff, damit die Seite term aus der Adresse nimmt; die Trefferliste
+ * bleibt offen. Ohne Treffer zeigt die Seite einen leeren Zustand mit „Zur Liste“ statt der Snackbar (Ü1).
  */
 export default {
     template: `
@@ -85,7 +86,7 @@ export default {
                 count = items.length;
                 if (items.length === 1) {
                     this.open(items[0], fromAddress);
-                } else if (!items.length) {
+                } else if (!items.length && !fromAddress) {
                     this.createNotificationInfo({ message: this.$tc('ld-opus.search.none', 0, { term }) });
                 }
             } catch (error) {
@@ -94,7 +95,7 @@ export default {
                 this.isLoading = false;
                 // Ein Treffer: Die Akte ersetzt die Adresse schon; sonst term aus der Adresse nehmen
                 if (fromAddress && count !== 1) {
-                    this.$emit('term-handled', count);
+                    this.$emit('term-handled', count, term);
                 }
             }
         },

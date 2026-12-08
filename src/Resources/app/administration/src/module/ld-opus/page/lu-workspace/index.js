@@ -13,7 +13,8 @@ const { Mixin } = Shopware;
  * Kopfleiste mit Stations-Wechsler (lu-picker, DESIGN 7.14: nach Prozess gegliedert, Zähler „offen“, Warnung bei
  * Überfälligem oder Angehaltenem, die letzten drei Stationen als Chips), Suche, Design-Schalter.
  * Ü1 (DESIGN 7.15): #/opus?term=<Bestellnr>-<Pos> sucht wie die Suche; ein Treffer öffnet die Akte an der aktuellen
- * Station, sonst bleibt die Trefferliste offen. term verschwindet danach aus der Adresse.
+ * Station, bei mehreren bleibt die Trefferliste offen, ohne Treffer erscheint ein leerer Zustand mit „Zur Liste“.
+ * term verschwindet danach aus der Adresse (replace, Zurück springt nicht erneut).
  * Ohne Station: Kachelübersicht je Prozess mit Durchlaufbalken (lu-tile-board, DESIGN 7.13); ohne Zuordnung (0.5) der Hinweis aus visibility.hint als leerer Zustand. Mit Station: Stationsansicht. Mit Job: Job-Akte.
  */
 export default {
@@ -77,6 +78,16 @@ export default {
         />
 
         <lu-setup v-else-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="loadStations" />
+
+        <mt-empty-state
+            v-else-if="showNotFound"
+            class="lu-workspace__not-found"
+            :headline="$tc('ld-opus.workspace.notFoundTitle')"
+            :description="$tc('ld-opus.workspace.notFoundText', 0, { term: notFound.term })"
+            icon="regular-search"
+            :button-text="$tc('ld-opus.workspace.notFoundButton')"
+            @button-click="leaveNotFound"
+        />
 
         <template v-else-if="orderId">
             <mt-button class="lu-workspace__back" variant="secondary" @click="closeJob">
@@ -172,10 +183,16 @@ export default {
     data() {
         // visibility (0.5): welche Stationen der Benutzer sieht; hint = „Noch keiner Station zugeordnet …“
         // processes (0.7): Gliederung nach Prozess und Reihenfolge der Route; ohne Prozesse eine Gruppe „Stationen“
-        return { stations: [], processes: [], visibility: null, isLoading: false, isDemo: false, recent: this.readRecent() };
+        // notFound (Ü1): Sprung mit term ohne Treffer; gilt nur, solange die Adresse ohne term (path) offen ist
+        return { stations: [], processes: [], visibility: null, isLoading: false, isDemo: false, recent: this.readRecent(), notFound: null };
     },
 
     computed: {
+        /** Ü1: leerer Zustand „kein Job“ nur auf der Adresse, auf die der Sprung ohne Treffer geführt hat. */
+        showNotFound() {
+            return !!this.notFound && this.notFound.path === this.$route.fullPath;
+        },
+
         /** Ü1: Suchbegriff aus der Adresse (Sprung aus einem anderen Arbeitsplatz). */
         addressTerm() {
             const term = this.$route.query.term;
@@ -438,15 +455,26 @@ export default {
         },
 
         /**
-         * Ü1: Kein oder mehrere Treffer: term aus der Adresse nehmen, die Trefferliste in der Kopfleiste bleibt.
-         * pick=1, damit die Übersicht nicht nachträglich die zuletzt benutzte Station öffnet.
+         * Ü1: Kein oder mehrere Treffer: term aus der Adresse nehmen (replace, Zurück springt nicht erneut), die
+         * Trefferliste in der Kopfleiste bleibt. pick=1, damit die Übersicht nicht nachträglich die zuletzt benutzte
+         * Station öffnet. Ohne Treffer zeigt die Seite den leeren Zustand mit „Zur Liste“ statt der Stationswahl.
          */
-        clearAddressTerm() {
+        clearAddressTerm(count = 0, term = '') {
             if (!this.$route.query.term) {
                 return;
             }
             const query = Object.fromEntries(Object.entries(this.$route.query).filter(([key]) => key !== 'term'));
-            this.$router.replace({ ...this.$route, query: this.stationId ? query : { ...query, pick: '1' } });
+            const target = { ...this.$route, query: this.stationId ? query : { ...query, pick: '1' } };
+            this.notFound = count === 0 ? { term: term || this.addressTerm, path: this.$router.resolve(target).fullPath } : null;
+            this.$router.replace(target);
+        },
+
+        /** Ü1: „Zur Liste“ im leeren Zustand: Stationswahl bzw. die Station, von der aus gesucht wurde. */
+        leaveNotFound() {
+            this.notFound = null;
+            if (!this.stationId) {
+                this.toPicker();
+            }
         },
 
         /**
