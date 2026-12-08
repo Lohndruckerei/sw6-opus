@@ -339,6 +339,14 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
 // ---------- Job-Akte ----------
 .lu-job-file {
+    // Ü1: Sprung in andere Arbeitsplätze rechts in der Kopfkarte, über dem Knopf für Ersatz
+    &__header-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+    }
+
     &__label {
         margin: 4px 0 0;
         font-size: 15px;
