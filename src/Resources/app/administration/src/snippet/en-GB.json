@@ -31,7 +31,7 @@
         },
         "station": {
             "infoTitle": "Station view",
-            "infoText": "“Waiting” shows what is next: overdue first, then due today and express. “Start” tells your colleagues that you have taken over the job. “Done” passes it on to the next station; a note such as “2 m left on the roll” goes with it. The list reloads every 30 seconds. “Reroute” sends a job to another station, e.g. back to printing when the laminate ripples.",
+            "infoText": "“Waiting” shows what is next: overdue first, then due today and express. “Start” tells your colleagues that you have taken over the job. “Done” passes it on to the next station; a note such as “2 m left on the roll” goes with it. The list reloads every 30 seconds. “Reroute” sends a job to another station, e.g. back to printing when the laminate ripples. With the scan field you start a job from its ticket; the second scan finishes it. Filter the list, e.g. by material, to start or finish all shown jobs at once.",
             "filterLabel": "Filter list",
             "filterHelp": "Shows only jobs whose number, customer or material contains the text, e.g. “10061”, “Beispiel GmbH” or “monomer”.",
             "filterPlaceholder": "Number, customer, material …",
@@ -68,6 +68,8 @@
         },
         "job": {
             "order": "Order {number}",
+            "orderInOrdo": "Open order in Ordo",
+            "orderInShopware": "Open order in Shopware",
             "dueDate": "Due",
             "express": "Express",
             "stepsTitle": "Work steps",
@@ -135,6 +137,45 @@
             "notePlaceholder": "e.g. edges slightly wavy, cut carefully",
             "buttonNext": "Done, pass on to {station}",
             "buttonLast": "Done, close job"
+        },
+        "bulk": {
+            "label": "Bulk actions for the filtered list",
+            "hint": "Applies to all jobs the filter currently shows, e.g. all on “Monomer film white” for a gang run.",
+            "start": "Start all filtered | Start 1 filtered | Start all {n} filtered",
+            "finish": "Finish all filtered | Finish 1 filtered | Finish all {n} filtered",
+            "startHelp": "Starts all waiting jobs the filter shows at once. You see the list first and can cancel.",
+            "finishHelp": "Marks all jobs in progress the filter shows as done. Jobs with a mandatory checklist are left out; tick those one by one.",
+            "startTitle": "Start filtered jobs at {station}",
+            "finishTitle": "Finish filtered jobs at {station}",
+            "startText": "No job will be started. | 1 job will be started at {station}. Colleagues then see that you took it over. | {n} jobs will be started at {station}. Colleagues then see that you took them over.",
+            "finishText": "No job will be finished. | 1 job will be finished at {station} and move on to the next station. | {n} jobs will be finished at {station} and each move on to its next station.",
+            "included": "These jobs are included",
+            "skippedTitle": "Not included: | 1 job is not included: | {n} jobs are not included:",
+            "reason": {
+                "checklist": "has a mandatory checklist – please finish it on its own with “Finish”",
+                "shipping": "belongs to a shipment – please use the shipment buttons",
+                "notAllowed": "not possible right now (e.g. not ready yet)"
+            },
+            "noteHelp": "Optional. Shown with each of these jobs at the next step and in the log, e.g. “Gang run roll 3, check edges”.",
+            "progress": "{done} of {total} done …",
+            "startButton": "Start none | Start 1 job | Start {n} jobs",
+            "finishButton": "Finish none | Finish 1 job | Finish {n} jobs",
+            "notify": {
+                "started": "No job started. | 1 job started at {station}. | {n} jobs started at {station}.",
+                "finished": "No job finished. | 1 job finished at {station}. | {n} jobs finished at {station}.",
+                "failed": "Everything worked. | 1 job did not work: {jobs}. The list has been reloaded. | {n} jobs did not work: {jobs}. The list has been reloaded."
+            }
+        },
+        "scan": {
+            "label": "Scan job ticket",
+            "help": "Scan the QR code on the job ticket or type the job number and press Enter, e.g. “10061-1”. If the job is waiting here, it starts; if it is in progress here, the next scan finishes it. With a checklist the finish dialog opens.",
+            "placeholder": "Scan or job number …",
+            "blocked": "{number} is on hold at {station}: {reason} Use “Release” on the card first.",
+            "alreadyDone": "{number} is already done at {station}.",
+            "notAllowed": "{number} can neither be started nor finished at {station} right now.",
+            "elsewhere": "{number} is not up at {station}, but: {where}.",
+            "several": "Several jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”. | Several jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”. | {n} jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”.",
+            "none": "No job found for “{code}”."
         },
         "search": {
             "label": "Find job",

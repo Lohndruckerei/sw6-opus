@@ -31,7 +31,7 @@
         },
         "station": {
             "infoTitle": "Stationsansicht",
-            "infoText": "Oben in „Wartet“ steht, was als Nächstes dran ist: zuerst Überfälliges, dann heute Fälliges und Express. „Start“ zeigt den Kollegen, dass du den Job übernommen hast. „Fertig“ gibt ihn an die nächste Station weiter; ein Hinweis, z. B. „Rolle 2 m Rest“, geht mit. Die Liste lädt alle 30 Sekunden neu. „Umleiten“ schickt einen Job auf eine andere Station, z. B. zurück zum Druck, wenn das Laminat wellt.",
+            "infoText": "Oben in „Wartet“ steht, was als Nächstes dran ist: zuerst Überfälliges, dann heute Fälliges und Express. „Start“ zeigt den Kollegen, dass du den Job übernommen hast. „Fertig“ gibt ihn an die nächste Station weiter; ein Hinweis, z. B. „Rolle 2 m Rest“, geht mit. Die Liste lädt alle 30 Sekunden neu. „Umleiten“ schickt einen Job auf eine andere Station, z. B. zurück zum Druck, wenn das Laminat wellt. Mit dem Scan-Feld startest du einen Job per Laufzettel, der zweite Scan meldet ihn fertig. Filterst du die Liste, z. B. nach Material, kannst du alle gezeigten Jobs auf einmal starten oder fertig melden.",
             "filterLabel": "Liste filtern",
             "filterHelp": "Zeigt nur Jobs, deren Nummer, Kunde oder Material den Text enthält, z. B. „10061“, „Beispiel GmbH“ oder „monomer“.",
             "filterPlaceholder": "Nummer, Kunde, Material …",
@@ -68,6 +68,8 @@
         },
         "job": {
             "order": "Bestellung {number}",
+            "orderInOrdo": "Auftrag in Ordo öffnen",
+            "orderInShopware": "Bestellung in Shopware öffnen",
             "dueDate": "Termin",
             "express": "Express",
             "stepsTitle": "Arbeitsschritte",
@@ -135,6 +137,45 @@
             "notePlaceholder": "z. B. Kanten leicht gewellt, vorsichtig schneiden",
             "buttonNext": "Fertig, weiter an {station}",
             "buttonLast": "Fertig, Job abschließen"
+        },
+        "bulk": {
+            "label": "Sammelaktionen für die gefilterte Liste",
+            "hint": "Gilt für alle Jobs, die der Filter gerade zeigt, z. B. alle auf „Folie monomer weiß“ für einen Sammeldruck.",
+            "start": "Alle gefilterten starten | 1 gefilterten starten | Alle {n} gefilterten starten",
+            "finish": "Alle gefilterten fertig | 1 gefilterten fertig | Alle {n} gefilterten fertig",
+            "startHelp": "Startet alle wartenden Jobs, die der Filter zeigt, auf einmal. Vorher siehst du die Liste und kannst abbrechen.",
+            "finishHelp": "Meldet alle Jobs in Arbeit, die der Filter zeigt, als fertig. Jobs mit Pflicht-Prüfliste gehen nicht mit, die hakst du einzeln ab.",
+            "startTitle": "Gefilterte Jobs an {station} starten",
+            "finishTitle": "Gefilterte Jobs an {station} fertig",
+            "startText": "Kein Job wird gestartet. | 1 Job wird an {station} gestartet. Die Kollegen sehen dann, dass du ihn übernommen hast. | {n} Jobs werden an {station} gestartet. Die Kollegen sehen dann, dass du sie übernommen hast.",
+            "finishText": "Kein Job wird fertig gemeldet. | 1 Job wird an {station} fertig gemeldet und geht an die nächste Station. | {n} Jobs werden an {station} fertig gemeldet und gehen jeweils an ihre nächste Station.",
+            "included": "Diese Jobs gehen mit",
+            "skippedTitle": "Nicht dabei: | 1 Job geht nicht mit: | {n} Jobs gehen nicht mit:",
+            "reason": {
+                "checklist": "hat eine Pflicht-Prüfliste – bitte einzeln mit „Fertig“ abhaken",
+                "shipping": "gehört zu einer Sendung – bitte über die Knöpfe der Sendung",
+                "notAllowed": "gerade nicht möglich (z. B. noch nicht bereit)"
+            },
+            "noteHelp": "Optional. Steht bei jedem dieser Jobs am nächsten Schritt und im Protokoll, z. B. „Sammeldruck Rolle 3, Kanten prüfen“.",
+            "progress": "{done} von {total} erledigt …",
+            "startButton": "Keinen starten | 1 Job starten | {n} Jobs starten",
+            "finishButton": "Keinen fertig melden | 1 Job fertig melden | {n} Jobs fertig melden",
+            "notify": {
+                "started": "Kein Job gestartet. | 1 Job an {station} gestartet. | {n} Jobs an {station} gestartet.",
+                "finished": "Kein Job fertig. | 1 Job an {station} fertig gemeldet. | {n} Jobs an {station} fertig gemeldet.",
+                "failed": "Alles hat geklappt. | 1 Job ging nicht: {jobs}. Die Liste ist neu geladen. | {n} Jobs gingen nicht: {jobs}. Die Liste ist neu geladen."
+            }
+        },
+        "scan": {
+            "label": "Laufzettel scannen",
+            "help": "QR-Code vom Laufzettel scannen oder Jobnummer tippen und Enter, z. B. „10061-1“. Wartet der Job hier, startet er; ist er hier in Arbeit, meldet ihn der nächste Scan fertig. Mit Prüfliste öffnet sich der Fertig-Dialog.",
+            "placeholder": "Scannen oder Jobnummer …",
+            "blocked": "{number} ist an {station} angehalten: {reason} Erst in der Karte „Freigeben“.",
+            "alreadyDone": "{number} ist an {station} schon fertig.",
+            "notAllowed": "{number} kann an {station} gerade weder gestartet noch fertig gemeldet werden.",
+            "elsewhere": "{number} ist nicht an {station} dran, sondern: {where}.",
+            "several": "Mehrere Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“. | Mehrere Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“. | {n} Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“.",
+            "none": "Kein Job zu „{code}“ gefunden."
         },
         "search": {
             "label": "Job suchen",

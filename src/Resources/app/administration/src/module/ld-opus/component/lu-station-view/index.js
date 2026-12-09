@@ -1,7 +1,21 @@
 import opusApi, { apiError } from '../../service/opus-api';
-import { COLUMNS, REFRESH_MS } from '../../constants';
+import { COLUMNS, REFRESH_MS, permittedActions } from '../../constants';
 import { formatTime } from '../../format';
 import { clearChecklistDraft } from '../lu-checklist';
+
+/** U4: derselbe Code so kurz nacheinander gilt als doppelt gesendet (ms). */
+const SCAN_REPEAT_MS = 3000;
+
+/** U4: Jobnummer ohne Leerzeichen, groß („10061 - 1“ = „10061-1“), Job-ID ohne Bindestriche, klein. */
+function scanKey(value) {
+    return String(value || '').replace(/\s+/g, '').toUpperCase();
+}
+
+function scanMatches(job, code) {
+    const raw = String(code).trim();
+    const id = raw.replace(/-/g, '').toLowerCase();
+    return (/^[0-9a-f]{32}$/.test(id) && String(job.id).toLowerCase() === id) || scanKey(job.jobNumber) === scanKey(raw);
+}
 
 const { Mixin } = Shopware;
 
@@ -15,6 +29,13 @@ const { Mixin } = Shopware;
  * 0.13 (N6c): An der Sammelstation startet „Verpacken beginnen“ alle Positionen der Sendung (shipment-group/{id}/start,
  * Revision aus der Versand-Ansicht); „Versand fertig“/„Abholbereit“ öffnet die Versand-Ansicht gleich mit dem Dialog
  * (open-shipping mit orderId und groupId).
+ * U3 (umg-30-6): Ist die Liste gefiltert (Material oder Text), starten „Alle gefilterten starten“ bzw. „… fertig“ die
+ * sichtbaren Schritte nacheinander (Sammeldruck). Nicht mit gehen Schritte mit Pflicht-Prüfliste (Fertig braucht den
+ * Dialog), Schritte einer Sendung (eigene Knöpfe) und solche ohne erlaubte Aktion; der Dialog nennt sie mit Grund.
+ * U4 (umg-30-6): Feld „Laufzettel scannen“ (QR = Job-ID, oder Jobnummer getippt). Wartet der Job hier, startet ihn der
+ * Scan; ist er hier in Arbeit, meldet ihn der nächste Scan fertig (mit Prüfliste öffnet sich der Dialog). An der
+ * Sammelstation gelten die Knöpfe der Sendung. Steht der Job woanders, sagt die Meldung, wo. Derselbe Code innerhalb
+ * von SCAN_REPEAT_MS zählt nicht noch einmal (Scanner, die doppelt senden).
  */
 export default {
     template: `
@@ -24,6 +45,15 @@ export default {
     </lu-info-card>
 
     <div class="lu-station-view__toolbar">
+        <form v-if="canWork" class="lu-station-view__scan" @submit.prevent="scan">
+            <mt-text-field
+                v-model="scanTerm"
+                :label="$tc('ld-opus.scan.label')"
+                :help-text="$tc('ld-opus.scan.help')"
+                :placeholder="$tc('ld-opus.scan.placeholder')"
+                :disabled="scanning"
+            />
+        </form>
         <mt-text-field
             v-model="term"
             class="lu-station-view__term"
@@ -63,6 +93,30 @@ export default {
             <mt-icon name="regular-sync" size="14px" />
             {{ $tc('ld-opus.station.reload') }}
         </mt-button>
+    </div>
+
+    <div v-if="canWork && isFiltered && queue" class="lu-station-view__bulk" role="group" :aria-label="$tc('ld-opus.bulk.label')">
+        <mt-button
+            variant="secondary"
+            size="small"
+            :disabled="!bulkStart.items.length || !!busyStep"
+            :title="$tc('ld-opus.bulk.startHelp')"
+            @click="openBulk('start')"
+        >
+            <mt-icon name="regular-play" size="14px" />
+            {{ $tc('ld-opus.bulk.start', bulkStart.items.length, { n: bulkStart.items.length }) }}
+        </mt-button>
+        <mt-button
+            variant="secondary"
+            size="small"
+            :disabled="!bulkFinish.items.length || !!busyStep"
+            :title="$tc('ld-opus.bulk.finishHelp')"
+            @click="openBulk('finish')"
+        >
+            <mt-icon name="regular-checkmark-s" size="14px" />
+            {{ $tc('ld-opus.bulk.finish', bulkFinish.items.length, { n: bulkFinish.items.length }) }}
+        </mt-button>
+        <span class="lu-muted">{{ $tc('ld-opus.bulk.hint') }}</span>
     </div>
 
     <mt-empty-state
@@ -154,6 +208,19 @@ export default {
         />
     </div>
 
+    <div v-if="bulk">
+        <lu-bulk-modal
+            :mode="bulk.mode"
+            :station-name="station.name"
+            :items="bulk.items"
+            :skipped="bulk.skipped"
+            :busy="bulk.busy"
+            :progress="bulk.progress"
+            @close="bulk = null"
+            @confirm="runBulk"
+        />
+    </div>
+
     <div v-if="rerouting">
         <lu-reroute-modal
             :job-id="rerouting.job.id"
@@ -196,6 +263,12 @@ export default {
             checklistLoading: false,
             presetKeys: null,
             reroutePreset: null,
+            // U3: { mode, items, skipped, busy, progress } während „Alle gefilterten …“
+            bulk: null,
+            // U4: Scan-Feld; lastScan gegen doppelt gesendete Codes
+            scanTerm: '',
+            scanning: false,
+            lastScan: null,
             timer: null,
             termTimer: null,
         };
@@ -234,6 +307,16 @@ export default {
         heldGroups() {
             return new Set(this.openItems.filter((i) => i.collect && i.status === 'blocked').map((i) => i.collect.groupId));
         },
+        /** U3: Sammelaktionen nur bei gefilterter Liste, damit niemand aus Versehen die ganze Station startet. */
+        isFiltered() {
+            return !!this.material || !!this.term.trim();
+        },
+        bulkStart() {
+            return this.bulkCandidates('waiting', 'start');
+        },
+        bulkFinish() {
+            return this.bulkCandidates('inProgress', 'finish');
+        },
         hasAnything() {
             return !!this.queue && ['waiting', 'inProgress', 'blocked', 'done'].some((key) => (this.queue[key] || []).length) || !!this.term;
         },
@@ -250,7 +333,7 @@ export default {
     created() {
         this.load();
         this.timer = window.setInterval(() => {
-            if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.rerouting && !this.busyStep) {
+            if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.rerouting && !this.bulk && !this.busyStep && !this.scanning) {
                 this.load();
             }
         }, REFRESH_MS);
@@ -280,6 +363,64 @@ export default {
             } finally {
                 this.isLoading = false;
             }
+        },
+
+        /** U3: sichtbare Schritte einer Spalte, die mitgehen, und die, die nicht mitgehen (mit Grund). */
+        bulkCandidates(columnKey, action) {
+            const column = this.columns.find((c) => c.key === columnKey);
+            const items = [];
+            const skipped = [];
+            (column?.items || []).forEach((item) => {
+                if (item.collect) {
+                    skipped.push({ item, reason: 'shipping' });
+                } else if (!permittedActions(item.allowedActions, { canWork: this.canWork }).includes(action)) {
+                    skipped.push({ item, reason: 'notAllowed' });
+                } else if (action === 'finish' && item.checklist?.required) {
+                    skipped.push({ item, reason: 'checklist' });
+                } else {
+                    items.push(item);
+                }
+            });
+            return { items, skipped };
+        },
+
+        openBulk(mode) {
+            const { items, skipped } = mode === 'start' ? this.bulkStart : this.bulkFinish;
+            this.bulk = { mode, items: [...items], skipped: [...skipped], busy: false, progress: null };
+        },
+
+        /** U3: nacheinander ausführen (Vertrag hat keinen Sammel-Endpunkt); 409/Fehler je Job sammeln, dann eine Meldung. */
+        async runBulk(note) {
+            const bulk = this.bulk;
+            bulk.busy = true;
+            const failed = [];
+            let done = 0;
+            for (const item of bulk.items) {
+                bulk.progress = { done, total: bulk.items.length };
+                try {
+                    if (bulk.mode === 'start') {
+                        await opusApi.start(item.stepId, item.status);
+                    } else {
+                        await opusApi.finish(item.stepId, item.status, note, null);
+                        clearChecklistDraft(item.stepId);
+                    }
+                    done += 1;
+                } catch (error) {
+                    failed.push(`${item.job.jobNumber} (${apiError(error).detail || this.$tc('ld-opus.errors.action')})`);
+                }
+            }
+            const key = bulk.mode === 'start' ? 'ld-opus.bulk.notify.started' : 'ld-opus.bulk.notify.finished';
+            if (done) {
+                this.createNotificationSuccess({ message: this.$tc(key, done, { n: done, station: this.station.name }) });
+            }
+            if (failed.length) {
+                this.createNotificationWarning({
+                    message: this.$tc('ld-opus.bulk.notify.failed', failed.length, { n: failed.length, jobs: failed.join(', ') }),
+                });
+            }
+            this.bulk = null;
+            await this.$nextTick();
+            this.load();
         },
 
         async start(item) {
@@ -369,8 +510,97 @@ export default {
             this.blocking = item;
         },
 
-        async finish(note, checklist) {
-            const item = this.finishing;
+        /** U4: Code aus dem Scan-Feld – Start, Fertig oder Meldung, wo der Job steht. */
+        async scan() {
+            const code = this.scanTerm.trim();
+            if (code.length < 2 || this.scanning) {
+                return;
+            }
+            const now = Date.now();
+            if (this.lastScan && this.lastScan.code === code && now - this.lastScan.at < SCAN_REPEAT_MS) {
+                this.scanTerm = '';
+                return;
+            }
+            this.lastScan = { code, at: now };
+            this.scanning = true;
+            try {
+                // ungefiltert laden: der Filter der Liste soll den Scan nicht verstecken
+                const queue = await opusApi.queue(this.station.id, {});
+                const all = ['waiting', 'inProgress', 'blocked', 'done'].flatMap((key) => queue[key] || []);
+                const item = all.find((entry) => scanMatches(entry.job, code));
+                if (item) {
+                    await this.scanAction(item);
+                } else {
+                    await this.scanElsewhere(code);
+                }
+            } catch (error) {
+                this.showError(error, 'ld-opus.errors.load');
+            } finally {
+                this.scanning = false;
+                this.scanTerm = '';
+                this.focusScan();
+            }
+        },
+
+        async scanAction(item) {
+            const number = item.job.jobNumber;
+            const station = this.station.name;
+            const actions = permittedActions(item.allowedActions, { canWork: this.canWork });
+            if (item.collect && item.status !== 'done') {
+                // Sammelstation: Sendung beginnen bzw. Versand-Ansicht (mit Dialog, wenn die Sendung raus kann)
+                if (item.status !== 'blocked' && Array.isArray(item.collect.allowedActions) && item.collect.allowedActions.includes('start')) {
+                    await this.packStart(item);
+                } else {
+                    const ready = Array.isArray(item.collect.allowedActions)
+                        && (item.collect.allowedActions.includes('finish') || item.collect.allowedActions.includes('pickupReady'));
+                    this.openShipping({ item, finish: ready && item.status !== 'blocked' });
+                }
+                return;
+            }
+            if (item.status === 'waiting' && actions.includes('start')) {
+                await this.start(item);
+            } else if (item.status === 'in_progress' && actions.includes('finish')) {
+                if (item.checklist) {
+                    this.askFinish(item);
+                } else {
+                    await this.finish(null, null, item);
+                }
+            } else if (item.status === 'blocked') {
+                this.createNotificationWarning({
+                    message: this.$tc('ld-opus.scan.blocked', 0, { number, station, reason: item.blockReason || this.$tc('ld-opus.station.blockedNoReason') }),
+                });
+            } else if (item.status === 'done') {
+                this.createNotificationInfo({ message: this.$tc('ld-opus.scan.alreadyDone', 0, { number, station }) });
+            } else {
+                this.createNotificationWarning({ message: this.$tc('ld-opus.scan.notAllowed', 0, { number, station }) });
+            }
+        },
+
+        /** Nicht in dieser Station: Suche sagt, wo der Job steht (ein Treffer) oder dass nichts passt. */
+        async scanElsewhere(code) {
+            const { items } = await opusApi.search(code);
+            const exact = items.filter((hit) => scanMatches(hit, code));
+            const hit = exact.length === 1 ? exact[0] : (items.length === 1 ? items[0] : null);
+            if (hit) {
+                const where = hit.currentStation ? hit.currentStation.name : this.$tc('ld-opus.jobStatus.' + hit.status);
+                this.createNotificationWarning({
+                    message: this.$tc('ld-opus.scan.elsewhere', 0, { number: hit.jobNumber, station: this.station.name, where }),
+                });
+            } else if (items.length) {
+                this.createNotificationInfo({ message: this.$tc('ld-opus.scan.several', items.length, { n: items.length, code }) });
+            } else {
+                this.createNotificationWarning({ message: this.$tc('ld-opus.scan.none', 0, { code }) });
+            }
+        },
+
+        focusScan() {
+            this.$nextTick(() => {
+                this.$el?.querySelector?.('.lu-station-view__scan input')?.focus();
+            });
+        },
+
+        async finish(note, checklist, scanned = null) {
+            const item = scanned || this.finishing;
             this.busyStep = item.stepId;
             try {
                 await opusApi.finish(item.stepId, item.status, note, checklist);
@@ -390,6 +620,10 @@ export default {
                     }
                     this.modalError = detail;
                     this.busyStep = null;
+                    if (scanned) {
+                        // U4: Scan ohne bekannte Prüfliste – jetzt den Dialog mit den Punkten öffnen
+                        this.finishing = item;
+                    }
                     return;
                 }
                 this.showError(error, 'ld-opus.errors.action');

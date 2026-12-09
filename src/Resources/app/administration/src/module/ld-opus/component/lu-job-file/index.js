@@ -41,8 +41,7 @@ export default {
                     {{ job.lineItem.label }}
                 </p>
                 <p class="lu-header__meta">
-                    <a v-if="job.order.adminUrl" :href="job.order.adminUrl">{{ $tc('ld-opus.job.order', 0, { number: job.order.orderNumber }) }}</a>
-                    <span v-else>{{ $tc('ld-opus.job.order', 0, { number: job.order.orderNumber }) }}</span>
+                    <lu-order-link :order="job.order" :line-item-id="job.lineItem.id || null" />
                     · {{ customerName }}
                     · {{ $tc('ld-opus.job.dueDate') }} {{ formatDate(job.dueDate) }}
                     <template v-if="job.currentStation"> · {{ $tc('ld-opus.station.nowAt', 0, { station: job.currentStation.name }) }}</template>
