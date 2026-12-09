@@ -112,6 +112,19 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
     wieder (`collecting`). Bis dahin könnte an der Verpackung „Versand fertig“ für den Zubehör-Artikel allein gedrückt werden.
     Ob die Gruppe auf Positionen ohne Job warten soll, berührt den Vertrag (Status `collecting`/`ready`, README 0.12) und ist
     der Opus-Entwicklung zur Entscheidung gemeldet.
+- **Außerhalb von Opus versendet (Probedurchlauf 09.12., Bestellung 260144, Entscheidung „Weg b“, Branch
+  `kern/ohne-druck-versand`):** Wird eine Position in Ordo von Hand auf „Versandbereit“ gesetzt und über Vectura versendet,
+  blieb ihr Job offen und hing in der Versand-Warteschlange. Beide Wege bleiben möglich, Opus räumt nach: Bei
+  `ordo.position.state_changed` mit `to = shipped` oder `delivered` schließt `StepService::closeShippedElsewhere` den offenen
+  normalen Job der Position (mit und ohne Druck; Ersatz-Jobs nicht).
+  - Alle offenen Schritte (wartend, in Arbeit, angehalten) werden `skipped` mit Grund „Außerhalb von Opus versendet (in Ordo:
+    …)“, Akteur `integration` „Ordo“ (wie beim Umleiten wird auch ein laufender Schritt übersprungen). Offene Schritte vor
+    der Versand-Station bekommen im Grund die Warnung „Achtung: Schritt war noch offen, Produktion nicht abgeschlossen“ –
+    geschlossen wird trotzdem, damit nichts hängen bleibt.
+  - Danach `job.finished` (Ereignisse `opus.step.skipped`, `opus.job.finished`), der Job verlässt seine offene
+    Sendungsgruppe (`shipment.removed`); die Gruppe wird neu bewertet (übrige Jobs ggf. dran) oder entfällt, wenn sie leer ist.
+  - Idempotent: Ist der Job schon fertig (z. B. „Versand fertig“ in Opus) oder abgebrochen, passiert nichts.
+  - Nur vorhandene Protokoll-Aktionen, Status und Ereignisse – keine Vertragsänderung.
 - Opus → Ordo/Proba: Events/Flow `opus.job.created`, `opus.job.started` (erster Schritt nach der Datenprüfung),
   `opus.step.started`, `opus.step.finished`, `opus.step.blocked`, `opus.job.finished` (Position versandbereit).
 - Status für Kundenservice, Ordo und Proba: `Lohndruckerei\Opus\Service\JobStatusProvider`

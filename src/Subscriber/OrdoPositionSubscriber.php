@@ -29,6 +29,8 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *   Regel wie Ordo ArtworkGate::requiresArtwork und Proba: keine `ldMensura.configuration`, kein `ldProba.required`) und
  *   Ordos PositionTargetProvider (lose, `on-invalid="null"`) das Ziel intern meldet. Positionen mit Druck legt weiter nur
  *   proba.artwork.released an; gibt es schon einen Job, bleibt es bei ihm (idempotent).
+ * - ordo.position.state_changed mit to shipped/delivered (Probedurchlauf 09.12., „Weg b“): außerhalb von Opus versendet →
+ *   offenen Job der Position schließen (StepService::closeShippedElsewhere), für alle normalen Jobs, mit und ohne Druck.
  *
  * Der Lieferantenname kommt über die supplierId aus dem LieferLotse (Entity ld_supplier), wenn er aktiv ist.
  * Ein Fehler in Opus darf Ordos Ablauf nicht abbrechen: er wird protokolliert (Shopware-Log), mehr nicht.
@@ -40,6 +42,8 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
     public const TARGET_INTERNAL = 'internal';
     public const STATE_CANCELLED = 'cancelled';
     public const STATE_RELEASED = 'released';
+    /** Ordo PositionState::SHIPPED / DELIVERED */
+    public const STATES_SHIPPED = ['shipped', 'delivered'];
     public const ACTOR_NAME = 'Ordo';
 
     public function __construct(
@@ -81,6 +85,14 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
         if ($position !== null && ($position['to'] ?? null) === self::STATE_RELEASED) {
             $context = self::context($event);
             $this->run(self::STATE_CHANGED, $position, fn () => $this->releasedWithoutPrint($position, $context));
+
+            return;
+        }
+        if ($position !== null && \in_array($position['to'] ?? null, self::STATES_SHIPPED, true)) {
+            $context = self::context($event);
+            $this->run(self::STATE_CHANGED, $position, function () use ($position, $context): void {
+                $this->stepService->closeShippedElsewhere((string) $position['lineItemId'], 'Außerhalb von Opus versendet', self::actor(), self::note($position), $context);
+            });
 
             return;
         }
