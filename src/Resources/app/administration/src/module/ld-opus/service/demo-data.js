@@ -558,7 +558,7 @@ export function createDemo() {
             guard(job, step, expectedStatus, ['waiting', 'in_progress']);
             const text = String(note || '').trim();
             if (reasonCode === 'other' && !text) {
-                throw opusError(422, 'OPUS__VALIDATION_FAILED', 'Bitte beschreiben Sie das Problem.', { errors: [{ path: 'note', message: 'Bei „Sonstiges“ bitte kurz beschreiben, was los ist.' }] });
+                throw opusError(422, 'OPUS__VALIDATION_FAILED', 'Bitte beschreib das Problem.', { errors: [{ path: 'note', message: 'Bei „Sonstiges“ bitte kurz beschreiben, was los ist.' }] });
             }
             const label = BLOCK_LABELS[reasonCode] || reasonCode;
             step.statusBeforeBlock = step.status;
