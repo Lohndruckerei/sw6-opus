@@ -1264,7 +1264,7 @@ class StepService
                 // 0.12: an „Versand“ nur je Sendungsgruppe
                 $group = $this->shipmentReader->forJobs([$job->getId()])[$job->getId()] ?? null;
                 if ($group !== null && $group['open'] && $group['stepId'] === $step->getId()) {
-                    throw OpusException::shippingViaGroup($step->getId(), $group['groupId'], $actor->german);
+                    throw OpusException::shippingViaGroup($step->getId(), $group['groupId'], $actor->german, $step->getStation()?->getName() ?? '');
                 }
                 $this->assertMachine($job, $step, $actor, $context);
             } elseif (!\in_array($step->getStatus(), [StepStatus::WAITING, StepStatus::IN_PROGRESS], true)) {
