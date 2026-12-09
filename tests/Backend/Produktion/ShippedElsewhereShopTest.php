@@ -169,7 +169,9 @@ try {
     // --- 4. erst „Versand fertig“ in Opus, danach shipped aus Ordo → nichts doppelt
     $view = $actions->view($orderId, $admin);
     $grp = array_values(array_filter($view['groups'], fn ($x) => $x['id'] === $g))[0];
-    $actions->finish($g, ['trackingCodes' => ['ZV1'], 'notifyCustomer' => false, 'expectedRevision' => $grp['revision']], $admin);
+    // Prüfliste der Versand-Station abhaken (wie in ShipmentPartialShopTest)
+    $ticks = array_values(array_map(fn ($j) => ['stepId' => $j['stepId'], 'checklist' => array_column($j['checklist']['items'] ?? [], 'key')], array_filter($grp['jobs'], fn ($j) => ($j['checklist'] ?? null) !== null)));
+    $actions->finish($g, ['trackingCodes' => ['ZV1'], 'notifyCustomer' => false, 'checklists' => $ticks, 'expectedRevision' => $grp['revision']], $admin);
     $check($row($plainJob)['status'] === 'done', 'Versand fertig in Opus → Job fertig');
     $events = [];
     $n = count($logs($plainJob));
