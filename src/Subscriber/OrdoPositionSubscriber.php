@@ -6,9 +6,12 @@ namespace Lohndruckerei\Opus\Subscriber;
 
 use Lohndruckerei\Opus\Core\Content\Job\CancelReason;
 use Lohndruckerei\Opus\Core\Content\Log\LogActor;
+use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Service\Actor;
+use Lohndruckerei\Opus\Service\JobService;
 use Lohndruckerei\Opus\Service\StepService;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -21,6 +24,11 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *
  * - ordo.position.target_changed, getValues()['target']: internal false und previousTarget internal → target_changed
  * - ordo.position.state_changed, getValues()['position']: to cancelled → position_cancelled
+ * - ordo.position.state_changed mit to released (Ordo ab main 4641a8e, Benutzer 09.12.): Position ohne Druck → Job anlegen
+ *   (JobService::createWithoutPrint, Route nur „Verpackung“). Nur wenn die Position keine Druckdaten braucht (dieselbe
+ *   Regel wie Ordo ArtworkGate::requiresArtwork und Proba: keine `ldMensura.configuration`, kein `ldProba.required`) und
+ *   Ordos PositionTargetProvider (lose, `on-invalid="null"`) das Ziel intern meldet. Positionen mit Druck legt weiter nur
+ *   proba.artwork.released an; gibt es schon einen Job, bleibt es bei ihm (idempotent).
  *
  * Der Lieferantenname kommt über die supplierId aus dem LieferLotse (Entity ld_supplier), wenn er aktiv ist.
  * Ein Fehler in Opus darf Ordos Ablauf nicht abbrechen: er wird protokolliert (Shopware-Log), mehr nicht.
@@ -31,11 +39,16 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
     public const STATE_CHANGED = 'ordo.position.state_changed';
     public const TARGET_INTERNAL = 'internal';
     public const STATE_CANCELLED = 'cancelled';
+    public const STATE_RELEASED = 'released';
+    public const ACTOR_NAME = 'Ordo';
 
     public function __construct(
         private readonly StepService $stepService,
         private readonly DefinitionInstanceRegistry $registry,
         private readonly LoggerInterface $logger,
+        private readonly ?JobService $jobService = null,
+        private readonly ?Connection $connection = null,
+        private readonly ?object $positionTargetProvider = null,
     ) {
     }
 
@@ -65,6 +78,12 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
     public function onStateChanged(object $event): void
     {
         $position = self::values($event, 'position');
+        if ($position !== null && ($position['to'] ?? null) === self::STATE_RELEASED) {
+            $context = self::context($event);
+            $this->run(self::STATE_CHANGED, $position, fn () => $this->releasedWithoutPrint($position, $context));
+
+            return;
+        }
         if ($position === null || ($position['to'] ?? null) !== self::STATE_CANCELLED) {
             return;
         }
@@ -74,6 +93,65 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
             $reason = 'Position storniert' . ($why !== null ? ': ' . $why : '');
             $this->stepService->cancelForLineItem((string) $position['lineItemId'], CancelReason::POSITION_CANCELLED, $reason, self::actor(), self::note($position), $context);
         });
+    }
+
+    /**
+     * Freigabe in Ordo: Position ohne Druck mit Ziel intern → Job (Route nur bis zur Versand-Station).
+     *
+     * @param array<string, mixed> $position
+     *
+     * @return string|null Job-ID, null wenn die Position nicht passt
+     */
+    public function releasedWithoutPrint(array $position, Context $context): ?string
+    {
+        $lineItemId = $position['lineItemId'] ?? null;
+        if ($this->jobService === null || $this->connection === null || !\is_string($lineItemId) || !Uuid::isValid($lineItemId)) {
+            return null;
+        }
+        $lineItemId = strtolower($lineItemId);
+        $payload = $this->connection->fetchOne(
+            'SELECT payload FROM order_line_item WHERE id = :id AND version_id = :version',
+            ['id' => Uuid::fromHexToBytes($lineItemId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
+        );
+        if ($payload === false) {
+            return null;
+        }
+        $payload = \is_string($payload) ? (json_decode($payload, true) ?: []) : [];
+        if (self::requiresArtwork(\is_array($payload) ? $payload : []) || !$this->isInternal($lineItemId, $context)) {
+            return null;
+        }
+        $note = self::note($position);
+
+        return $this->jobService->createWithoutPrint(
+            $lineItemId,
+            $context,
+            self::ACTOR_NAME,
+            'Freigabe in Ordo: Artikel ohne Druck' . ($note !== null ? ' (' . $note . ')' : ''),
+        );
+    }
+
+    /**
+     * Braucht die Position Druckdaten? Dieselbe Regel wie Ordo (ArtworkGate::requiresArtwork) und Proba: Mensura-
+     * Konfiguration oder Proba-Kennzeichen. Solche Positionen legt nur proba.artwork.released an.
+     *
+     * @param array<string, mixed> $payload
+     */
+    public static function requiresArtwork(array $payload): bool
+    {
+        return \is_array($payload['ldMensura']['configuration'] ?? null) || ($payload['ldProba']['required'] ?? false) === true;
+    }
+
+    /**
+     * Ziel der Position aus Ordos PositionTargetProvider (`internal`); ohne Dienst oder ohne Ziel: nicht intern.
+     */
+    private function isInternal(string $lineItemId, Context $context): bool
+    {
+        if ($this->positionTargetProvider === null || !method_exists($this->positionTargetProvider, 'forLineItem')) {
+            return false;
+        }
+        $target = $this->positionTargetProvider->forLineItem($lineItemId, $context);
+
+        return \is_array($target) && ($target['internal'] ?? false) === true;
     }
 
     /**

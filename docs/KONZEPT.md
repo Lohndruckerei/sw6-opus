@@ -90,6 +90,28 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
   - Ereignis `opus.job.created` nur beim Neuanlegen.
 - Proba → Opus: `proba.artwork.released` (target `opus`) legt den Job an bzw. übernimmt die Version und erledigt
   die Datenprüfung; Datentausch über `proba.artwork.exchange_*` (Details: docs/INTEGRATION.md).
+- **Positionen ohne Druck (Benutzer 09.12., Branch `kern/ohne-druck`):** Zubehör wie der Abstandshalter SW10501 hat keine
+  Mensura-Konfiguration und kein `ldProba.required`; dafür kommt nie `proba.artwork.released`. Opus legt den Job deshalb bei
+  `ordo.position.state_changed` mit `to = released` an (`OrdoPositionSubscriber` → `JobService::createWithoutPrint`), wenn
+  - die Position keine Druckdaten braucht (dieselbe Regel wie Ordo `ArtworkGate::requiresArtwork` und Proba:
+    `ldMensura.configuration` oder `ldProba.required = true` → nur über Proba),
+  - Ordos `PositionTargetProvider::forLineItem` (lose, `on-invalid="null"`) das Ziel `internal` meldet; ohne Ordo oder bei
+    offenem Ziel kein Job auf diesem Weg.
+  - Idempotent wie `createForLineItem`: Gibt es schon einen Job, bleibt es bei ihm; eine spätere Proba-Freigabe nimmt
+    denselben Job.
+  - **Route:** nur der Prozess der Versand-Station (`code = shipping`, bei der Lohndruckerei „Verpackung“), an genau dieser
+    Station, ohne Regeln, ohne RIP/Druck und ohne Druckdaten-Version. „Sortieren/Bündeln“ entfällt (fertige Ware muss nicht
+    sortiert werden) und kann an der Akte von Hand ergänzt werden. Ohne Versand-Station: der letzte aktive Pflichtprozess.
+  - **Termin und Sendung:** ohne eigenen Liefertermin gilt der späteste `ldDeliveryDate` der übrigen Positionen der
+    Bestellung (sonst der Gesamttermin). So fällt der Job in dieselbe Sendungsgruppe wie die Druckjobs (gleiche Bestellung,
+    Termin und Lieferadresse), und „Versand fertig“ nimmt ihn mit. Eine Bestellung nur aus Artikeln ohne Druck bildet eine
+    eigene Gruppe, die sofort `ready` ist.
+  - Protokoll `job.created` mit Akteur `integration` „Ordo“, Grund „Freigabe in Ordo: Artikel ohne Druck (in Ordo: …)“.
+  - **Offen:** Wird der Job ohne Druck freigegeben, bevor es den Druckjob derselben Bestellung gibt (Druckdaten noch in
+    Proba), ist seine Gruppe so lange allein und damit `ready`. Kommt der Druckjob, tritt er der Gruppe bei, und sie wartet
+    wieder (`collecting`). Bis dahin könnte an der Verpackung „Versand fertig“ für den Zubehör-Artikel allein gedrückt werden.
+    Ob die Gruppe auf Positionen ohne Job warten soll, berührt den Vertrag (Status `collecting`/`ready`, README 0.12) und ist
+    der Opus-Entwicklung zur Entscheidung gemeldet.
 - Opus → Ordo/Proba: Events/Flow `opus.job.created`, `opus.job.started` (erster Schritt nach der Datenprüfung),
   `opus.step.started`, `opus.step.finished`, `opus.step.blocked`, `opus.job.finished` (Position versandbereit).
 - Status für Kundenservice, Ordo und Proba: `Lohndruckerei\Opus\Service\JobStatusProvider`
