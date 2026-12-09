@@ -102,6 +102,15 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         margin-bottom: 0;
     }
 
+    // U4: Scan-Feld (Laufzettel) vorn in der Werkzeugleiste
+    &__scan {
+        width: 240px;
+
+        .mt-field, .sw-field {
+            margin-bottom: 0;
+        }
+    }
+
     &__spacer {
         flex: 1;
     }
@@ -172,7 +181,8 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
             grid-template-columns: minmax(0, 1fr);
         }
 
-        &__term {
+        &__term,
+        &__scan {
             width: 100%;
         }
     }

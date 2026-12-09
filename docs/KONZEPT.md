@@ -52,6 +52,10 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
   Ampel und Express-Kennzeichen; gruppierbar nach Material (Sammeldruck).
 - **Start/Fertig per Knopf**; Job wandert zur nächsten Station. QR auf dem Laufzettel optional
   (Suche per Auftragsnummer, später Smartphone-App).
+- **Bedienung seit Dezember 2026 (umg-30-6):** Bestellnummer in Karte, Akte und Versand-Ansicht führt zum Auftrag in Ordo
+  (U2, ohne Ordo zur Shopware-Bestellung). Bei gefilterter Liste „Alle gefilterten starten/fertig“ für den Sammeldruck (U3,
+  ohne Pflicht-Prüfliste und Sendungen). Feld „Laufzettel scannen“ (U4): QR oder Jobnummer, erster Scan startet, zweiter
+  meldet fertig (mit Prüfliste Dialog); ein Scanner ist dafür nicht nötig, Tippen der Jobnummer geht ebenso.
 - **Problem melden:** Grund (Datenfehler, Material fehlt, Fehldruck/Nachdruck …) → Schritt `blocked`,
   Kundenservice wird benachrichtigt.
 - Mitarbeiter sehen nur ihre Stationen und wo ein Auftrag gerade liegt; keine Preise.

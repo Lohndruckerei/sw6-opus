@@ -31,7 +31,7 @@
         },
         "station": {
             "infoTitle": "Stationsansicht",
-            "infoText": "Oben in „Wartet“ steht, was als Nächstes dran ist: zuerst Überfälliges, dann heute Fälliges und Express. „Start“ zeigt den Kollegen, dass du den Job übernommen hast. „Fertig“ gibt ihn an die nächste Station weiter; ein Hinweis, z. B. „Rolle 2 m Rest“, geht mit. Die Liste lädt alle 30 Sekunden neu. „Umleiten“ schickt einen Job auf eine andere Station, z. B. zurück zum Druck, wenn das Laminat wellt.",
+            "infoText": "Oben in „Wartet“ steht, was als Nächstes dran ist: zuerst Überfälliges, dann heute Fälliges und Express. „Start“ zeigt den Kollegen, dass du den Job übernommen hast. „Fertig“ gibt ihn an die nächste Station weiter; ein Hinweis, z. B. „Rolle 2 m Rest“, geht mit. Die Liste lädt alle 30 Sekunden neu. „Umleiten“ schickt einen Job auf eine andere Station, z. B. zurück zum Druck, wenn das Laminat wellt. Mit dem Scan-Feld startest du einen Job per Laufzettel, der zweite Scan meldet ihn fertig. Filterst du die Liste, z. B. nach Material, kannst du alle gezeigten Jobs auf einmal starten oder fertig melden.",
             "filterLabel": "Liste filtern",
             "filterHelp": "Zeigt nur Jobs, deren Nummer, Kunde oder Material den Text enthält, z. B. „10061“, „Beispiel GmbH“ oder „monomer“.",
             "filterPlaceholder": "Nummer, Kunde, Material …",
@@ -165,6 +165,17 @@
                 "finished": "Kein Job fertig. | 1 Job an {station} fertig gemeldet. | {n} Jobs an {station} fertig gemeldet.",
                 "failed": "Alles hat geklappt. | 1 Job ging nicht: {jobs}. Die Liste ist neu geladen. | {n} Jobs gingen nicht: {jobs}. Die Liste ist neu geladen."
             }
+        },
+        "scan": {
+            "label": "Laufzettel scannen",
+            "help": "QR-Code vom Laufzettel scannen oder Jobnummer tippen und Enter, z. B. „10061-1“. Wartet der Job hier, startet er; ist er hier in Arbeit, meldet ihn der nächste Scan fertig. Mit Prüfliste öffnet sich der Fertig-Dialog.",
+            "placeholder": "Scannen oder Jobnummer …",
+            "blocked": "{number} ist an {station} angehalten: {reason} Erst in der Karte „Freigeben“.",
+            "alreadyDone": "{number} ist an {station} schon fertig.",
+            "notAllowed": "{number} kann an {station} gerade weder gestartet noch fertig gemeldet werden.",
+            "elsewhere": "{number} ist nicht an {station} dran, sondern: {where}.",
+            "several": "Mehrere Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“. | Mehrere Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“. | {n} Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“.",
+            "none": "Kein Job zu „{code}“ gefunden."
         },
         "search": {
             "label": "Job suchen",

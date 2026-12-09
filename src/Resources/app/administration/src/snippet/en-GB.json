@@ -31,7 +31,7 @@
         },
         "station": {
             "infoTitle": "Station view",
-            "infoText": "“Waiting” shows what is next: overdue first, then due today and express. “Start” tells your colleagues that you have taken over the job. “Done” passes it on to the next station; a note such as “2 m left on the roll” goes with it. The list reloads every 30 seconds. “Reroute” sends a job to another station, e.g. back to printing when the laminate ripples.",
+            "infoText": "“Waiting” shows what is next: overdue first, then due today and express. “Start” tells your colleagues that you have taken over the job. “Done” passes it on to the next station; a note such as “2 m left on the roll” goes with it. The list reloads every 30 seconds. “Reroute” sends a job to another station, e.g. back to printing when the laminate ripples. With the scan field you start a job from its ticket; the second scan finishes it. Filter the list, e.g. by material, to start or finish all shown jobs at once.",
             "filterLabel": "Filter list",
             "filterHelp": "Shows only jobs whose number, customer or material contains the text, e.g. “10061”, “Beispiel GmbH” or “monomer”.",
             "filterPlaceholder": "Number, customer, material …",
@@ -165,6 +165,17 @@
                 "finished": "No job finished. | 1 job finished at {station}. | {n} jobs finished at {station}.",
                 "failed": "Everything worked. | 1 job did not work: {jobs}. The list has been reloaded. | {n} jobs did not work: {jobs}. The list has been reloaded."
             }
+        },
+        "scan": {
+            "label": "Scan job ticket",
+            "help": "Scan the QR code on the job ticket or type the job number and press Enter, e.g. “10061-1”. If the job is waiting here, it starts; if it is in progress here, the next scan finishes it. With a checklist the finish dialog opens.",
+            "placeholder": "Scan or job number …",
+            "blocked": "{number} is on hold at {station}: {reason} Use “Release” on the card first.",
+            "alreadyDone": "{number} is already done at {station}.",
+            "notAllowed": "{number} can neither be started nor finished at {station} right now.",
+            "elsewhere": "{number} is not up at {station}, but: {where}.",
+            "several": "Several jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”. | Several jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”. | {n} jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”.",
+            "none": "No job found for “{code}”."
         },
         "search": {
             "label": "Find job",
