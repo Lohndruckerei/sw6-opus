@@ -59,6 +59,24 @@ class JobService
      */
     public function createForLineItem(string $orderLineItemId, Context $context, ?string $integrationName = null, ?string $reason = null): string
     {
+        return $this->create($orderLineItemId, $context, $integrationName, $reason, false);
+    }
+
+    /**
+     * Position ohne Druck (Zubehör ohne Mensura-Konfiguration und ohne Proba-Pflicht, z. B. Abstandshalter SW10501;
+     * Benutzer 09.12.): wie createForLineItem() (idempotent, Protokoll job.created), aber Route nur bis zur Versand-Station
+     * (RoutingEngine::routeWithoutPrint) und ohne eigenen Termin der Termin der Bestellung – der späteste Liefertermin
+     * ihrer Positionen –, damit der Job in dieselbe Sendungsgruppe kommt wie die Druckjobs.
+     *
+     * @return string Job-ID (neu oder bestehend)
+     */
+    public function createWithoutPrint(string $orderLineItemId, Context $context, ?string $integrationName = null, ?string $reason = null): string
+    {
+        return $this->create($orderLineItemId, $context, $integrationName, $reason, true);
+    }
+
+    private function create(string $orderLineItemId, Context $context, ?string $integrationName, ?string $reason, bool $withoutPrint): string
+    {
         if (!Uuid::isValid($orderLineItemId)) {
             throw JobCreationException::lineItemNotFound($orderLineItemId);
         }
@@ -67,7 +85,7 @@ class JobService
             : $this->actorResolver->resolve($context);
 
         $created = null;
-        $jobId = $this->connection->transactional(function () use ($orderLineItemId, $actor, $reason, $context, &$created): string {
+        $jobId = $this->connection->transactional(function () use ($orderLineItemId, $actor, $reason, $context, $withoutPrint, &$created): string {
             $item = $this->lockLineItem($orderLineItemId);
 
             // 0.14: nur der normale Job (ohne Art) zählt; Ersatz-Jobs (ND, REKLA) laufen daneben
@@ -89,7 +107,10 @@ class JobService
             $previous = $this->previous($mensura['repeatOf'] ?? null);
 
             // Route aus Standard-Route und Routing-Regeln (Schnappschuss: spätere Regeländerungen ändern den Job nicht)
-            $route = $this->routingEngine->route(RoutingInput::fromConfiguration($configuration, $quantity, $express)->withRepeat($previous['routing'] ?? null));
+            $input = RoutingInput::fromConfiguration($configuration, $quantity, $express);
+            $route = $withoutPrint
+                ? $this->routingEngine->routeWithoutPrint($input)
+                : $this->routingEngine->route($input->withRepeat($previous['routing'] ?? null));
             $repeatOf = $previous !== null ? self::repeatSnapshot($previous, $route['repeat'] ?? null) : null;
             if ($route['steps'] === []) {
                 throw JobCreationException::noActiveStation();
@@ -109,7 +130,9 @@ class JobService
                 'counter' => null,
                 'label' => mb_substr((string) $item['label'], 0, 255),
                 'quantity' => $quantity,
-                'dueAt' => $this->positionDueAt($item, $payload),
+                'dueAt' => $withoutPrint
+                    ? self::dueAt($payload['ldDeliveryDate'] ?? null) ?? $this->orderDueAt($item) ?? $this->positionDueAt($item, $payload)
+                    : $this->positionDueAt($item, $payload),
                 'priority' => $route['priority'],
                 'express' => $express,
                 'configuration' => $configuration,
@@ -351,6 +374,29 @@ class JobService
         $orderFields = \is_string($item['order_custom_fields']) ? (json_decode($item['order_custom_fields'], true) ?: []) : [];
 
         return self::dueAt($payload['ldDeliveryDate'] ?? null) ?? self::dueAt($orderFields['ld_delivery_date'] ?? null);
+    }
+
+    /**
+     * Position ohne Druck ohne eigenen Termin: der späteste Liefertermin der übrigen Positionen der Bestellung
+     * (`payload.ldDeliveryDate`), damit der Job in die Sendungsgruppe der Druckjobs fällt (gleicher Termin). Null, wenn
+     * keine Position einen Termin hat (z. B. Bestellung nur aus Artikeln ohne Druck); dann gilt der Gesamttermin.
+     *
+     * @param array<string, mixed> $item
+     */
+    private function orderDueAt(array $item): ?\DateTimeImmutable
+    {
+        $latest = null;
+        foreach ($this->connection->fetchFirstColumn(
+            'SELECT payload FROM order_line_item WHERE order_id = :order AND order_version_id = :version AND version_id = :version AND id <> :id',
+            ['order' => $item['order_id'], 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION), 'id' => $item['id']],
+        ) as $payload) {
+            $due = self::dueAt((\is_string($payload) ? (json_decode($payload, true) ?: []) : [])['ldDeliveryDate'] ?? null);
+            if ($due !== null && ($latest === null || $due > $latest)) {
+                $latest = $due;
+            }
+        }
+
+        return $latest;
     }
 
     /**

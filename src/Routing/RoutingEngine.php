@@ -6,6 +6,7 @@ namespace Lohndruckerei\Opus\Routing;
 
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
+use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 use Lohndruckerei\Opus\Routing\Condition\RoutingConditionInterface;
 use Lohndruckerei\Opus\Service\JobService;
 
@@ -82,6 +83,67 @@ class RoutingEngine
         }
 
         return $result;
+    }
+
+    /**
+     * Route einer Position ohne Druck (Zubehör, z. B. Abstandshalter SW10501; Benutzer 09.12.): nur der Prozess der
+     * Versand-Station (code shipping, bei der Lohndruckerei „Verpackung“), an genau dieser Station – so kommt der Job in
+     * die Sendungsgruppe der Bestellung. Ohne Versand-Station der letzte aktive Pflichtprozess. Keine Regeln, kein RIP,
+     * kein Druck; „Sortieren/Bündeln“ nur von Hand an der Akte (fertige Ware muss nicht sortiert werden).
+     *
+     * @return array{steps: list<array<string, mixed>>, priority: int, rules: list<array{id: string, name: string}>, repeat: null}
+     */
+    public function routeWithoutPrint(RoutingInput $input): array
+    {
+        $data = $this->machineChooser->load();
+        $stations = $data['stations'];
+        $processes = $data['processes'];
+        $priority = $input->express ? JobService::EXPRESS_PRIORITY : 0;
+
+        $pid = null;
+        $pinned = null;
+        foreach ($stations as $sid => $station) {
+            $process = $processes[$station['process_id'] ?? ''] ?? null;
+            if ($station['code'] === StationCode::SHIPPING && $station['active'] && $process !== null && $process['active']) {
+                $pid = (string) $station['process_id'];
+                $pinned = (string) $sid;
+                break;
+            }
+        }
+        if ($pid === null) {
+            foreach (array_reverse($processes, true) as $id => $process) {
+                if ($process['active'] && $process['mode'] === 'required') {
+                    $pid = (string) $id;
+                    break;
+                }
+            }
+        }
+        if ($pid === null) {
+            return ['steps' => [], 'priority' => $priority, 'rules' => [], 'repeat' => null];
+        }
+
+        $entry = self::entry(['type' => StepOrigin::ROUTE, 'ruleId' => null, 'ruleName' => null]);
+        $entry['pinned'] = $pinned;
+        $choice = $this->machineChooser->choose($pid, $entry, $data, true);
+        $sid = $choice['stationId'];
+        $settings = [];
+        if ($sid !== null) {
+            foreach ($stations[$sid]['defaults'] as $key => $value) {
+                $settings[] = ['key' => (string) $key, 'value' => $value, 'origin' => ['type' => 'default', 'ruleId' => null, 'ruleName' => null]];
+            }
+        }
+
+        return ['steps' => [[
+            'processId' => $pid,
+            'processName' => (string) $processes[$pid]['name'],
+            'stationId' => $sid,
+            'shortName' => $sid !== null ? (string) $stations[$sid]['short_name'] : '',
+            'name' => $sid !== null ? (string) $stations[$sid]['name'] : (string) $processes[$pid]['name'],
+            'origin' => $entry['origin'],
+            'note' => null,
+            'settings' => $settings,
+            'machine' => $choice['machine'],
+        ]], 'priority' => $priority, 'rules' => [], 'repeat' => null];
     }
 
     /**

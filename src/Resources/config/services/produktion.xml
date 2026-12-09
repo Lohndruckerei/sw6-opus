@@ -138,7 +138,9 @@
         <service id="Lohndruckerei\Opus\Subscriber\ProbaHandoverSubscriber">
             <tag name="kernel.event_subscriber"/>
         </service>
-        <service id="Lohndruckerei\Opus\Subscriber\OrdoPositionSubscriber">
+        <service id="Lohndruckerei\Opus\Subscriber\OrdoPositionSubscriber" public="true">
+            <!-- Positionen ohne Druck (Benutzer 09.12.): Ziel aus Ordo, lose; ohne Ordo kein Job über diesen Weg -->
+            <argument key="$positionTargetProvider" type="service" id="Lohndruckerei\Ordo\Service\PositionTargetProvider" on-invalid="null"/>
             <tag name="kernel.event_subscriber"/>
         </service>
         <!-- 0.14: Job-Arten, Ersatz produzieren, REKLA-Jobs aus Ordos Reklamation -->
