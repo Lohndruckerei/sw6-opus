@@ -1,5 +1,5 @@
 import opusApi, { apiError } from '../../service/opus-api';
-import { COLUMNS, REFRESH_MS } from '../../constants';
+import { COLUMNS, REFRESH_MS, permittedActions } from '../../constants';
 import { formatTime } from '../../format';
 import { clearChecklistDraft } from '../lu-checklist';
 
@@ -15,6 +15,9 @@ const { Mixin } = Shopware;
  * 0.13 (N6c): An der Sammelstation startet „Verpacken beginnen“ alle Positionen der Sendung (shipment-group/{id}/start,
  * Revision aus der Versand-Ansicht); „Versand fertig“/„Abholbereit“ öffnet die Versand-Ansicht gleich mit dem Dialog
  * (open-shipping mit orderId und groupId).
+ * U3 (umg-30-6): Ist die Liste gefiltert (Material oder Text), starten „Alle gefilterten starten“ bzw. „… fertig“ die
+ * sichtbaren Schritte nacheinander (Sammeldruck). Nicht mit gehen Schritte mit Pflicht-Prüfliste (Fertig braucht den
+ * Dialog), Schritte einer Sendung (eigene Knöpfe) und solche ohne erlaubte Aktion; der Dialog nennt sie mit Grund.
  */
 export default {
     template: `
@@ -63,6 +66,30 @@ export default {
             <mt-icon name="regular-sync" size="14px" />
             {{ $tc('ld-opus.station.reload') }}
         </mt-button>
+    </div>
+
+    <div v-if="canWork && isFiltered && queue" class="lu-station-view__bulk" role="group" :aria-label="$tc('ld-opus.bulk.label')">
+        <mt-button
+            variant="secondary"
+            size="small"
+            :disabled="!bulkStart.items.length || !!busyStep"
+            :title="$tc('ld-opus.bulk.startHelp')"
+            @click="openBulk('start')"
+        >
+            <mt-icon name="regular-play" size="14px" />
+            {{ $tc('ld-opus.bulk.start', bulkStart.items.length, { n: bulkStart.items.length }) }}
+        </mt-button>
+        <mt-button
+            variant="secondary"
+            size="small"
+            :disabled="!bulkFinish.items.length || !!busyStep"
+            :title="$tc('ld-opus.bulk.finishHelp')"
+            @click="openBulk('finish')"
+        >
+            <mt-icon name="regular-checkmark-s" size="14px" />
+            {{ $tc('ld-opus.bulk.finish', bulkFinish.items.length, { n: bulkFinish.items.length }) }}
+        </mt-button>
+        <span class="lu-muted">{{ $tc('ld-opus.bulk.hint') }}</span>
     </div>
 
     <mt-empty-state
@@ -154,6 +181,19 @@ export default {
         />
     </div>
 
+    <div v-if="bulk">
+        <lu-bulk-modal
+            :mode="bulk.mode"
+            :station-name="station.name"
+            :items="bulk.items"
+            :skipped="bulk.skipped"
+            :busy="bulk.busy"
+            :progress="bulk.progress"
+            @close="bulk = null"
+            @confirm="runBulk"
+        />
+    </div>
+
     <div v-if="rerouting">
         <lu-reroute-modal
             :job-id="rerouting.job.id"
@@ -196,6 +236,8 @@ export default {
             checklistLoading: false,
             presetKeys: null,
             reroutePreset: null,
+            // U3: { mode, items, skipped, busy, progress } während „Alle gefilterten …“
+            bulk: null,
             timer: null,
             termTimer: null,
         };
@@ -234,6 +276,16 @@ export default {
         heldGroups() {
             return new Set(this.openItems.filter((i) => i.collect && i.status === 'blocked').map((i) => i.collect.groupId));
         },
+        /** U3: Sammelaktionen nur bei gefilterter Liste, damit niemand aus Versehen die ganze Station startet. */
+        isFiltered() {
+            return !!this.material || !!this.term.trim();
+        },
+        bulkStart() {
+            return this.bulkCandidates('waiting', 'start');
+        },
+        bulkFinish() {
+            return this.bulkCandidates('inProgress', 'finish');
+        },
         hasAnything() {
             return !!this.queue && ['waiting', 'inProgress', 'blocked', 'done'].some((key) => (this.queue[key] || []).length) || !!this.term;
         },
@@ -250,7 +302,7 @@ export default {
     created() {
         this.load();
         this.timer = window.setInterval(() => {
-            if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.rerouting && !this.busyStep) {
+            if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.rerouting && !this.bulk && !this.busyStep) {
                 this.load();
             }
         }, REFRESH_MS);
@@ -280,6 +332,64 @@ export default {
             } finally {
                 this.isLoading = false;
             }
+        },
+
+        /** U3: sichtbare Schritte einer Spalte, die mitgehen, und die, die nicht mitgehen (mit Grund). */
+        bulkCandidates(columnKey, action) {
+            const column = this.columns.find((c) => c.key === columnKey);
+            const items = [];
+            const skipped = [];
+            (column?.items || []).forEach((item) => {
+                if (item.collect) {
+                    skipped.push({ item, reason: 'shipping' });
+                } else if (!permittedActions(item.allowedActions, { canWork: this.canWork }).includes(action)) {
+                    skipped.push({ item, reason: 'notAllowed' });
+                } else if (action === 'finish' && item.checklist?.required) {
+                    skipped.push({ item, reason: 'checklist' });
+                } else {
+                    items.push(item);
+                }
+            });
+            return { items, skipped };
+        },
+
+        openBulk(mode) {
+            const { items, skipped } = mode === 'start' ? this.bulkStart : this.bulkFinish;
+            this.bulk = { mode, items: [...items], skipped: [...skipped], busy: false, progress: null };
+        },
+
+        /** U3: nacheinander ausführen (Vertrag hat keinen Sammel-Endpunkt); 409/Fehler je Job sammeln, dann eine Meldung. */
+        async runBulk(note) {
+            const bulk = this.bulk;
+            bulk.busy = true;
+            const failed = [];
+            let done = 0;
+            for (const item of bulk.items) {
+                bulk.progress = { done, total: bulk.items.length };
+                try {
+                    if (bulk.mode === 'start') {
+                        await opusApi.start(item.stepId, item.status);
+                    } else {
+                        await opusApi.finish(item.stepId, item.status, note, null);
+                        clearChecklistDraft(item.stepId);
+                    }
+                    done += 1;
+                } catch (error) {
+                    failed.push(`${item.job.jobNumber} (${apiError(error).detail || this.$tc('ld-opus.errors.action')})`);
+                }
+            }
+            const key = bulk.mode === 'start' ? 'ld-opus.bulk.notify.started' : 'ld-opus.bulk.notify.finished';
+            if (done) {
+                this.createNotificationSuccess({ message: this.$tc(key, done, { n: done, station: this.station.name }) });
+            }
+            if (failed.length) {
+                this.createNotificationWarning({
+                    message: this.$tc('ld-opus.bulk.notify.failed', failed.length, { n: failed.length, jobs: failed.join(', ') }),
+                });
+            }
+            this.bulk = null;
+            await this.$nextTick();
+            this.load();
         },
 
         async start(item) {

@@ -138,6 +138,34 @@
             "buttonNext": "Done, pass on to {station}",
             "buttonLast": "Done, close job"
         },
+        "bulk": {
+            "label": "Bulk actions for the filtered list",
+            "hint": "Applies to all jobs the filter currently shows, e.g. all on “Monomer film white” for a gang run.",
+            "start": "Start all filtered | Start 1 filtered | Start all {n} filtered",
+            "finish": "Finish all filtered | Finish 1 filtered | Finish all {n} filtered",
+            "startHelp": "Starts all waiting jobs the filter shows at once. You see the list first and can cancel.",
+            "finishHelp": "Marks all jobs in progress the filter shows as done. Jobs with a mandatory checklist are left out; tick those one by one.",
+            "startTitle": "Start filtered jobs at {station}",
+            "finishTitle": "Finish filtered jobs at {station}",
+            "startText": "No job will be started. | 1 job will be started at {station}. Colleagues then see that you took it over. | {n} jobs will be started at {station}. Colleagues then see that you took them over.",
+            "finishText": "No job will be finished. | 1 job will be finished at {station} and move on to the next station. | {n} jobs will be finished at {station} and each move on to its next station.",
+            "included": "These jobs are included",
+            "skippedTitle": "Not included: | 1 job is not included: | {n} jobs are not included:",
+            "reason": {
+                "checklist": "has a mandatory checklist – please finish it on its own with “Finish”",
+                "shipping": "belongs to a shipment – please use the shipment buttons",
+                "notAllowed": "not possible right now (e.g. not ready yet)"
+            },
+            "noteHelp": "Optional. Shown with each of these jobs at the next step and in the log, e.g. “Gang run roll 3, check edges”.",
+            "progress": "{done} of {total} done …",
+            "startButton": "Start none | Start 1 job | Start {n} jobs",
+            "finishButton": "Finish none | Finish 1 job | Finish {n} jobs",
+            "notify": {
+                "started": "No job started. | 1 job started at {station}. | {n} jobs started at {station}.",
+                "finished": "No job finished. | 1 job finished at {station}. | {n} jobs finished at {station}.",
+                "failed": "Everything worked. | 1 job did not work: {jobs}. The list has been reloaded. | {n} jobs did not work: {jobs}. The list has been reloaded."
+            }
+        },
         "search": {
             "label": "Find job",
             "help": "Order number (10061), job number (10061 - 1, also 10061-1 or ND_10061 - 1) or QR code from the job ticket. The base number finds all jobs of the item. A single hit opens the job file directly.",

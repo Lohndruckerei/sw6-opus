@@ -106,6 +106,16 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         flex: 1;
     }
 
+    // U3: Sammelaktionen unter der Werkzeugleiste, nur bei gefilterter Liste
+    &__bulk {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin: -4px 0 16px;
+        font-size: 13px;
+    }
+
     &__stand {
         margin-bottom: 8px;
         font-size: 13px;
@@ -1922,4 +1932,26 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 .lu-job-search__hits .lu-kind-chip,
 .lu-job-search__hits .lu-status {
     margin-left: 4px;
+}
+
+// U3: Dialog „Alle gefilterten starten/fertig“
+.lu-bulk__list {
+    max-height: 240px;
+    margin: 0 0 16px;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+
+    li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        padding: 4px 0;
+        border-bottom: 1px solid $lu-border;
+    }
+}
+
+.lu-bulk__skipped-title {
+    margin-bottom: 4px;
 }

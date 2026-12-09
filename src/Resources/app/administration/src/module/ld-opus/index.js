@@ -47,6 +47,7 @@ Shopware.Component.register('lu-shipment-finish-modal', () => import('./componen
 // 0.14: Nummernschema und Reklamation – Chip der Job-Art, „Ersatz produzieren“, Einstellung „Job-Arten“
 Shopware.Component.register('lu-job-kind-chip', () => import('./component/lu-job-kind-chip'));
 Shopware.Component.register('lu-order-link', () => import('./component/lu-order-link'));
+Shopware.Component.register('lu-bulk-modal', () => import('./component/lu-bulk-modal'));
 Shopware.Component.register('lu-replacement-modal', () => import('./component/lu-replacement-modal'));
 Shopware.Component.register('lu-job-kind-list', () => import('./component/lu-job-kind-list'));
 Shopware.Component.register('lu-job-kind-modal', () => import('./component/lu-job-kind-modal'));
