@@ -4,7 +4,6 @@ import '../../opus.scss';
 import opusApi, { apiError } from '../../service/opus-api';
 import setupApi from '../../service/setup-api';
 import { LAST_STATION_KEY, RECENT_STATIONS_KEY } from '../../constants';
-import { isOpusOnly } from '../../workspace-guard';
 
 const { Mixin } = Shopware;
 
@@ -19,12 +18,22 @@ const { Mixin } = Shopware;
  */
 export default {
     template: `
-<div class="lu-workspace" :class="luDesignClass">
-    <header class="lu-workspace__bar">
-        <a href="#" class="lu-workspace__brand" @click.prevent="toPicker">
+<lu-workspace-frame
+    class="lu-workspace"
+    route="ld.opus.workspace"
+    :title="$tc('ld-opus.workspace.title')"
+    icon="regular-printer"
+    :active="activeStation ? activeStation.id : 'opus'"
+    :design-switch="true"
+>
+    <template #brand>
+        <a href="#" class="lu-workspace-frame__brand" @click.prevent="toPicker">
             <mt-icon name="regular-printer" size="20px" />
             {{ $tc('ld-opus.workspace.title') }}
         </a>
+    </template>
+
+    <template #tabs>
         <lu-picker
             v-if="stationItems.length"
             class="lu-workspace__picker"
@@ -34,7 +43,9 @@ export default {
             :overview-label="$tc('ld-opus.workspace.allStations')"
             @select="onPick"
         />
-        <span class="lu-workspace__spacer"></span>
+    </template>
+
+    <template #actions>
         <lu-job-search :initial-term="addressTerm" @open-job="onSearchOpen" @term-handled="clearAddressTerm" />
         <mt-button
             v-if="canMetrics"
@@ -55,15 +66,9 @@ export default {
             <mt-icon name="regular-cog" size="14px" />
             {{ $tc('ld-opus.setup.button') }}
         </mt-button>
-        <lu-design-switch />
-        <span class="lu-workspace__user">{{ userName }}</span>
-        <mt-button v-if="!opusOnly" variant="secondary" size="small" @click="toAdministration">
-            {{ $tc('ld-opus.workspace.toAdministration') }}
-        </mt-button>
-        <mt-button variant="secondary" size="small" @click="logout">{{ $tc('ld-opus.workspace.logout') }}</mt-button>
-    </header>
+    </template>
 
-    <main class="lu-workspace__main">
+<div class="lu-workspace__content">
         <mt-banner v-if="isDemo && !setupTab" class="lu-workspace__demo" variant="attention" :title="$tc('ld-opus.workspace.demoTitle')">
             {{ $tc('ld-opus.workspace.demoText') }}
         </mt-banner>
@@ -158,10 +163,10 @@ export default {
                 icon="regular-cog"
             />
         </template>
-    </main>
-</div>`,
+    </div>
+</lu-workspace-frame>`,
 
-    inject: ['acl', 'loginService'],
+    inject: ['acl'],
 
     // lu-page-title (Admin-Design 1.4.2, DESIGN.md 7.12): Tab-Titel beim Verlassen zurücksetzen (F13)
     mixins: [Mixin.getByName('lu-design'), Mixin.getByName('notification'), Mixin.getByName('lu-page-title')],
@@ -269,13 +274,6 @@ export default {
         },
         canMetrics() {
             return this.acl.can('ld_opus.metrics');
-        },
-        opusOnly() {
-            return isOpusOnly();
-        },
-        userName() {
-            const user = Shopware.Store.get('session').currentUser;
-            return user ? (`${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username) : '';
         },
     },
 
@@ -493,10 +491,6 @@ export default {
             this.toPicker();
         },
 
-        toAdministration() {
-            this.$router.push({ name: 'sw.dashboard.index' });
-        },
-
         toMetrics() {
             this.$router.push({ name: 'ld.opus.metrics' });
         },
@@ -505,9 +499,5 @@ export default {
             this.$router.push({ name: 'ld.opus.setup', params: { tab: 'stationen' } });
         },
 
-        logout() {
-            this.loginService.logout();
-            this.$router.push({ name: 'sw.login.index' });
-        },
     },
 };

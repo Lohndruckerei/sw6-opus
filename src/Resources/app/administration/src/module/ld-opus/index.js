@@ -1,5 +1,5 @@
 import './acl';
-import { installWorkspaceGuard } from './workspace-guard';
+import { registerWorkspace } from '../../ld-admin-design/workspace';
 
 // lu-info-card kommt seit ld-admin-design 1.2.0 aus dem gemeinsamen Design (gleiche Props und Speicher-Schlüssel)
 Shopware.Component.register('lu-job-card', () => import('./component/lu-job-card'));
@@ -132,4 +132,17 @@ Shopware.Module.register('ld-opus', {
     ],
 });
 
-installWorkspaceGuard();
+// Gemeinsamer Workspace-Guard und Umschalter (DESIGN.md 7.12): Mitarbeiter mit ausschließlich Arbeitsplatz-Rechten
+// landen auf dem Arbeitsplatz; die Opus-Routen (Station, Akte, Versand, Einrichtung, Kennzahlen) bleiben offen.
+registerWorkspace({
+    route: 'ld.opus.workspace',
+    fileRoute: 'ld.opus.job',
+    privilege: 'ld_opus.viewer',
+    privilegePrefix: 'ld_opus.',
+    allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
+    routes: ['ld.opus.shipping', 'ld.opus.setup', 'ld.opus.setupRule', 'ld.opus.metrics'],
+    title: 'ld-opus.workspace.title',
+    icon: 'regular-printer',
+    adminRoute: 'sw.dashboard.index',
+    order: 30,
+});

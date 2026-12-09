@@ -9,52 +9,9 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
 // ---------- Vollbild (eigene Route ohne Shopware-Menü) ----------
 .lu-workspace {
-    // Das Admin-Wurzelelement (#app, body) hat overflow: hidden – das Vollbild scrollt selbst
-    height: 100vh;
-    overflow-y: auto;
-    background: var(--color-background-secondary-default, #f9fafb);
-    color: var(--color-text-primary-default);
-
-    &__bar {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px 16px;
-        padding: 8px 24px;
-        border-top: 4px solid var(--lu-brand);
-        border-bottom: 1px solid $lu-border;
-        background: $lu-surface;
-    }
-
-    &__brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        color: var(--lu-brand-ink);
-        font-size: 18px;
-        font-weight: 600;
-        text-decoration: none;
-    }
-
+    // Kopfleiste, Scroll-Bereich und Rahmen kommen aus lu-workspace-frame (ld-admin-design)
     &__picker {
         min-width: 0;
-    }
-
-    &__spacer {
-        flex: 1;
-    }
-
-    &__user {
-        color: $lu-text2;
-    }
-
-    &__main {
-        max-width: 1800px;
-        margin: 0 auto;
-        padding: 24px;
     }
 
     &__demo {
@@ -81,18 +38,6 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         align-items: center;
         gap: 6px;
         margin: 0 0 12px;
-    }
-
-    @media (max-width: 1000px) {
-        // schmal bricht die Kopfleiste in mehrere Zeilen um – dann nicht festhalten, sonst bleibt kaum Platz
-        &__bar {
-            position: static;
-            padding: 8px 16px;
-        }
-
-        &__main {
-            padding: 16px;
-        }
     }
 }
 
