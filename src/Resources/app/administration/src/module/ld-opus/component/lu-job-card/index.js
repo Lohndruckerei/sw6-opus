@@ -13,6 +13,7 @@ import { formatDate, formatTime, printChip, repeatLabel, since } from '../../for
  * „Start“ des einzelnen Schritts, damit es nur einen Weg gibt.
  * 0.14: Chip der Job-Art (ND, REKLA, eigene) neben der Nummer; 0.14.1 Hinweiszeile des Ersatzes (job.replacementSummary)
  * und Warnung, wenn Ordo den Ersatz zurückgenommen hat, der Job aber schon läuft (job.cancelRequested).
+ * U2: Die Bestellnummer führt zum Auftrag in Ordo (lu-order-link), ohne Ordo zur Shopware-Bestellung.
  */
 export default {
     template: `
@@ -77,7 +78,7 @@ export default {
 
     <p class="lu-job-card__label">{{ job.lineItem.label }}</p>
     <p class="lu-job-card__meta">
-        {{ customerName }} · {{ $tc('ld-opus.job.order', 0, { number: job.order.orderNumber }) }}
+        {{ customerName }} · <lu-order-link :order="job.order" :line-item-id="job.lineItem.id || null" />
         <template v-if="job.lineItem.material"> · {{ job.lineItem.material.label }}</template>
     </p>
 

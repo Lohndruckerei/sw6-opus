@@ -68,6 +68,8 @@
         },
         "job": {
             "order": "Order {number}",
+            "orderInOrdo": "Open order in Ordo",
+            "orderInShopware": "Open order in Shopware",
             "dueDate": "Due",
             "express": "Express",
             "stepsTitle": "Work steps",

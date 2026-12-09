@@ -46,8 +46,7 @@ export default {
                         :title="$tc(view.vectura ? 'ld-opus.shipping.vecturaOnHelp' : 'ld-opus.shipping.vecturaOffHelp')" />
                 </h1>
                 <p class="lu-header__meta">
-                    <a v-if="view.order.adminUrl" :href="view.order.adminUrl">{{ $tc('ld-opus.job.order', 0, { number: view.order.orderNumber }) }}</a>
-                    <span v-else>{{ $tc('ld-opus.job.order', 0, { number: view.order.orderNumber }) }}</span>
+                    <lu-order-link :order="view.order" />
                     · {{ $tc('ld-opus.shipping.groupCount', view.groups.length, { n: view.groups.length }) }}
                     <template v-if="view.externalLineItems">
                         · <span :title="$tc('ld-opus.shipping.externalHelp')">{{ $tc('ld-opus.shipping.external', view.externalLineItems, { n: view.externalLineItems }) }}</span>
