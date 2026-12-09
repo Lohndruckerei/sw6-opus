@@ -18,7 +18,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * eine binäre ID und ersetzt ihn durch „ATTENTION: Converted binary string …“ – z. B. den Titel „Sendung geändert“ oder
  * Namen in meta.job/meta.shipping („Müller & Söhne KG“). Opus-Fehler enthalten nie Binärdaten (IDs immer hex), deshalb
  * baut Opus die Antwort selbst, in derselben Form ({"errors": [...]}, Status aus der Ausnahme), kurz bevor Shopware es
- * täte (ResponseExceptionListener, Priorität -1). Die Protokollierung von Symfony (Priorität 0) läuft vorher weiter.
+ * täte (ResponseExceptionListener, Priorität -1). Bei gleicher Priorität 0 läuft Opus vor Symfonys logKernelException;
+ * Opus-Fehler sind erwartete Rückmeldungen (404/409/422) und landen dadurch nicht mehr als Warnung im Shopware-Log.
  */
 class OpusErrorResponseSubscriber implements EventSubscriberInterface
 {
