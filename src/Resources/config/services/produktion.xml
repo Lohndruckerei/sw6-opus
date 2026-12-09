@@ -156,5 +156,9 @@
         <service id="Lohndruckerei\Opus\Subscriber\ShipmentChangeSubscriber">
             <tag name="kernel.event_subscriber"/>
         </service>
+        <!-- Probelauf 09.12.: Opus-Fehler ohne Shopwares „Converted binary string“ bei 16 Zeichen ausliefern -->
+        <service id="Lohndruckerei\Opus\Subscriber\OpusErrorResponseSubscriber">
+            <tag name="kernel.event_subscriber"/>
+        </service>
     </services>
 </container>
