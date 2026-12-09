@@ -144,15 +144,18 @@ class OpusException extends HttpException
     /**
      * 0.12: „Fertig“ am Versand-Schritt einer Sendungsgruppe – geht nur je Gruppe (409).
      */
-    public static function shippingViaGroup(string $stepId, string $groupId, bool $german): self
+    public static function shippingViaGroup(string $stepId, string $groupId, bool $german, string $stationName = ''): self
     {
+        // Probelauf 09.12.: Stationsname statt fest „Versand“ (die Station heißt im Test „Verpackung“)
+        $station = $stationName !== '' ? $stationName : ($german ? 'Versand' : 'shipping');
+
         return new self(
             Response::HTTP_CONFLICT,
             self::SHIPPING_VIA_GROUP,
             $german ? 'Versand je Sendung' : 'Shipping per shipment',
             $german
-                ? 'An „Versand“ geht „Fertig“ nur für die ganze Sendung: bitte in der Versand-Ansicht „Versand fertig“ wählen.'
-                : 'At shipping, “Done” only works for the whole shipment: please choose “Shipped” in the shipping view.',
+                ? \sprintf('An „%s“ geht „Fertig“ nur für die ganze Sendung: bitte in der Versand-Ansicht „Versand fertig“ wählen.', $station)
+                : \sprintf('At “%s”, “Done” only works for the whole shipment: please choose “Shipped” in the shipping view.', $station),
             ['stepId' => $stepId, 'groupId' => $groupId],
         );
     }
