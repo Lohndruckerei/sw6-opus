@@ -1106,6 +1106,76 @@ class StepService
     }
 
     /**
+     * Außerhalb von Opus versendet (Probedurchlauf 09.12., Entscheidung Opus-Entwicklung „Weg b“): Ordo meldet die Position
+     * als versendet bzw. zugestellt, der normale Job der Position ist aber noch offen (z. B. „Versandbereit“ von Hand in
+     * Ordo und Versand über Vectura). Opus räumt nach: alle offenen Schritte (wartend, in Arbeit, angehalten) werden
+     * übersprungen (step.skipped, Grund mit Akteur), der Job ist damit fertig (job.finished), und der Job verlässt seine
+     * offene Sendungsgruppe (shipment.removed, die Gruppe wird neu bewertet). Steht noch ein Schritt vor der Versand-Station
+     * offen (Produktion nicht abgeschlossen), bekommt sein Grund eine Warnung – geschlossen wird trotzdem, damit nichts in
+     * einer Warteschlange hängen bleibt.
+     *
+     * Idempotent: fertige oder abgebrochene Jobs bleiben unverändert (z. B. nach „Versand fertig“ in Opus).
+     *
+     * @return string|null Job-ID, wenn ein offener Job geschlossen wurde
+     */
+    public function closeShippedElsewhere(string $lineItemId, string $reason, Actor $actor, ?string $logNote, Context $context): ?string
+    {
+        if (!Uuid::isValid($lineItemId)) {
+            return null;
+        }
+        $jobId = $this->connection->fetchOne(
+            'SELECT LOWER(HEX(id)) FROM ld_opus_job WHERE order_line_item_id = :id AND status NOT IN (:cancelled, :done) AND kind IS NULL ORDER BY created_at DESC LIMIT 1',
+            ['id' => Uuid::fromHexToBytes(strtolower($lineItemId)), 'cancelled' => JobStatus::CANCELLED, 'done' => JobStatus::DONE],
+        );
+        if (!\is_string($jobId)) {
+            return null;
+        }
+        $reason = mb_substr(trim($reason), 0, self::NOTE_LENGTH);
+        $logReason = $logNote !== null && $logNote !== '' ? $reason . ' (' . $logNote . ')' : $reason;
+        $warning = $actor->german ? ' – Achtung: Schritt war noch offen, Produktion nicht abgeschlossen' : ' – Warning: step was still open, production not completed';
+
+        $closed = false;
+        $events = $this->connection->transactional(function () use ($jobId, $logReason, $warning, $actor, $context, &$closed): array {
+            $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
+            $job = $this->jobReader->load($jobId, $context);
+            if ($job === null || \in_array($job->getStatus(), [JobStatus::CANCELLED, JobStatus::DONE], true)) {
+                return [];
+            }
+
+            return $context->scope(Context::SYSTEM_SCOPE, function () use ($job, $logReason, $warning, $actor, $context, &$closed): array {
+                $now = $this->jobNow($job);
+                $sorted = StepFlow::sorted($job->getSteps() ?? []);
+                $events = [];
+                foreach ($sorted as $step) {
+                    $old = $step->getStatus();
+                    if (\in_array($old, StepStatus::COMPLETED, true)) {
+                        continue;
+                    }
+                    $production = $step->getStation()?->getCode() !== StationCode::SHIPPING;
+                    $text = mb_substr($logReason . ($production ? $warning : ''), 0, self::NOTE_LENGTH);
+                    $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => StepStatus::SKIPPED, 'skipReason' => $text, 'readyAt' => null]], $context);
+                    $step->setStatus(StepStatus::SKIPPED);
+                    $step->setSkipReason($text);
+                    $this->log($job, $step, 'step.skipped', ['status' => $old], ['status' => StepStatus::SKIPPED], $text, $actor, $now, $context);
+                    $events[] = $this->event(OpusStepEvent::STEP_SKIPPED, $job, $step, $context, $actor, $now);
+                }
+                $at = $now->modify('+1 millisecond');
+                if ($this->updateJobStatus($job, $sorted, $actor, $at, $context) === JobStatus::DONE) {
+                    $events[] = $this->event(OpusStepEvent::JOB_FINISHED, $job, null, $context, $actor, $at);
+                }
+                $this->bump($job);
+                $closed = true;
+
+                // 0.12: ohne offenen Versand-Schritt raus aus der offenen Gruppe (die übrigen sind ggf. jetzt dran)
+                return $this->shipments->afterChange($job->getId(), $events, $actor, $context);
+            });
+        });
+        $this->dispatch($events);
+
+        return $closed ? $jobId : null;
+    }
+
+    /**
      * Sperrgrund eines angehaltenen Schritts ändern (z. B. „Neue Daten in Prüfung“), protokolliert.
      */
     public function changeBlockReason(string $stepId, Actor $actor, string $reason, Context $context): bool
