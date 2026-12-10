@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.16.0
+  version: 0.17.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -74,6 +74,9 @@ info:
     neuesten 50 Einträgen, dazu `logTotal` und `logCursor`; ältere über `job/{jobId}/log` („Mehr laden“). Verschieben einer
     Sendung (`shipment-group/{groupId}/move`) verlangt schon an der Schnittstelle `ld_opus.worker`. Sonst nur erweitert
     (README 0.16).
+    **0.17 (Entwurf 10.12.2026 vom Kern, R-OD-1 a):** Eine Sendung wartet auch auf interne Druckpositionen derselben
+    Bestellung ohne Job (`collecting`): `shipmentGroup.pendingPositions`, `groupBrief.pending`, `total` mit ihnen; in Gruppen
+    mit origin `release` kommen keine Jobs mehr automatisch. Sonst nur erweitert (README 0.17).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -1306,6 +1309,7 @@ paths:
               schema: { $ref: 'schema/admin-shipping.schema.json#/$defs/shippingView' }
               examples:
                 wartet: { externalValue: 'fixtures/admin/v012/shipping-view-collecting.json' }
+                wartetAufDruckposition: { externalValue: 'fixtures/admin/v017/shipping-view-pending.json' }
                 teillieferung: { externalValue: 'fixtures/admin/v012/shipping-view-released.json' }
                 versendet: { externalValue: 'fixtures/admin/v012/shipping-view-done.json' }
                 abholung: { externalValue: 'fixtures/admin/v012/shipping-view-pickup.json' }

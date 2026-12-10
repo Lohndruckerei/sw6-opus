@@ -1,0 +1,109 @@
+{
+  "order": {
+    "id": "0196000000007000800000000000c070",
+    "orderNumber": "10070",
+    "orderDate": "2026-12-03T11:20:00+01:00",
+    "adminUrl": "#/sw/order/detail/0196000000007000800000000000c070"
+  },
+  "pickup": false,
+  "vectura": true,
+  "groups": [
+    {
+      "id": "0196000000007000800000000000f711",
+      "orderId": "0196000000007000800000000000c070",
+      "groupKey": "opus-1",
+      "label": "Sendung 1",
+      "origin": "rule",
+      "status": "collecting",
+      "dueDate": "2026-12-08",
+      "pickup": false,
+      "address": {
+        "name": "Ben Kunde",
+        "company": "Kunde & Co. KG",
+        "street": "Musterstraße 12",
+        "zipcode": "70173",
+        "city": "Stuttgart",
+        "countryIso": "DE"
+      },
+      "shippingMethod": {
+        "id": "0196000000007000800000000000e701",
+        "name": "DHL Paket"
+      },
+      "arrived": 1,
+      "total": 2,
+      "jobs": [
+        {
+          "jobId": "0196000000007000800000000000a712",
+          "jobNumber": "10070 - 2",
+          "lineItemId": "0196000000007000800000000000d712",
+          "lineItemLabel": "Rakel mit Filzkante (SW10501)",
+          "quantity": 2,
+          "jobStatus": "waiting",
+          "stepId": "0196000000007000800000000000b712",
+          "arrived": true,
+          "currentStation": null,
+          "blocked": null,
+          "groupQuantity": 2,
+          "shippedQuantity": 0,
+          "started": false,
+          "checklist": {
+            "required": true,
+            "items": [
+              {
+                "key": "quantity",
+                "itemKey": "quantity",
+                "type": "quantity",
+                "label": "Stückzahl",
+                "expected": 2,
+                "expectedLabel": "2 Stk",
+                "motif": null,
+                "source": null,
+                "rerouteHint": null,
+                "ok": null
+              },
+              {
+                "key": "packaging",
+                "itemKey": "packaging",
+                "type": "text",
+                "label": "Kantenschutz und Folie",
+                "expected": null,
+                "expectedLabel": "",
+                "motif": null,
+                "source": null,
+                "rerouteHint": null,
+                "ok": null
+              }
+            ],
+            "checkedAt": null,
+            "checkedBy": null
+          },
+          "allowedActions": [
+            "block",
+            "move"
+          ]
+        }
+      ],
+      "pendingPositions": [
+        {
+          "lineItemId": "0196000000007000800000000000d711",
+          "positionNumber": "10070 - 1",
+          "lineItemLabel": "Folie 500 × 300 mm, 50 Stück, matt laminiert",
+          "quantity": 50
+        }
+      ],
+      "trackingCodes": [],
+      "notifyCustomer": null,
+      "vecturaShipmentId": null,
+      "release": null,
+      "finishedAt": null,
+      "finishedBy": null,
+      "revision": 3,
+      "allowedActions": [
+        "move",
+        "release"
+      ],
+      "fromGroupId": null
+    }
+  ],
+  "externalLineItems": 0
+}

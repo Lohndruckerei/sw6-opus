@@ -68,6 +68,18 @@
         "allowedActions": { "type": "array", "uniqueItems": true, "items": { "$ref": "admin-job.schema.json#/$defs/allowedAction" }, "description": "0.13: Aktionen am Schritt an der Sammelstation wie step.allowedActions (praktisch start, block, unblock), damit der Dialog weiß, was je Position geht; leer bei done. Fehlt vor 0.13, ab 0.13 immer gesetzt" }
       }
     },
+    "pendingPosition": {
+      "type": "object",
+      "required": ["lineItemId", "positionNumber", "lineItemLabel", "quantity"],
+      "additionalProperties": false,
+      "description": "0.17 (R-OD-1 a): interne Druckposition ohne Job (Ziel intern laut Ordo, Mensura-Konfiguration oder ldProba.required), meist wartet sie noch auf Druckdaten oder die Freigabe in Proba",
+      "properties": {
+        "lineItemId": { "$ref": "#/$defs/id" },
+        "positionNumber": { "type": "string", "description": "„Best.-Nr. - Pos.“ wie die spätere Jobnummer, z. B. „10070 - 1“" },
+        "lineItemLabel": { "type": "string" },
+        "quantity": { "type": "integer", "minimum": 1, "description": "bestellte Menge der Position" }
+      }
+    },
     "shipmentGroup": {
       "type": "object",
       "required": ["id", "orderId", "groupKey", "label", "origin", "status", "dueDate", "pickup", "address", "shippingMethod", "arrived", "total", "jobs", "trackingCodes", "notifyCustomer", "vecturaShipmentId", "release", "finishedAt", "finishedBy", "revision", "allowedActions"],
@@ -83,9 +95,10 @@
         "pickup": { "type": "boolean", "description": "Selbstabholung (order.customFields.ld_vectura_pickup): statt „Versand fertig“ gibt es „Abholbereit“, keine Versandmeldung an Vectura" },
         "address": { "oneOf": [{ "$ref": "#/$defs/address" }, { "type": "null" }], "description": "Rückmeldung Arbeitsplatz: wohin die Sendung geht; null bei Abholung oder ohne Lieferung" },
         "shippingMethod": { "oneOf": [{ "type": "object", "required": ["id", "name"], "additionalProperties": false, "properties": { "id": { "$ref": "#/$defs/id" }, "name": { "type": "string" } } }, { "type": "null" }], "description": "Versandart der Lieferung (ohne Preis); null = ohne Lieferung" },
-        "arrived": { "type": "integer", "minimum": 0, "description": "Jobs, die an „Versand“ angekommen sind" },
-        "total": { "type": "integer", "minimum": 0, "description": "Jobs der Gruppe (ohne abgebrochene)" },
+        "arrived": { "type": "integer", "minimum": 0, "description": "Jobs, die an „Versand“ angekommen sind (0.17: offene Druckpositionen zählen nie als angekommen)" },
+        "total": { "type": "integer", "minimum": 0, "description": "Jobs der Gruppe (ohne abgebrochene); 0.17: plus offene Druckpositionen ohne Job (pendingPositions)" },
         "jobs": { "type": "array", "items": { "$ref": "#/$defs/groupJob" }, "description": "nach Positionsnummer; abgebrochene Jobs bleiben mit jobStatus cancelled sichtbar (Anzeige „storniert“), zählen aber weder bei arrived noch bei total" },
+        "pendingPositions": { "type": "array", "items": { "$ref": "#/$defs/pendingPosition" }, "description": "0.17 (R-OD-1 a): Druckpositionen derselben Bestellung ohne Job, auf die die Gruppe wartet („wartet auf Druckposition ohne Job“); zählen in total, nie in arrived; nach Positionsnummer; leer bei done und wenn keine. Fehlt vor 0.17, ab 0.17 immer gesetzt" },
         "trackingCodes": { "type": "array", "items": { "$ref": "#/$defs/trackingCode" }, "description": "bei done die gemeldeten Sendungsnummern (auch leer), sonst leer" },
         "notifyCustomer": { "type": ["boolean", "null"], "description": "bei done: ob Vectura den Kunden benachrichtigen sollte; sonst null" },
         "vecturaShipmentId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Sendung bei Vectura nach der Meldung; null = nicht gemeldet (ohne Vectura, Abholung, noch offen)" },
@@ -113,14 +126,15 @@
         "label": { "type": "string" },
         "status": { "$ref": "#/$defs/groupStatus" },
         "arrived": { "type": "integer", "minimum": 0 },
-        "total": { "type": "integer", "minimum": 1 },
+        "total": { "type": "integer", "minimum": 1, "description": "wie shipmentGroup.total (0.17: mit offenen Druckpositionen ohne Job)" },
+        "pending": { "type": "integer", "minimum": 0, "description": "0.17: Anzahl offener Druckpositionen ohne Job (in total enthalten, nicht in waitingFor), Hinweis „wartet auf 1 Druckposition ohne Job“. Fehlt vor 0.17, ab 0.17 immer gesetzt" },
         "pickup": { "type": "boolean" },
         "started": { "type": "integer", "minimum": 0, "description": "0.13: Anzahl begonnener Schritte (in_progress) der Gruppe an der Sammelstation. Fehlt vor 0.13, ab 0.13 immer gesetzt" },
         "allowedActions": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/groupAction" }, "description": "0.13: Aktionen der Gruppe wie shipmentGroup.allowedActions (praktisch start, finish, pickupReady; move/release über die Versand-Ansicht), damit die Jobkarte „Verpacken beginnen“ bzw. „Versand fertig“ selbst anbietet. Fehlt vor 0.13, ab 0.13 immer gesetzt" },
         "waitingFor": {
           "type": "array",
           "items": { "type": "object", "required": ["jobId", "jobNumber", "station", "blocked"], "additionalProperties": false, "properties": { "jobId": { "$ref": "#/$defs/id" }, "jobNumber": { "type": "string" }, "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }] }, "blocked": { "type": "boolean", "description": "Rückmeldung Arbeitsplatz: der Job steht dort angehalten (Grund in der Versand-Ansicht, groupJob.blocked)" } } },
-          "description": "Jobs, die noch nicht an „Versand“ sind, mit aktueller Station; leer bei ready/done"
+          "description": "Jobs, die noch nicht an „Versand“ sind, mit aktueller Station; leer bei ready/done. 0.17: Druckpositionen ohne Job stehen nicht hier, sondern in pending bzw. shipmentGroup.pendingPositions"
         }
       }
     },
