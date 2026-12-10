@@ -1,0 +1,22 @@
+{
+  "action": "shipment.pending_changed",
+  "stepId": "0196000000007000800000000000b712",
+  "stationName": "Verpackung",
+  "actor": {
+    "type": "system",
+    "name": "Automatik",
+    "userId": null
+  },
+  "oldValue": {
+    "pending": []
+  },
+  "newValue": {
+    "pending": [
+      "10070 - 1"
+    ],
+    "groupKey": "opus-1",
+    "status": "collecting"
+  },
+  "reason": "Wartet auf Druckposition ohne Job: 10070 - 1",
+  "createdAt": "2026-12-10T09:12:00+01:00"
+}

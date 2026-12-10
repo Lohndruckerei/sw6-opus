@@ -83,6 +83,14 @@ Reklamation mit eigener Sendungsgruppe; Suche nach Grundnummer. Nur erweitert; d
 whiteOrder} wörtlich als Regelbedingung `print` und als `lineItem.print` in Warteschlange, Suche und Akte; Bezug
 „wie 10042 - 1“ (`repeatOf.reference`, `position` notfalls aus Mensura). Fehlt `print`, bleibt alles wie bisher. Nur erweitert.
 
+**0.16 (Entwurf 07.12.2026 vom Kern, o26-3 a, o26-4 a)**: „Protokoll in Seiten“ – `log` der Akte höchstens 50 Einträge mit
+`logTotal`/`logCursor`, ältere über `job/{jobId}/log`; Verschieben einer Sendung verlangt `ld_opus.worker`.
+
+**0.17 (Entwurf 10.12.2026 vom Kern, R-OD-1 a vom Benutzer)**: „Sendung wartet auf Druckpositionen ohne Job“ – eine
+Sendung bleibt `collecting`, solange eine interne Druckposition derselben Bestellung (Termin, Adresse) noch keinen Job
+hat; `shipmentGroup.pendingPositions`, `groupBrief.pending`, `total` zählt sie mit; Protokoll `shipment.pending_changed`;
+in Gruppen mit origin `release` kommen keine Jobs mehr automatisch. Form nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -1854,6 +1862,89 @@ Vom Arbeitsplatz beantwortet (07.12.2026, eingearbeitet): F1 Seitengröße 50 (V
 (noch N)“ unter der Liste, unten angehängt; der Knopf verschwindet bei `nextCursor` null, nach einem Neuladen der Akte
 beginnt es wieder mit den neuesten 50. o26-4: Die Oberfläche zeigt „Verschieben“ schon nur mit `move` und
 `ld_opus.worker` oder `ld_opus.planner`; am Arbeitsplatz ist nichts zu ändern.
+
+## 0.17 (Entwurf 10.12.2026 vom Kern, R-OD-1 a vom Benutzer am 10.12.2026): Sendung wartet auf Druckpositionen ohne Job
+
+Zubehör ohne Druck (z. B. SW10501) wird oft schon bei der Zahlung in Ordo freigegeben und bekommt sofort einen Job nur
+für die Verpackung. Den Job der Druckposition legt Opus erst bei der Freigabe in Proba an. Bis dahin war die Sendung
+`ready`, und an der Verpackung ging „Versand fertig“ nur fürs Zubehör (Shop-Test 260141). Ab 0.17 wartet eine Sendung
+auch auf interne Druckpositionen derselben Bestellung, die noch keinen Job haben. Form nur erweitert; die Bedeutung von
+`collecting`/`ready` und `total` wird neu gefasst.
+
+### Offene Druckposition
+Eine Position der Bestellung ist eine **offene Druckposition**, wenn alles zutrifft:
+1. Ordos `PositionTargetProvider` meldet das Ziel `internal` (ohne Ordo, ohne Akte oder bei offenem Ziel: nein),
+2. sie braucht Druckdaten: `ldMensura.configuration` oder `ldProba.required` im Payload (dieselbe Regel wie Ordos
+   ArtworkGate und Proba),
+3. sie hat keinen Job, der nicht abgebrochen ist (normaler Job, ohne Ersatz-Jobs aus 0.14),
+4. Ordo hat sie Opus nicht als storniert, versendet oder zugestellt gemeldet (`ordo.position.state_changed` mit to
+   `cancelled`, `shipped` oder `delivered`; Opus merkt sich das je Position, auch ohne Job).
+
+Sie gehört zu der Sendung, in die ihr Job käme: die älteste offene Gruppe derselben Bestellung mit gleichem Termin
+(`ldDeliveryDate` der Position, sonst `ld_delivery_date` der Bestellung) und gleicher Lieferadresse, nicht `release` und
+nicht `complaint`. Gibt es keine solche Gruppe, wartet keine Sendung auf sie; eine offene Druckposition allein bildet
+keine Gruppe.
+
+### Bedeutung der Status (neu gefasst)
+- `collecting`: es fehlen Jobs an der Sammelstation **oder** die Gruppe hat offene Druckpositionen.
+- `ready`: alle Jobs angekommen **und** keine offene Druckposition.
+- `done` unverändert. Eine Gruppe ohne aktive Jobs entfällt wie bisher, auch wenn sie offene Druckpositionen hätte.
+- `total` zählt die offenen Druckpositionen mit (`arrived` nie), auch in `shipmentGroup` der Ereignisse; `lineItemIds`
+  und `lineItems` der Ereignisse enthalten nur Positionen mit Job. Ohne offene Druckpositionen bleibt alles wie bisher.
+
+### Anzeige (Nötigstes)
+- `shipmentGroup.pendingPositions` [{`lineItemId`, `positionNumber` „10070 - 1“, `lineItemLabel`, `quantity`}], nach
+  Positionsnummer, leer bei `done`. Der Arbeitsplatz zeigt sie in der Versand-Ansicht unter den fehlenden Jobs, z. B.
+  „fehlt noch: 10070 - 1 · Folie 500 × 300 mm · noch kein Job (wartet auf Druckdaten/Freigabe)“.
+- `groupBrief.pending` (Anzahl, in `total` enthalten). Der Chip „Sammelversand 1 von 2 da“ stimmt dadurch ohne Änderung;
+  `waitingFor` bleibt bei Jobs. Optional ein Hinweis „wartet auf 1 Druckposition ohne Job“, wenn `pending` > 0.
+- 409 `OPUS__SHIPMENT_GROUP_INCOMPLETE` nennt im Text auch die offenen Druckpositionen.
+
+### Neu bewerten
+Opus bewertet die Gruppen der Bestellung neu (wie 0.12: Status, „dran“ der Versand-Schritte, Ereignisse) bei:
+- **Job angelegt** (Proba-Freigabe, Freigabe ohne Druck, Job von Hand): die Position ist nicht mehr offen, ihr Job kommt
+  in die Gruppe (wartet dort bis zur Ankunft wie jeder Job),
+- **Position storniert, versendet oder zugestellt** (`ordo.position.state_changed` to `cancelled`/`shipped`/`delivered`),
+  mit und ohne Job,
+- **Ziel geändert** (`ordo.position.target_changed`, in beide Richtungen: nach extern fällt die Position heraus, zurück
+  nach intern wartet die Gruppe wieder),
+- **Trotzdem freigeben** (unverändert ld_opus.planner, nur `collecting`, mindestens ein Job angekommen): die angekommenen
+  Jobs bilden die neue Gruppe (origin `release`, `ready`); offene Druckpositionen bleiben bei der alten Gruppe, die ohne
+  übrige Jobs entfällt. Das ist der Ausweg, wenn eine Druckposition hängt (Daten fehlen, Klärung), aber das Zubehör
+  raus soll.
+- **Neu:** In eine Gruppe mit origin `release` kommt kein Job mehr automatisch (bisher nur nachrangig). Der spätere Job
+  einer beim Freigeben offenen Druckposition bildet so eine eigene Sendung, statt die freigegebene wieder auf
+  `collecting` zu setzen. Verschieben an der Sammelstation bleibt möglich.
+
+Idempotent: Die Bewertung richtet sich nur nach dem Stand. Doppelte Ereignisse von Ordo ändern nichts und schreiben
+kein zweites Protokoll.
+
+### Protokoll und Ereignisse
+- Neu `shipment.pending_changed` am Versand-Schritt jedes aktiven Jobs der Gruppe, wenn sich die Liste der offenen
+  Druckpositionen ändert: oldValue/newValue `{pending: ["10070 - 1"]}`, newValue dazu `groupKey` und `status`; Grund im
+  Klartext („Wartet auf Druckposition ohne Job: 10070 - 1“, „10070 - 1 storniert“, „10070 - 1 an Lieferant …“,
+  „10070 - 1 außerhalb von Opus versendet“). Fällt eine Position heraus, weil ihr Job angelegt wurde, gibt es keinen
+  Eintrag (dafür `shipment.grouped` am neuen Job). Akteur: Ordo bei Ereignissen aus Ordo, sonst wie der Auslöser.
+- Wird eine `ready` Gruppe dadurch wieder `collecting`: `shipment.waiting` wie in 0.12. Keine neuen Ereignisse; Ordo
+  sieht weiter `collect_waiting` bzw. `opus.step.ready`, wenn die Gruppe vollständig wird.
+
+### Migration (nur beschrieben, baut der Kern)
+- `ld_opus_shipment_group.pending_line_items` JSON NULL: zuletzt bewertete offene Druckpositionen (für Anzeige und
+  Protokoll; Lesen fragt Ordo nicht).
+- `ld_opus_line_item_closed` (line_item_id BINARY(16) PK, order_id BINARY(16), reason `cancelled`/`shipped`, created_at):
+  von Ordo gemeldete Stornos und Versand, ohne Fremdschlüssel.
+
+### Beispielfälle (`fixtures/admin/v017/`, nur Beispiele)
+| Datei | Fall |
+|---|---|
+| `admin/v017/shipping-view-pending.json` | Bestellung 10070: Zubehör 10070 - 2 an der Verpackung, Folie 10070 - 1 noch ohne Job → `collecting`, 1 von 2 |
+| `admin/v017/queue-item-pending.json` | Listeneintrag: alle Jobs da, Chip 2 von 3, `pending` 1, `waitingFor` leer |
+| `admin/v017/log-shipment-pending-added.json` | Protokoll: Sendung wartet auf 10070 - 1 |
+| `admin/v017/log-shipment-pending-cancelled.json` | Protokoll: 10070 - 1 in Ordo storniert, Sendung `ready` |
+
+### Arbeitsplatz
+Nötig ist nur die Anzeige von `pendingPositions` in der Versand-Ansicht (und optional der Hinweis bei `pending`). Ohne
+diese Änderung zeigt der Arbeitsplatz die Gruppe korrekt als „wartet“ mit „1 von 2 da“, nennt aber nicht, worauf.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

@@ -162,6 +162,9 @@
     "admin/v016/job-log-more.json": "admin-job.schema.json",
     "admin/v016/job-log-complete.json": "admin-job.schema.json",
     "admin/v016/log-page.json": "admin-job.schema.json#/$defs/logPage",
-    "admin/v016/log-page-last.json": "admin-job.schema.json#/$defs/logPage"
+    "admin/v016/log-page-last.json": "admin-job.schema.json#/$defs/logPage",
+    "admin/v017/shipping-view-pending.json": "admin-shipping.schema.json#/$defs/shippingView",
+    "admin/v017/queue-item-pending.json": "admin-queue.schema.json#/$defs/queueItem",
+    "admin/v017/log-shipment-pending-added.json": "admin-job.schema.json#/$defs/logEntry",
+    "admin/v017/log-shipment-pending-cancelled.json": "admin-job.schema.json#/$defs/logEntry"
 }
-
