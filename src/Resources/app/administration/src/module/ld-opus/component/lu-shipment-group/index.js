@@ -10,6 +10,9 @@ import { formatDate, formatTime } from '../../format';
  * 0.13 (N6c): „Verpacken beginnen“ (start, ein Klick für die ganze Sendung), „wird verpackt“ je Position (started),
  * Mengen je Position („300 von 500 Stück · 200 schon versendet“), Kennzeichen „Teilsendung“ (origin partial, mit der
  * Sendung, aus der der Rest stammt) und je Position „Problem melden“/„Weiter“ (groupJob.allowedActions block/unblock).
+ * 0.17 (R-OD-1 a): unter den Jobs die Druckpositionen derselben Bestellung, die noch keinen Job haben
+ * (shipmentGroup.pendingPositions, „fehlt noch · noch kein Job“). Sie zählen in total, nie in arrived. Hängt so eine
+ * Position, ist „Trotzdem freigeben“ (Planer) der Ausweg; die Karte sagt das im Hinweis.
  */
 export default {
     template: `
@@ -65,6 +68,15 @@ export default {
                 </mt-button>
             </span>
         </li>
+        <li v-for="pos in pendingPositions" :key="'pending-' + pos.lineItemId" class="lu-shipment__job is--pending"
+            :title="$tc('ld-opus.shipping.pending.help')">
+            <lu-status state="warn" :label="$tc('ld-opus.shipping.job.missing')" />
+            <span class="lu-shipment__job-number">{{ pos.positionNumber }}</span>
+            <span class="lu-shipment__job-label">{{ pos.lineItemLabel }}</span>
+            <span class="lu-muted lu-shipment__job-where">
+                {{ $tc('ld-opus.shipping.pending.where') }} · {{ $tc('ld-opus.shipping.job.quantity', pos.quantity, { n: pos.quantity }) }}
+            </span>
+        </li>
     </ul>
 
     <p v-if="group.release" class="lu-shipment__release">
@@ -96,9 +108,16 @@ export default {
         <mt-icon name="regular-ban" size="12px" />
         <span>{{ $tc(group.pickup ? 'ld-opus.shipping.heldBackPickup' : 'ld-opus.shipping.heldBack') }}</span>
     </p>
-    <p v-else-if="group.status === 'collecting' && missing.length" class="lu-muted lu-shipment__hint">
+    <p v-else-if="group.status === 'collecting' && missingCount" class="lu-muted lu-shipment__hint">
         <mt-icon name="regular-info-circle" size="12px" />
-        <span>{{ $tc('ld-opus.shipping.collectingHint', missing.length, { n: missing.length }) }}</span>
+        <span>{{ $tc('ld-opus.shipping.collectingHint', missingCount, { n: missingCount }) }}</span>
+    </p>
+    <p v-if="group.status === 'collecting' && pendingPositions.length" class="lu-shipment__hint lu-shipment__pending">
+        <mt-icon name="regular-clock" size="12px" />
+        <span>
+            {{ $tc('ld-opus.shipping.pending.hint', pendingPositions.length, { n: pendingPositions.length }) }}
+            {{ $tc('ld-opus.shipping.pending.releaseHint') }}
+        </span>
     </p>
 
     <footer v-if="actions.length" class="lu-shipment__actions">
@@ -115,7 +134,8 @@ export default {
         <mt-button v-if="actions.includes('move')" variant="secondary" size="small" :disabled="busy" @click="$emit('action', { action: 'move', group })">
             <mt-icon name="regular-exchange-s" size="14px" /> {{ $tc('ld-opus.shipping.moveButton') }}
         </mt-button>
-        <mt-button v-if="actions.includes('release')" variant="secondary" size="small" :disabled="busy" @click="$emit('action', { action: 'release', group })">
+        <mt-button v-if="actions.includes('release')" variant="secondary" size="small" :disabled="busy" @click="$emit('action', { action: 'release', group })"
+            :title="$tc('ld-opus.shipping.releaseHelp')">
             <mt-icon name="regular-forward" size="14px" /> {{ $tc('ld-opus.shipping.releaseButton') }}
         </mt-button>
     </footer>
@@ -157,6 +177,14 @@ export default {
         /** offene Jobs, die noch nicht an der Sammelstation sind (ohne stornierte) */
         missing() {
             return this.group.jobs.filter((j) => j.jobStatus !== 'cancelled' && !j.arrived);
+        },
+        /** 0.17: Druckpositionen ohne Job, auf die die Sendung wartet (fehlt vor 0.17, leer bei done) */
+        pendingPositions() {
+            return this.group.status === 'done' ? [] : (this.group.pendingPositions || []);
+        },
+        /** fehlende Jobs plus Druckpositionen ohne Job (für „geht erst raus, wenn … hier sind“) */
+        missingCount() {
+            return this.missing.length + this.pendingPositions.length;
         },
         /** Gruppe vollständig, aber ein Schritt angehalten: „Versand fertig“ fehlt in allowedActions (Vertrag 0.12). */
         heldBack() {

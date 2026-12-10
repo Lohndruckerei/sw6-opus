@@ -564,7 +564,7 @@ export default {
             const missing = collect.waitingFor.map((w) => {
                 const parts = [w.station?.name, w.blocked ? this.$tc('ld-opus.shipping.card.blocked') : null].filter(Boolean);
                 return parts.length ? `${w.jobNumber} (${parts.join(', ')})` : w.jobNumber;
-            }).join(', ');
+            }).concat(collect.pending ? [this.$tc('ld-opus.shipping.pending.count', collect.pending, { n: collect.pending })] : []).join(', ');
             return this.$tc(missing ? 'ld-opus.shipping.file.textMissing' : 'ld-opus.shipping.file.text', 0, { label: collect.label, status, jobs: missing });
         },
 

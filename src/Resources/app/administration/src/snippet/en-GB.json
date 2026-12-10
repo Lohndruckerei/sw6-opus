@@ -1332,7 +1332,8 @@
                 "noteRequired": "Note (required for “Other”)",
                 "noteHelp": "Written to the log, e.g. “Panel follows, customer needs the foils for the trade fair”.",
                 "notePlaceholder": "What about the missing line items?",
-                "button": "Release {n} job | Release {n} jobs"
+                "button": "Release {n} job | Release {n} jobs",
+                "pendingText": "The print line item without job stays here. Once it gets its job, it ships as its own shipment. | The {n} print line items without job stay here. Once they get their jobs, they ship as their own shipment."
             },
             "finish": {
                 "title": "{label}: shipped",
@@ -1407,7 +1408,15 @@
             },
             "startButton": "Start packing",
             "startHelp": "Starts all line items of this shipment that have not started yet, e.g. when everything is on the packing table. The checklist is ticked at “Shipped”.",
-            "stationFallback": "collection station"
+            "stationFallback": "collection station",
+            "releaseHelp": "Planners only: what is already here ships as its own shipment, the rest keeps waiting. Use it e.g. when a print line item is cancelled, artwork is missing or the customer needs the accessories early.",
+            "pending": {
+                "where": "no job yet (waiting for artwork/approval)",
+                "help": "This print line item belongs to the shipment but has no job yet. It gets one once the artwork is approved. Example: the squeegee (accessory) is already here, the foil is still waiting for the customer’s approval.",
+                "count": "{n} print line item without job | {n} print line items without job",
+                "hint": "Waiting for a print line item without job. | Waiting for {n} print line items without job.",
+                "releaseHint": "If it is stuck (artwork missing, clarification with the customer, cancellation not yet booked in Ordo) and the accessories should go out anyway, a planner releases the shipment with “Release anyway”."
+            }
         },
         "kind": {
             "chipHelpReprint": "Reprint ({code}) after an error, e.g. a misprint. | Second reprint ({code}{counter}) of this item. | Reprint no. {counter} ({code}{counter}) of this item.",
