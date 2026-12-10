@@ -1332,7 +1332,8 @@
                 "noteRequired": "Hinweis (bei „Sonstiges“ Pflicht)",
                 "noteHelp": "Steht im Protokoll, z. B. „Platte kommt später, Kunde braucht die Folien zur Messe“.",
                 "notePlaceholder": "Was ist mit den fehlenden Positionen?",
-                "button": "{n} Job freigeben | {n} Jobs freigeben"
+                "button": "{n} Job freigeben | {n} Jobs freigeben",
+                "pendingText": "Die Druckposition ohne Job bleibt hier. Bekommt sie später ihren Job, geht sie als eigene Sendung raus. | Die {n} Druckpositionen ohne Job bleiben hier. Bekommen sie später ihren Job, gehen sie als eigene Sendung raus."
             },
             "finish": {
                 "title": "{label}: Versand fertig",
@@ -1407,7 +1408,15 @@
             },
             "startButton": "Verpacken beginnen",
             "startHelp": "Startet alle noch nicht begonnenen Positionen dieser Sendung mit einem Klick, z. B. wenn alles auf dem Packtisch liegt. Abgehakt wird beim „Versand fertig“.",
-            "stationFallback": "Sammelstation"
+            "stationFallback": "Sammelstation",
+            "releaseHelp": "Nur für Planer: Was schon hier liegt, geht als eigene Sendung raus, der Rest wartet weiter. Gilt z. B., wenn eine Druckposition storniert wird, Druckdaten fehlen oder der Kunde das Zubehör vorab braucht.",
+            "pending": {
+                "where": "noch kein Job (wartet auf Druckdaten/Freigabe)",
+                "help": "Diese Druckposition gehört in die Sendung, hat aber noch keinen Job. Den bekommt sie erst, wenn die Druckdaten freigegeben sind. Beispiel: Die Rakel (Zubehör) liegt schon hier, die Folie wartet noch auf die Freigabe des Kunden.",
+                "count": "{n} Druckposition ohne Job | {n} Druckpositionen ohne Job",
+                "hint": "Wartet auf eine Druckposition ohne Job. | Wartet auf {n} Druckpositionen ohne Job.",
+                "releaseHint": "Hängt sie (Druckdaten fehlen, Klärung mit dem Kunden, Storno noch nicht in Ordo gebucht) und das Zubehör soll trotzdem raus, gibt ein Planer die Sendung mit „Trotzdem freigeben“ frei."
+            }
         },
         "kind": {
             "chipHelpReprint": "Nachdruck ({code}) nach einem Fehler, z. B. Fehldruck. | Zweiter Nachdruck ({code}{counter}) dieser Position. | {counter}. Nachdruck ({code}{counter}) dieser Position.",

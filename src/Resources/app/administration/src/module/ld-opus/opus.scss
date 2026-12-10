@@ -1733,6 +1733,12 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
                 text-decoration: line-through;
             }
         }
+
+        // 0.17: Druckposition ohne Job – gestrichelt, weil es noch keinen Job zum Öffnen gibt
+        &.is--pending {
+            border: 1px dashed $lu-border;
+            background: transparent;
+        }
     }
 
     &__job-number {
@@ -1771,6 +1777,10 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
     &__held {
         color: var(--lu-err);
+    }
+
+    &__pending {
+        color: $lu-text2;
     }
 
     &__done {

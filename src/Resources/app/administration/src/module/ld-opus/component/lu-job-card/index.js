@@ -105,8 +105,8 @@ export default {
     </p>
 
     <p class="lu-job-card__flow lu-muted">
-        <template v-if="item.status === 'waiting' && item.collect && item.collect.waitingFor.length">
-            {{ $tc('ld-opus.shipping.card.waitingFor', 0, { jobs: waitingForText }) }}
+        <template v-if="item.status === 'waiting' && item.collect && (item.collect.waitingFor.length || collectPending)">
+            {{ collectWaitingText }}
         </template>
         <template v-else-if="item.status === 'waiting'">
             {{ $tc('ld-opus.station.waitingSince', 0, { since: since(item.waitingSince) }) }}
@@ -238,9 +238,23 @@ export default {
         },
         collectHelp() {
             const c = this.item.collect;
-            return c.waitingFor.length
-                ? this.$tc('ld-opus.shipping.card.chipHelpWaiting', 0, { label: c.label, jobs: this.waitingForText })
+            return c.waitingFor.length || this.collectPending
+                ? this.$tc('ld-opus.shipping.card.chipHelpWaiting', 0, { label: c.label, jobs: this.collectWaitingList })
                 : this.$tc('ld-opus.shipping.card.chipHelpReady', 0, { label: c.label });
+        },
+        /** 0.17: Anzahl Druckpositionen ohne Job (groupBrief.pending; fehlt vor 0.17) */
+        collectPending() {
+            return this.item.collect?.pending || 0;
+        },
+        /** „10070-3 (Laminieren), 1 Druckposition ohne Job“ */
+        collectWaitingList() {
+            const pending = this.collectPending
+                ? this.$tc('ld-opus.shipping.pending.count', this.collectPending, { n: this.collectPending })
+                : null;
+            return [this.waitingForText, pending].filter(Boolean).join(', ');
+        },
+        collectWaitingText() {
+            return this.$tc('ld-opus.shipping.card.waitingFor', 0, { jobs: this.collectWaitingList });
         },
         /** „10070-3 (Laminieren, angehalten)“, mehrere mit Komma */
         waitingForText() {

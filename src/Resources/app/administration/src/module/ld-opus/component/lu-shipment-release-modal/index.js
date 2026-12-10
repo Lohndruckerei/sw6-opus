@@ -4,6 +4,8 @@ import { RELEASE_REASONS } from '../../constants';
  * 0.12 (N6a): Unvollständige Sendungsgruppe trotzdem freigeben (groupRelease, nur Planer). Die angekommenen Jobs
  * bilden eine neue Sendung und können raus, die fehlenden warten in dieser weiter. Grund Pflicht: „Teillieferung“
  * (vorgewählt) oder „Sonstiges“ mit Hinweis. Emits confirm({ reasonCode, note }).
+ * 0.17: Druckpositionen ohne Job (pendingPositions) stehen unter „Wartet weiter“; ihr späterer Job bildet eine eigene
+ * Sendung (in eine freigegebene kommt kein Job mehr automatisch).
  */
 export default {
     template: `
@@ -16,15 +18,20 @@ export default {
             <ul><li v-for="job in goes" :key="job.jobId">{{ job.jobNumber }} · {{ job.lineItemLabel }}</li></ul>
         </div>
         <div>
-            <strong><mt-icon name="regular-clock" size="12px" /> {{ $tc('ld-opus.shipping.release.waits', waits.length, { n: waits.length }) }}</strong>
+            <strong><mt-icon name="regular-clock" size="12px" /> {{ $tc('ld-opus.shipping.release.waits', waits.length + pending.length, { n: waits.length + pending.length }) }}</strong>
             <ul>
                 <li v-for="job in waits" :key="job.jobId">
                     {{ job.jobNumber }} · {{ job.lineItemLabel }}
                     <span v-if="job.currentStation" class="lu-muted">({{ job.currentStation.name }})</span>
                 </li>
+                <li v-for="pos in pending" :key="'pending-' + pos.lineItemId">
+                    {{ pos.positionNumber }} · {{ pos.lineItemLabel }}
+                    <span class="lu-muted">({{ $tc('ld-opus.shipping.pending.where') }})</span>
+                </li>
             </ul>
         </div>
     </div>
+    <p v-if="pending.length" class="lu-finish__text lu-muted">{{ $tc('ld-opus.shipping.release.pendingText', pending.length, { n: pending.length }) }}</p>
 
     <mt-select
         v-model="reasonCode"
@@ -77,6 +84,10 @@ export default {
         },
         waits() {
             return this.open.filter((j) => !j.arrived);
+        },
+        /** 0.17: Druckpositionen ohne Job */
+        pending() {
+            return this.group.pendingPositions || [];
         },
         reasonOptions() {
             return RELEASE_REASONS.map((r) => ({ value: r, label: this.$tc(`ld-opus.shipping.release.reasons.${r}`) }));
