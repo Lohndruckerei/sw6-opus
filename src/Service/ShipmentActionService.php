@@ -798,6 +798,10 @@ class ShipmentActionService
         if ($group['status'] !== ShipmentGroupReader::READY) {
             $missing = array_values(array_filter($group['members'], static fn (array $m) => $m['jobStatus'] !== JobStatus::CANCELLED && !$m['arrived']));
             $parts = array_map(static fn (array $m) => $m['jobNumber'] . ($m['currentStation'] !== null ? ($german ? ' (gerade an ' : ' (currently at ') . $m['currentStation']['name'] . ')' : ''), $missing);
+            // 0.17: Druckpositionen ohne Job
+            foreach ($group['pending'] ?? [] as $p) {
+                $parts[] = $p['positionNumber'] . ($german ? ' (noch kein Job)' : ' (no job yet)');
+            }
             throw OpusException::shipmentGroupIncomplete($group['id'], $german
                 ? \sprintf('Für %s fehlt noch %s. Bitte warten oder – als Planer – „Trotzdem freigeben“.', $group['label'], implode(', ', $parts))
                 : \sprintf('%s is still missing %s. Please wait or – as planner – “Release anyway”.', $group['label'], implode(', ', $parts)), $this->view($group['orderId'], $context), $german);

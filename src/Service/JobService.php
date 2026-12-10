@@ -492,6 +492,12 @@ class JobService
             OpusStepEvent::create(OpusStepEvent::JOB_CREATED, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, null, null, $context, $details),
             OpusStepEvent::JOB_CREATED,
         );
+        // 0.12: Job mit Versand-Schritt in seine Sendungsgruppe (macht eine vollständige Gruppe wieder unvollständig)
+        $groupEvents = $this->connection->transactional(function () use ($jobId, $actor, $context): array {
+            $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
+
+            return $context->scope(Context::SYSTEM_SCOPE, fn () => $this->shipmentGroupKeeper->afterChange($jobId, [], $actor, $context));
+        });
         // 0.6: der erste Schritt ist dran
         $first = $this->connection->fetchAssociative(
             'SELECT LOWER(HEX(s.id)) AS id, LOWER(HEX(s.station_id)) AS station_id, st.name, s.note, LOWER(HEX(s.process_id)) AS process_id, p.name AS process_name
@@ -499,7 +505,11 @@ class JobService
              WHERE s.job_id = :id ORDER BY s.position LIMIT 1',
             ['id' => Uuid::fromHexToBytes($jobId)],
         );
-        if ($first !== false) {
+        // 0.17: Ist der erste Schritt schon der Versand-Schritt (Job ohne Druck), entscheidet die Sendungsgruppe: wartet sie,
+        // kein opus.step.ready (nur collect_waiting); wird sie gerade vollständig, kommt step.ready von ihr (nicht doppelt)
+        $firstHandled = $first !== false && array_filter($groupEvents, static fn (OpusStepEvent $e) => $e->getStepId() === $first['id']
+            && \in_array($e->getName(), [OpusStepEvent::STEP_READY, OpusStepEvent::STEP_COLLECT_WAITING], true)) !== [];
+        if ($first !== false && !$firstHandled) {
             $this->eventDispatcher->dispatch(
                 OpusStepEvent::create(OpusStepEvent::STEP_READY, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, (string) $first['id'], $first['station_id'] ?: null, $context, [
                     'stationName' => $first['station_id'] ? (string) $first['name'] : null, 'note' => $first['note'],
@@ -508,12 +518,6 @@ class JobService
                 OpusStepEvent::STEP_READY,
             );
         }
-        // 0.12: Job mit Versand-Schritt in seine Sendungsgruppe (macht eine vollständige Gruppe wieder unvollständig)
-        $groupEvents = $this->connection->transactional(function () use ($jobId, $actor, $context): array {
-            $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
-
-            return $context->scope(Context::SYSTEM_SCOPE, fn () => $this->shipmentGroupKeeper->afterChange($jobId, [], $actor, $context));
-        });
         foreach ($groupEvents as $event) {
             $this->eventDispatcher->dispatch($event, $event->getName());
         }

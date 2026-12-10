@@ -26,6 +26,12 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * 0.13.1 (R21-2): refreshOrder() passt offene Sendungen an, wenn Abholung, Versandart oder Lieferadresse wechseln
  * (eigene Transaktion, Protokoll shipment.regrouped, keine Ereignisse).
+ *
+ * 0.17 (R-OD-1 a): Die Gruppe wartet auch auf offene Druckpositionen ohne Job (PendingPositions) – sie gehören zu der
+ * Gruppe, in die ihr Job käme (target()). Die Liste steht in pending_line_items; ändert sie sich, Protokoll
+ * shipment.pending_changed an allen aktiven Jobs (nicht, wenn eine Position nur ihren Job bekommen hat).
+ * In Gruppen mit origin release kommen keine Jobs mehr automatisch. reviewOrder() bewertet die offenen Gruppen einer
+ * Bestellung neu (Ordo: Storno, Versand, Ziel geändert).
  */
 class ShipmentGroupKeeper
 {
@@ -34,12 +40,16 @@ class ShipmentGroupKeeper
 
     /** 0.14: eigene Gruppe für den Ersatz aus einer Reklamation */
     public const ORIGIN_COMPLAINT = 'complaint';
+    public const ORIGIN_RELEASE = 'release';
+    /** 0.17: in diese Gruppen kommt nichts automatisch (Jobs und offene Druckpositionen) */
+    public const ORIGINS_CLOSED = [self::ORIGIN_RELEASE, self::ORIGIN_COMPLAINT];
 
     public function __construct(
         private readonly Connection $connection,
         private readonly ShipmentGroupReader $reader,
         private readonly JobReader $jobReader,
         private readonly StepEventBuilder $events,
+        private readonly ?PendingPositions $pending = null,
     ) {
     }
 
@@ -116,13 +126,9 @@ class ShipmentGroupKeeper
         $order = $this->orderData($job['order_id']);
         $dueDate = $job['due_at'] !== null ? OpusTime::date(new \DateTimeImmutable((string) $job['due_at'], new \DateTimeZone('UTC'))) : null;
         // 0.14: ein REKLA-Job bekommt immer eine eigene neue Gruppe (origin complaint); in Reklamationsgruppen kommt nichts automatisch
-        $target = $job['kind'] === JobNumber::REKLA ? false : $this->connection->fetchOne(
-            'SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group
-             WHERE order_id = :order AND status <> :done AND due_date <=> :due AND address_key <=> :address AND origin <> :complaint
-             ORDER BY origin = :release, created_at LIMIT 1 FOR UPDATE',
-            ['order' => Uuid::fromHexToBytes($job['order_id']), 'done' => ShipmentGroupReader::DONE, 'due' => $dueDate, 'address' => $order['addressKey'], 'release' => 'release', 'complaint' => self::ORIGIN_COMPLAINT],
-        );
-        if (!\is_string($target)) {
+        // 0.17: auch nicht in eine freigegebene Gruppe (origin release)
+        $target = $job['kind'] === JobNumber::REKLA ? null : $this->target($job['order_id'], $dueDate, $order['addressKey'], true);
+        if ($target === null) {
             $target = $this->create($job['order_id'], $job['order_version_id'], $dueDate, $order['addressKey'], $order['pickup'], $job['kind'] === JobNumber::REKLA ? self::ORIGIN_COMPLAINT : 'rule', null, $job['job_number']);
         }
         $this->connection->executeStatement(
@@ -149,6 +155,7 @@ class ShipmentGroupKeeper
         if ($row === false || $row['status'] === ShipmentGroupReader::DONE) {
             return [];
         }
+        $this->updatePending($groupId, $actor, $context);
         $group = $this->reader->group($groupId, $actor->german);
         if ($group === null) {
             return [];
@@ -159,7 +166,8 @@ class ShipmentGroupKeeper
 
             return [];
         }
-        $ready = \count(array_filter($active, static fn (array $m) => $m['arrived'])) === \count($active);
+        // 0.17: und keine offene Druckposition ohne Job
+        $ready = \count(array_filter($active, static fn (array $m) => $m['arrived'])) === \count($active) && $group['pending'] === [];
         $status = $ready ? ShipmentGroupReader::READY : ShipmentGroupReader::COLLECTING;
         $old = $row['status'];
         $now = OpusTime::now();
@@ -188,7 +196,7 @@ class ShipmentGroupKeeper
             foreach ($waiting as $m) {
                 $this->connection->executeStatement('UPDATE ld_opus_job_step SET ready_at = NULL WHERE id = :id', ['id' => Uuid::fromHexToBytes($m['stepId'])]);
                 if ($old === ShipmentGroupReader::READY && $m['jobId'] !== $arrivingJobId) {
-                    $this->log($m['jobId'], $m, 'shipment.waiting', ['status' => ShipmentGroupReader::READY], ['status' => ShipmentGroupReader::COLLECTING, 'groupKey' => $group['groupKey']], null, $actor, $now);
+                    $this->log($m['jobId'], $m, 'shipment.waiting', ['status' => ShipmentGroupReader::READY], ['status' => ShipmentGroupReader::COLLECTING, 'groupKey' => $group['groupKey'], 'pending' => array_column($group['pending'], 'positionNumber')], null, $actor, $now);
                 }
             }
             if ($arrivingJobId !== null) {
@@ -211,6 +219,136 @@ class ShipmentGroupKeeper
         }
 
         return $events;
+    }
+
+    /**
+     * 0.17: Gruppe, in die ein Job bzw. eine offene Druckposition der Bestellung mit diesem Termin und dieser Adresse
+     * käme: die älteste offene, nicht release und nicht complaint.
+     */
+    public function target(string $orderId, ?string $dueDate, ?string $addressKey, bool $lock = false): ?string
+    {
+        $id = $this->connection->fetchOne(
+            'SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group
+             WHERE order_id = :order AND status <> :done AND due_date <=> :due AND address_key <=> :address AND origin NOT IN (:closed)
+             ORDER BY created_at, id LIMIT 1' . ($lock ? ' FOR UPDATE' : ''),
+            ['order' => Uuid::fromHexToBytes($orderId), 'done' => ShipmentGroupReader::DONE, 'due' => $dueDate, 'address' => $addressKey, 'closed' => self::ORIGINS_CLOSED],
+            ['closed' => ArrayParameterType::STRING],
+        );
+
+        return \is_string($id) ? $id : null;
+    }
+
+    /**
+     * 0.17: offene Druckpositionen der Gruppe neu ermitteln und speichern (in der Transaktion des Aufrufers, Gruppe
+     * gesperrt). Ändert sich die Liste, Protokoll shipment.pending_changed an allen aktiven Jobs – außer die Änderung
+     * besteht nur darin, dass Positionen ihren Job bekommen haben (dafür shipment.grouped am neuen Job).
+     */
+    private function updatePending(string $groupId, Actor $actor, Context $context): void
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(order_id)) AS order_id, due_date, address_key, origin, group_key, status, pending_line_items FROM ld_opus_shipment_group WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($groupId)],
+        );
+        if ($row === false) {
+            return;
+        }
+        $old = \is_string($row['pending_line_items']) ? (json_decode($row['pending_line_items'], true) ?: []) : [];
+        $old = \is_array($old) ? array_values(array_filter($old, static fn ($p) => \is_array($p) && \is_string($p['lineItemId'] ?? null))) : [];
+        $new = [];
+        if ($this->pending !== null && !\in_array($row['origin'], self::ORIGINS_CLOSED, true)) {
+            $due = $row['due_date'] !== null ? substr((string) $row['due_date'], 0, 10) : null;
+            if ($this->target($row['order_id'], $due, $row['address_key']) === $groupId) {
+                $address = $this->orderData($row['order_id'])['addressKey'];
+                foreach ($this->pending->forOrder($row['order_id'], $context) as $p) {
+                    if ($p['dueDate'] === $due && $address === $row['address_key']) {
+                        unset($p['dueDate']);
+                        $new[] = $p;
+                    }
+                }
+            }
+        }
+        $oldIds = array_column($old, 'lineItemId');
+        $newIds = array_column($new, 'lineItemId');
+        if ($oldIds === $newIds && $old === $new) {
+            return;
+        }
+        $this->connection->executeStatement(
+            'UPDATE ld_opus_shipment_group SET pending_line_items = :p WHERE id = :id',
+            ['p' => $new !== [] ? json_encode($new, \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR) : null, 'id' => Uuid::fromHexToBytes($groupId)],
+        );
+        $added = array_values(array_filter($new, static fn (array $p) => !\in_array($p['lineItemId'], $oldIds, true)));
+        $removed = array_values(array_filter($old, static fn (array $p) => !\in_array($p['lineItemId'], $newIds, true)));
+        $withJob = $removed !== [] && $this->pending !== null ? $this->pending->withJob(array_column($removed, 'lineItemId')) : [];
+        $removed = array_values(array_filter($removed, static fn (array $p) => !\in_array($p['lineItemId'], $withJob, true)));
+        if ($added === [] && $removed === []) {
+            return; // nur Jobs angelegt bzw. Texte nachgeführt: kein Eintrag
+        }
+        $closed = $removed !== [] && $this->pending !== null ? $this->pending->closedReasons(array_column($removed, 'lineItemId')) : [];
+        $de = $actor->german;
+        $reasons = [];
+        if ($added !== []) {
+            $reasons[] = ($de ? 'Wartet auf Druckposition ohne Job: ' : 'Waiting for print item without job: ') . implode(', ', array_column($added, 'positionNumber'));
+        }
+        foreach ($removed as $p) {
+            $reasons[] = $p['positionNumber'] . ' ' . match ($closed[$p['lineItemId']] ?? null) {
+                PendingPositions::CLOSED_CANCELLED => $de ? 'storniert' : 'cancelled',
+                PendingPositions::CLOSED_SHIPPED => $de ? 'außerhalb von Opus versendet' : 'shipped outside Opus',
+                default => $de ? 'nicht mehr intern (Ziel in Ordo geändert)' : 'no longer internal (target changed in Ordo)',
+            };
+        }
+        $this->bumpGroup($groupId);
+        $group = $this->reader->group($groupId, $actor->german);
+        if ($group === null) {
+            return;
+        }
+        // Status, wie er nach der Bewertung sein wird (evaluate setzt ihn gleich danach)
+        $active = array_values(array_filter($group['members'], static fn (array $m) => $m['jobStatus'] !== JobStatus::CANCELLED));
+        $status = $new === [] && \count(array_filter($active, static fn (array $m) => $m['arrived'])) === \count($active) ? ShipmentGroupReader::READY : ShipmentGroupReader::COLLECTING;
+        $now = OpusTime::now();
+        foreach ($active as $m) {
+            $this->log($m['jobId'], $m, 'shipment.pending_changed',
+                ['pending' => array_column($old, 'positionNumber')],
+                ['pending' => array_column($new, 'positionNumber'), 'groupKey' => $group['groupKey'], 'status' => $status],
+                implode('; ', $reasons), $actor, $now);
+        }
+    }
+
+    /**
+     * 0.17: offene Gruppen einer Bestellung neu bewerten (Ordo meldet Storno, Versand oder neues Ziel einer Position),
+     * eigene Transaktion. Sperren wie refreshOrder: zuerst die Jobs (nach ID), dann die Gruppen.
+     *
+     * @return list<OpusStepEvent>
+     */
+    public function reviewOrder(string $orderId, Actor $actor, Context $context): array
+    {
+        $orderId = strtolower($orderId);
+        if (!Uuid::isValid($orderId) || $this->reader->shippingStationId() === null) {
+            return [];
+        }
+
+        return $this->connection->transactional(function () use ($orderId, $actor, $context): array {
+            $groupIds = $this->connection->fetchFirstColumn(
+                'SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group WHERE order_id = :id AND status <> :done ORDER BY id',
+                ['id' => Uuid::fromHexToBytes($orderId), 'done' => ShipmentGroupReader::DONE],
+            );
+            if ($groupIds === []) {
+                return [];
+            }
+            $jobIds = $this->connection->fetchFirstColumn(
+                'SELECT id FROM ld_opus_job WHERE shipment_group_id IN (:ids) ORDER BY id',
+                ['ids' => Uuid::fromHexToBytesList($groupIds)],
+                ['ids' => ArrayParameterType::BINARY],
+            );
+            if ($jobIds !== []) {
+                $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id IN (:ids) ORDER BY id FOR UPDATE', ['ids' => $jobIds], ['ids' => ArrayParameterType::BINARY]);
+            }
+            $events = [];
+            foreach ($groupIds as $groupId) {
+                $events = [...$events, ...$this->evaluate($groupId, $actor, $context)];
+            }
+
+            return $events;
+        });
     }
 
     /**

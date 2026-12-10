@@ -25,6 +25,8 @@ class LdOpus extends Plugin
         'ld_opus_job_step',
         // Migration1796001600OpusShipmentGroup (ohne Fremdschlüssel)
         'ld_opus_shipment_group',
+        // Migration1796002200OpusPendingPositions (ohne Fremdschlüssel)
+        'ld_opus_line_item_closed',
         // Migration1796000100OpusJobFile
         'ld_opus_job_file',
         'ld_opus_job',
