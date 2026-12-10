@@ -105,7 +105,7 @@ $payloads = []; $jobs = [];
 $jobsOf = fn (string $li) => $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_job WHERE order_line_item_id = UNHEX(?)', [$li]);
 $groupOf = fn (string $jobId) => (string) $conn->fetchOne('SELECT LOWER(HEX(shipment_group_id)) FROM ld_opus_job WHERE id = UNHEX(?)', [$jobId]);
 $logs = fn (string $jobId, string $action) => $conn->fetchAllAssociative('SELECT actor_name, reason, old_value, new_value FROM ld_opus_log WHERE job_id = UNHEX(?) AND action = ? ORDER BY created_at', [$jobId, $action]);
-$names = fn () => array_map(fn ($e) => $e->getName(), $events);
+$names = function () use (&$events) { return array_map(fn ($e) => $e->getName(), $events); }; // Referenz: $events wird neu gesetzt
 $arrive = function (string $jobId) use ($conn, $steps, $admin) {
     // alle Schritte vor der Versand-Station überspringen (Durchlauf)
     foreach ($conn->fetchAllAssociative("SELECT LOWER(HEX(s.id)) id FROM ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id
