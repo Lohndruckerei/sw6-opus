@@ -103,7 +103,7 @@ class ShipmentGroupReader
         $rows = $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(g.id)) AS id, LOWER(HEX(g.order_id)) AS order_id, LOWER(HEX(g.order_version_id)) AS order_version_id, g.group_key, g.label, g.origin,
                     g.status, g.due_date, g.address_key, g.pickup, g.tracking_codes, g.notify_customer, LOWER(HEX(g.vectura_shipment_id)) AS vectura_shipment_id,
-                    g.release_info, g.finished_at, g.finished_by_type, LOWER(HEX(g.finished_by_id)) AS finished_by_id, g.finished_by_name, g.revision,
+                    g.release_info, g.pending_line_items, g.finished_at, g.finished_by_type, LOWER(HEX(g.finished_by_id)) AS finished_by_id, g.finished_by_name, g.revision,
                     g.quantities, g.checklists, LOWER(HEX(g.from_group_id)) AS from_group_id,
                     o.id IS NOT NULL AS order_found, o.custom_fields AS order_custom_fields
              FROM ld_opus_shipment_group g
@@ -148,6 +148,8 @@ class ShipmentGroupReader
             unset($m);
             $active = array_values(array_filter($list, static fn (array $m) => $m['jobStatus'] !== JobStatus::CANCELLED));
             $release = self::jsonMap($row['release_info']);
+            // 0.17: offene Druckpositionen ohne Job (zuletzt bewertet, ShipmentGroupKeeper); nur bei offenen Gruppen
+            $pending = $done ? [] : self::pendingList($row['pending_line_items']);
             $group = [
                 'id' => $row['id'],
                 'orderId' => $row['order_id'],
@@ -161,7 +163,8 @@ class ShipmentGroupReader
                 // 0.12.1: beim Lesen aus der Bestellung (eine Quelle, auch für schon angelegte Gruppen); Spalte nur Rückfall ohne Bestellung
                 'pickup' => (bool) $row['order_found'] ? self::pickup($row['order_custom_fields']) : (bool) $row['pickup'],
                 'arrived' => \count(array_filter($active, static fn (array $m) => $m['arrived'])),
-                'total' => \count($active),
+                'total' => \count($active) + \count($pending),
+                'pending' => $pending,
                 'members' => array_map(static fn (array $m) => $m + ['held' => !$done && $row['status'] === self::COLLECTING && $m['arrived'] && $m['stepStatus'] === StepStatus::WAITING], $list),
                 'trackingCodes' => self::jsonList($row['tracking_codes']),
                 'notifyCustomer' => $row['notify_customer'] !== null ? (bool) $row['notify_customer'] : null,
@@ -229,6 +232,7 @@ class ShipmentGroupReader
             'status' => $group['status'],
             'arrived' => $group['arrived'],
             'total' => max(1, $group['total']),
+            'pending' => \count($group['pending']),
             'pickup' => $group['pickup'],
             'started' => $group['startedCount'],
             'allowedActions' => $context !== null ? $this->groupActions($group, $rights ?? $this->rights($context)) : [],
@@ -479,6 +483,7 @@ class ShipmentGroupReader
                 'checklist' => null, // füllt ShipmentActionService (braucht den Job)
                 'allowedActions' => self::stepActions($group, $m, $rights),
             ], $group['members']),
+            'pendingPositions' => $group['pending'],
             'trackingCodes' => $group['trackingCodes'],
             'notifyCustomer' => $group['status'] === self::DONE ? $group['notifyCustomer'] : null,
             'vecturaShipmentId' => $group['vecturaShipmentId'],
@@ -725,6 +730,29 @@ class ShipmentGroupReader
             ] : null,
             'blocked' => $blocked,
         ];
+    }
+
+    /**
+     * 0.17: gespeicherte offene Druckpositionen (pendingPosition), unbrauchbare Einträge fallen weg.
+     *
+     * @return list<array{lineItemId: string, positionNumber: string, lineItemLabel: string, quantity: int}>
+     */
+    private static function pendingList(mixed $value): array
+    {
+        $list = \is_string($value) ? json_decode($value, true) : null;
+        $result = [];
+        foreach (\is_array($list) ? $list : [] as $p) {
+            if (\is_array($p) && \is_string($p['lineItemId'] ?? null) && Uuid::isValid($p['lineItemId'])) {
+                $result[] = [
+                    'lineItemId' => $p['lineItemId'],
+                    'positionNumber' => (string) ($p['positionNumber'] ?? ''),
+                    'lineItemLabel' => (string) ($p['lineItemLabel'] ?? ''),
+                    'quantity' => max(1, (int) ($p['quantity'] ?? 1)),
+                ];
+            }
+        }
+
+        return $result;
     }
 
     private static function keyNumber(string $key): int
