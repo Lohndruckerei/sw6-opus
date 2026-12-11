@@ -1213,7 +1213,7 @@
         "shipping": {
             "title": "Shipping · order {number}",
             "infoTitle": "Consolidated shipping",
-            "infoText": "Line items of an order with the same due date and delivery address form one shipment and ship together. Their step at the collection station (e.g. “Packing”) only becomes ready once all line items have arrived here. Then “Start packing” and finally “Shipped” or “Ready for pickup”: tick the checklist per line item there and, if not everything goes at once, enter the quantity – the rest automatically moves to a new shipment. Example: 300 of 500 posters are packed and ship today; the remaining 200 are then ready as a “Partial shipment”. If the split is wrong, move jobs; if something must go out early, a planner releases the shipment as a partial delivery.",
+            "infoText": "Line items of an order with the same due date and delivery address form one shipment and ship together. The step at the collection station (e.g. “Packing”) only becomes ready once all line items have arrived here. Then you click “Start packing” and finally “Shipped” or “Ready for pickup”: there you tick the checklist per line item and, if not everything goes at once, enter the quantity – the rest automatically moves to a new shipment. Example: 300 of 500 posters are packed and ship today; the remaining 200 are then ready as a “Partial shipment”. If the split is wrong, move jobs; if something must go out early, a planner releases the shipment as a partial delivery.",
             "notFoundTitle": "No shipping view",
             "notFoundText": "Opus has no shipments for this order, e.g. because no line item passes the collection station (e.g. “Packing”).",
             "emptyTitle": "No shipment yet",
