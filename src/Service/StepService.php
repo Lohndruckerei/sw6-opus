@@ -1114,13 +1114,19 @@ class StepService
      * offen (Produktion nicht abgeschlossen), bekommt sein Grund eine Warnung – geschlossen wird trotzdem, damit nichts in
      * einer Warteschlange hängen bleibt.
      *
-     * Idempotent: fertige oder abgebrochene Jobs bleiben unverändert (z. B. nach „Versand fertig“ in Opus).
+     * Idempotent: fertige oder abgebrochene Jobs bleiben unverändert (z. B. nach „Versand fertig“ in Opus). Während Opus die
+     * Position selbst versendet („Versand fertig“/„Abholbereit“ im selben Request), greift der Abschluss nicht.
      *
      * @return string|null Job-ID, wenn ein offener Job geschlossen wurde
      */
     public function closeShippedElsewhere(string $lineItemId, string $reason, Actor $actor, ?string $logNote, Context $context): ?string
     {
         if (!Uuid::isValid($lineItemId)) {
+            return null;
+        }
+        // Opus versendet die Position gerade selbst („Versand fertig“ meldet an Vectura, Ordo schaltet synchron auf shipped):
+        // kein Versand außerhalb von Opus, der Abschluss läuft über ShipmentActionService (Generalprobe 11.12.)
+        if (ShipmentActionService::isOwnShipping($lineItemId)) {
             return null;
         }
         $jobId = $this->connection->fetchOne(

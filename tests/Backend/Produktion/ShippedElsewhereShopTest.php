@@ -166,6 +166,14 @@ try {
     $check($row($printJob)['g'] === null && ($grp['status'] ?? null) === 'ready' && count($grp['members'] ?? []) === 1, 'Druckjob raus, Gruppe mit dem Job ohne Druck jetzt ready', $grp['status'] ?? null);
     $check(in_array('opus.step.ready:' . $plainJob, $names(), true) && in_array('opus.job.finished:' . $printJob, $names(), true), 'Ereignisse: Job ohne Druck ist dran, Druckjob fertig', $names());
 
+    // --- 3b. Opus versendet gerade selbst (Vectura-Meldung schaltet Ordo synchron auf shipped, Generalprobe 11.12.) → nicht schließen
+    (function () use ($plain) { self::markOwnShipping(['members' => [['lineItemId' => $plain]]]); })->call($actions);
+    $events = [];
+    $n = count($logs($plainJob));
+    $sub->onStateChanged($event($plain, 'shipped', $orderId));
+    (function () { self::$ownShipping = []; })->call($actions);
+    $check($row($plainJob)['status'] !== 'done' && count($logs($plainJob)) === $n && $events === [], 'shipped während eigenem „Versand fertig“ → Job bleibt offen, kein step.skipped');
+
     // --- 4. erst „Versand fertig“ in Opus, danach shipped aus Ordo → nichts doppelt
     $view = $actions->view($orderId, $admin);
     $grp = array_values(array_filter($view['groups'], fn ($x) => $x['id'] === $g))[0];
