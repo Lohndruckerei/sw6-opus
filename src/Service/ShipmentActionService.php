@@ -30,6 +30,32 @@ class ShipmentActionService
     /** Nur für Shop-Tests (per Closure umgestellt): false = wie ohne Vectura, keine Meldung, keine echte Sendung */
     private bool $reportToVectura = true;
 
+    /**
+     * Positionen, die Opus gerade selbst versendet („Versand fertig“/„Abholbereit“ läuft in diesem Request). Die Meldung an
+     * Vectura schaltet Ordo synchron auf shipped; ordo.position.state_changed darf diese Jobs dann nicht als „außerhalb von
+     * Opus versendet“ schließen (Generalprobe 11.12., 260156–260158). Siehe StepService::closeShippedElsewhere.
+     *
+     * @var array<string, true>
+     */
+    private static array $ownShipping = [];
+
+    public static function isOwnShipping(string $lineItemId): bool
+    {
+        return isset(self::$ownShipping[strtolower($lineItemId)]);
+    }
+
+    /**
+     * @param array<string, mixed> $group
+     */
+    private static function markOwnShipping(array $group): void
+    {
+        foreach ($group['members'] ?? [] as $m) {
+            if (\is_string($m['lineItemId'] ?? null) && $m['lineItemId'] !== '') {
+                self::$ownShipping[strtolower($m['lineItemId'])] = true;
+            }
+        }
+    }
+
     public const VECTURA_SERVICE = 'Lohndruckerei\\Vectura\\Service\\ShipmentService';
     private const NOTE_LENGTH = 1000;
     private const RELEASE_REASONS = ['partial_delivery' => ['Teillieferung', 'Partial delivery'], 'other' => ['Sonstiges', 'Other']];
@@ -392,34 +418,39 @@ class ShipmentActionService
         }
 
         $warnings = [];
-        [$orderId, $events] = $this->inGroup($groupId, $actor, $context, function (array $group) use ($clean, $notify, $note, $expected, $quantities, $checklists, $actor, $context, &$warnings): array {
-            $this->assertFinishable($group, $expected, false, $actor, $context);
-            $now = OpusTime::now();
-            $plan = $this->plan($group, $quantities, $checklists, $actor, $context, $now);
-            $shipmentId = null;
-            if ($this->vecturaAvailable()) {
-                // zuerst Vectura; lehnt es ab, ändert Opus nichts (README 0.12 „Meldung an Vectura“)
-                [$shipmentId, $warnings] = $this->report($group, $plan['quantities'], $clean, (bool) $notify, $actor, $now, $context);
-            }
-            $events = $this->startParts($group, $plan, $note, $actor, $context);
-            $this->connection->executeStatement(
-                'UPDATE ld_opus_shipment_group SET status = :done, tracking_codes = :codes, notify_customer = :notify, vectura_shipment_id = :shipment,
-                        quantities = :quantities, checklists = :checklists,
-                        finished_at = :at, finished_by_type = :type, finished_by_id = :uid, finished_by_name = :name, revision = revision + 1, updated_at = :at
-                 WHERE id = :id',
-                [
-                    'done' => ShipmentGroupReader::DONE, 'codes' => json_encode($clean, \JSON_THROW_ON_ERROR), 'notify' => $notify ? 1 : 0,
-                    'shipment' => $shipmentId !== null ? Uuid::fromHexToBytes($shipmentId) : null, 'at' => ShipmentGroupKeeper::storage($now),
-                    'type' => $actor->type, 'uid' => $actor->userId !== null ? Uuid::fromHexToBytes($actor->userId) : null, 'name' => $actor->name,
-                    'id' => Uuid::fromHexToBytes($group['id']),
-                ] + self::snapshot($plan),
-            );
+        try {
+            [$orderId, $events] = $this->inGroup($groupId, $actor, $context, function (array $group) use ($clean, $notify, $note, $expected, $quantities, $checklists, $actor, $context, &$warnings): array {
+                $this->assertFinishable($group, $expected, false, $actor, $context);
+                self::markOwnShipping($group);
+                $now = OpusTime::now();
+                $plan = $this->plan($group, $quantities, $checklists, $actor, $context, $now);
+                $shipmentId = null;
+                if ($this->vecturaAvailable()) {
+                    // zuerst Vectura; lehnt es ab, ändert Opus nichts (README 0.12 „Meldung an Vectura“)
+                    [$shipmentId, $warnings] = $this->report($group, $plan['quantities'], $clean, (bool) $notify, $actor, $now, $context);
+                }
+                $events = $this->startParts($group, $plan, $note, $actor, $context);
+                $this->connection->executeStatement(
+                    'UPDATE ld_opus_shipment_group SET status = :done, tracking_codes = :codes, notify_customer = :notify, vectura_shipment_id = :shipment,
+                            quantities = :quantities, checklists = :checklists,
+                            finished_at = :at, finished_by_type = :type, finished_by_id = :uid, finished_by_name = :name, revision = revision + 1, updated_at = :at
+                     WHERE id = :id',
+                    [
+                        'done' => ShipmentGroupReader::DONE, 'codes' => json_encode($clean, \JSON_THROW_ON_ERROR), 'notify' => $notify ? 1 : 0,
+                        'shipment' => $shipmentId !== null ? Uuid::fromHexToBytes($shipmentId) : null, 'at' => ShipmentGroupKeeper::storage($now),
+                        'type' => $actor->type, 'uid' => $actor->userId !== null ? Uuid::fromHexToBytes($actor->userId) : null, 'name' => $actor->name,
+                        'id' => Uuid::fromHexToBytes($group['id']),
+                    ] + self::snapshot($plan),
+                );
 
-            return [...$events, ...$this->finishSteps($group, $plan, $note, $actor, $context, 'shipment.finished', [
-                'groupKey' => $group['groupKey'], 'trackingCodes' => $clean, 'notifyCustomer' => $notify, 'vecturaShipmentId' => $shipmentId,
-            ])];
-        });
-        $this->dispatch($events);
+                return [...$events, ...$this->finishSteps($group, $plan, $note, $actor, $context, 'shipment.finished', [
+                    'groupKey' => $group['groupKey'], 'trackingCodes' => $clean, 'notifyCustomer' => $notify, 'vecturaShipmentId' => $shipmentId,
+                ])];
+            });
+            $this->dispatch($events);
+        } finally {
+            self::$ownShipping = [];
+        }
 
         $view = $this->view($orderId, $context);
         if ($warnings !== []) {
@@ -449,49 +480,54 @@ class ShipmentActionService
             throw OpusException::validationFailed($errors, $german);
         }
 
-        [$orderId, $events] = $this->inGroup($groupId, $actor, $context, function (array $group) use ($note, $expected, $quantities, $checklists, $actor, $context): array {
-            $this->assertFinishable($group, $expected, true, $actor, $context);
-            $now = OpusTime::now();
-            $plan = $this->plan($group, $quantities, $checklists, $actor, $context, $now);
-            $events = $this->startParts($group, $plan, $note, $actor, $context);
-            $this->connection->executeStatement(
-                'UPDATE ld_opus_shipment_group SET status = :done, quantities = :quantities, checklists = :checklists, finished_at = :at, finished_by_type = :type,
-                        finished_by_id = :uid, finished_by_name = :name, revision = revision + 1, updated_at = :at WHERE id = :id',
-                [
-                    'done' => ShipmentGroupReader::DONE, 'at' => ShipmentGroupKeeper::storage($now), 'type' => $actor->type,
-                    'uid' => $actor->userId !== null ? Uuid::fromHexToBytes($actor->userId) : null, 'name' => $actor->name, 'id' => Uuid::fromHexToBytes($group['id']),
-                ] + self::snapshot($plan),
-            );
-            $events = [...$events, ...$this->finishSteps($group, $plan, $note, $actor, $context, 'shipment.pickup_ready', ['groupKey' => $group['groupKey']])];
-
-            // Stand „Abholbereit“ an allen Versand-Schritten, ein Ereignis je Gruppe (erster Job)
-            $done = $this->reader->group($group['id'], $actor->german) ?? $group;
-            $at = OpusTime::now();
-            $first = null;
-            foreach ($done['members'] as $m) {
-                if ($m['jobStatus'] === JobStatus::CANCELLED || $m['stepId'] === null) {
-                    continue;
-                }
+        try {
+            [$orderId, $events] = $this->inGroup($groupId, $actor, $context, function (array $group) use ($note, $expected, $quantities, $checklists, $actor, $context): array {
+                $this->assertFinishable($group, $expected, true, $actor, $context);
+                self::markOwnShipping($group);
+                $now = OpusTime::now();
+                $plan = $this->plan($group, $quantities, $checklists, $actor, $context, $now);
+                $events = $this->startParts($group, $plan, $note, $actor, $context);
                 $this->connection->executeStatement(
-                    'UPDATE ld_opus_job_step SET status_key = :k, status_label = :l, status_at = :at WHERE id = :id',
-                    ['k' => ShipmentGroupKeeper::PICKUP_READY['key'], 'l' => ShipmentGroupKeeper::PICKUP_READY['label'], 'at' => ShipmentGroupKeeper::storage($at), 'id' => Uuid::fromHexToBytes($m['stepId'])],
+                    'UPDATE ld_opus_shipment_group SET status = :done, quantities = :quantities, checklists = :checklists, finished_at = :at, finished_by_type = :type,
+                            finished_by_id = :uid, finished_by_name = :name, revision = revision + 1, updated_at = :at WHERE id = :id',
+                    [
+                        'done' => ShipmentGroupReader::DONE, 'at' => ShipmentGroupKeeper::storage($now), 'type' => $actor->type,
+                        'uid' => $actor->userId !== null ? Uuid::fromHexToBytes($actor->userId) : null, 'name' => $actor->name, 'id' => Uuid::fromHexToBytes($group['id']),
+                    ] + self::snapshot($plan),
                 );
-                $first ??= $m;
-            }
-            if ($first !== null) {
-                $job = $this->jobReader->load($first['jobId'], $context);
-                $step = $job?->getSteps()?->get($first['stepId']);
-                if ($job !== null && $step !== null) {
-                    $events[] = $this->events->build(OpusStepEvent::SHIPMENT_PICKUP_READY, $job, $step, $context, $actor, $at, [
-                        'statusKey' => ShipmentGroupKeeper::PICKUP_READY['key'], 'statusLabel' => ShipmentGroupKeeper::PICKUP_READY['label'],
-                        'shipmentGroup' => ShipmentGroupReader::eventGroup($done), 'note' => $note,
-                    ]);
-                }
-            }
+                $events = [...$events, ...$this->finishSteps($group, $plan, $note, $actor, $context, 'shipment.pickup_ready', ['groupKey' => $group['groupKey']])];
 
-            return $events;
-        });
-        $this->dispatch($events);
+                // Stand „Abholbereit“ an allen Versand-Schritten, ein Ereignis je Gruppe (erster Job)
+                $done = $this->reader->group($group['id'], $actor->german) ?? $group;
+                $at = OpusTime::now();
+                $first = null;
+                foreach ($done['members'] as $m) {
+                    if ($m['jobStatus'] === JobStatus::CANCELLED || $m['stepId'] === null) {
+                        continue;
+                    }
+                    $this->connection->executeStatement(
+                        'UPDATE ld_opus_job_step SET status_key = :k, status_label = :l, status_at = :at WHERE id = :id',
+                        ['k' => ShipmentGroupKeeper::PICKUP_READY['key'], 'l' => ShipmentGroupKeeper::PICKUP_READY['label'], 'at' => ShipmentGroupKeeper::storage($at), 'id' => Uuid::fromHexToBytes($m['stepId'])],
+                    );
+                    $first ??= $m;
+                }
+                if ($first !== null) {
+                    $job = $this->jobReader->load($first['jobId'], $context);
+                    $step = $job?->getSteps()?->get($first['stepId']);
+                    if ($job !== null && $step !== null) {
+                        $events[] = $this->events->build(OpusStepEvent::SHIPMENT_PICKUP_READY, $job, $step, $context, $actor, $at, [
+                            'statusKey' => ShipmentGroupKeeper::PICKUP_READY['key'], 'statusLabel' => ShipmentGroupKeeper::PICKUP_READY['label'],
+                            'shipmentGroup' => ShipmentGroupReader::eventGroup($done), 'note' => $note,
+                        ]);
+                    }
+                }
+
+                return $events;
+            });
+            $this->dispatch($events);
+        } finally {
+            self::$ownShipping = [];
+        }
 
         return $this->view($orderId, $context);
     }
