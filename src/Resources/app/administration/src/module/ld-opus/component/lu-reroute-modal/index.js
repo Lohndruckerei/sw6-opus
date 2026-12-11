@@ -8,7 +8,7 @@ const KIND_DESIGN = { new_target: 'ok', new_follow_up: 'ok', reused_target: 'ok'
 
 /**
  * Dialog „Umleiten“ (Vertrag 0.8, README „Umleiten und Verschieben“) an der Station und in der Akte:
- * 1. Ziel wählen – jede aktive Station (0.8.1 GET stations/targets, auch für Mitarbeiter), nach Prozess gegliedert (lu-picker)
+ * 1. Ziel wählen – jede aktive Station (0.8.1 GET stations/targets, auch für Mitarbeiter), nach Prozess gegliedert (ldd-picker)
  * 2. Grund-Code (Hilfetext mit Beispiel), Hinweis; bei „Sonstiges“ ist der Hinweis Pflicht
  * 3. Vorschau aus reroute-preview: neue, vorgeschlagene, wiederverwendete und übersprungene Schritte, Maschinenwahl der
  *    Folgeschritte; „Vorschlag übernehmen | keiner“ lädt die Vorschau neu
@@ -20,7 +20,7 @@ const KIND_DESIGN = { new_target: 'ok', new_follow_up: 'ok', reused_target: 'ok'
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass"
+<sw-modal class="lu-modal" :class="lddDesignClass"
     class="lu-reroute"
     :title="$tc('ld-opus.reroute.title', 0, { number: jobNumber, station: fromName })"
     variant="large"
@@ -29,14 +29,14 @@ export default {
     <mt-loader v-if="!job && loading" />
 
     <template v-if="job && step">
-        <p class="lu-muted">{{ $tc('ld-opus.reroute.text') }}</p>
+        <p class="ldd-muted">{{ $tc('ld-opus.reroute.text') }}</p>
 
         <div class="lu-reroute__field">
             <span class="lu-reroute__label">
                 {{ $tc('ld-opus.reroute.target') }}
                 <sw-help-text :text="$tc('ld-opus.reroute.targetHelp')" />
             </span>
-            <lu-picker
+            <ldd-picker
                 v-if="targetItems.length"
                 class="lu-reroute__picker"
                 :items="targetItems"
@@ -44,7 +44,7 @@ export default {
                 :placeholder="$tc('ld-opus.reroute.targetPlaceholder')"
                 @select="selectTarget"
             />
-            <p v-else class="lu-muted">{{ $tc('ld-opus.reroute.noTargets') }}</p>
+            <p v-else class="ldd-muted">{{ $tc('ld-opus.reroute.noTargets') }}</p>
             <p v-if="errors.toStationId" class="lu-form__error">{{ errors.toStationId }}</p>
         </div>
 
@@ -55,7 +55,7 @@ export default {
             :options="reasonOptions"
             :error="fieldError('reasonCode')"
         />
-        <p v-if="reasonCode" class="lu-muted lu-form__hint">{{ $tc('ld-opus.reroute.reasonHints.' + reasonCode) }}</p>
+        <p v-if="reasonCode" class="ldd-muted lu-form__hint">{{ $tc('ld-opus.reroute.reasonHints.' + reasonCode) }}</p>
 
         <mt-textarea
             v-model="note"
@@ -70,37 +70,37 @@ export default {
             <h3 class="lu-reroute__preview-title">
                 <mt-icon name="regular-shuffle" size="14px" />
                 {{ $tc('ld-opus.reroute.previewTitle') }}
-                <lu-chip v-if="plan" color="c1" :label="$tc('ld-opus.reroute.cases.' + plan.case)" :title="$tc('ld-opus.reroute.caseHelp.' + plan.case)" />
+                <ldd-chip v-if="plan" color="c1" :label="$tc('ld-opus.reroute.cases.' + plan.case)" :title="$tc('ld-opus.reroute.caseHelp.' + plan.case)" />
             </h3>
             <mt-loader v-if="previewLoading" size="24px" />
             <template v-else-if="plan">
                 <p class="lu-reroute__info">{{ plan.info }}</p>
                 <ol class="lu-reroute__steps">
                     <li class="lu-reroute__step is--from">
-                        <lu-status state="off" :label="$tc('ld-opus.reroute.kinds.from')" />
+                        <ldd-status state="off" :label="$tc('ld-opus.reroute.kinds.from')" />
                         <strong>{{ fromName }}</strong>
-                        <span class="lu-muted">{{ $tc('ld-opus.reroute.fromHint') }}</span>
+                        <span class="ldd-muted">{{ $tc('ld-opus.reroute.fromHint') }}</span>
                     </li>
                     <li v-for="(entry, index) in plan.steps" :key="index" class="lu-reroute__step" :class="'is--' + entry.kind">
                         <span class="lu-reroute__pos">{{ entry.position }}</span>
-                        <lu-status :state="kindDesign(entry)" :label="$tc('ld-opus.reroute.kinds.' + entry.kind)" />
+                        <ldd-status :state="kindDesign(entry)" :label="$tc('ld-opus.reroute.kinds.' + entry.kind)" />
                         <strong>{{ entry.station ? entry.station.name : $tc('ld-opus.machine.none') }}</strong>
-                        <span v-if="entry.process && (!entry.station || entry.process.label !== entry.station.name)" class="lu-muted">{{ entry.process.label }}</span>
+                        <span v-if="entry.process && (!entry.station || entry.process.label !== entry.station.name)" class="ldd-muted">{{ entry.process.label }}</span>
                         <lu-machine-choice v-if="entry.machine" class="lu-reroute__machine" :machine="entry.machine" />
                     </li>
                 </ol>
-                <p v-if="!plan.steps.length" class="lu-muted">{{ $tc('ld-opus.reroute.noSteps') }}</p>
+                <p v-if="!plan.steps.length" class="ldd-muted">{{ $tc('ld-opus.reroute.noSteps') }}</p>
 
-                <div v-if="offersFollowUp" class="lu-filters lu-reroute__followup" role="group" :aria-label="$tc('ld-opus.reroute.followUp')">
+                <div v-if="offersFollowUp" class="ldd-filters lu-reroute__followup" role="group" :aria-label="$tc('ld-opus.reroute.followUp')">
                     <span class="lu-reroute__label">
                         {{ $tc('ld-opus.reroute.followUp') }}
                         <sw-help-text :text="$tc('ld-opus.reroute.followUpHelp')" />
                     </span>
-                    <button type="button" class="lu-filter" :class="{ 'is--active': followUp === 'recommended' }"
+                    <button type="button" class="ldd-filter" :class="{ 'is--active': followUp === 'recommended' }"
                         :aria-pressed="followUp === 'recommended' ? 'true' : 'false'" @click="setFollowUp('recommended')">
                         {{ $tc('ld-opus.reroute.followUpRecommended') }}
                     </button>
-                    <button type="button" class="lu-filter" :class="{ 'is--active': followUp === 'none' }"
+                    <button type="button" class="ldd-filter" :class="{ 'is--active': followUp === 'none' }"
                         :aria-pressed="followUp === 'none' ? 'true' : 'false'" @click="setFollowUp('none')">
                         {{ $tc('ld-opus.reroute.followUpNone') }}
                     </button>
@@ -132,8 +132,8 @@ export default {
     </template>
 </sw-modal>`,
 
-    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
-    mixins: [Shopware.Mixin.getByName('lu-design')],
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über lddDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'done', 'conflict'],
 

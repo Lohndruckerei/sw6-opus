@@ -13,9 +13,9 @@ export const KIND_ICONS = { select: 'regular-list', number: 'regular-hashtag', b
 export default {
     template: `
 <section class="lu-setting-type-list">
-    <lu-info-card name="setup-setting-types" :title="$tc('ld-opus.setup.settingTypes.infoTitle')">
+    <ldd-info-card name="setup-setting-types" :title="$tc('ld-opus.setup.settingTypes.infoTitle')">
         {{ $tc('ld-opus.setup.settingTypes.infoText') }}
-    </lu-info-card>
+    </ldd-info-card>
 
     <div class="lu-setup__actions">
         <mt-button
@@ -42,8 +42,8 @@ export default {
         <tbody>
             <tr v-for="type in types" :key="type.id" :class="{ 'is--inactive': !type.active }">
                 <td>
-                    <div class="lu-namecell">
-                        <span class="lu-sicon" :class="{ 'is--off': !type.active }"><mt-icon :name="kindIcon(type.kind)" size="18px" /></span>
+                    <div class="ldd-namecell">
+                        <span class="ldd-sicon" :class="{ 'is--off': !type.active }"><mt-icon :name="kindIcon(type.kind)" size="18px" /></span>
                         <div>
                             <a href="#" @click.prevent="editing = type">{{ type.label }}</a>
                             <small><code>{{ type.key }}</code></small>
@@ -51,25 +51,25 @@ export default {
                     </div>
                 </td>
                 <td>
-                    <lu-chip color="c2" :icon="kindIcon(type.kind)" :label="$tc('ld-opus.setup.settingTypes.kinds.' + type.kind)" />
-                    <lu-chip v-if="type.repeat" color="c4" icon="regular-repeat" :label="$tc('ld-opus.setup.settingTypes.repeatChip')" :title="$tc('ld-opus.setup.settingTypes.helpRepeat')" />
+                    <ldd-chip color="c2" :icon="kindIcon(type.kind)" :label="$tc('ld-opus.setup.settingTypes.kinds.' + type.kind)" />
+                    <ldd-chip v-if="type.repeat" color="c4" icon="regular-repeat" :label="$tc('ld-opus.setup.settingTypes.repeatChip')" :title="$tc('ld-opus.setup.settingTypes.helpRepeat')" />
                 </td>
                 <td>
                     <template v-if="type.kind === 'select'">
-                        <lu-chip
+                        <ldd-chip
                             v-for="option in type.options"
                             :key="option.key"
                             color="c1"
                             :label="option.active === false ? $tc('ld-opus.setup.assign.inactiveStation', 0, { name: option.label }) : option.label"
                         />
                     </template>
-                    <span v-else-if="type.kind === 'number'" class="lu-muted">{{ type.unit || $tc('ld-opus.setup.settingTypes.noUnit') }}</span>
-                    <span v-else class="lu-muted">–</span>
+                    <span v-else-if="type.kind === 'number'" class="ldd-muted">{{ type.unit || $tc('ld-opus.setup.settingTypes.noUnit') }}</span>
+                    <span v-else class="ldd-muted">–</span>
                 </td>
                 <td>
-                    <lu-status v-if="!type.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
-                    <lu-status v-else-if="!type.helpText" state="warn" :label="$tc('ld-opus.setup.settingTypes.noHelp')" />
-                    <lu-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
+                    <ldd-status v-if="!type.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
+                    <ldd-status v-else-if="!type.helpText" state="warn" :label="$tc('ld-opus.setup.settingTypes.noHelp')" />
+                    <ldd-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
                 </td>
                 <td class="lu-setup__actions-col">
                     <sw-context-button>
@@ -105,7 +105,7 @@ export default {
     </div>
 
     <div v-if="deleting">
-        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.settingTypes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
+        <sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.setup.settingTypes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
             <p>{{ $tc('ld-opus.setup.settingTypes.deleteText') }}</p>
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
@@ -115,7 +115,7 @@ export default {
     </div>
 
     <div v-if="logFor">
-        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
+        <sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
             <lu-change-log kind="settingType" :item-id="logFor.id" />
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
@@ -124,7 +124,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['changed'],
 

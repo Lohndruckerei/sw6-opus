@@ -1,7 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
-/** Designrichtung: B · Druckbogen (entschieden am 02.12.2026). Nur noch für den Store in index.js. */
-export const DEFAULT_DESIGN = 'b';
-
+/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 export const STATES = ['ok', 'warn', 'err', 'off'];
 
 export const STATUS_ICONS = {

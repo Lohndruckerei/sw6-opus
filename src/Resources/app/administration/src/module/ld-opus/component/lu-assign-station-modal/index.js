@@ -6,18 +6,18 @@
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="$tc('ld-opus.machine.assignTitle', 0, { number: jobNumber, process: processLabel })" @modal-close="$emit('close')">
-    <p class="lu-muted">{{ $tc('ld-opus.machine.assignText') }}</p>
-    <p v-if="!options.length" class="lu-muted">{{ $tc('ld-opus.machine.noStations') }}</p>
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.machine.assignTitle', 0, { number: jobNumber, process: processLabel })" @modal-close="$emit('close')">
+    <p class="ldd-muted">{{ $tc('ld-opus.machine.assignText') }}</p>
+    <p v-if="!options.length" class="ldd-muted">{{ $tc('ld-opus.machine.noStations') }}</p>
     <div v-else class="lu-assign-station" role="radiogroup" :aria-label="$tc('ld-opus.machine.station')">
         <label v-for="station in options" :key="station.id" class="lu-assign-station__option" :class="{ 'is--active': selected === station.id }">
             <input v-model="selected" type="radio" name="lu-assign-station" :value="station.id">
-            <span class="lu-sicon"><mt-icon :name="station.icon || 'regular-cog'" size="16px" /></span>
+            <span class="ldd-sicon"><mt-icon :name="station.icon || 'regular-cog'" size="16px" /></span>
             <span class="lu-assign-station__name">
                 <strong>{{ station.name }}</strong>
-                <small v-if="station.id === step.station?.id" class="lu-muted">{{ $tc('ld-opus.machine.current') }}</small>
+                <small v-if="station.id === step.station?.id" class="ldd-muted">{{ $tc('ld-opus.machine.current') }}</small>
             </span>
-            <lu-status v-if="candidate(station)" :state="candidateState(candidate(station))" :label="$tc('ld-opus.machine.results.' + candidate(station).result)" />
+            <ldd-status v-if="candidate(station)" :state="candidateState(candidate(station))" :label="$tc('ld-opus.machine.results.' + candidate(station).result)" />
         </label>
     </div>
     <mt-banner v-if="warning" variant="attention">{{ warning }}</mt-banner>
@@ -33,8 +33,8 @@ export default {
     </template>
 </sw-modal>`,
 
-    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
-    mixins: [Shopware.Mixin.getByName('lu-design')],
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über lddDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'confirm'],
 

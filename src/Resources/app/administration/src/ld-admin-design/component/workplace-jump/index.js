@@ -1,11 +1,11 @@
-/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { WORKPLACES } from '../../constants';
 
 /**
  * Sprung in andere Arbeitsplätze (DESIGN.md 7.15, Ü1): „In Ordo / Proba / Opus / Versand öffnen“ für denselben Auftrag.
  * Rechts in der Kopfkarte der Akte (`p-header`, Bereich actions).
  *
- *   <lu-workplace-jump :order-id="order.id" :order-number="order.orderNumber"
+ *   <ldd-workplace-jump :order-id="order.id" :order-number="order.orderNumber"
  *       :line-item-id="lineItem?.id" :position-number="lineItem?.position" />
  *
  * Zeigt nur Arbeitsplätze, deren Modul registriert ist (Plugin installiert und aktiv) und deren Einsprung in
@@ -14,15 +14,15 @@ import { WORKPLACES } from '../../constants';
  */
 export default {
     template: `
-<nav v-if="targets.length" class="lu-workplace-jump" :aria-label="$tc('lu-design.workplaceJump.label')">
+<nav v-if="targets.length" class="ldd-workplace-jump" :aria-label="$tc('ldd-design.workplaceJump.label')">
     <a
         v-for="target in targets"
         :key="target.key"
-        class="lu-workplace-jump__link"
+        class="ldd-workplace-jump__link"
         :href="target.href"
     >
         <mt-icon :name="target.icon" size="14px" />
-        <span>{{ $t('lu-design.workplaceJump.open', { name: target.name }) }}</span>
+        <span>{{ $t('ldd-design.workplaceJump.open', { name: target.name }) }}</span>
     </a>
 </nav>`,
 
@@ -45,13 +45,13 @@ export default {
             };
 
             return WORKPLACES
-                .filter((place) => place.prefix !== 'lu' && modules.has(place.module))
+                .filter((place) => place.prefix !== 'ldd' && modules.has(place.module))
                 .map((place) => ({ place, location: place.target(context) }))
                 .filter(({ location }) => location)
                 .map(({ place, location }) => ({
                     key: place.key,
                     icon: place.icon,
-                    name: this.$tc(`lu-design.workplaceJump.names.${place.key}`),
+                    name: this.$tc(`ldd-design.workplaceJump.names.${place.key}`),
                     href: this.$router.resolve(location).href,
                 }));
         },

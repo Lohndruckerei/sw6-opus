@@ -5,7 +5,7 @@
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="$tc('ld-opus.shipping.move.title', 0, { label: group.label })" variant="default" @modal-close="$emit('close')">
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.shipping.move.title', 0, { label: group.label })" variant="default" @modal-close="$emit('close')">
     <p class="lu-finish__text">{{ $tc('ld-opus.shipping.move.text') }}</p>
 
     <fieldset class="lu-shipment-modal__jobs">
@@ -29,7 +29,7 @@ export default {
         :disabled="busy"
         required
     />
-    <p v-if="allSelected && target === NEW" class="lu-muted lu-shipment-modal__hint">
+    <p v-if="allSelected && target === NEW" class="ldd-muted lu-shipment-modal__hint">
         <mt-icon name="regular-info-circle" size="12px" /> {{ $tc('ld-opus.shipping.move.allToNew') }}
     </p>
 
@@ -51,8 +51,8 @@ export default {
     </template>
 </sw-modal>`,
 
-    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
-    mixins: [Shopware.Mixin.getByName('lu-design')],
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über lddDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'confirm'],
 

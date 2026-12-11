@@ -34,10 +34,10 @@ export default {
             <button type="button" @click="open(hit)">
                 <strong>{{ hit.jobNumber }}</strong>
                 <lu-job-kind-chip :kind="hit.kind || null" :counter="hit.counter || null" :job-number="hit.jobNumber" />
-                <lu-status v-if="hit.status === 'cancelled'" state="off" :label="$tc('ld-opus.jobStatus.cancelled')" />
-                <lu-chip v-if="printChipOf(hit)" color="c4" icon="regular-printer" :label="printChipOf(hit)" :title="hit.lineItem.printLabel || printChipOf(hit)" />
-                <span class="lu-muted">{{ hit.lineItem.label }}</span>
-                <span class="lu-muted">{{ hit.currentStation ? hit.currentStation.name : $tc('ld-opus.jobStatus.' + hit.status) }}</span>
+                <ldd-status v-if="hit.status === 'cancelled'" state="off" :label="$tc('ld-opus.jobStatus.cancelled')" />
+                <ldd-chip v-if="printChipOf(hit)" color="c4" icon="regular-printer" :label="printChipOf(hit)" :title="hit.lineItem.printLabel || printChipOf(hit)" />
+                <span class="ldd-muted">{{ hit.lineItem.label }}</span>
+                <span class="ldd-muted">{{ hit.currentStation ? hit.currentStation.name : $tc('ld-opus.jobStatus.' + hit.status) }}</span>
             </button>
         </li>
     </ul>

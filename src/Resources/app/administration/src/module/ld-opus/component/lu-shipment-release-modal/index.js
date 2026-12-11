@@ -9,7 +9,7 @@ import { RELEASE_REASONS } from '../../constants';
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="$tc('ld-opus.shipping.release.title', 0, { label: group.label })" variant="default" @modal-close="$emit('close')">
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.shipping.release.title', 0, { label: group.label })" variant="default" @modal-close="$emit('close')">
     <p class="lu-finish__text">{{ $tc('ld-opus.shipping.release.text') }}</p>
 
     <div class="lu-shipment-modal__split">
@@ -22,16 +22,16 @@ export default {
             <ul>
                 <li v-for="job in waits" :key="job.jobId">
                     {{ job.jobNumber }} · {{ job.lineItemLabel }}
-                    <span v-if="job.currentStation" class="lu-muted">({{ job.currentStation.name }})</span>
+                    <span v-if="job.currentStation" class="ldd-muted">({{ job.currentStation.name }})</span>
                 </li>
                 <li v-for="pos in pending" :key="'pending-' + pos.lineItemId">
                     {{ pos.positionNumber }} · {{ pos.lineItemLabel }}
-                    <span class="lu-muted">({{ $tc('ld-opus.shipping.pending.where') }})</span>
+                    <span class="ldd-muted">({{ $tc('ld-opus.shipping.pending.where') }})</span>
                 </li>
             </ul>
         </div>
     </div>
-    <p v-if="pending.length" class="lu-finish__text lu-muted">{{ $tc('ld-opus.shipping.release.pendingText', pending.length, { n: pending.length }) }}</p>
+    <p v-if="pending.length" class="lu-finish__text ldd-muted">{{ $tc('ld-opus.shipping.release.pendingText', pending.length, { n: pending.length }) }}</p>
 
     <mt-select
         v-model="reasonCode"
@@ -60,8 +60,8 @@ export default {
     </template>
 </sw-modal>`,
 
-    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
-    mixins: [Shopware.Mixin.getByName('lu-design')],
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über lddDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'confirm'],
 

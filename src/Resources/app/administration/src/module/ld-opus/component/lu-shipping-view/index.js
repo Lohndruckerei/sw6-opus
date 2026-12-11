@@ -35,17 +35,17 @@ export default {
     />
 
     <template v-else>
-        <header class="lu-header lu-shipping__header">
-            <span class="lu-header__icon"><mt-icon name="regular-truck" size="24px" /></span>
-            <div class="lu-header__main">
-                <h1 class="lu-header__title">
+        <header class="ldd-header lu-shipping__header">
+            <span class="ldd-header__icon"><mt-icon name="regular-truck" size="24px" /></span>
+            <div class="ldd-header__main">
+                <h1 class="ldd-header__title">
                     {{ $tc('ld-opus.shipping.title', 0, { number: view.order.orderNumber }) }}
-                    <lu-chip v-if="view.pickup" color="c4" icon="regular-user" :label="$tc('ld-opus.shipping.pickupChip')"
+                    <ldd-chip v-if="view.pickup" color="c4" icon="regular-user" :label="$tc('ld-opus.shipping.pickupChip')"
                         :title="$tc('ld-opus.shipping.pickupChipHelp')" />
-                    <lu-status :state="view.vectura ? 'ok' : 'off'" :label="$tc(view.vectura ? 'ld-opus.shipping.vecturaOn' : 'ld-opus.shipping.vecturaOff')"
+                    <ldd-status :state="view.vectura ? 'ok' : 'off'" :label="$tc(view.vectura ? 'ld-opus.shipping.vecturaOn' : 'ld-opus.shipping.vecturaOff')"
                         :title="$tc(view.vectura ? 'ld-opus.shipping.vecturaOnHelp' : 'ld-opus.shipping.vecturaOffHelp')" />
                 </h1>
-                <p class="lu-header__meta">
+                <p class="ldd-header__meta">
                     <lu-order-link :order="view.order" />
                     · {{ $tc('ld-opus.shipping.groupCount', view.groups.length, { n: view.groups.length }) }}
                     <template v-if="view.externalLineItems">
@@ -58,14 +58,14 @@ export default {
             </mt-button>
         </header>
 
-        <lu-info-card name="shipping" :title="$tc('ld-opus.shipping.infoTitle')">
+        <ldd-info-card name="shipping" :title="$tc('ld-opus.shipping.infoTitle')">
             {{ $tc('ld-opus.shipping.infoText') }}
-        </lu-info-card>
+        </ldd-info-card>
 
         <mt-banner v-if="warnings.length" variant="attention" :title="$tc('ld-opus.shipping.warningsTitle')" closable @close="warnings = []">
             <ul class="lu-shipping__warnings">
                 <li v-for="(w, index) in warnings" :key="index">
-                    {{ noticeText(w) }} <code v-if="noticeText(w) !== w.code" class="lu-muted">{{ w.code }}</code>
+                    {{ noticeText(w) }} <code v-if="noticeText(w) !== w.code" class="ldd-muted">{{ w.code }}</code>
                     <small v-if="noticeDetail(w)" class="lu-vectura-detail">{{ noticeDetail(w) }}</small>
                 </li>
             </ul>

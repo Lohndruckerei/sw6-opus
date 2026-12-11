@@ -26,10 +26,10 @@ export function clearChecklistDraft(stepId) {
 export default {
     template: `
 <div class="lu-checklist" :class="'lu-checklist--' + mode">
-    <p v-if="mode === 'check'" class="lu-muted lu-checklist__intro">
+    <p v-if="mode === 'check'" class="ldd-muted lu-checklist__intro">
         {{ $tc(checklist.required ? 'ld-opus.checklist.introRequired' : 'ld-opus.checklist.introOptional') }}
     </p>
-    <p v-else-if="checklist.checkedAt" class="lu-muted lu-checklist__intro">
+    <p v-else-if="checklist.checkedAt" class="ldd-muted lu-checklist__intro">
         {{ $tc('ld-opus.checklist.checkedBy', 0, { name: checklist.checkedBy ? checklist.checkedBy.name : '–', time: formatTime(checklist.checkedAt) }) }}
     </p>
 
@@ -37,7 +37,7 @@ export default {
         <div v-if="group.motifs" class="lu-checklist__motifs">
             <div class="lu-checklist__motifs-head">
                 <strong>{{ $tc('ld-opus.checklist.motifs', group.items.length, { n: group.items.length, label: group.label }) }}</strong>
-                <lu-status v-if="mode === 'check'" :state="groupDone(group) ? 'ok' : 'off'"
+                <ldd-status v-if="mode === 'check'" :state="groupDone(group) ? 'ok' : 'off'"
                     :label="$tc('ld-opus.checklist.motifsChecked', 0, { done: groupCount(group), n: group.items.length })" />
                 <mt-button v-if="mode === 'check' && !disabled" variant="secondary" size="small" @click="toggleGroup(group)">
                     <mt-icon :name="groupDone(group) ? 'regular-times-s' : 'regular-checkmark-s'" size="14px" />

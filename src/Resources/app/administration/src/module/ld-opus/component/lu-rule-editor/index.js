@@ -33,11 +33,11 @@ export default {
                             :help-text="$tc('ld-opus.setup.rules.helpPriority')" :error="err('priority')" :disabled="!canAdmin" />
                         <mt-switch v-model="form.active" :label="$tc('ld-opus.setup.rules.fieldActive')" :help-text="$tc('ld-opus.setup.rules.helpActive')" :disabled="!canAdmin" />
                     </div>
-                    <p v-if="!isNew && rule.updatedAt" class="lu-muted">{{ $tc('ld-opus.setup.rules.updatedAt', 0, { time: formatTime(rule.updatedAt) }) }}</p>
+                    <p v-if="!isNew && rule.updatedAt" class="ldd-muted">{{ $tc('ld-opus.setup.rules.updatedAt', 0, { time: formatTime(rule.updatedAt) }) }}</p>
                 </mt-card>
 
                 <mt-card :title="$tc('ld-opus.setup.rules.conditionsTitle')" position-identifier="lu-rule-editor-conditions">
-                    <p class="lu-muted lu-rule-editor__intro">{{ $tc('ld-opus.setup.rules.conditionsIntro') }}</p>
+                    <p class="ldd-muted lu-rule-editor__intro">{{ $tc('ld-opus.setup.rules.conditionsIntro') }}</p>
                     <lu-condition-node
                         :node="form.conditions"
                         :types="types"
@@ -50,7 +50,7 @@ export default {
                 </mt-card>
 
                 <mt-card :title="$tc('ld-opus.setup.rules.actionsTitle')" position-identifier="lu-rule-editor-actions">
-                    <p class="lu-muted lu-rule-editor__intro">{{ $tc('ld-opus.setup.rules.actionsIntro') }}</p>
+                    <p class="ldd-muted lu-rule-editor__intro">{{ $tc('ld-opus.setup.rules.actionsIntro') }}</p>
                     <lu-action-row
                         v-for="(action, index) in form.actions"
                         :key="index"
@@ -80,7 +80,7 @@ export default {
                     >
                         {{ $tc(isNew ? 'ld-opus.setup.rules.createButton' : 'ld-opus.setup.save') }}
                     </mt-button>
-                    <span v-if="changed" class="lu-muted">{{ $tc('ld-opus.setup.rules.unsaved') }}</span>
+                    <span v-if="changed" class="ldd-muted">{{ $tc('ld-opus.setup.rules.unsaved') }}</span>
                 </div>
 
                 <mt-card v-if="!isNew" :title="$tc('ld-opus.setup.history')" position-identifier="lu-rule-editor-history">

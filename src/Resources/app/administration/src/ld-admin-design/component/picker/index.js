@@ -1,10 +1,10 @@
-/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Wechsler (DESIGN.md 7.14): ersetzt Reiter, sobald es mehr als etwa 7 Einträge gibt (z. B. Stationen).
  * Ein Knopf mit dem aktiven Eintrag (oder „Übersicht“), daneben die zuletzt gewählten; aufgeklappt eine Liste
  * mit Suche, gruppiert, mit Zähler und Warnzeichen. Escape oder ein Klick daneben schließt.
  *
- *   <lu-picker :items="items" :active="stationId" :recent="recentIds" :overview-label="$tc('…allStations')"
+ *   <ldd-picker :items="items" :active="stationId" :recent="recentIds" :overview-label="$tc('…allStations')"
  *       @select="selectStation" />
  *
  *   items: [{ name, label, icon?, count?, warn?, warnText?, group?, groupLabel? }]
@@ -14,11 +14,11 @@
  */
 export default {
     template: `
-<div class="lu-picker" :class="{ 'is--open': open }" @keydown.esc="close">
+<div class="ldd-picker" :class="{ 'is--open': open }" @keydown.esc="close">
     <button
         ref="trigger"
         type="button"
-        class="lu-picker__trigger"
+        class="ldd-picker__trigger"
         aria-haspopup="listbox"
         :aria-expanded="open ? 'true' : 'false'"
         @click="toggle"
@@ -30,41 +30,41 @@ export default {
     </button>
 
     <template v-if="recentItems.length">
-        <span class="lu-picker__recent-label">{{ $tc('lu-design.picker.recent') }}</span>
+        <span class="ldd-picker__recent-label">{{ $tc('ldd-design.picker.recent') }}</span>
         <button
             v-for="item in recentItems"
             :key="item.name"
             type="button"
-            class="lu-filter lu-picker__recent"
+            class="ldd-filter ldd-picker__recent"
             @click="$emit('select', item.name)"
         >
             {{ item.label }} <b v-if="hasCount(item)">{{ item.count }}</b>
         </button>
     </template>
 
-    <div v-if="open" class="lu-picker__popover" role="dialog" :aria-label="$tc('lu-design.picker.label')">
+    <div v-if="open" class="ldd-picker__popover" role="dialog" :aria-label="$tc('ldd-design.picker.label')">
         <input
             ref="search"
             v-model="term"
             type="search"
-            class="lu-picker__search"
-            :placeholder="$tc('lu-design.picker.search')"
-            :aria-label="$tc('lu-design.picker.search')"
+            class="ldd-picker__search"
+            :placeholder="$tc('ldd-design.picker.search')"
+            :aria-label="$tc('ldd-design.picker.search')"
             @keydown.enter.prevent="pickFirst"
         >
-        <ul class="lu-picker__list" role="listbox">
+        <ul class="ldd-picker__list" role="listbox">
             <li v-if="overviewLabel && !term">
-                <button type="button" class="lu-picker__option" :class="{ 'is--active': !active }" role="option" :aria-selected="!active ? 'true' : 'false'" @click="pick(null)">
+                <button type="button" class="ldd-picker__option" :class="{ 'is--active': !active }" role="option" :aria-selected="!active ? 'true' : 'false'" @click="pick(null)">
                     <mt-icon name="regular-view-grid" size="14px" />
-                    <span class="lu-picker__text">{{ overviewLabel }}</span>
+                    <span class="ldd-picker__text">{{ overviewLabel }}</span>
                 </button>
             </li>
             <template v-for="group in grouped" :key="group.key">
-                <li v-if="group.label" class="lu-picker__group">{{ group.label }}</li>
+                <li v-if="group.label" class="ldd-picker__group">{{ group.label }}</li>
                 <li v-for="item in group.items" :key="item.name">
                     <button
                         type="button"
-                        class="lu-picker__option"
+                        class="ldd-picker__option"
                         :class="{ 'is--active': item.name === active, 'is--idle': item.count === 0 && !item.warn }"
                         role="option"
                         :aria-selected="item.name === active ? 'true' : 'false'"
@@ -72,13 +72,13 @@ export default {
                         @click="pick(item.name)"
                     >
                         <mt-icon :name="item.icon || 'regular-cog'" size="14px" />
-                        <span class="lu-picker__text">{{ item.label }}</span>
-                        <mt-icon v-if="item.warn" class="lu-picker__warn" name="regular-exclamation-triangle" size="12px" />
+                        <span class="ldd-picker__text">{{ item.label }}</span>
+                        <mt-icon v-if="item.warn" class="ldd-picker__warn" name="regular-exclamation-triangle" size="12px" />
                         <b v-if="hasCount(item)">{{ item.count }}</b>
                     </button>
                 </li>
             </template>
-            <li v-if="!grouped.length" class="lu-picker__none">{{ $tc('lu-design.picker.none') }}</li>
+            <li v-if="!grouped.length" class="ldd-picker__none">{{ $tc('ldd-design.picker.none') }}</li>
         </ul>
     </div>
 </div>`,

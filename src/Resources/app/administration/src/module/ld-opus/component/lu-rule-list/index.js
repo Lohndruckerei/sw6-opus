@@ -7,9 +7,9 @@ const { Mixin } = Shopware;
 export default {
     template: `
 <section class="lu-rule-list">
-    <lu-info-card name="setup-rules" :title="$tc('ld-opus.setup.rules.infoTitle')">
+    <ldd-info-card name="setup-rules" :title="$tc('ld-opus.setup.rules.infoTitle')">
         {{ $tc('ld-opus.setup.rules.infoText') }}
-    </lu-info-card>
+    </ldd-info-card>
 
     <div class="lu-setup__actions">
         <mt-button
@@ -39,11 +39,11 @@ export default {
                 <td class="lu-num-inline">{{ rule.priority }}</td>
                 <td>
                     <a href="#" class="lu-setup__strong" @click.prevent="open(rule.id)">{{ rule.name }}</a>
-                    <div v-if="rule.description" class="lu-muted">{{ rule.description }}</div>
+                    <div v-if="rule.description" class="ldd-muted">{{ rule.description }}</div>
                 </td>
                 <td>{{ rule.summary.conditions }}</td>
                 <td>{{ rule.summary.actions }}</td>
-                <td><lu-status :state="rule.active ? 'ok' : 'off'" :label="$tc(rule.active ? 'ld-opus.setup.active' : 'ld-opus.setup.inactive')" /></td>
+                <td><ldd-status :state="rule.active ? 'ok' : 'off'" :label="$tc(rule.active ? 'ld-opus.setup.active' : 'ld-opus.setup.inactive')" /></td>
                 <td class="lu-setup__actions-col">
                     <sw-context-button>
                         <sw-context-menu-item @click="open(rule.id)">{{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}</sw-context-menu-item>
@@ -74,7 +74,7 @@ export default {
     />
 
     <div v-if="deleting">
-        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.rules.deleteTitle', 0, { name: deleting.name })" variant="small" @modal-close="deleting = null">
+        <sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.setup.rules.deleteTitle', 0, { name: deleting.name })" variant="small" @modal-close="deleting = null">
             <p>{{ $tc('ld-opus.setup.rules.deleteText') }}</p>
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
@@ -84,7 +84,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('ldd-design')],
 
     props: {
         canAdmin: { type: Boolean, default: false },

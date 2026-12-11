@@ -11,16 +11,16 @@ const { Mixin } = Shopware;
 export default {
     template: `
 <section class="lu-assignment-list">
-    <lu-info-card name="setup-assignments" :title="$tc('ld-opus.setup.assign.infoTitle')">
+    <ldd-info-card name="setup-assignments" :title="$tc('ld-opus.setup.assign.infoTitle')">
         {{ $tc('ld-opus.setup.assign.infoText') }}
-    </lu-info-card>
+    </ldd-info-card>
 
-    <div v-if="users.length" class="lu-filters" role="group" :aria-label="$tc('ld-opus.setup.assign.filterLabel')">
+    <div v-if="users.length" class="ldd-filters" role="group" :aria-label="$tc('ld-opus.setup.assign.filterLabel')">
         <button
             v-for="item in filterItems"
             :key="item.name"
             type="button"
-            class="lu-filter"
+            class="ldd-filter"
             :class="{ 'is--active': filter === item.name }"
             :aria-pressed="filter === item.name ? 'true' : 'false'"
             @click="filter = item.name"
@@ -39,8 +39,8 @@ export default {
         <tbody>
             <tr v-for="user in visibleUsers" :key="user.userId" :class="{ 'is--inactive': !user.active }">
                 <td>
-                    <div class="lu-namecell">
-                        <span class="lu-sicon" :class="{ 'is--off': !user.active }"><mt-icon name="regular-user" size="18px" /></span>
+                    <div class="ldd-namecell">
+                        <span class="ldd-sicon" :class="{ 'is--off': !user.active }"><mt-icon name="regular-user" size="18px" /></span>
                         <div>
                             <a href="#" @click.prevent="editing = user">{{ user.name }}</a>
                             <small>{{ user.username }}</small>
@@ -48,20 +48,20 @@ export default {
                     </div>
                 </td>
                 <td>
-                    <lu-chip
+                    <ldd-chip
                         v-for="station in stationsOf(user)"
                         :key="station.id"
                         color="c1"
                         :icon="station.icon || 'regular-cog'"
                         :label="station.active === false ? $tc('ld-opus.setup.assign.inactiveStation', 0, { name: station.name }) : station.name"
                     />
-                    <span v-if="!user.stationIds.length" class="lu-muted">{{ $tc('ld-opus.setup.assign.none') }}</span>
+                    <span v-if="!user.stationIds.length" class="ldd-muted">{{ $tc('ld-opus.setup.assign.none') }}</span>
                 </td>
                 <td>
-                    <lu-status v-if="!user.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
-                    <lu-status v-else-if="user.seesAll" state="ok" :label="$tc('ld-opus.setup.assign.seesAll')" />
-                    <lu-status v-else-if="!user.stationIds.length" state="warn" :label="$tc('ld-opus.setup.assign.noStation')" />
-                    <lu-status v-else state="ok" :label="$tc('ld-opus.setup.assign.assigned')" />
+                    <ldd-status v-if="!user.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
+                    <ldd-status v-else-if="user.seesAll" state="ok" :label="$tc('ld-opus.setup.assign.seesAll')" />
+                    <ldd-status v-else-if="!user.stationIds.length" state="warn" :label="$tc('ld-opus.setup.assign.noStation')" />
+                    <ldd-status v-else state="ok" :label="$tc('ld-opus.setup.assign.assigned')" />
                 </td>
                 <td class="lu-setup__actions-col">
                     <sw-context-button>
@@ -73,7 +73,7 @@ export default {
         </tbody>
     </table>
 
-    <p v-else-if="users.length" class="lu-muted">{{ $tc('ld-opus.setup.assign.filterEmpty') }}</p>
+    <p v-else-if="users.length" class="ldd-muted">{{ $tc('ld-opus.setup.assign.filterEmpty') }}</p>
 
     <mt-empty-state
         v-else-if="!isLoading"
@@ -93,7 +93,7 @@ export default {
     </div>
 
     <div v-if="logFor">
-        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.name })" @modal-close="logFor = null">
+        <sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.name })" @modal-close="logFor = null">
             <lu-change-log kind="user" :item-id="logFor.userId" />
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
@@ -102,7 +102,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('ldd-design')],
 
     data() {
         return { users: [], stations: [], isLoading: false, filter: 'all', editing: null, logFor: null };

@@ -1,13 +1,13 @@
-/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Erklärkarte (DESIGN.md 7.9): Info-Banner oben in einem Bereich, schließbar. Die Wahl wird je Karte im
  * Browser gemerkt (localStorage `ld-opus.info.<name>`); geschlossen bleibt ein Link „Erklärung anzeigen“.
  *
- *   <lu-info-card name="workspace-eingang" :title="…">Ein Satz, was hier passiert, mit Beispiel.</lu-info-card>
+ *   <ldd-info-card name="workspace-eingang" :title="…">Ein Satz, was hier passiert, mit Beispiel.</ldd-info-card>
  */
 export default {
     template: `
-<div class="lu-info-card">
+<div class="ldd-info-card">
     <mt-banner
         v-if="open"
         variant="info"
@@ -18,9 +18,9 @@ export default {
     >
         <slot />
     </mt-banner>
-    <button v-else type="button" class="lu-info-card__reopen" @click="setOpen(true)">
+    <button v-else type="button" class="ldd-info-card__reopen" @click="setOpen(true)">
         <mt-icon name="regular-question-circle" size="14px" />
-        {{ $tc('lu-design.infoCard.show') }}
+        {{ $tc('ldd-design.infoCard.show') }}
     </button>
 </div>`,
 

@@ -21,8 +21,8 @@ const MARK_KEY = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="title" variant="large" @modal-close="$emit('close')">
-    <lu-tabs class="lu-station-modal__tabs" :items="tabItems" :active="tab" :aria-label="title" @select="tab = $event" />
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="title" variant="large" @modal-close="$emit('close')">
+    <ldd-tabs class="lu-station-modal__tabs" :items="tabItems" :active="tab" :aria-label="title" @select="tab = $event" />
 
     <div v-show="tab === 'general'" class="lu-form lu-form--grid">
         <mt-text-field v-model="form.name" :label="$tc('ld-opus.setup.stations.fieldName')" :help-text="$tc('ld-opus.setup.stations.helpName')"
@@ -62,8 +62,8 @@ export default {
     </div>
 
     <div v-show="tab === 'capabilities'" class="lu-station-modal__settings">
-        <p class="lu-muted">{{ $tc('ld-opus.setup.stations.capabilitiesIntro') }}</p>
-        <p v-if="!types.length" class="lu-muted">{{ $tc('ld-opus.setup.stations.noSettingTypes') }}</p>
+        <p class="ldd-muted">{{ $tc('ld-opus.setup.stations.capabilitiesIntro') }}</p>
+        <p v-if="!types.length" class="ldd-muted">{{ $tc('ld-opus.setup.stations.noSettingTypes') }}</p>
         <table v-else class="lu-setup__table">
             <thead>
                 <tr>
@@ -77,7 +77,7 @@ export default {
                     <td>
                         <strong>{{ type.label }}</strong>
                         <sw-help-text v-if="type.helpText" :text="type.helpText" />
-                        <small class="lu-muted lu-station-modal__key">{{ type.key }}</small>
+                        <small class="ldd-muted lu-station-modal__key">{{ type.key }}</small>
                     </td>
                     <td>
                         <div v-if="type.kind === 'select'" class="lu-station-modal__values">
@@ -100,7 +100,7 @@ export default {
                         <mt-select v-else-if="type.kind === 'bool'" :model-value="boolCapability(type)" :label="$tc('ld-opus.setup.stations.columnCapability')"
                             :help-text="$tc('ld-opus.setup.stations.helpBool', 0, { name: type.label })" :options="boolOptions" :disabled="!canAdmin"
                             @update:model-value="setBool(type, $event)" />
-                        <span v-else class="lu-muted">{{ $tc('ld-opus.setup.stations.textNoCapability') }}</span>
+                        <span v-else class="ldd-muted">{{ $tc('ld-opus.setup.stations.textNoCapability') }}</span>
                         <p v-if="err('capabilities/' + type.key)" class="lu-form__error">{{ errors['capabilities/' + type.key] }}</p>
                     </td>
                     <td>
@@ -120,7 +120,7 @@ export default {
     </div>
 
     <div v-show="tab === 'presets'" class="lu-station-modal__presets">
-        <p class="lu-muted">{{ $tc('ld-opus.setup.stations.presetsIntro') }}</p>
+        <p class="ldd-muted">{{ $tc('ld-opus.setup.stations.presetsIntro') }}</p>
         <mt-card
             v-for="(preset, index) in form.presets"
             :key="preset.uid"
@@ -146,7 +146,7 @@ export default {
                 <mt-icon name="regular-trash" size="14px" /> {{ $tc('ld-opus.setup.stations.presetRemove') }}
             </mt-button>
         </mt-card>
-        <p v-if="!form.presets.length" class="lu-muted">{{ $tc('ld-opus.setup.stations.presetsEmpty') }}</p>
+        <p v-if="!form.presets.length" class="ldd-muted">{{ $tc('ld-opus.setup.stations.presetsEmpty') }}</p>
         <mt-button v-if="canAdmin" variant="secondary" size="small" :disabled="!types.length" @click="addPreset">
             <mt-icon name="regular-plus-circle" size="14px" /> {{ $tc('ld-opus.setup.stations.presetAdd') }}
         </mt-button>
@@ -164,7 +164,7 @@ export default {
     </template>
 </sw-modal>`,
 
-    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'saved'],
 

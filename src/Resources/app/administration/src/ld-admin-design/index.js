@@ -1,26 +1,23 @@
-/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Lohndruckerei Admin-Design (Richtung B · Druckbogen) für LdOpus.
+ * Lohndruckerei Admin-Design 2.0 (Richtung B · Druckbogen) für LdOpus.
  *
- * Seiten mit metaInfo nutzen das Mixin `lu-page-title` (Tab-Titel beim Verlassen zurücksetzen).
- * Komponenten nutzen das Mixin `lu-design` (`luDesign`, `luDesignClass`) und setzen
- * `luDesignClass` an ihr Wurzelelement. `luDesign` ist immer 'b'; die Wahl A/B/C über
- * `LdOpus.config.adminDesign` und user_config `ld-opus.admin-design` gibt es nicht mehr.
- * Bausteine: lu-design-switch (nur noch „Markieren“), lu-status, lu-chip, lu-transport-chip,
- * lu-tabs, lu-info-card, lu-tile-board, lu-picker, lu-workplace-jump, lu-workspace-frame (mit workspace.js); Klassen siehe design.scss und DESIGN.md.
+ * Gemeinsames Präfix `ldd-` für alle Plugins: Der erste geladene Stand richtet Stile, Snippets, Mixins und Bausteine
+ * einmal für alle ein (window.ldAdminDesign, Versionsprüfung); jedes Plugin bringt trotzdem seine Kopie mit und
+ * läuft allein. Eigene Klassen des Plugins behalten ihr Präfix `lu-`.
+ * Seiten mit metaInfo nutzen das Mixin `ldd-page-title`, Komponenten das Mixin `ldd-design` und setzen
+ * `lddDesignClass` an ihr Wurzelelement (mit einer eigenen Klasse `lu-…` daneben, dadurch erkennt der Marker das Plugin).
+ * Bausteine: ldd-design-switch (nur „Markieren“), ldd-status, ldd-chip, ldd-transport-chip, ldd-tabs, ldd-info-card,
+ * ldd-tile-board, ldd-picker, ldd-workplace-jump, ldd-workspace-frame (mit workspace.js); Klassen siehe design.scss und DESIGN.md.
  */
-import './design.scss';
+import designCss from './design.scss?inline';
 import deDE from './snippet/de-DE.json';
 import enGB from './snippet/en-GB.json';
-import { DEFAULT_DESIGN } from './constants';
 import registerMarker from './marker';
 
-const STORE_ID = 'luDesign';
+const VERSION = '2.0.0';
 
-Shopware.Locale.extend('de-DE', deDE);
-Shopware.Locale.extend('en-GB', enGB);
-
-// Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins.
+// Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins, jedes Plugin meldet sich an.
 registerMarker();
 
 // Shopwares Hauptmenü fragt den Shop-Namen (core.basicInformation) ab; ohne system_config:read antwortet die API
@@ -43,68 +40,61 @@ if (!window.ldAdminShopNameFix) {
     });
 }
 
-// Feste Richtung B. Der Store bleibt mit gleicher Form, damit Plugins, die ihn lesen oder
-// ensureLoaded()/setDesign() aufrufen, unverändert laufen; es wird nichts mehr geladen oder gespeichert.
-Shopware.Store.register({
-    id: STORE_ID,
+// Alles Gemeinsame nur einmal: Wer zuerst lädt, richtet es ein. Weicht die Version ab (Plugin nicht neu gebaut),
+// gilt der erste Stand; die Warnung hilft beim Suchen.
+if (window.ldAdminDesign) {
+    if (window.ldAdminDesign.version !== VERSION) {
+        console.warn(`ld-admin-design: Stand ${window.ldAdminDesign.version} (${window.ldAdminDesign.plugin}) ist geladen, `
+            + `LdOpus bringt ${VERSION} mit. Alle Plugins gemeinsam neu bauen.`);
+    }
+} else {
+    window.ldAdminDesign = { version: VERSION, plugin: 'LdOpus' };
 
-    state: () => ({
-        design: DEFAULT_DESIGN,
-        defaultDesign: DEFAULT_DESIGN,
-        userDesign: null,
-    }),
+    const style = document.createElement('style');
+    style.id = 'ld-admin-design-styles';
+    style.dataset.version = VERSION;
+    style.textContent = designCss;
+    document.head.appendChild(style);
 
-    actions: {
-        ensureLoaded() {
-            return Promise.resolve();
+    Shopware.Locale.extend('de-DE', deDE);
+    Shopware.Locale.extend('en-GB', enGB);
+
+    Shopware.Mixin.register('ldd-design', {
+        computed: {
+            lddDesignClass() {
+                return ['ldd-design'];
+            },
+        },
+    });
+
+    // Tab-Titel zurücksetzen (DESIGN.md 7.12): Shopwares metaInfo() setzt nur document.title und stellt beim Verlassen
+    // nichts zurück; Seiten ohne eigenes metaInfo behielten sonst den alten Titel (z. B. „Datenprüfung“). Das Mixin merkt
+    // sich den Titel vor der Seite und setzt ihn beim Verlassen zurück, sofern er noch der eigene ist. Für jede Seite mit
+    // metaInfo: mixins: [Shopware.Mixin.getByName('ldd-page-title')]. ldd-workspace-frame nutzt es schon.
+    const previousTitles = new WeakMap();
+    Shopware.Mixin.register('ldd-page-title', {
+        beforeCreate() {
+            previousTitles.set(this, document.title);
         },
 
-        /** Veraltet: Es gibt nur noch Richtung B. */
-        setDesign() {
-            return Promise.resolve();
+        beforeUnmount() {
+            const own = typeof this.$options.metaInfo === 'function' ? this.$options.metaInfo.call(this)?.title : null;
+            if (own && document.title === own && previousTitles.has(this)) {
+                document.title = previousTitles.get(this);
+            }
+            previousTitles.delete(this);
         },
-    },
-});
+    });
 
-Shopware.Mixin.register('lu-design', {
-    computed: {
-        luDesign() {
-            return Shopware.Store.get(STORE_ID).design;
-        },
-
-        luDesignClass() {
-            return ['lu-design', `lu-design--${this.luDesign}`];
-        },
-    },
-});
-
-// Tab-Titel zurücksetzen (DESIGN.md 7.12): Shopwares metaInfo() setzt nur document.title und stellt beim Verlassen
-// nichts zurück; Seiten ohne eigenes metaInfo behielten sonst den alten Titel (z. B. „Datenprüfung“). Das Mixin merkt
-// sich den Titel vor der Seite und setzt ihn beim Verlassen zurück, sofern er noch der eigene ist. Für jede Seite mit
-// metaInfo: mixins: [Shopware.Mixin.getByName('lu-page-title')]. lu-workspace-frame nutzt es schon.
-const previousTitles = new WeakMap();
-Shopware.Mixin.register('lu-page-title', {
-    beforeCreate() {
-        previousTitles.set(this, document.title);
-    },
-
-    beforeUnmount() {
-        const own = typeof this.$options.metaInfo === 'function' ? this.$options.metaInfo.call(this)?.title : null;
-        if (own && document.title === own && previousTitles.has(this)) {
-            document.title = previousTitles.get(this);
-        }
-        previousTitles.delete(this);
-    },
-});
-
-Shopware.Component.register('lu-design-switch', () => import('./component/design-switch'));
-Shopware.Component.register('lu-status', () => import('./component/status'));
-Shopware.Component.register('lu-chip', () => import('./component/chip'));
-Shopware.Component.register('lu-transport-chip', () => import('./component/transport-chip'));
-Shopware.Component.register('lu-tabs', () => import('./component/tabs'));
-Shopware.Component.register('lu-info-card', () => import('./component/info-card'));
-Shopware.Component.register('lu-tile-board', () => import('./component/tile-board'));
-Shopware.Component.register('lu-picker', () => import('./component/picker'));
-Shopware.Component.register('lu-workplace-jump', () => import('./component/workplace-jump'));
-// Vollbild-Arbeitsplatz (DESIGN.md 7.12); Routen und Guard: import { registerWorkspace, workspaceRoutes } from './ld-admin-design/workspace'
-Shopware.Component.register('lu-workspace-frame', () => import('./component/workspace-frame'));
+    Shopware.Component.register('ldd-design-switch', () => import('./component/design-switch'));
+    Shopware.Component.register('ldd-status', () => import('./component/status'));
+    Shopware.Component.register('ldd-chip', () => import('./component/chip'));
+    Shopware.Component.register('ldd-transport-chip', () => import('./component/transport-chip'));
+    Shopware.Component.register('ldd-tabs', () => import('./component/tabs'));
+    Shopware.Component.register('ldd-info-card', () => import('./component/info-card'));
+    Shopware.Component.register('ldd-tile-board', () => import('./component/tile-board'));
+    Shopware.Component.register('ldd-picker', () => import('./component/picker'));
+    Shopware.Component.register('ldd-workplace-jump', () => import('./component/workplace-jump'));
+    // Vollbild-Arbeitsplatz (DESIGN.md 7.12); Routen und Guard: import { registerWorkspace, workspaceRoutes } from './ld-admin-design/workspace'
+    Shopware.Component.register('ldd-workspace-frame', () => import('./component/workspace-frame'));
+}

@@ -9,7 +9,7 @@ import { loadJobKinds, replacementKinds } from '../../service/job-kinds';
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="$tc('ld-opus.replacement.title', 0, { number: job.jobNumber })" variant="default" @modal-close="$emit('close')">
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.replacement.title', 0, { number: job.jobNumber })" variant="default" @modal-close="$emit('close')">
     <p class="lu-finish__text">{{ $tc('ld-opus.replacement.text') }}</p>
 
     <mt-textarea
@@ -64,7 +64,7 @@ export default {
         />
     </div>
 
-    <p class="lu-muted lu-shipment-modal__hint">
+    <p class="ldd-muted lu-shipment-modal__hint">
         <mt-icon name="regular-info-circle" size="12px" /> {{ $tc('ld-opus.replacement.dataHint', 0, { number: previewNumber }) }}
     </p>
     <p v-if="error" class="lu-form__error">{{ error }}</p>
@@ -77,8 +77,8 @@ export default {
     </template>
 </sw-modal>`,
 
-    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
-    mixins: [Shopware.Mixin.getByName('lu-design')],
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über lddDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'confirm'],
 

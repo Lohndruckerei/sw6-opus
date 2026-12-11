@@ -1,5 +1,5 @@
 {
-    "lu-design": {
+    "ldd-design": {
         "states": {
             "ok": "Aktiv",
             "warn": "Prüfen",

@@ -16,7 +16,7 @@ export default {
         @update:checked="$emit('toggle', $event)"
     />
     <template v-else>
-        <lu-status :state="resultState" :label="$tc('ld-opus.checklist.results.' + resultKey)" />
+        <ldd-status :state="resultState" :label="$tc('ld-opus.checklist.results.' + resultKey)" />
         <span class="lu-check-row__label">{{ item.label }}</span>
     </template>
 
@@ -45,7 +45,7 @@ export default {
         {{ $tc('ld-opus.checklist.rerouteTo', 0, { target: hintLabel }) }}
     </mt-button>
 
-    <small v-if="item.source || (mode === 'check' && item.rerouteHint)" class="lu-muted lu-check-row__source">
+    <small v-if="item.source || (mode === 'check' && item.rerouteHint)" class="ldd-muted lu-check-row__source">
         <template v-if="item.source">{{ $tc('ld-opus.checklist.source', 0, { process: item.source.processLabel, station: item.source.stationName || '–' }) }}</template>
         <template v-if="item.source && mode === 'check' && item.rerouteHint"> · </template>
         <template v-if="mode === 'check' && item.rerouteHint">{{ $tc('ld-opus.checklist.hint', 0, { target: hintLabel }) }}</template>

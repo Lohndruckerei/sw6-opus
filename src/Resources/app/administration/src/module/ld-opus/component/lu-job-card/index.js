@@ -24,46 +24,46 @@ export default {
     <header class="lu-job-card__head">
         <a href="#" class="lu-job-card__number" @click.prevent="$emit('open', item)">{{ job.jobNumber }}</a>
         <lu-job-kind-chip :kind="job.kind || null" :counter="job.counter || null" :job-number="job.jobNumber" />
-        <lu-status
+        <ldd-status
             v-if="urgencyState"
             :state="urgencyState"
             :label="$tc('ld-opus.urgency.' + job.urgency)"
         />
-        <lu-chip
+        <ldd-chip
             v-if="job.express"
             color="c2"
             icon="regular-exclamation-triangle"
             :label="$tc('ld-opus.job.express')"
         />
-        <lu-chip
+        <ldd-chip
             v-if="item.repeatOf"
             color="c2"
             icon="regular-repeat"
             :label="repeatChip"
             :title="item.repeatOf.found ? $tc('ld-opus.repeat.chipHelpJob', 0, { number: item.repeatOf.jobNumber }) : $tc('ld-opus.repeat.chipHelpNotFound')"
         />
-        <lu-chip
+        <ldd-chip
             v-if="printChipLabel"
             color="c4"
             icon="regular-printer"
             :label="printChipLabel"
             :title="job.lineItem.printLabel || printChipLabel"
         />
-        <lu-chip
+        <ldd-chip
             v-if="item.checklist"
             :color="item.checklist.required ? 'c1' : 'c4'"
             icon="regular-check-square"
             :label="$tc('ld-opus.checklist.chip', item.checklist.count, { n: item.checklist.count })"
             :title="$tc(item.checklist.required ? 'ld-opus.checklist.chipHelpRequired' : 'ld-opus.checklist.chipHelpOptional')"
         />
-        <lu-chip
+        <ldd-chip
             v-if="showCollectChip"
             :color="item.collect.status === 'collecting' ? 'c3' : 'c1'"
             icon="regular-truck"
             :label="collectChip"
             :title="collectHelp"
         />
-        <lu-chip
+        <ldd-chip
             v-if="item.offRoute"
             color="c3"
             icon="regular-shuffle"
@@ -104,7 +104,7 @@ export default {
         <span>{{ item.note }}</span>
     </p>
 
-    <p class="lu-job-card__flow lu-muted">
+    <p class="lu-job-card__flow ldd-muted">
         <template v-if="item.status === 'waiting' && item.collect && (item.collect.waitingFor.length || collectPending)">
             {{ collectWaitingText }}
         </template>

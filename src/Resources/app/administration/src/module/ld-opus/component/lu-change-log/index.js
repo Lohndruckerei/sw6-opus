@@ -10,12 +10,12 @@ export default {
     template: `
 <div class="lu-change-log">
     <mt-loader v-if="isLoading" />
-    <p v-else-if="error" class="lu-muted">{{ error }}</p>
-    <p v-else-if="!entries.length" class="lu-muted">{{ $tc('ld-opus.setup.historyEmpty') }}</p>
+    <p v-else-if="error" class="ldd-muted">{{ error }}</p>
+    <p v-else-if="!entries.length" class="ldd-muted">{{ $tc('ld-opus.setup.historyEmpty') }}</p>
     <ul v-else class="lu-job-file__log">
         <li v-for="(entry, index) in entries" :key="index">
             <div><strong>{{ $tc('ld-opus.setup.logActions.' + entry.action) }}</strong></div>
-            <div class="lu-muted">{{ entry.actor.name }} · {{ formatTime(entry.createdAt) }}</div>
+            <div class="ldd-muted">{{ entry.actor.name }} · {{ formatTime(entry.createdAt) }}</div>
             <div v-if="fields(entry)" class="lu-job-file__reason">{{ fields(entry) }}</div>
         </li>
     </ul>

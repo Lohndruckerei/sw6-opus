@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Plugin-Markierung, sichtbarer Teil (DESIGN.md 7.11): Rahmen, Namensschilder, „Hilfetext fehlt“, Legende.
  * Wird erst geladen, wenn die Markierung eingeschaltet ist (marker.js); so trägt keine Admin-Seite diesen Code
@@ -31,7 +31,7 @@ export default function createMarkerUi(manager) {
     const text = (key) => {
         const prefix = manager.plugins[0]?.prefix;
         try {
-            const snippet = `${prefix}-design.marker.${key}`;
+            const snippet = `ldd-design.marker.${key}`;
             const value = Shopware.Snippet.t(snippet);
             if (value && value !== snippet) {
                 return value;

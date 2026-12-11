@@ -7,13 +7,13 @@
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="$tc('ld-opus.finish.title', 0, { number: jobNumber, station: stationName })" :variant="checklist ? 'large' : 'small'" @modal-close="$emit('close')">
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.finish.title', 0, { number: jobNumber, station: stationName })" :variant="checklist ? 'large' : 'small'" @modal-close="$emit('close')">
     <mt-loader v-if="loading" size="24px" />
 
     <section v-if="checklist" class="lu-finish__checklist" :aria-label="$tc('ld-opus.checklist.title')">
         <h3 class="lu-finish__checklist-title">
             <mt-icon name="regular-check-square" size="16px" /> {{ $tc('ld-opus.checklist.title') }}
-            <lu-chip v-if="checklist.required" color="c1" :label="$tc('ld-opus.checklist.requiredChip')" :title="$tc('ld-opus.checklist.requiredHelp')" />
+            <ldd-chip v-if="checklist.required" color="c1" :label="$tc('ld-opus.checklist.requiredChip')" :title="$tc('ld-opus.checklist.requiredHelp')" />
         </h3>
         <lu-checklist v-model="checked" :checklist="checklist" :step-id="stepId" :disabled="busy" @deviate="$emit('deviate', $event)" />
     </section>
@@ -51,8 +51,8 @@ export default {
     </template>
 </sw-modal>`,
 
-    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
-    mixins: [Shopware.Mixin.getByName('lu-design')],
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über lddDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'confirm', 'deviate'],
 

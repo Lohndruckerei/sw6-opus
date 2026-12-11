@@ -14,9 +14,9 @@ const { Mixin } = Shopware;
 export default {
     template: `
 <section class="lu-simulator" :class="{ 'is--compact': compact }">
-    <lu-info-card v-if="!compact" name="setup-simulator" :title="$tc('ld-opus.setup.sim.infoTitle')">
+    <ldd-info-card v-if="!compact" name="setup-simulator" :title="$tc('ld-opus.setup.sim.infoTitle')">
         {{ $tc('ld-opus.setup.sim.infoText') }}
-    </lu-info-card>
+    </ldd-info-card>
 
     <mt-card :title="compact ? $tc('ld-opus.setup.sim.testTitle') : $tc('ld-opus.setup.sim.inputTitle')" position-identifier="lu-simulator-input">
         <div class="lu-form" :class="{ 'lu-form--grid': !compact }">
@@ -25,7 +25,7 @@ export default {
                     :placeholder="$tc('ld-opus.search.placeholder')" @keydown.enter.prevent="takeJob" />
                 <mt-button variant="secondary" size="small" :disabled="jobTerm.trim().length < 2" @click="takeJob">{{ $tc('ld-opus.setup.sim.takeJob') }}</mt-button>
             </div>
-            <p v-if="job" class="lu-muted">
+            <p v-if="job" class="ldd-muted">
                 {{ $tc('ld-opus.setup.sim.usingJob', 0, { number: job.jobNumber }) }}
                 <a href="#" @click.prevent="clearJob">{{ $tc('ld-opus.setup.sim.clearJob') }}</a>
             </p>
@@ -54,27 +54,27 @@ export default {
     </mt-card>
 
     <mt-card v-if="result" :title="$tc('ld-opus.setup.sim.resultTitle')" position-identifier="lu-simulator-result">
-        <p v-if="draftRule" class="lu-muted">{{ $tc('ld-opus.setup.sim.withDraft') }}</p>
+        <p v-if="draftRule" class="ldd-muted">{{ $tc('ld-opus.setup.sim.withDraft') }}</p>
         <ol class="lu-simulator__route">
             <li v-for="(step, index) in result.steps" :key="stepKey(step, index)" :class="{ 'is--warn': !step.station }">
                 <span class="lu-job-file__pos">{{ index + 1 }}</span>
                 <div>
                     <strong v-if="step.station">{{ step.station.name }}</strong>
                     <strong v-else class="lu-simulator__nomachine">{{ $tc('ld-opus.machine.none') }}</strong>
-                    <span v-if="step.process" class="lu-muted"> · {{ step.process.label }}</span>
-                    <lu-chip v-if="step.origin.type === 'rule'" :color="step.origin.draft ? 'c2' : 'c1'" icon="regular-sliders-v"
+                    <span v-if="step.process" class="ldd-muted"> · {{ step.process.label }}</span>
+                    <ldd-chip v-if="step.origin.type === 'rule'" :color="step.origin.draft ? 'c2' : 'c1'" icon="regular-sliders-v"
                         :label="step.origin.ruleName" :title="$tc(step.origin.draft ? 'ld-opus.setup.sim.fromDraft' : 'ld-opus.job.origin.rule')" />
-                    <lu-chip v-else color="c3" icon="regular-list" :label="$tc('ld-opus.setup.sim.fromRoute')" />
+                    <ldd-chip v-else color="c3" icon="regular-list" :label="$tc('ld-opus.setup.sim.fromRoute')" />
                     <div v-if="step.note" class="lu-job-file__note">{{ step.note }}</div>
                     <lu-machine-choice v-if="step.machine || (step.settings && step.settings.length)" :settings="step.settings || []" :machine="step.machine || null" />
                 </div>
             </li>
         </ol>
-        <p class="lu-muted">
+        <p class="ldd-muted">
             {{ $tc('ld-opus.setup.sim.priority', 0, { n: result.priority }) }} ·
             {{ $tc(result.express ? 'ld-opus.setup.sim.expressYes' : 'ld-opus.setup.sim.expressNo') }}
         </p>
-        <p v-if="actualText" class="lu-muted">
+        <p v-if="actualText" class="ldd-muted">
             {{ $tc('ld-opus.setup.sim.actualRoute') }} {{ actualText }}
             <template v-if="routeDiffers"> · <strong>{{ $tc('ld-opus.setup.sim.routeDiffers') }}</strong></template>
         </p>
@@ -83,17 +83,17 @@ export default {
             <summary>{{ $tc('ld-opus.setup.sim.traceTitle', result.trace.length, { n: result.trace.length }) }}</summary>
             <ul>
                 <li v-for="(entry, index) in result.trace" :key="index" :class="{ 'is--off': !entry.matched }">
-                    <lu-status :state="entry.matched ? 'ok' : 'off'" :label="$tc(entry.matched ? 'ld-opus.setup.sim.matched' : 'ld-opus.setup.sim.notMatched')" />
+                    <ldd-status :state="entry.matched ? 'ok' : 'off'" :label="$tc(entry.matched ? 'ld-opus.setup.sim.matched' : 'ld-opus.setup.sim.notMatched')" />
                     <strong>{{ entry.name }}</strong>
-                    <lu-chip v-if="entry.draft" color="c2" :label="$tc('ld-opus.setup.sim.draft')" />
-                    <span class="lu-muted">· {{ $tc('ld-opus.setup.rules.columnPriority') }} {{ entry.priority }}</span>
+                    <ldd-chip v-if="entry.draft" color="c2" :label="$tc('ld-opus.setup.sim.draft')" />
+                    <span class="ldd-muted">· {{ $tc('ld-opus.setup.rules.columnPriority') }} {{ entry.priority }}</span>
                     <ul v-if="entry.actions.length">
                         <li v-for="(action, i) in entry.actions" :key="i">
                             <mt-icon :name="actionIcon(action)" size="12px" />
                             {{ actionText(action) }}
-                            <lu-status v-if="action.reason && orderReasons.includes(action.reason)" :state="action.reason === 'unmapped' ? 'warn' : 'off'"
+                            <ldd-status v-if="action.reason && orderReasons.includes(action.reason)" :state="action.reason === 'unmapped' ? 'warn' : 'off'"
                                 :label="$tc('ld-opus.setup.sim.orderReasons.' + action.reason)" />
-                            <span v-if="action.info" class="lu-muted"> – {{ action.info }}</span>
+                            <span v-if="action.info" class="ldd-muted"> – {{ action.info }}</span>
                         </li>
                     </ul>
                 </li>

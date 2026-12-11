@@ -21,31 +21,31 @@ export default {
 <div class="lu-machine-choice">
     <ul v-if="settings.length" class="lu-machine-choice__settings" :aria-label="$tc('ld-opus.machine.settingsTitle')">
         <li v-for="setting in settings" :key="setting.key">
-            <span class="lu-muted">{{ setting.label }}:</span>
+            <span class="ldd-muted">{{ setting.label }}:</span>
             <strong>{{ setting.valueLabel }}</strong>
-            <lu-chip
+            <ldd-chip
                 v-if="setting.origin.type === 'rule'"
                 :color="setting.origin.draft ? 'c2' : 'c1'"
                 icon="regular-sliders-v"
                 :label="setting.origin.ruleName || $tc('ld-opus.machine.origin.rule')"
                 :title="$tc('ld-opus.machine.origin.rule')"
             />
-            <lu-chip
+            <ldd-chip
                 v-if="setting.origin.type === 'rule' && setting.origin.orderSource"
                 color="c1"
                 icon="regular-shopping-bag"
                 :label="orderLabel(setting.origin.orderSource)"
                 :title="orderHelp(setting.origin.orderSource)"
             />
-            <lu-chip
+            <ldd-chip
                 v-else-if="setting.origin.type === 'repeat'"
                 color="c2"
                 icon="regular-repeat"
                 :label="setting.origin.repeatJobNumber ? $tc('ld-opus.machine.origin.repeatJob', 0, { number: setting.origin.repeatJobNumber }) : $tc('ld-opus.machine.origin.repeat')"
                 :title="$tc('ld-opus.machine.origin.repeatHelp')"
             />
-            <lu-chip v-else-if="setting.origin.type === 'default'" color="c3" icon="regular-cog" :label="$tc('ld-opus.machine.origin.default')" />
-            <lu-chip v-else color="c4" icon="regular-user" :label="$tc('ld-opus.machine.origin.manual')" />
+            <ldd-chip v-else-if="setting.origin.type === 'default'" color="c3" icon="regular-cog" :label="$tc('ld-opus.machine.origin.default')" />
+            <ldd-chip v-else color="c4" icon="regular-user" :label="$tc('ld-opus.machine.origin.manual')" />
         </li>
     </ul>
 
@@ -60,9 +60,9 @@ export default {
             <summary>{{ $tc('ld-opus.machine.candidates', machine.candidates.length, { n: machine.candidates.length }) }}</summary>
             <ul>
                 <li v-for="candidate in machine.candidates" :key="candidate.station.id">
-                    <lu-status :state="design(candidate)" :label="$tc('ld-opus.machine.results.' + candidate.result)" />
+                    <ldd-status :state="design(candidate)" :label="$tc('ld-opus.machine.results.' + candidate.result)" />
                     <strong>{{ candidate.station.name }}</strong>
-                    <span v-if="candidateNote(candidate)" class="lu-muted"> – {{ candidateNote(candidate) }}</span>
+                    <span v-if="candidateNote(candidate)" class="ldd-muted"> – {{ candidateNote(candidate) }}</span>
                 </li>
             </ul>
         </details>

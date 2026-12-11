@@ -40,9 +40,9 @@ const { Mixin } = Shopware;
 export default {
     template: `
 <section class="lu-station-view">
-    <lu-info-card name="station" :title="$tc('ld-opus.station.infoTitle')">
+    <ldd-info-card name="station" :title="$tc('ld-opus.station.infoTitle')">
         {{ $tc('ld-opus.station.infoText') }}
-    </lu-info-card>
+    </ldd-info-card>
 
     <div class="lu-station-view__toolbar">
         <form v-if="canWork" class="lu-station-view__scan" @submit.prevent="scan">
@@ -62,10 +62,10 @@ export default {
             :placeholder="$tc('ld-opus.station.filterPlaceholder')"
             @update:model-value="onTermInput"
         />
-        <div v-if="materials.length > 1" class="lu-filters" role="group" :aria-label="$tc('ld-opus.station.materialLabel')">
+        <div v-if="materials.length > 1" class="ldd-filters" role="group" :aria-label="$tc('ld-opus.station.materialLabel')">
             <button
                 type="button"
-                class="lu-filter"
+                class="ldd-filter"
                 :class="{ 'is--active': !material }"
                 :aria-pressed="!material ? 'true' : 'false'"
                 @click="material = null"
@@ -76,7 +76,7 @@ export default {
                 v-for="entry in materials"
                 :key="entry.key"
                 type="button"
-                class="lu-filter"
+                class="ldd-filter"
                 :class="{ 'is--active': material === entry.key }"
                 :aria-pressed="material === entry.key ? 'true' : 'false'"
                 @click="material = entry.key"
@@ -85,7 +85,7 @@ export default {
             </button>
         </div>
         <span class="lu-station-view__spacer"></span>
-        <span v-if="queue" class="lu-muted lu-station-view__stand">
+        <span v-if="queue" class="ldd-muted lu-station-view__stand">
             {{ $tc('ld-opus.station.upcoming', queue.upcoming, { n: queue.upcoming }) }} ·
             {{ $tc('ld-opus.station.updated', 0, { time: formatTime(queue.generatedAt) }) }}
         </span>
@@ -116,7 +116,7 @@ export default {
             <mt-icon name="regular-checkmark-s" size="14px" />
             {{ $tc('ld-opus.bulk.finish', bulkFinish.items.length, { n: bulkFinish.items.length }) }}
         </mt-button>
-        <span class="lu-muted">{{ $tc('ld-opus.bulk.hint') }}</span>
+        <span class="ldd-muted">{{ $tc('ld-opus.bulk.hint') }}</span>
     </div>
 
     <mt-empty-state
@@ -157,7 +157,7 @@ export default {
                 @pack-start="packStart"
                 @open="$emit('open-job', $event.job.id)"
             />
-            <p v-if="!column.items.length" class="lu-station-view__none lu-muted">{{ column.empty }}</p>
+            <p v-if="!column.items.length" class="lu-station-view__none ldd-muted">{{ column.empty }}</p>
         </section>
     </div>
 

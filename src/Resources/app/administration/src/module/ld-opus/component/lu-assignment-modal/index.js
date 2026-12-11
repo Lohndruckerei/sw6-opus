@@ -10,7 +10,7 @@ const { Mixin } = Shopware;
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.assign.modalTitle', 0, { name: user.name })" @modal-close="$emit('close')">
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.setup.assign.modalTitle', 0, { name: user.name })" @modal-close="$emit('close')">
     <mt-banner v-if="user.seesAll" variant="info">
         {{ $tc('ld-opus.setup.assign.seesAllHint') }}
     </mt-banner>
@@ -22,7 +22,7 @@ export default {
     </mt-banner>
     <p v-if="error" class="lu-form__error">{{ error }}</p>
 
-    <p v-if="!stations.length" class="lu-muted">{{ $tc('ld-opus.setup.assign.noStations') }}</p>
+    <p v-if="!stations.length" class="ldd-muted">{{ $tc('ld-opus.setup.assign.noStations') }}</p>
     <div v-else class="lu-assignment-modal__stations" role="group" :aria-label="$tc('ld-opus.setup.assign.columnStations')">
         <mt-checkbox
             v-for="station in stations"
@@ -33,7 +33,7 @@ export default {
             @update:checked="toggle(station.id, $event)"
         />
     </div>
-    <p v-if="!selected.length && stations.length && !user.seesAll" class="lu-muted lu-assignment-modal__hint">
+    <p v-if="!selected.length && stations.length && !user.seesAll" class="ldd-muted lu-assignment-modal__hint">
         {{ $tc('ld-opus.setup.assign.emptySelection') }}
     </p>
 
@@ -45,7 +45,7 @@ export default {
     </template>
 </sw-modal>`,
 
-    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'saved', 'reload'],
 

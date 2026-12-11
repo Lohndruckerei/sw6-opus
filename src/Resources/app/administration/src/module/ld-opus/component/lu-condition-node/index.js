@@ -24,7 +24,7 @@ export default {
                 <mt-icon name="regular-trash" size="14px" /> {{ $tc('ld-opus.setup.cond.removeGroup') }}
             </mt-button>
         </div>
-        <p v-if="!node.conditions.length" class="lu-muted lu-cond__always">{{ $tc('ld-opus.setup.cond.always') }}</p>
+        <p v-if="!node.conditions.length" class="ldd-muted lu-cond__always">{{ $tc('ld-opus.setup.cond.always') }}</p>
         <lu-condition-node
             v-for="(child, index) in node.conditions"
             :key="index"
@@ -94,7 +94,7 @@ export default {
                 <mt-switch v-model="node.value" :label="$tc('ld-opus.setup.cond.expressYes')" :help-text="$tc('ld-opus.setup.cond.expressHelp')" :disabled="disabled" />
             </template>
 
-            <p v-if="kind === 'custom'" class="lu-muted">{{ $tc('ld-opus.setup.cond.custom') }}</p>
+            <p v-if="kind === 'custom'" class="ldd-muted">{{ $tc('ld-opus.setup.cond.custom') }}</p>
 
             <button v-if="!disabled" type="button" class="lu-cond__remove" :aria-label="$tc('ld-opus.setup.cond.remove')" @click="$emit('remove')">
                 <mt-icon name="regular-trash" size="14px" />

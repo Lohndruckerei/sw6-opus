@@ -20,7 +20,7 @@ export default {
 <div class="lu-order-map">
     <p class="lu-order-map__title">
         <strong>{{ $tc('ld-opus.setup.act.map.title') }}</strong>
-        <span class="lu-muted"> · {{ $tc('ld-opus.setup.act.map.intro') }}</span>
+        <span class="ldd-muted"> · {{ $tc('ld-opus.setup.act.map.intro') }}</span>
     </p>
 
     <div v-for="(row, index) in rows" :key="row.uid" class="lu-order-map__row">
@@ -32,7 +32,7 @@ export default {
         <lu-setting-value v-if="!row.ignore" :model-value="row.value" :setting-type="settingType"
             :label="$tc('ld-opus.setup.act.map.to')" :help-text="$tc('ld-opus.setup.act.map.toHelp')" :disabled="disabled"
             @update:model-value="row.value = $event; sync()" />
-        <p v-else class="lu-muted lu-order-map__ignored">{{ $tc('ld-opus.setup.act.map.ignoredText') }}</p>
+        <p v-else class="ldd-muted lu-order-map__ignored">{{ $tc('ld-opus.setup.act.map.ignoredText') }}</p>
         <mt-checkbox :checked="row.ignore" :label="$tc('ld-opus.setup.act.map.ignore')" :help-text="$tc('ld-opus.setup.act.map.ignoreHelp')"
             :disabled="disabled" @update:checked="row.ignore = $event; sync()" />
         <button v-if="!disabled" type="button" class="lu-cond__remove" :aria-label="$tc('ld-opus.setup.act.map.remove')" @click="removeRow(index)">
@@ -54,13 +54,13 @@ export default {
     <details v-if="preview.length" class="lu-order-map__preview" :open="unmappedCount > 0">
         <summary>
             {{ $tc('ld-opus.setup.act.map.preview', preview.length, { n: preview.length }) }}
-            <lu-status v-if="unmappedCount" state="warn" :label="$tc('ld-opus.setup.act.map.unmappedCount', unmappedCount, { n: unmappedCount })" />
+            <ldd-status v-if="unmappedCount" state="warn" :label="$tc('ld-opus.setup.act.map.unmappedCount', unmappedCount, { n: unmappedCount })" />
         </summary>
-        <p class="lu-muted">{{ $tc('ld-opus.setup.act.map.previewHelp') }}</p>
+        <p class="ldd-muted">{{ $tc('ld-opus.setup.act.map.previewHelp') }}</p>
         <ul>
             <li v-for="entry in preview" :key="entry.key">
-                <lu-status :state="design(entry.result)" :label="$tc('ld-opus.setup.act.map.results.' + entry.result)" />
-                <span>{{ entry.label }} <code class="lu-muted">{{ entry.key }}</code></span>
+                <ldd-status :state="design(entry.result)" :label="$tc('ld-opus.setup.act.map.results.' + entry.result)" />
+                <span>{{ entry.label }} <code class="ldd-muted">{{ entry.key }}</code></span>
                 <template v-if="entry.valueLabel"> → <strong>{{ entry.valueLabel }}</strong></template>
                 <a v-if="entry.result === 'unmapped' && !disabled" href="#" @click.prevent="addRow(entry.key)">{{ $tc('ld-opus.setup.act.map.mapIt') }}</a>
             </li>

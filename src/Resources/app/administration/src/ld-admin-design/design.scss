@@ -1,8 +1,8 @@
-// GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
-// Alle Regeln hängen an .lu-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
-// angepasst. Die Klasse .lu-design--b setzt das Mixin weiter, damit Plugin-Stile darauf bleiben
-// können. Werte und Regeln: DESIGN.md.
+// Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
+// angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
+// Werte und Regeln: DESIGN.md.
 
 $p-text: var(--color-text-primary-default, #1c1c1c);
 $p-text2: var(--color-text-secondary-default, #52667a);
@@ -13,35 +13,35 @@ $p-sunken: var(--color-background-tertiary-default, #f0f2f5);
 $p-primary: var(--color-interaction-primary-default, #0870ff);
 
 // ---------- Tokens ----------
-.lu-design {
-    --lu-ok: #14802e;
-    --lu-ok-bg: #e1ffe0;
-    --lu-ok-dot: #36d046;
-    --lu-warn: #975a00;
-    --lu-warn-bg: #fff3e3;
-    --lu-warn-dot: #fbaf18;
-    --lu-err: #c20017;
-    --lu-err-bg: #fff2f0;
-    --lu-err-dot: #e2262a;
-    --lu-off: #696a6e;
-    --lu-off-bg: #eef0f4;
-    --lu-off-dot: #{$p-text3};
+.ldd-design {
+    --ldd-ok: #14802e;
+    --ldd-ok-bg: #e1ffe0;
+    --ldd-ok-dot: #36d046;
+    --ldd-warn: #975a00;
+    --ldd-warn-bg: #fff3e3;
+    --ldd-warn-dot: #fbaf18;
+    --ldd-err: #c20017;
+    --ldd-err-bg: #fff2f0;
+    --ldd-err-dot: #e2262a;
+    --ldd-off: #696a6e;
+    --ldd-off-bg: #eef0f4;
+    --ldd-off-dot: #{$p-text3};
 
     // Marke Petrol, Akzent Magenta
-    --lu-brand: #0b6e79;
-    --lu-brand-ink: #0b6e79;
-    --lu-accent: #e5007e;
+    --ldd-brand: #0b6e79;
+    --ldd-brand-ink: #0b6e79;
+    --ldd-accent: #e5007e;
     // Kategorie-Farben = Druckfarben: Cyan, Magenta, Gelb, Schwarz (Key)
-    --lu-c1: #009fe3;
-    --lu-c2: #e5007e;
-    --lu-c3: #e0a800;
-    --lu-c4: #2b2b33;
+    --ldd-c1: #009fe3;
+    --ldd-c2: #e5007e;
+    --ldd-c3: #e0a800;
+    --ldd-c4: #2b2b33;
     // Merkmal ohne Kategorie (p-chip color="neutral", DESIGN.md 7.3)
-    --lu-neutral: #52667a;
+    --ldd-neutral: #52667a;
 }
 
 // ---------- Schalter „Markieren“ (früher „Design A | B | C“) ----------
-.lu-design-switch {
+.ldd-design-switch {
     display: inline-flex;
     align-items: center;
     margin-right: 8px;
@@ -72,7 +72,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         }
 
         &.is--active {
-            background: var(--lu-brand, #{$p-primary});
+            background: var(--ldd-brand, #{$p-primary});
             color: #fff;
         }
 
@@ -82,14 +82,14 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 }
 
-.lu-design-switch__marker {
+.ldd-design-switch__marker {
     padding: 0 10px;
     font-weight: 500;
 }
 
 // ---------- Kategorie-Chip ----------
-.lu-chip {
-    --lu-t: var(--lu-c1);
+.ldd-chip {
+    --ldd-t: var(--ldd-c1);
 
     display: inline-flex;
     align-items: center;
@@ -107,15 +107,15 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 }
 
-.lu-design .lu-chip {
+.ldd-design .ldd-chip {
     border-radius: 3px;
-    background: color-mix(in srgb, var(--lu-t) 13%, transparent);
-    color: color-mix(in srgb, var(--lu-t) 72%, #1c1c1c);
-    box-shadow: inset 3px 0 0 var(--lu-t);
+    background: color-mix(in srgb, var(--ldd-t) 13%, transparent);
+    color: color-mix(in srgb, var(--ldd-t) 72%, #1c1c1c);
+    box-shadow: inset 3px 0 0 var(--ldd-t);
 }
 
 // ---------- Status ----------
-.lu-status {
+.ldd-status {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -125,14 +125,14 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     font-weight: 600;
     white-space: nowrap;
 
-    &--ok { background: var(--lu-ok-bg); color: var(--lu-ok); }
-    &--warn { background: var(--lu-warn-bg); color: var(--lu-warn); }
-    &--err { background: var(--lu-err-bg); color: var(--lu-err); }
-    &--off { background: var(--lu-off-bg); color: var(--lu-off); }
+    &--ok { background: var(--ldd-ok-bg); color: var(--ldd-ok); }
+    &--warn { background: var(--ldd-warn-bg); color: var(--ldd-warn); }
+    &--err { background: var(--ldd-err-bg); color: var(--ldd-err); }
+    &--off { background: var(--ldd-off-bg); color: var(--ldd-off); }
 }
 
 // ---------- Reiter ----------
-.lu-tabs {
+.ldd-tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 2px 4px;
@@ -159,8 +159,8 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         }
 
         &.is--active {
-            border-bottom-color: var(--lu-brand);
-            color: var(--lu-brand-ink);
+            border-bottom-color: var(--ldd-brand);
+            color: var(--ldd-brand-ink);
             font-weight: 600;
         }
     }
@@ -178,13 +178,13 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 
     &__item.is--warn &__count {
-        background: var(--lu-warn-bg);
-        color: var(--lu-warn);
+        background: var(--ldd-warn-bg);
+        color: var(--ldd-warn);
     }
 
     // zweite Zahl („· 3 dringend“): immer mit Wort, in Warnfarbe
     &__urgent {
-        color: var(--lu-warn);
+        color: var(--ldd-warn);
         font-size: 12px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
@@ -192,12 +192,12 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 
     &__warn {
-        color: var(--lu-warn-dot);
+        color: var(--ldd-warn-dot);
     }
 }
 
 // ---------- Kopfkarte der Detailseite (B, C) ----------
-.lu-header {
+.ldd-header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -215,8 +215,8 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         height: 48px;
         place-items: center;
         border-radius: 10px;
-        background: color-mix(in srgb, var(--lu-brand) 14%, transparent);
-        color: var(--lu-brand-ink);
+        background: color-mix(in srgb, var(--ldd-brand) 14%, transparent);
+        color: var(--ldd-brand-ink);
     }
 
     &__main {
@@ -266,40 +266,38 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         }
 
         &.is--warn b {
-            color: var(--lu-warn);
+            color: var(--ldd-warn);
         }
     }
 }
 
-.lu-design .lu-header {
-    border-top: 4px solid var(--lu-brand);
+.ldd-design .ldd-header {
+    border-top: 4px solid var(--ldd-brand);
 }
 
 // ---------- Seiteninhalt über randlosen Listen ----------
 // An den Inhaltsbereich einer Listenseite setzen: Filter, Kennzahlen, Kacheln bekommen 24 px Rand.
-.lu-content {
-    > .lu-filters,
-    > .lu-toolbar,
-    > .lu-tiles,
+.ldd-content {
+    > .ldd-filters,
     > .sw-pagination {
         margin-left: 24px;
         margin-right: 24px;
     }
 
-    > .lu-filters {
+    > .ldd-filters {
         margin-top: 16px;
     }
 }
 
 // ---------- Liste: Filterchips (B) ----------
-.lu-filters {
+.ldd-filters {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 16px;
 }
 
-.lu-filter {
+.ldd-filter {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -318,87 +316,22 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 
     &.is--active {
-        border-color: var(--lu-brand);
-        background: color-mix(in srgb, var(--lu-brand) 14%, transparent);
-        color: var(--lu-brand-ink);
-    }
-}
-
-// ---------- Liste: Werkzeugleiste, Kacheln (C, entfällt in 2.0.0) ----------
-.lu-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
-.lu-tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 14px;
-}
-
-.lu-tile {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 16px;
-    border: 1px solid $p-border;
-    border-radius: 8px;
-    background: $p-surface;
-    color: $p-text;
-    text-align: left;
-    text-decoration: none;
-
-    &:hover {
-        border-color: var(--lu-accent);
-    }
-
-    &.is--inactive {
-        opacity: .65;
-    }
-
-    &__top {
-        display: flex;
-        align-items: flex-start;
-        gap: 12px;
-
-        b {
-            display: block;
-            font-size: 14.5px;
-        }
-
-        small {
-            color: $p-text3;
-            font-size: 12px;
-        }
-    }
-
-    &__status {
-        margin-left: auto;
-    }
-
-    &__meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px 16px;
-        padding-top: 10px;
-        border-top: 1px solid $p-border;
-        color: $p-text2;
-        font-size: 12.5px;
+        border-color: var(--ldd-brand);
+        background: color-mix(in srgb, var(--ldd-brand) 14%, transparent);
+        color: var(--ldd-brand-ink);
     }
 }
 
 // ---------- Icon-Kachel, Namenszelle, Hilfsklassen ----------
-.lu-sicon {
+.ldd-sicon {
     display: grid;
     flex: none;
     width: 34px;
     height: 34px;
     place-items: center;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--lu-brand) 14%, transparent);
-    color: var(--lu-brand-ink);
+    background: color-mix(in srgb, var(--ldd-brand) 14%, transparent);
+    color: var(--ldd-brand-ink);
 
     &--large {
         width: 48px;
@@ -407,12 +340,12 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 
     &.is--off {
-        background: var(--lu-off-bg);
+        background: var(--ldd-off-bg);
         color: $p-text3;
     }
 }
 
-.lu-namecell {
+.ldd-namecell {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -428,12 +361,12 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 }
 
-.lu-muted {
+.ldd-muted {
     color: $p-text3;
 }
 
 // ---------- Leere Zustände ----------
-.lu-empty-steps {
+.ldd-empty-steps {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -441,7 +374,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     margin-top: 12px;
 }
 
-.lu-empty-step {
+.ldd-empty-step {
     padding: 5px 10px;
     border: 1px dashed $p-border;
     border-radius: 6px;
@@ -450,13 +383,13 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 }
 
 // Icon leerer Zustände in Markenfarbe (nur im eigenen Wurzelelement)
-.lu-design .sw-empty-state__icon,
-.lu-design .sw-empty-state .mt-icon {
-    color: var(--lu-brand-ink);
+.ldd-design .sw-empty-state__icon,
+.ldd-design .sw-empty-state .mt-icon {
+    color: var(--ldd-brand-ink);
 }
 
 // ---------- Erklärkarte (DESIGN.md 7.9) ----------
-.lu-info-card {
+.ldd-info-card {
     margin-bottom: 16px;
 
     &__reopen {
@@ -478,7 +411,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 }
 
 // ---------- Vollbild-Arbeitsplatz (DESIGN.md 7.12) ----------
-.lu-workspace-frame {
+.ldd-workspace-frame {
     // Shopware setzt body/#app auf overflow: hidden – die coreRoute braucht einen eigenen Scroll-Bereich.
     height: 100vh;
     overflow-y: auto;
@@ -494,7 +427,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         align-items: center;
         gap: 8px 16px;
         padding: 8px 24px;
-        border-top: 4px solid var(--lu-brand);
+        border-top: 4px solid var(--ldd-brand);
         border-bottom: 1px solid $p-border;
         background: $p-surface;
     }
@@ -505,7 +438,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         gap: 8px;
         font-size: 18px;
         font-weight: 600;
-        color: var(--lu-brand-ink);
+        color: var(--ldd-brand-ink);
         text-decoration: none;
     }
 
@@ -600,13 +533,13 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
             font-size: 16px;
         }
 
-        &__tabs .lu-tabs__item {
+        &__tabs .ldd-tabs__item {
             padding: 8px 10px;
         }
 
         &__window,
         &__user,
-        .lu-design-switch {
+        .ldd-design-switch {
             display: none;
         }
 
@@ -621,10 +554,10 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 }
 
 // ---------- Kachelübersicht mit Durchlaufbalken (DESIGN.md 7.13) ----------
-.lu-tile-board {
-    --lu-tb-active: var(--lu-brand);
-    --lu-tb-waiting: color-mix(in srgb, var(--lu-brand) 32%, #{$p-surface});
-    --lu-tb-blocked: var(--lu-err-dot);
+.ldd-tile-board {
+    --ldd-tb-active: var(--ldd-brand);
+    --ldd-tb-waiting: color-mix(in srgb, var(--ldd-brand) 32%, #{$p-surface});
+    --ldd-tb-blocked: var(--ldd-err-dot);
 
     &__head {
         display: flex;
@@ -660,13 +593,13 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
             font-weight: 600;
         }
 
-        &.is--warn { color: var(--lu-warn); }
-        &.is--err { color: var(--lu-err); }
-        &.is--warn b { color: var(--lu-warn); }
-        &.is--err b { color: var(--lu-err); }
+        &.is--warn { color: var(--ldd-warn); }
+        &.is--err { color: var(--ldd-err); }
+        &.is--warn b { color: var(--ldd-warn); }
+        &.is--err b { color: var(--ldd-err); }
 
-        &:hover .lu-tile-board__segment-bar,
-        &:focus-visible .lu-tile-board__segment-bar {
+        &:hover .ldd-tile-board__segment-bar,
+        &:focus-visible .ldd-tile-board__segment-bar {
             filter: brightness(.9);
         }
     }
@@ -680,12 +613,12 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     &__segment-bar {
         height: 10px;
         border-radius: 5px;
-        background: color-mix(in srgb, var(--lu-brand) 55%, #{$p-surface});
+        background: color-mix(in srgb, var(--ldd-brand) 55%, #{$p-surface});
     }
 
     &__segment.is--off &__segment-bar { background: $p-sunken; }
-    &__segment.is--warn &__segment-bar { background: var(--lu-warn-dot); }
-    &__segment.is--err &__segment-bar { background: var(--lu-err-dot); }
+    &__segment.is--warn &__segment-bar { background: var(--ldd-warn-dot); }
+    &__segment.is--err &__segment-bar { background: var(--ldd-err-dot); }
 
     &__filter {
         margin-bottom: 0;
@@ -706,7 +639,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         font-weight: 600;
     }
 
-    &__group.is--err &__title { color: var(--lu-err); }
+    &__group.is--err &__title { color: var(--ldd-err); }
 
     &__dot {
         flex: none;
@@ -714,7 +647,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: var(--lu-brand);
+        background: var(--ldd-brand);
     }
 
     &__sub {
@@ -723,7 +656,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         font-weight: 400;
     }
 
-    &__group.is--err &__sub { color: var(--lu-err); }
+    &__group.is--err &__sub { color: var(--ldd-err); }
 
     &__grid {
         display: grid;
@@ -747,11 +680,11 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 
         &:hover,
         &:focus-visible {
-            border-color: var(--lu-brand);
+            border-color: var(--ldd-brand);
         }
 
-        &.is--warn { border: 2px solid var(--lu-warn-dot); padding: 9px 11px; }
-        &.is--err { border: 2px solid var(--lu-err-dot); padding: 9px 11px; }
+        &.is--warn { border: 2px solid var(--ldd-warn-dot); padding: 9px 11px; }
+        &.is--err { border: 2px solid var(--ldd-err-dot); padding: 9px 11px; }
         &.is--idle { background: transparent; color: $p-text3; }
         &.is--inactive { opacity: .6; }
     }
@@ -765,7 +698,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         white-space: nowrap;
         text-overflow: ellipsis;
 
-        .mt-icon { flex: none; color: var(--lu-brand-ink); }
+        .mt-icon { flex: none; color: var(--ldd-brand-ink); }
     }
 
     &__tile.is--idle &__name { font-weight: 500; }
@@ -777,7 +710,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         line-height: 1;
     }
 
-    &__tile.is--err &__count { color: var(--lu-err); }
+    &__tile.is--err &__count { color: var(--ldd-err); }
     &__tile.is--idle &__count { color: $p-text3; }
 
     &__parts {
@@ -787,9 +720,9 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         border-radius: 3px;
         background: $p-sunken;
 
-        .is--active { background: var(--lu-tb-active); }
-        .is--waiting { background: var(--lu-tb-waiting); }
-        .is--blocked { background: var(--lu-tb-blocked); }
+        .is--active { background: var(--ldd-tb-active); }
+        .is--waiting { background: var(--ldd-tb-waiting); }
+        .is--blocked { background: var(--ldd-tb-blocked); }
     }
 
     &__meta {
@@ -798,8 +731,8 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         font-size: 12px;
     }
 
-    &__tile.is--warn &__meta { color: var(--lu-warn); }
-    &__tile.is--err &__meta { color: var(--lu-err); }
+    &__tile.is--warn &__meta { color: var(--ldd-warn); }
+    &__tile.is--err &__meta { color: var(--ldd-err); }
     &__tile.is--idle &__meta { color: $p-text3; }
 
     &__legend {
@@ -819,14 +752,14 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
             vertical-align: middle;
         }
 
-        .is--active { background: var(--lu-tb-active); }
-        .is--waiting { background: var(--lu-tb-waiting); }
-        .is--blocked { background: var(--lu-tb-blocked); }
+        .is--active { background: var(--ldd-tb-active); }
+        .is--waiting { background: var(--ldd-tb-waiting); }
+        .is--blocked { background: var(--ldd-tb-blocked); }
     }
 }
 
 // ---------- Wechsler statt vieler Reiter (DESIGN.md 7.14) ----------
-.lu-picker {
+.ldd-picker {
     position: relative;
     display: inline-flex;
     flex-wrap: wrap;
@@ -847,7 +780,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         font-weight: 600;
         cursor: pointer;
 
-        > .mt-icon:first-child { color: var(--lu-brand-ink); }
+        > .mt-icon:first-child { color: var(--ldd-brand-ink); }
         .is--placeholder { color: $p-text3; font-weight: 400; }
 
         b {
@@ -859,14 +792,14 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         }
 
         b.is--warn {
-            background: var(--lu-err-bg);
-            color: var(--lu-err);
+            background: var(--ldd-err-bg);
+            color: var(--ldd-err);
         }
     }
 
     &.is--open &__trigger,
     &__trigger:hover {
-        border-color: var(--lu-brand);
+        border-color: var(--ldd-brand);
     }
 
     &__recent-label {
@@ -905,7 +838,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         font-size: 13px;
 
         &:focus {
-            border-color: var(--lu-brand);
+            border-color: var(--ldd-brand);
             outline: none;
         }
     }
@@ -939,23 +872,23 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         text-align: left;
         cursor: pointer;
 
-        .lu-picker__text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-        > .mt-icon:first-child { color: var(--lu-brand-ink); }
+        .ldd-picker__text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        > .mt-icon:first-child { color: var(--ldd-brand-ink); }
         b { color: $p-text2; font-weight: 600; }
 
         &:hover,
         &:focus-visible { background: $p-sunken; }
 
         &.is--active {
-            background: color-mix(in srgb, var(--lu-brand) 14%, transparent);
-            color: var(--lu-brand-ink);
+            background: color-mix(in srgb, var(--ldd-brand) 14%, transparent);
+            color: var(--ldd-brand-ink);
         }
 
         &.is--idle { color: $p-text3; }
         &.is--idle > .mt-icon:first-child { color: $p-text3; }
     }
 
-    &__warn { color: var(--lu-err); }
+    &__warn { color: var(--ldd-err); }
 
     &__none {
         padding: 8px;
@@ -965,7 +898,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 }
 
 // ---------- Sprung in andere Arbeitsplätze (DESIGN.md 7.15) ----------
-.lu-workplace-jump {
+.ldd-workplace-jump {
     display: inline-flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -979,7 +912,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         border: 1px solid $p-border;
         border-radius: 6px;
         background: $p-surface;
-        color: var(--lu-brand-ink);
+        color: var(--ldd-brand-ink);
         font-size: 12px;
         font-weight: 600;
         text-decoration: none;
@@ -987,8 +920,8 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 
         &:hover,
         &:focus-visible {
-            border-color: var(--lu-brand);
-            background: color-mix(in srgb, var(--lu-brand) 8%, $p-surface);
+            border-color: var(--ldd-brand);
+            background: color-mix(in srgb, var(--ldd-brand) 8%, $p-surface);
         }
     }
 }

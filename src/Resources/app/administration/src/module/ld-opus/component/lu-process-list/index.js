@@ -12,9 +12,9 @@ const { Mixin } = Shopware;
 export default {
     template: `
 <section class="lu-process-list">
-    <lu-info-card name="setup-processes" :title="$tc('ld-opus.setup.processes.infoTitle')">
+    <ldd-info-card name="setup-processes" :title="$tc('ld-opus.setup.processes.infoTitle')">
         {{ $tc('ld-opus.setup.processes.infoText') }}
-    </lu-info-card>
+    </ldd-info-card>
 
     <div class="lu-setup__actions">
         <mt-button
@@ -30,7 +30,7 @@ export default {
             {{ $tc('ld-opus.setup.processes.saveOrder') }}
         </mt-button>
         <mt-button v-if="orderChanged" variant="secondary" @click="load">{{ $tc('global.default.cancel') }}</mt-button>
-        <span v-if="orderChanged" class="lu-muted">{{ $tc('ld-opus.setup.processes.orderHint') }}</span>
+        <span v-if="orderChanged" class="ldd-muted">{{ $tc('ld-opus.setup.processes.orderHint') }}</span>
     </div>
 
     <table v-if="processes.length" class="lu-setup__table">
@@ -68,8 +68,8 @@ export default {
                     </button>
                 </td>
                 <td>
-                    <div class="lu-namecell">
-                        <span class="lu-sicon" :class="{ 'is--off': !process.active }"><mt-icon name="regular-list" size="18px" /></span>
+                    <div class="ldd-namecell">
+                        <span class="ldd-sicon" :class="{ 'is--off': !process.active }"><mt-icon name="regular-list" size="18px" /></span>
                         <div>
                             <a href="#" @click.prevent="editing = process">{{ process.label }}</a>
                             <small>{{ defaultText(process) }}</small>
@@ -77,14 +77,14 @@ export default {
                     </div>
                 </td>
                 <td>
-                    <lu-chip v-if="process.mode === 'required'" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.processes.modes.required')" />
-                    <lu-chip v-else color="c3" icon="regular-sliders-v" :label="$tc('ld-opus.setup.processes.modes.rule')" />
-                    <lu-chip v-if="process.checklist && process.checklist.length" :color="process.checklistRequired === false ? 'c4' : 'c1'" icon="regular-check-square"
+                    <ldd-chip v-if="process.mode === 'required'" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.processes.modes.required')" />
+                    <ldd-chip v-else color="c3" icon="regular-sliders-v" :label="$tc('ld-opus.setup.processes.modes.rule')" />
+                    <ldd-chip v-if="process.checklist && process.checklist.length" :color="process.checklistRequired === false ? 'c4' : 'c1'" icon="regular-check-square"
                         :label="$tc('ld-opus.checklist.chipProcess', process.checklist.length, { n: process.checklist.length })"
                         :title="$tc(process.checklistRequired === false ? 'ld-opus.checklist.chipHelpOptional' : 'ld-opus.checklist.chipHelpRequired')" />
                 </td>
                 <td>
-                    <lu-chip
+                    <ldd-chip
                         v-for="station in stationsOf(process)"
                         :key="station.id"
                         :color="station.color || 'c1'"
@@ -92,14 +92,14 @@ export default {
                         :label="station.active === false ? $tc('ld-opus.setup.assign.inactiveStation', 0, { name: station.name }) : station.name"
                         :title="station.id === process.defaultStationId ? $tc('ld-opus.setup.processes.isDefault') : null"
                     />
-                    <span v-if="!process.stationIds.length" class="lu-muted">{{ $tc('ld-opus.setup.processes.noStations') }}</span>
+                    <span v-if="!process.stationIds.length" class="ldd-muted">{{ $tc('ld-opus.setup.processes.noStations') }}</span>
                 </td>
                 <td>
-                    <lu-status v-if="!process.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
-                    <lu-status v-else-if="process.counts && process.counts.withoutStation"
+                    <ldd-status v-if="!process.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
+                    <ldd-status v-else-if="process.counts && process.counts.withoutStation"
                         state="warn" :label="$tc('ld-opus.setup.processes.withoutStation', process.counts.withoutStation, { n: process.counts.withoutStation })" />
-                    <lu-status v-else-if="!activeStations(process).length" state="warn" :label="$tc('ld-opus.setup.processes.noActiveStation')" />
-                    <lu-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
+                    <ldd-status v-else-if="!activeStations(process).length" state="warn" :label="$tc('ld-opus.setup.processes.noActiveStation')" />
+                    <ldd-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
                 </td>
                 <td class="lu-setup__actions-col">
                     <sw-context-button>
@@ -142,7 +142,7 @@ export default {
     </div>
 
     <div v-if="deleting">
-        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.processes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
+        <sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.setup.processes.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
             <p>{{ $tc('ld-opus.setup.processes.deleteText') }}</p>
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
@@ -152,7 +152,7 @@ export default {
     </div>
 
     <div v-if="logFor">
-        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
+        <sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.setup.historyTitle', 0, { name: logFor.label })" @modal-close="logFor = null">
             <lu-change-log kind="process" :item-id="logFor.id" />
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="logFor = null">{{ $tc('ld-opus.setup.close') }}</mt-button>
@@ -161,7 +161,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['changed'],
 

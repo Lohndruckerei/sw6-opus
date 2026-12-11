@@ -2,7 +2,7 @@ import { jobKindInfo, loadJobKinds } from '../../service/job-kinds';
 
 /**
  * 0.14: Chip der Job-Art (ND „Nachdruck“, REKLA „Reklamation“, eigene Arten) mit Name und Farbe aus der Einstellung
- * „Job-Arten“. Aussehen wie lu-chip (getönt, Farbbalken links), aber mit der frei gewählten Farbe der Art statt c1–c4.
+ * „Job-Arten“. Aussehen wie ldd-chip (getönt, Farbbalken links), aber mit der frei gewählten Farbe der Art statt c1–c4.
  * Mit Zähler (zweiter, dritter … Job derselben Art) steht die Zahl dahinter, z. B. „Nachdruck 2“.
  * Ohne Art (normale Produktion) zeigt der Chip nichts.
  */
@@ -10,12 +10,12 @@ export default {
     template: `
 <span
     v-if="kind"
-    class="lu-chip lu-kind-chip"
-    :style="{ '--lu-t': info.color }"
+    class="ldd-chip lu-kind-chip"
+    :style="{ '--ldd-t': info.color }"
     :title="title"
 >
-    <mt-icon class="lu-chip__icon" :name="icon" size="12px" />
-    <span class="lu-chip__label">{{ label }}</span>
+    <mt-icon class="ldd-chip__icon" :name="icon" size="12px" />
+    <span class="ldd-chip__label">{{ label }}</span>
 </span>`,
 
     props: {

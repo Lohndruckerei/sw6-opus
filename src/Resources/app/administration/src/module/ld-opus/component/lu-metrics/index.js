@@ -22,20 +22,20 @@ export default {
     template: `
 <div class="lu-metrics">
     <h1 class="lu-workspace__heading">
-        <span class="lu-sicon"><mt-icon name="regular-chart-line" size="18px" /></span>
+        <span class="ldd-sicon"><mt-icon name="regular-chart-line" size="18px" /></span>
         {{ $tc('ld-opus.metrics.title') }}
     </h1>
-    <lu-info-card name="metrics" :title="$tc('ld-opus.metrics.infoTitle')">
+    <ldd-info-card name="metrics" :title="$tc('ld-opus.metrics.infoTitle')">
         {{ $tc('ld-opus.metrics.infoText') }}
-    </lu-info-card>
+    </ldd-info-card>
 
     <div class="lu-metrics__bar">
-        <div class="lu-filters lu-metrics__periods" role="group" :aria-label="$tc('ld-opus.metrics.period')">
+        <div class="ldd-filters lu-metrics__periods" role="group" :aria-label="$tc('ld-opus.metrics.period')">
             <button
                 v-for="days in periods"
                 :key="days"
                 type="button"
-                class="lu-filter"
+                class="ldd-filter"
                 :class="{ 'is--active': days === period }"
                 :aria-pressed="days === period ? 'true' : 'false'"
                 @click="setPeriod(days)"
@@ -50,37 +50,37 @@ export default {
     <mt-loader v-if="isLoading && !data" />
 
     <template v-if="data">
-        <header class="lu-header lu-metrics__header">
-            <span class="lu-header__icon"><mt-icon name="regular-calendar" size="24px" /></span>
-            <div class="lu-header__main">
-                <h2 class="lu-header__title">{{ $tc('ld-opus.metrics.lastDays', period, { n: period }) }}</h2>
-                <p class="lu-header__meta">
+        <header class="ldd-header lu-metrics__header">
+            <span class="ldd-header__icon"><mt-icon name="regular-calendar" size="24px" /></span>
+            <div class="ldd-header__main">
+                <h2 class="ldd-header__title">{{ $tc('ld-opus.metrics.lastDays', period, { n: period }) }}</h2>
+                <p class="ldd-header__meta">
                     <span>{{ $tc('ld-opus.metrics.range', 0, { from: formatDay(data.period.from), to: formatDay(data.period.to) }) }}</span>
                 </p>
             </div>
-            <div class="lu-header__stats lu-metrics__stats">
-                <div class="lu-header__stat">
+            <div class="ldd-header__stats lu-metrics__stats">
+                <div class="ldd-header__stat">
                     <b>{{ data.jobs.finished }}</b>
                     <span>{{ $tc('ld-opus.metrics.kpi.finished') }}</span>
                 </div>
-                <div class="lu-header__stat" :class="{ 'is--warn': rateWarn(data.jobs.onTimeRate) }">
+                <div class="ldd-header__stat" :class="{ 'is--warn': rateWarn(data.jobs.onTimeRate) }">
                     <b>{{ percent(data.jobs.onTimeRate) }}</b>
                     <span>{{ $tc('ld-opus.metrics.kpi.onTime', 0, { onTime: data.jobs.onTime, late: data.jobs.late }) }}</span>
                 </div>
-                <div class="lu-header__stat">
+                <div class="ldd-header__stat">
                     <b>{{ duration(data.jobs.leadTime.median) }}</b>
                     <span class="lu-metrics__stat-label">
                         {{ $tc('ld-opus.metrics.kpi.leadTime', 0, { p90: duration(data.jobs.leadTime.p90) }) }}
                         <sw-help-text :text="$tc('ld-opus.metrics.leadTimeHelp')" />
                     </span>
                 </div>
-                <div class="lu-header__stat" :class="{ 'is--warn': blockedTotal > 0 }">
+                <div class="ldd-header__stat" :class="{ 'is--warn': blockedTotal > 0 }">
                     <b>{{ blockedTotal }}</b>
                     <span>{{ $tc('ld-opus.metrics.kpi.blocked', 0, { duration: duration(blockedDuration) }) }}</span>
                 </div>
             </div>
         </header>
-        <p class="lu-muted lu-metrics__express">
+        <p class="ldd-muted lu-metrics__express">
             {{ $tc('ld-opus.metrics.express', 0, {
                 finished: data.jobs.express.finished,
                 rate: percent(data.jobs.express.onTimeRate),
@@ -107,12 +107,12 @@ export default {
                 <span><i class="is--ok"></i>{{ $tc('ld-opus.metrics.legend.onTime') }}</span>
                 <span><i class="is--err"></i>{{ $tc('ld-opus.metrics.legend.late') }}</span>
                 <span><i class="is--off"></i>{{ $tc('ld-opus.metrics.legend.noDue') }}</span>
-                <span class="lu-muted">{{ $tc('ld-opus.metrics.legend.max', 0, { n: chart.max }) }}</span>
+                <span class="ldd-muted">{{ $tc('ld-opus.metrics.legend.max', 0, { n: chart.max }) }}</span>
             </div>
         </mt-card>
 
         <mt-card :title="$tc('ld-opus.metrics.stationsTitle')" position-identifier="lu-metrics-stations">
-            <p class="lu-muted lu-metrics__hint">{{ $tc('ld-opus.metrics.stationsHint') }}</p>
+            <p class="ldd-muted lu-metrics__hint">{{ $tc('ld-opus.metrics.stationsHint') }}</p>
             <div class="lu-metrics__table-wrap">
                 <table class="lu-metrics__table">
                     <thead>
@@ -130,7 +130,7 @@ export default {
                         <tr v-for="row in data.stations" :key="row.station.id" :class="{ 'is--inactive': !row.station.active }">
                             <td>
                                 <span class="lu-metrics__name">
-                                    <span class="lu-sicon"><mt-icon :name="row.station.icon || 'regular-cog'" size="16px" /></span>
+                                    <span class="ldd-sicon"><mt-icon :name="row.station.icon || 'regular-cog'" size="16px" /></span>
                                     <span>
                                         <b>{{ row.station.name }}</b>
                                         <small v-if="row.skipped || row.finishedWithoutStart">
@@ -169,7 +169,7 @@ export default {
                     </span>
                 </li>
             </ul>
-            <p v-else class="lu-muted">{{ $tc('ld-opus.metrics.noBlocks') }}</p>
+            <p v-else class="ldd-muted">{{ $tc('ld-opus.metrics.noBlocks') }}</p>
         </mt-card>
     </template>
 

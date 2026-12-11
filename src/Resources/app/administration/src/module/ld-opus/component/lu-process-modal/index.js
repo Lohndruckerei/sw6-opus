@@ -13,7 +13,7 @@ const { Mixin } = Shopware;
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="isNew ? $tc('ld-opus.setup.processes.create') : process.label" variant="large" @modal-close="$emit('close')">
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="isNew ? $tc('ld-opus.setup.processes.create') : process.label" variant="large" @modal-close="$emit('close')">
     <div class="lu-form">
         <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.processes.fieldName')" :help-text="$tc('ld-opus.setup.processes.helpName')"
             :error="err('name/de-DE') || err('name')" :disabled="!canAdmin" :maxlength="255" required />
@@ -23,7 +23,7 @@ export default {
             :options="modeOptions" :error="err('mode')" :disabled="!canAdmin" />
         <mt-select v-model="form.defaultStationId" :label="$tc('ld-opus.setup.processes.fieldDefault')" :help-text="$tc('ld-opus.setup.processes.helpDefault')"
             :options="stationOptions" :error="err('defaultStationId')" :disabled="!canAdmin || !stations.length" />
-        <p v-if="!stations.length" class="lu-muted lu-form__hint">{{ $tc('ld-opus.setup.processes.defaultLater') }}</p>
+        <p v-if="!stations.length" class="ldd-muted lu-form__hint">{{ $tc('ld-opus.setup.processes.defaultLater') }}</p>
         <mt-switch v-model="form.active" :label="$tc('ld-opus.setup.processes.fieldActive')" :help-text="$tc('ld-opus.setup.processes.helpActive')" :disabled="!canAdmin" />
 
         <section class="lu-process-modal__checklist" :aria-label="$tc('ld-opus.checklist.edit.title')">
@@ -31,7 +31,7 @@ export default {
                 <mt-icon name="regular-check-square" size="16px" /> {{ $tc('ld-opus.checklist.edit.title') }}
                 <sw-help-text :text="$tc('ld-opus.checklist.edit.titleHelp')" />
             </h3>
-            <p class="lu-muted">{{ $tc('ld-opus.checklist.edit.intro') }}</p>
+            <p class="ldd-muted">{{ $tc('ld-opus.checklist.edit.intro') }}</p>
             <mt-switch v-if="form.checklist.length" v-model="form.checklistRequired" :label="$tc('ld-opus.checklist.edit.required')"
                 :help-text="$tc('ld-opus.checklist.edit.requiredHelp')" :disabled="!canAdmin" />
             <lu-checklist-editor :items="form.checklist" :setting-types="settingTypes" :option-groups="optionGroups" :processes="processes"
@@ -51,7 +51,7 @@ export default {
     </template>
 </sw-modal>`,
 
-    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'saved'],
 

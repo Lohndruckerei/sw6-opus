@@ -9,7 +9,7 @@ export default {
     template: `
 <section class="lu-setup">
     <h1 class="lu-workspace__heading">
-        <span class="lu-sicon"><mt-icon name="regular-cog" size="18px" /></span>
+        <span class="ldd-sicon"><mt-icon name="regular-cog" size="18px" /></span>
         {{ $tc('ld-opus.setup.title') }}
     </h1>
 
@@ -17,7 +17,7 @@ export default {
         {{ $tc('ld-opus.setup.demoText') }}
     </mt-banner>
 
-    <lu-tabs
+    <ldd-tabs
         class="lu-setup__tabs"
         :items="tabItems"
         :active="tab"

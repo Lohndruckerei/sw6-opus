@@ -12,9 +12,9 @@ const { Mixin } = Shopware;
 export default {
     template: `
 <section class="lu-job-kind-list">
-    <lu-info-card name="setup-job-kinds" :title="$tc('ld-opus.setup.jobKinds.infoTitle')">
+    <ldd-info-card name="setup-job-kinds" :title="$tc('ld-opus.setup.jobKinds.infoTitle')">
         {{ $tc('ld-opus.setup.jobKinds.infoText') }}
-    </lu-info-card>
+    </ldd-info-card>
 
     <mt-banner v-if="isDemo" class="lu-workspace__demo" variant="attention" :title="$tc('ld-opus.workspace.demoTitle')">
         {{ $tc('ld-opus.setup.jobKinds.demoText') }}
@@ -45,7 +45,7 @@ export default {
         <tbody>
             <tr v-for="kind in kinds" :key="kind.code" :class="{ 'is--inactive': !kind.active }">
                 <td>
-                    <div class="lu-namecell">
+                    <div class="ldd-namecell">
                         <lu-job-kind-chip :kind="kind.code" />
                         <div>
                             <a href="#" @click.prevent="editing = kind">{{ kind.label }}</a>
@@ -57,8 +57,8 @@ export default {
                 <td><code>{{ kind.code }}_270001 - 1</code> · <code>{{ kind.code }}2_270001 - 1</code></td>
                 <td class="lu-num-inline">{{ kind.jobCount }}</td>
                 <td>
-                    <lu-status v-if="!kind.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
-                    <lu-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
+                    <ldd-status v-if="!kind.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
+                    <ldd-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
                 </td>
                 <td class="lu-setup__actions-col">
                     <sw-context-button>
@@ -91,7 +91,7 @@ export default {
     </div>
 
     <div v-if="deleting">
-        <sw-modal :class="luDesignClass" :title="$tc('ld-opus.setup.jobKinds.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
+        <sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.setup.jobKinds.deleteTitle', 0, { name: deleting.label })" variant="small" @modal-close="deleting = null">
             <p>{{ $tc('ld-opus.setup.jobKinds.deleteText', 0, { code: deleting.code }) }}</p>
             <template #modal-footer>
                 <mt-button variant="secondary" size="small" @click="deleting = null">{{ $tc('global.default.cancel') }}</mt-button>
@@ -101,7 +101,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('lu-design')],
+    mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('ldd-design')],
 
     props: {
         canAdmin: { type: Boolean, default: false },

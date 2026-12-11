@@ -18,7 +18,7 @@ export const KIND_COLORS = { c1: '#009fe3', c2: '#e5007e', c3: '#e0a800', c4: '#
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="isNew ? $tc('ld-opus.setup.jobKinds.create') : jobKind.label" variant="default" @modal-close="$emit('close')">
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="isNew ? $tc('ld-opus.setup.jobKinds.create') : jobKind.label" variant="default" @modal-close="$emit('close')">
     <div class="lu-form">
         <mt-text-field v-model="form.nameDe" :label="$tc('ld-opus.setup.jobKinds.fieldName')" :help-text="$tc('ld-opus.setup.jobKinds.helpName')"
             :error="err('name/de-DE') || err('name')" :disabled="!canAdmin" :maxlength="60" required @blur="suggestCode" />
@@ -32,11 +32,11 @@ export default {
             :help-text="$tc(jobKind.code === 'REKLA' ? 'ld-opus.setup.jobKinds.helpActiveRekla' : 'ld-opus.setup.jobKinds.helpActive')"
             :disabled="!canAdmin || jobKind.code === 'REKLA'" />
 
-        <p class="lu-muted">
+        <p class="ldd-muted">
             {{ $tc('ld-opus.setup.jobKinds.preview') }}
-            <span class="lu-chip lu-kind-chip" :style="{ '--lu-t': color }">
-                <mt-icon class="lu-chip__icon" name="regular-repeat" size="12px" />
-                <span class="lu-chip__label">{{ form.nameDe.trim() || form.code || $tc('ld-opus.setup.jobKinds.previewName') }}</span>
+            <span class="ldd-chip lu-kind-chip" :style="{ '--ldd-t': color }">
+                <mt-icon class="ldd-chip__icon" name="regular-repeat" size="12px" />
+                <span class="ldd-chip__label">{{ form.nameDe.trim() || form.code || $tc('ld-opus.setup.jobKinds.previewName') }}</span>
             </span>
             <code>{{ (form.code || 'ART') + '_270001 - 1' }}</code>
         </p>
@@ -52,7 +52,7 @@ export default {
     </template>
 </sw-modal>`,
 
-    mixins: [Mixin.getByName('notification'), Mixin.getByName('lu-design')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('ldd-design')],
 
     emits: ['close', 'saved'],
 

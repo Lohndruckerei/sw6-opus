@@ -9,16 +9,16 @@ const { Mixin } = Shopware;
 
 /**
  * Arbeitsoberfläche von Opus (KONZEPT 3): Vollbild ohne Shopware-Menü, große Knöpfe, am PC/Laptop.
- * Kopfleiste mit Stations-Wechsler (lu-picker, DESIGN 7.14: nach Prozess gegliedert, Zähler „offen“, Warnung bei
+ * Kopfleiste mit Stations-Wechsler (ldd-picker, DESIGN 7.14: nach Prozess gegliedert, Zähler „offen“, Warnung bei
  * Überfälligem oder Angehaltenem, die letzten drei Stationen als Chips), Suche, Design-Schalter.
  * Ü1 (DESIGN 7.15): #/opus?term=<Bestellnr>-<Pos> sucht wie die Suche; ein Treffer öffnet die Akte an der aktuellen
  * Station, bei mehreren bleibt die Trefferliste offen, ohne Treffer erscheint ein leerer Zustand mit „Zur Liste“.
  * term verschwindet danach aus der Adresse (replace, Zurück springt nicht erneut).
- * Ohne Station: Kachelübersicht je Prozess mit Durchlaufbalken (lu-tile-board, DESIGN 7.13); ohne Zuordnung (0.5) der Hinweis aus visibility.hint als leerer Zustand. Mit Station: Stationsansicht. Mit Job: Job-Akte.
+ * Ohne Station: Kachelübersicht je Prozess mit Durchlaufbalken (ldd-tile-board, DESIGN 7.13); ohne Zuordnung (0.5) der Hinweis aus visibility.hint als leerer Zustand. Mit Station: Stationsansicht. Mit Job: Job-Akte.
  */
 export default {
     template: `
-<lu-workspace-frame
+<ldd-workspace-frame
     class="lu-workspace"
     route="ld.opus.workspace"
     :title="$tc('ld-opus.workspace.title')"
@@ -27,14 +27,14 @@ export default {
     :design-switch="true"
 >
     <template #brand>
-        <a href="#" class="lu-workspace-frame__brand" @click.prevent="toPicker">
+        <a href="#" class="ldd-workspace-frame__brand" @click.prevent="toPicker">
             <mt-icon name="regular-printer" size="20px" />
             {{ $tc('ld-opus.workspace.title') }}
         </a>
     </template>
 
     <template #tabs>
-        <lu-picker
+        <ldd-picker
             v-if="stationItems.length"
             class="lu-workspace__picker"
             :items="stationItems"
@@ -112,14 +112,14 @@ export default {
 
         <template v-else-if="activeStation">
             <h1 class="lu-workspace__heading">
-                <span class="lu-sicon"><mt-icon :name="activeStation.icon || 'regular-cog'" size="18px" /></span>
+                <span class="ldd-sicon"><mt-icon :name="activeStation.icon || 'regular-cog'" size="18px" /></span>
                 {{ activeStation.name }}
-                <lu-status
+                <ldd-status
                     v-if="activeStation.counts.overdue"
                     state="err"
                     :label="$tc('ld-opus.station.overdueCount', activeStation.counts.overdue, { n: activeStation.counts.overdue })"
                 />
-                <lu-status
+                <ldd-status
                     v-if="activeStation.counts.blocked"
                     state="err"
                     :label="$tc('ld-opus.station.blockedCount', activeStation.counts.blocked, { n: activeStation.counts.blocked })"
@@ -136,16 +136,16 @@ export default {
 
         <template v-else>
             <h1 class="lu-workspace__heading">{{ $tc('ld-opus.workspace.pickTitle') }}</h1>
-            <lu-info-card name="workspace" :title="$tc('ld-opus.workspace.infoTitle')">
+            <ldd-info-card name="workspace" :title="$tc('ld-opus.workspace.infoTitle')">
                 {{ $tc('ld-opus.workspace.infoText') }}
-            </lu-info-card>
+            </ldd-info-card>
 
             <template v-if="stations.length">
-                <p class="lu-muted lu-workspace__board-help">
+                <p class="ldd-muted lu-workspace__board-help">
                     <mt-icon name="regular-info-circle" size="12px" />
                     {{ $tc('ld-opus.workspace.bottleneckHelp') }}
                 </p>
-                <lu-tile-board :groups="boardGroups" @select="selectStation" />
+                <ldd-tile-board :groups="boardGroups" @select="selectStation" />
             </template>
 
             <mt-empty-state
@@ -164,12 +164,12 @@ export default {
             />
         </template>
     </div>
-</lu-workspace-frame>`,
+</ldd-workspace-frame>`,
 
     inject: ['acl'],
 
-    // lu-page-title (Admin-Design 1.4.2, DESIGN.md 7.12): Tab-Titel beim Verlassen zurücksetzen (F13)
-    mixins: [Mixin.getByName('lu-design'), Mixin.getByName('notification'), Mixin.getByName('lu-page-title')],
+    // ldd-page-title (Admin-Design 1.4.2, DESIGN.md 7.12): Tab-Titel beim Verlassen zurücksetzen (F13)
+    mixins: [Mixin.getByName('ldd-design'), Mixin.getByName('notification'), Mixin.getByName('ldd-page-title')],
 
     props: {
         stationId: { type: String, default: null },

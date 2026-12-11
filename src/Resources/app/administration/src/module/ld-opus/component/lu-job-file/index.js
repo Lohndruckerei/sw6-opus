@@ -25,22 +25,22 @@ export default {
     <mt-loader v-if="!job && isLoading" />
 
     <template v-if="job">
-        <header class="lu-header lu-job-file__header">
-            <span class="lu-header__icon"><mt-icon name="regular-printer" size="24px" /></span>
-            <div class="lu-header__main">
-                <h1 class="lu-header__title">
+        <header class="ldd-header lu-job-file__header">
+            <span class="ldd-header__icon"><mt-icon name="regular-printer" size="24px" /></span>
+            <div class="ldd-header__main">
+                <h1 class="ldd-header__title">
                     {{ job.jobNumber }}
                     <lu-job-kind-chip :kind="job.kind || null" :counter="job.counter || null" :job-number="job.jobNumber" />
-                    <lu-status :state="jobDesign" :label="$tc('ld-opus.jobStatus.' + job.status)" />
-                    <lu-status v-if="urgencyState" :state="urgencyState" :label="$tc('ld-opus.urgency.' + job.urgency)" />
-                    <lu-chip v-if="job.express" color="c2" icon="regular-exclamation-triangle" :label="$tc('ld-opus.job.express')" />
-                    <lu-chip v-if="job.offRoute" color="c3" icon="regular-shuffle" :label="$tc('ld-opus.reroute.offRoute')" :title="$tc('ld-opus.reroute.offRouteHelp')" />
-                    <lu-chip v-if="job.repeatOf" color="c2" icon="regular-repeat" :label="repeatChip" :title="$tc('ld-opus.repeat.chipHelp')" />
+                    <ldd-status :state="jobDesign" :label="$tc('ld-opus.jobStatus.' + job.status)" />
+                    <ldd-status v-if="urgencyState" :state="urgencyState" :label="$tc('ld-opus.urgency.' + job.urgency)" />
+                    <ldd-chip v-if="job.express" color="c2" icon="regular-exclamation-triangle" :label="$tc('ld-opus.job.express')" />
+                    <ldd-chip v-if="job.offRoute" color="c3" icon="regular-shuffle" :label="$tc('ld-opus.reroute.offRoute')" :title="$tc('ld-opus.reroute.offRouteHelp')" />
+                    <ldd-chip v-if="job.repeatOf" color="c2" icon="regular-repeat" :label="repeatChip" :title="$tc('ld-opus.repeat.chipHelp')" />
                 </h1>
                 <p class="lu-job-file__label">
                     {{ job.lineItem.label }}
                 </p>
-                <p class="lu-header__meta">
+                <p class="ldd-header__meta">
                     <lu-order-link :order="job.order" :line-item-id="job.lineItem.id || null" />
                     · {{ customerName }}
                     · {{ $tc('ld-opus.job.dueDate') }} {{ formatDate(job.dueDate) }}
@@ -76,9 +76,9 @@ export default {
                     </span>
                 </p>
             </div>
-            <div class="lu-header__chips lu-job-file__header-actions">
+            <div class="ldd-header__chips lu-job-file__header-actions">
                 <!-- Ü1 (DESIGN 7.15): derselbe Auftrag in Ordo, Proba, Versand; Opus selbst erscheint nicht -->
-                <lu-workplace-jump
+                <ldd-workplace-jump
                     :order-id="job.order.id || null"
                     :order-number="job.order.orderNumber || null"
                     :line-item-id="job.lineItem.id || null"
@@ -122,24 +122,24 @@ export default {
                             <div class="lu-job-file__step-head">
                                 <strong v-if="step.station">{{ step.station.name }}</strong>
                                 <strong v-else class="lu-job-file__nomachine">{{ $tc('ld-opus.machine.none') }}</strong>
-                                <span v-if="step.process && step.process.label !== (step.station && step.station.name)" class="lu-muted">{{ step.process.label }}</span>
-                                <lu-status :state="stepDesign(step)" :label="stepLabel(step)" />
-                                <lu-chip v-if="isManualMachine(step)" color="c4" icon="regular-user" :label="$tc('ld-opus.machine.manualChip')" />
-                                <lu-chip
+                                <span v-if="step.process && step.process.label !== (step.station && step.station.name)" class="ldd-muted">{{ step.process.label }}</span>
+                                <ldd-status :state="stepDesign(step)" :label="stepLabel(step)" />
+                                <ldd-chip v-if="isManualMachine(step)" color="c4" icon="regular-user" :label="$tc('ld-opus.machine.manualChip')" />
+                                <ldd-chip
                                     v-if="step.origin.type === 'reroute'"
                                     color="c3"
                                     icon="regular-shuffle"
                                     :label="$tc('ld-opus.reroute.originFrom', 0, { station: rerouteFromName(step) })"
                                     :title="$tc('ld-opus.job.origin.reroute')"
                                 />
-                                <lu-chip
+                                <ldd-chip
                                     v-if="step.origin.type === 'reroute' && step.origin.followUp"
                                     color="c4"
                                     icon="regular-lightbulb"
                                     :label="$tc('ld-opus.reroute.originFollowUp')"
                                     :title="$tc('ld-opus.reroute.originFollowUpHelp')"
                                 />
-                                <lu-chip
+                                <ldd-chip
                                     v-else-if="step.origin.type !== 'route' && step.origin.type !== 'reroute'"
                                     color="c1"
                                     :icon="step.origin.type === 'rule' ? 'regular-sliders-v' : 'regular-user'"
@@ -147,7 +147,7 @@ export default {
                                     :title="$tc('ld-opus.job.origin.' + step.origin.type)"
                                 />
                             </div>
-                            <div class="lu-muted lu-job-file__step-times">
+                            <div class="ldd-muted lu-job-file__step-times">
                                 <template v-if="step.startedAt">{{ $tc('ld-opus.station.startedBy', 0, { name: step.startedBy?.name || '–', time: formatTime(step.startedAt) }) }}</template>
                                 <template v-if="step.finishedAt"> · {{ $tc('ld-opus.station.finishedBy', 0, { name: step.finishedBy?.name || '–', time: formatTime(step.finishedAt) }) }}</template>
                                 <template v-if="!step.startedAt && step.waitingSince && ['waiting', 'blocked'].includes(step.status)">{{ $tc('ld-opus.job.readySince', 0, { time: formatTime(step.waitingSince) }) }}</template>
@@ -187,7 +187,7 @@ export default {
                                 <summary>
                                     <mt-icon name="regular-check-square" size="12px" />
                                     {{ $tc('ld-opus.checklist.title') }}
-                                    <lu-status :state="checklistState(step)" :label="checklistSummary(step)" />
+                                    <ldd-status :state="checklistState(step)" :label="checklistSummary(step)" />
                                 </summary>
                                 <lu-checklist mode="result" :checklist="step.checklist" :can-reroute="actions(step).includes('reroute')"
                                     @reroute="rerouteFromHint(step, $event)" />
@@ -249,11 +249,11 @@ export default {
 
             <div class="lu-job-file__side">
                 <mt-card :title="$tc('ld-opus.ticket.title')" position-identifier="lu-job-file-ticket">
-                    <p v-if="job.ticket" class="lu-muted">
+                    <p v-if="job.ticket" class="ldd-muted">
                         {{ $tc('ld-opus.ticket.last', 0, { number: job.ticket.documentNumber || '–', time: formatTime(job.ticket.createdAt) }) }}
                         <template v-if="job.ticket.createdBy"> · {{ job.ticket.createdBy.name }}</template>
                     </p>
-                    <p v-else class="lu-muted">{{ $tc('ld-opus.ticket.none') }}</p>
+                    <p v-else class="ldd-muted">{{ $tc('ld-opus.ticket.none') }}</p>
                     <mt-banner v-if="job.ticket && !job.ticket.qr" variant="attention">{{ $tc('ld-opus.ticket.noQr') }}</mt-banner>
                     <div class="lu-job-file__actions">
                         <mt-button v-if="job.ticket" variant="secondary" size="small" @click="openDocument(job.ticket)">
@@ -310,7 +310,7 @@ export default {
                                 <strong>{{ logLabel(entry) }}</strong>
                                 <template v-if="entry.stationName"> · {{ entry.stationName }}</template>
                             </div>
-                            <div class="lu-muted">{{ entry.actor.name }} · {{ formatTime(entry.createdAt) }}</div>
+                            <div class="ldd-muted">{{ entry.actor.name }} · {{ formatTime(entry.createdAt) }}</div>
                             <div v-if="entry.reason" class="lu-job-file__reason">{{ entry.reason }}</div>
                         </li>
                     </ul>

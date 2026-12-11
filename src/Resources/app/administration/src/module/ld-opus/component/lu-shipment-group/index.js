@@ -18,16 +18,16 @@ export default {
     template: `
 <article class="lu-shipment" :class="'is--' + group.status" :aria-label="group.label">
     <header class="lu-shipment__head">
-        <span class="lu-sicon"><mt-icon :name="group.pickup ? 'regular-user' : 'regular-truck'" size="16px" /></span>
+        <span class="ldd-sicon"><mt-icon :name="group.pickup ? 'regular-user' : 'regular-truck'" size="16px" /></span>
         <h2 class="lu-shipment__title">{{ group.label }}</h2>
-        <lu-status :state="design" :label="statusLabel" />
-        <lu-chip v-if="group.origin === 'manual'" color="c4" icon="regular-user" :label="$tc('ld-opus.shipping.origin.manual')"
+        <ldd-status :state="design" :label="statusLabel" />
+        <ldd-chip v-if="group.origin === 'manual'" color="c4" icon="regular-user" :label="$tc('ld-opus.shipping.origin.manual')"
             :title="$tc('ld-opus.shipping.origin.manualHelp')" />
-        <lu-chip v-else-if="group.origin === 'release'" color="c3" icon="regular-forward" :label="$tc('ld-opus.shipping.origin.release')"
+        <ldd-chip v-else-if="group.origin === 'release'" color="c3" icon="regular-forward" :label="$tc('ld-opus.shipping.origin.release')"
             :title="$tc('ld-opus.shipping.origin.releaseHelp')" />
-        <lu-chip v-else-if="group.origin === 'complaint'" color="c2" icon="regular-exclamation-circle" :label="$tc('ld-opus.shipping.origin.complaint')"
+        <ldd-chip v-else-if="group.origin === 'complaint'" color="c2" icon="regular-exclamation-circle" :label="$tc('ld-opus.shipping.origin.complaint')"
             :title="$tc('ld-opus.shipping.origin.complaintHelp')" />
-        <lu-chip v-else-if="group.origin === 'partial'" color="c3" icon="regular-boxes" :label="$tc('ld-opus.shipping.origin.partial')"
+        <ldd-chip v-else-if="group.origin === 'partial'" color="c3" icon="regular-boxes" :label="$tc('ld-opus.shipping.origin.partial')"
             :title="fromLabel ? $tc('ld-opus.shipping.origin.partialHelpFrom', 0, { label: fromLabel }) : $tc('ld-opus.shipping.origin.partialHelp')" />
         <span class="lu-shipment__due" :title="$tc('ld-opus.shipping.dueHelp')">
             <mt-icon name="regular-calendar" size="12px" />
@@ -44,19 +44,19 @@ export default {
             <span>{{ addressLine }}</span>
         </template>
         <template v-else>
-            <mt-icon name="regular-map-marker" size="12px" /> <span class="lu-muted">{{ $tc('ld-opus.shipping.noAddress') }}</span>
+            <mt-icon name="regular-map-marker" size="12px" /> <span class="ldd-muted">{{ $tc('ld-opus.shipping.noAddress') }}</span>
         </template>
-        <lu-chip v-if="group.shippingMethod" :color="carrierColor(group.shippingMethod.name)" icon="regular-truck" :label="group.shippingMethod.name"
+        <ldd-chip v-if="group.shippingMethod" :color="carrierColor(group.shippingMethod.name)" icon="regular-truck" :label="group.shippingMethod.name"
             :title="$tc('ld-opus.shipping.methodHelp')" />
     </p>
 
     <ul class="lu-shipment__jobs">
         <li v-for="job in group.jobs" :key="job.jobId" class="lu-shipment__job" :class="'is--' + jobState(job)">
-            <lu-status :state="jobDesign(job)" :label="jobLabel(job)" />
+            <ldd-status :state="jobDesign(job)" :label="jobLabel(job)" />
             <a href="#" class="lu-shipment__job-number" @click.prevent="$emit('open-job', job.jobId)">{{ job.jobNumber }}</a>
             <lu-job-kind-chip :kind="job.kind || null" :job-number="job.jobNumber" />
             <span class="lu-shipment__job-label">{{ job.lineItemLabel }}</span>
-            <span class="lu-muted lu-shipment__job-where">{{ jobWhere(job) }}</span>
+            <span class="ldd-muted lu-shipment__job-where">{{ jobWhere(job) }}</span>
             <span v-if="jobActions(job).length" class="lu-shipment__job-actions">
                 <mt-button v-if="jobActions(job).includes('unblock')" variant="secondary" size="small" :disabled="busy"
                     @click="$emit('job-action', { action: 'unblock', job, group })">
@@ -70,10 +70,10 @@ export default {
         </li>
         <li v-for="pos in pendingPositions" :key="'pending-' + pos.lineItemId" class="lu-shipment__job is--pending"
             :title="$tc('ld-opus.shipping.pending.help')">
-            <lu-status state="warn" :label="$tc('ld-opus.shipping.job.missing')" />
+            <ldd-status state="warn" :label="$tc('ld-opus.shipping.job.missing')" />
             <span class="lu-shipment__job-number">{{ pos.positionNumber }}</span>
             <span class="lu-shipment__job-label">{{ pos.lineItemLabel }}</span>
-            <span class="lu-muted lu-shipment__job-where">
+            <span class="ldd-muted lu-shipment__job-where">
                 {{ $tc('ld-opus.shipping.pending.where') }} · {{ $tc('ld-opus.shipping.job.quantity', pos.quantity, { n: pos.quantity }) }}
             </span>
         </li>
@@ -96,9 +96,9 @@ export default {
             <template v-if="group.trackingCodes.length">
                 <code v-for="code in group.trackingCodes" :key="code" class="lu-shipment__code">{{ code }}</code>
             </template>
-            <span v-else class="lu-muted">{{ $tc('ld-opus.shipping.trackingNone') }}</span>
+            <span v-else class="ldd-muted">{{ $tc('ld-opus.shipping.trackingNone') }}</span>
         </p>
-        <p v-if="!group.pickup" class="lu-muted">
+        <p v-if="!group.pickup" class="ldd-muted">
             {{ $tc(group.notifyCustomer ? 'ld-opus.shipping.notified' : 'ld-opus.shipping.notNotified') }}
             · {{ $tc(group.vecturaShipmentId ? 'ld-opus.shipping.reported' : 'ld-opus.shipping.notReported') }}
         </p>
@@ -108,7 +108,7 @@ export default {
         <mt-icon name="regular-ban" size="12px" />
         <span>{{ $tc(group.pickup ? 'ld-opus.shipping.heldBackPickup' : 'ld-opus.shipping.heldBack') }}</span>
     </p>
-    <p v-else-if="group.status === 'collecting' && missingCount" class="lu-muted lu-shipment__hint">
+    <p v-else-if="group.status === 'collecting' && missingCount" class="ldd-muted lu-shipment__hint">
         <mt-icon name="regular-info-circle" size="12px" />
         <span>{{ $tc('ld-opus.shipping.collectingHint', missingCount, { n: missingCount }) }}</span>
     </p>

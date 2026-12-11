@@ -20,7 +20,7 @@ import { TRACKING_MAX, TRACKING_MAX_LENGTH, parseTrackingCodes, vecturaDetail, v
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="$tc(pickup ? 'ld-opus.shipping.finish.titlePickup' : 'ld-opus.shipping.finish.title', 0, { label: group.label })"
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc(pickup ? 'ld-opus.shipping.finish.titlePickup' : 'ld-opus.shipping.finish.title', 0, { label: group.label })"
     :variant="hasChecklist ? 'large' : 'default'" @modal-close="$emit('close')">
     <p class="lu-finish__text">
         {{ $tc(pickup ? 'ld-opus.shipping.finish.textPickup' : 'ld-opus.shipping.finish.text', active.length, { n: active.length }) }}
@@ -35,7 +35,7 @@ export default {
     >
         <h3 class="lu-shipment-modal__line-title">
             <span>{{ job.jobNumber }} · {{ job.lineItemLabel }}</span>
-            <span class="lu-muted">{{ inGroupText(job) }}</span>
+            <span class="ldd-muted">{{ inGroupText(job) }}</span>
         </h3>
 
         <template v-if="groupQuantity(job) > 1">
@@ -50,7 +50,7 @@ export default {
                 :disabled="busy"
                 @update:model-value="setQuantity(job, $event)"
             />
-            <p v-if="isPartial(job)" class="lu-muted lu-shipment-modal__hint lu-shipment-modal__partial">
+            <p v-if="isPartial(job)" class="ldd-muted lu-shipment-modal__hint lu-shipment-modal__partial">
                 <mt-icon name="regular-boxes" size="12px" />
                 {{ $tc(pickup ? 'ld-opus.shipping.finish.partialPickup' : 'ld-opus.shipping.finish.partial', 0, { n: quantities[job.jobId], rest: groupQuantity(job) - quantities[job.jobId] }) }}
             </p>
@@ -59,7 +59,7 @@ export default {
         <template v-if="job.checklist">
             <h4 class="lu-finish__checklist-title">
                 <mt-icon name="regular-check-square" size="16px" /> {{ $tc('ld-opus.checklist.title') }}
-                <lu-chip v-if="job.checklist.required" color="c1" :label="$tc('ld-opus.checklist.requiredChip')" :title="$tc('ld-opus.checklist.requiredHelp')" />
+                <ldd-chip v-if="job.checklist.required" color="c1" :label="$tc('ld-opus.checklist.requiredChip')" :title="$tc('ld-opus.checklist.requiredHelp')" />
             </h4>
             <lu-checklist
                 :model-value="checked[job.stepId] || []"
@@ -85,7 +85,7 @@ export default {
             :error="codesError ? { detail: codesError } : null"
             :disabled="busy"
         />
-        <p class="lu-muted lu-shipment-modal__hint">
+        <p class="ldd-muted lu-shipment-modal__hint">
             <template v-if="codes.length">
                 {{ $tc('ld-opus.shipping.finish.codesCount', codes.length, { n: codes.length }) }}
                 <code v-for="code in codes" :key="code" class="lu-shipment__code">{{ code }}</code>
@@ -105,7 +105,7 @@ export default {
             {{ $tc('ld-opus.shipping.finish.noVecturaText') }}
         </mt-banner>
     </template>
-    <p v-else class="lu-muted lu-shipment-modal__hint">
+    <p v-else class="ldd-muted lu-shipment-modal__hint">
         <mt-icon name="regular-info-circle" size="12px" /> {{ $tc(vectura ? 'ld-opus.shipping.finish.pickupHint' : 'ld-opus.shipping.finish.pickupHintNoVectura') }}
     </p>
 
@@ -122,7 +122,7 @@ export default {
         {{ error }}
         <ul v-if="vecturaErrors.length" class="lu-shipment-modal__errors">
             <li v-for="(e, index) in vecturaErrors" :key="index">
-                {{ errorText(e) }} <code v-if="errorText(e) !== e.code" class="lu-muted">{{ e.code }}</code>
+                {{ errorText(e) }} <code v-if="errorText(e) !== e.code" class="ldd-muted">{{ e.code }}</code>
                 <small v-if="errorDetail(e)" class="lu-vectura-detail">{{ errorDetail(e) }}</small>
             </li>
         </ul>
@@ -143,8 +143,8 @@ export default {
     </template>
 </sw-modal>`,
 
-    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
-    mixins: [Shopware.Mixin.getByName('lu-design')],
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über lddDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'confirm', 'deviate'],
 

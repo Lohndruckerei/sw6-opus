@@ -6,14 +6,14 @@
  */
 export default {
     template: `
-<sw-modal :class="luDesignClass" :title="title" variant="default" @modal-close="$emit('close')">
+<sw-modal class="lu-modal" :class="lddDesignClass" :title="title" variant="default" @modal-close="$emit('close')">
     <p class="lu-finish__text">{{ text }}</p>
     <ul class="lu-bulk__list" :aria-label="$tc('ld-opus.bulk.included')">
         <li v-for="item in items" :key="item.stepId">
             <mt-icon :name="mode === 'start' ? 'regular-play' : 'regular-checkmark-s'" size="12px" />
             <strong>{{ item.job.jobNumber }}</strong>
-            <span class="lu-muted">{{ item.job.lineItem.label }}</span>
-            <span v-if="mode === 'finish'" class="lu-muted">
+            <span class="ldd-muted">{{ item.job.lineItem.label }}</span>
+            <span v-if="mode === 'finish'" class="ldd-muted">
                 → {{ item.nextStation ? item.nextStation.name : $tc('ld-opus.station.last') }}
             </span>
         </li>
@@ -26,7 +26,7 @@ export default {
             <li v-for="entry in skipped" :key="entry.item.stepId">
                 <mt-icon name="regular-minus-circle" size="12px" />
                 <strong>{{ entry.item.job.jobNumber }}</strong>
-                <span class="lu-muted">{{ $tc('ld-opus.bulk.reason.' + entry.reason) }}</span>
+                <span class="ldd-muted">{{ $tc('ld-opus.bulk.reason.' + entry.reason) }}</span>
             </li>
         </ul>
     </template>
@@ -38,7 +38,7 @@ export default {
         :placeholder="$tc('ld-opus.finish.notePlaceholder')"
         :maxlength="1000"
     />
-    <p v-if="progress" class="lu-muted">{{ $tc('ld-opus.bulk.progress', 0, progress) }}</p>
+    <p v-if="progress" class="ldd-muted">{{ $tc('ld-opus.bulk.progress', 0, progress) }}</p>
     <template #modal-footer>
         <mt-button variant="secondary" size="small" :disabled="busy" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
         <mt-button variant="primary" size="small" :disabled="busy || !items.length" @click="$emit('confirm', note.trim() || null)">
@@ -47,8 +47,8 @@ export default {
     </template>
 </sw-modal>`,
 
-    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über luDesignClass am Dialog
-    mixins: [Shopware.Mixin.getByName('lu-design')],
+    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über lddDesignClass am Dialog
+    mixins: [Shopware.Mixin.getByName('ldd-design')],
 
     emits: ['close', 'confirm'],
 

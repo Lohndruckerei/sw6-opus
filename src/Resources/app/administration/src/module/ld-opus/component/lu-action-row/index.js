@@ -54,8 +54,8 @@ export default {
             <mt-select v-if="sourceType === 'option'" :model-value="action.source.group || ''" :label="$tc('ld-opus.setup.act.sourceGroup')"
                 :help-text="$tc('ld-opus.setup.act.sourceGroupHelp')" :options="groupOptions" :error="err('/source/group')" :disabled="disabled"
                 @update:model-value="setGroup" />
-            <p v-if="settingType" class="lu-muted lu-action__hint">{{ $tc('ld-opus.setup.act.fromOrderKinds.' + settingType.kind) }}</p>
-            <p v-if="settingType && settingType.repeat" class="lu-muted lu-action__hint">
+            <p v-if="settingType" class="ldd-muted lu-action__hint">{{ $tc('ld-opus.setup.act.fromOrderKinds.' + settingType.kind) }}</p>
+            <p v-if="settingType && settingType.repeat" class="ldd-muted lu-action__hint">
                 <mt-icon name="regular-repeat" size="12px" /> {{ $tc('ld-opus.setup.act.fromOrderRepeat') }}
             </p>
             <lu-order-map v-if="settingType && sourceReady" class="lu-action__map" :action="action" :setting-type="settingType"
@@ -67,7 +67,7 @@ export default {
             :maxlength="500" :error="err('/note')" :disabled="disabled" />
         <mt-number-field v-if="action.type === 'setPriority'" v-model="action.value" number-type="int" :label="$tc('ld-opus.setup.act.priority')"
             :help-text="$tc('ld-opus.setup.act.priorityHelp')" :error="err('/value')" :disabled="disabled" />
-        <p v-if="hint" class="lu-muted lu-action__hint">{{ hint }}</p>
+        <p v-if="hint" class="ldd-muted lu-action__hint">{{ hint }}</p>
     </div>
     <button v-if="!disabled" type="button" class="lu-cond__remove" :aria-label="$tc('ld-opus.setup.act.remove')" @click="$emit('remove')">
         <mt-icon name="regular-trash" size="14px" />

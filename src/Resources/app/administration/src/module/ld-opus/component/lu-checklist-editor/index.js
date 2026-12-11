@@ -83,12 +83,12 @@ export default {
         </div>
     </div>
 
-    <p v-if="!items.length" class="lu-muted">{{ $tc('ld-opus.checklist.edit.empty') }}</p>
+    <p v-if="!items.length" class="ldd-muted">{{ $tc('ld-opus.checklist.edit.empty') }}</p>
     <div v-if="!disabled" class="lu-checklist-editor__add">
         <mt-button variant="secondary" size="small" :disabled="items.length >= max" @click="add">
             <mt-icon name="regular-plus-circle" size="14px" /> {{ $tc('ld-opus.checklist.edit.add') }}
         </mt-button>
-        <span v-if="items.length >= max" class="lu-muted">{{ $tc('ld-opus.checklist.edit.max', 0, { n: max }) }}</span>
+        <span v-if="items.length >= max" class="ldd-muted">{{ $tc('ld-opus.checklist.edit.max', 0, { n: max }) }}</span>
     </div>
 </div>`,
 

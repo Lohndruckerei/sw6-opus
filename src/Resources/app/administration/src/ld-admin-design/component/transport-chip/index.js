@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { TRANSPORTS } from '../../constants';
 
 /**
@@ -8,7 +8,7 @@ import { TRANSPORTS } from '../../constants';
  */
 export default {
     template: `
-<lu-chip
+<ldd-chip
     :label="label"
     :color="config.color"
     :icon="config.icon"
@@ -34,7 +34,7 @@ export default {
         },
 
         label() {
-            const key = `lu-design.transports.${this.transport}`;
+            const key = `ldd-design.transports.${this.transport}`;
 
             return this.$te(key) ? this.$tc(key) : this.transport;
         },
