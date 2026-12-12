@@ -1,7 +1,7 @@
-/* GENERIERT aus ld-admin-design 2.3.0 (09ec7a6) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 3.0.0 (6fa86fa) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Erklärkarte (DESIGN.md 7.9): Info-Banner oben in einem Bereich, schließbar. Die Wahl wird je Karte im
- * Browser gemerkt (localStorage `ld-opus.info.<name>`); geschlossen bleibt ein Link „Erklärung anzeigen“.
+ * Erklärkarte (DESIGN.md 7.9): Info-Banner oben in einem Bereich, schließbar. Seit 3.0: beim ersten Besuch offen,
+ * danach eingeklappt als „? Erklärung“; „open“ im localStorage (`ld-opus.info.<name>`) hält sie offen, bis man sie schließt.
  *
  *   <ldd-info-card name="workspace-eingang" :title="…">Ein Satz, was hier passiert, mit Beispiel.</ldd-info-card>
  */
@@ -41,7 +41,12 @@ export default {
 
     created() {
         try {
-            this.open = window.localStorage.getItem(this.storageKey) !== 'closed';
+            // Erster Besuch: offen und sofort als gesehen merken, danach eingeklappt („? Erklärung“); „Erklärung anzeigen“ öffnet sie wieder.
+            const stored = window.localStorage.getItem(this.storageKey);
+            this.open = stored === null || stored === 'open';
+            if (stored === null) {
+                window.localStorage.setItem(this.storageKey, 'closed');
+            }
         } catch {
             this.open = true;
         }
