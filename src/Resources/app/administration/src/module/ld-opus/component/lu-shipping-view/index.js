@@ -83,8 +83,8 @@ export default {
                 v-for="group in view.groups"
                 :key="group.id"
                 :group="group"
-                :can-work="canWork"
-                :can-plan="canPlan"
+                :can-work="mayWork"
+                :can-plan="mayPlan"
                 :busy="busy"
                 :groups="view.groups"
                 @action="openAction"
@@ -130,7 +130,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lu-edit')],
 
     emits: ['open-job', 'loaded'],
 
@@ -160,6 +160,13 @@ export default {
     },
 
     computed: {
+        /** Rechte und „Nur ansehen“ (lu-edit): ohne Bearbeiten keine Knöpfe der Sendungen. */
+        mayWork() {
+            return this.canWork && this.luCanEdit;
+        },
+        mayPlan() {
+            return this.canPlan && this.luCanEdit;
+        },
         /**
          * Name der Sammelstation für „Problem melden“: die Station, von der die Ansicht kam; sonst die aktuelle Station
          * eines angekommenen Jobs (groupJob.currentStation ist dort meist null) bzw. „Sammelstation“.
@@ -218,7 +225,7 @@ export default {
 
         /** 0.13: einmal nach dem ersten Laden den Dialog der Sendung aus der Jobkarte öffnen, wenn sie raus kann */
         autoOpen() {
-            if (this.autoOpened || !this.openGroupId || !this.view || !this.canWork) {
+            if (this.autoOpened || !this.openGroupId || !this.view || !this.mayWork) {
                 return;
             }
             this.autoOpened = true;

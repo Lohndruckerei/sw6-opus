@@ -130,6 +130,15 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         font-size: 13px;
     }
 
+    // B4: Hinweis auf ausgeblendete, später fällige Jobs mit „Alle anzeigen“
+    &__hidden {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: -4px 0 16px;
+        font-size: 13px;
+    }
+
     &__columns {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));

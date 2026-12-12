@@ -1,5 +1,8 @@
 import './acl';
+// „Nur ansehen“ (Admin-Design 2.3.0): luCanEdit für Komponenten im Arbeitsplatz-Rahmen
+import './mixin/lu-edit';
 import { registerWorkspace } from '../../ld-admin-design/workspace';
+import { workspaceCount } from './constants';
 
 // ldd-info-card kommt seit ld-admin-design 1.2.0 aus dem gemeinsamen Design (gleiche Props und Speicher-Schlüssel)
 Shopware.Component.register('lu-job-card', () => import('./component/lu-job-card'));
@@ -147,4 +150,8 @@ registerWorkspace({
     icon: 'regular-printer',
     adminRoute: 'sw.dashboard.index',
     order: 30,
+    // Admin-Design 2.3.0: Bearbeiten nur mit ld_opus.worker; mit ld_opus.viewer allein „Nur ansehen“ (Aktionen ausgeblendet)
+    editPrivilege: 'ld_opus.worker',
+    // Admin-Design 2.2.0: Zähler der linken Leiste = offene Schritte der eigenen Stationen; Dienst erst beim Abfragen laden
+    count: () => import('./service/opus-api').then((api) => api.default.stations()).then(({ stations }) => workspaceCount(stations)),
 });

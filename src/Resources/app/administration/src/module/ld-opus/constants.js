@@ -145,3 +145,28 @@ export function vecturaDetail(tc, item, except = []) {
     const text = vecturaText(tc, item, { withDetail: false });
     return [text, ...except].some((t) => String(t || '').includes(detail)) ? null : detail;
 }
+
+/**
+ * B4 „Heute fällig“ (Bedienung Runde 2): Standardfilter der Warteschlange. Sichtbar sind Überfälliges, heute Fälliges und
+ * Jobs ohne Termin (wie im Versand-Arbeitsplatz von Vectura); „Alle“ zeigt auch später Fälliges. Die Reihenfolge nach
+ * Dringlichkeit liefert der Server.
+ */
+export const DUE_SOON = ['overdue', 'today', 'none'];
+
+export function isDueSoon(item) {
+    return DUE_SOON.includes(item?.job?.urgency || 'none');
+}
+
+/**
+ * Zähler für die linke Leiste „Arbeitsplätze“ (Admin-Design 2.2.0): offene Schritte (wartet, in Arbeit, angehalten) aller
+ * Stationen, die der Benutzer sieht; Warnung bei Überfälligem oder Angehaltenem (wie die Kacheln der Übersicht).
+ */
+export function workspaceCount(stations) {
+    return (stations || []).reduce((sum, station) => {
+        const c = station?.counts || {};
+        return {
+            count: sum.count + (c.waiting || 0) + (c.inProgress || 0) + (c.blocked || 0),
+            warn: sum.warn || (c.overdue || 0) > 0 || (c.blocked || 0) > 0,
+        };
+    }, { count: 0, warn: false });
+}

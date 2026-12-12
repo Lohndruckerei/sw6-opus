@@ -85,7 +85,7 @@ export default {
                     :position-number="job.lineItem.position || null"
                 />
                 <mt-button
-                    v-if="canPlan && job.status !== 'cancelled'"
+                    v-if="rights.canPlan && job.status !== 'cancelled'"
                     v-tooltip="{ message: $tc('ld-opus.replacement.notAllowed'), disabled: jobActions.includes('replacement') }"
                     variant="secondary"
                     size="small"
@@ -255,7 +255,7 @@ export default {
                     </p>
                     <p v-else class="ldd-muted">{{ $tc('ld-opus.ticket.none') }}</p>
                     <mt-banner v-if="job.ticket && !job.ticket.qr" variant="attention">{{ $tc('ld-opus.ticket.noQr') }}</mt-banner>
-                    <div class="lu-job-file__actions">
+                    <div v-if="rights.canWork" class="lu-job-file__actions">
                         <mt-button v-if="job.ticket" variant="secondary" size="small" @click="openDocument(job.ticket)">
                             <mt-icon name="regular-external-link" size="14px" /> {{ $tc('ld-opus.ticket.open') }}
                         </mt-button>
@@ -444,7 +444,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lu-edit')],
 
     emits: ['loaded', 'open-shipping'],
 
@@ -487,7 +487,8 @@ export default {
             return Math.max(total - this.logEntries.length, 0);
         },
         rights() {
-            return { canWork: this.canWork, canPlan: this.canPlan };
+            // „Nur ansehen“ (lu-edit): ohne Bearbeiten keine Aktionen, auch wenn die Rechte sie erlauben würden
+            return { canWork: this.canWork && this.luCanEdit, canPlan: this.canPlan && this.luCanEdit };
         },
         jobActions() {
             return permittedActions(this.job?.allowedActions, this.rights);

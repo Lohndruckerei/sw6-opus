@@ -7,6 +7,13 @@ import { LAST_STATION_KEY, RECENT_STATIONS_KEY } from '../../constants';
 
 const { Mixin } = Shopware;
 
+/** A3: Seitenleiste „Auftrag“ von Ordo (Ordo-Vertrag 1.20, 5.11); nur über den Namen, kein Import. */
+const ORDER_PANEL = 'lo-order-panel';
+
+function hasOrderPanel() {
+    return Shopware.Component.getComponentRegistry().has(ORDER_PANEL);
+}
+
 /**
  * Arbeitsoberfläche von Opus (KONZEPT 3): Vollbild ohne Shopware-Menü, große Knöpfe, am PC/Laptop.
  * Kopfleiste mit Stations-Wechsler (ldd-picker, DESIGN 7.14: nach Prozess gegliedert, Zähler „offen“, Warnung bei
@@ -25,6 +32,7 @@ export default {
     icon="regular-printer"
     :active="activeStation ? activeStation.id : 'opus'"
     :design-switch="true"
+    :side-title="$tc('ld-opus.workspace.orderPanel')"
 >
     <template #brand>
         <a href="#" class="ldd-workspace-frame__brand" @click.prevent="toPicker">
@@ -99,7 +107,7 @@ export default {
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
                 {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
             </mt-button>
-            <lu-shipping-view :order-id="orderId" :open-group-id="$route.query.group || null" :current-station-name="activeStation ? activeStation.name : null" :can-work="canWork" :can-plan="canPlan" @open-job="openJob($event, stationId)" />
+            <lu-shipping-view ref="shippingView" :order-id="orderId" :open-group-id="$route.query.group || null" :current-station-name="activeStation ? activeStation.name : null" :can-work="canWork" :can-plan="canPlan" @open-job="openJob($event, stationId)" />
         </template>
 
         <template v-else-if="jobId">
@@ -107,7 +115,7 @@ export default {
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
                 {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
             </mt-button>
-            <lu-job-file :job-id="jobId" :can-work="canWork" :can-plan="canPlan" @open-shipping="openShipping" />
+            <lu-job-file ref="jobFile" :job-id="jobId" :can-work="canWork" :can-plan="canPlan" @loaded="onJobLoaded" @open-shipping="openShipping" />
         </template>
 
         <template v-else-if="activeStation">
@@ -164,6 +172,12 @@ export default {
             />
         </template>
     </div>
+
+    <!-- A3 (Bedienung Runde 2, DESIGN.md 7.17): Ordos Seitenleiste „Auftrag“ neben Akte und Versand-Ansicht, nur wenn Ordo
+         sie registriert hat (lose Kopplung über den Namen, Ordo-Vertrag 1.20, 5.11) -->
+    <template v-if="orderPanel" #side>
+        <component :is="orderPanel.component" :order-id="orderPanel.orderId" :line-item-id="orderPanel.lineItemId" @changed="onOrderPanelChanged" />
+    </template>
 </ldd-workspace-frame>`,
 
     inject: ['acl'],
@@ -189,7 +203,8 @@ export default {
         // visibility (0.5): welche Stationen der Benutzer sieht; hint = „Noch keiner Station zugeordnet …“
         // processes (0.7): Gliederung nach Prozess und Reihenfolge der Route; ohne Prozesse eine Gruppe „Stationen“
         // notFound (Ü1): Sprung mit term ohne Treffer; gilt nur, solange die Adresse ohne term (path) offen ist
-        return { stations: [], processes: [], visibility: null, isLoading: false, isDemo: false, recent: this.readRecent(), notFound: null };
+        // fileOrder (A3): Bestellung und Position der offenen Job-Akte für Ordos Seitenleiste
+        return { stations: [], processes: [], visibility: null, isLoading: false, isDemo: false, recent: this.readRecent(), notFound: null, fileOrder: null };
     },
 
     computed: {
@@ -266,6 +281,23 @@ export default {
                 stateLabel: bottleneck ? this.$tc('ld-opus.workspace.bottleneck') : null,
             }));
         },
+        /**
+         * A3: Seitenleiste „Auftrag“ von Ordo (lo-order-panel), nur wenn registriert. Akte: Bestellung und Position des Jobs;
+         * Versand-Ansicht: nur die Bestellung. Sonst (Station, Übersicht, Einrichtung) kein Einschub.
+         */
+        orderPanel() {
+            if (!hasOrderPanel()) {
+                return null;
+            }
+            if (this.orderId) {
+                return { component: ORDER_PANEL, orderId: this.orderId, lineItemId: null };
+            }
+            if (this.jobId && this.fileOrder && this.fileOrder.jobId === this.jobId && this.fileOrder.orderId) {
+                return { component: ORDER_PANEL, orderId: this.fileOrder.orderId, lineItemId: this.fileOrder.lineItemId };
+            }
+            return null;
+        },
+        /** Rechte; „Nur ansehen“ (ld_opus.viewer ohne worker) blenden die Komponenten zusätzlich über lu-edit aus. */
         canWork() {
             return this.acl.can('ld_opus.worker');
         },
@@ -481,6 +513,19 @@ export default {
          */
         openShipping(orderId, groupId = null) {
             this.$router.push({ name: 'ld.opus.shipping', params: { stationId: this.stationId || '-', orderId }, query: groupId ? { group: groupId } : {} });
+        },
+
+        /** A3: offene Akte geladen – Bestellung und Position für die Seitenleiste merken. */
+        onJobLoaded(job) {
+            this.fileOrder = job ? { jobId: job.id, orderId: job.order?.id || null, lineItemId: job.lineItem?.id || null } : null;
+        },
+
+        /** A3: In der Seitenleiste angehalten, fortgesetzt oder notiert – Akte bzw. Versand-Ansicht neu laden. */
+        onOrderPanelChanged() {
+            const view = this.$refs.jobFile || this.$refs.shippingView;
+            if (view && typeof view.load === 'function') {
+                view.load();
+            }
         },
 
         closeJob() {
