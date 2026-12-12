@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.1.0 (988f0af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { isWorkspaceWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
 /**
@@ -21,7 +21,9 @@ import { isWorkspaceWindow, openWorkspaceWindow, workspaces } from '../../worksp
  *   >…</ldd-workspace-frame>
  *
  * Slots: default (Inhalt), brand (ersetzt Icon + Titel), tabs (ersetzt die Reiter), actions (plugin-eigene
- * Bedienelemente rechts in der Kopfleiste, z. B. Suche), heading-actions (neben der Überschrift).
+ * Bedienelemente rechts in der Kopfleiste, z. B. Suche), heading-actions (neben der Überschrift),
+ * side (Einschub eines anderen Plugins neben der Akte, z. B. die Seitenleiste „Auftrag“ von Ordo; DESIGN.md 7.17):
+ * rechte Spalte, bei schmalem Fenster (unter 1100 px) eingeklappt unter dem Inhalt. `side-title` benennt sie.
  * Beim Wechsel von Bereich oder Akte springt der Scroll-Bereich nach oben.
  */
 export default {
@@ -90,7 +92,8 @@ export default {
         </mt-button>
     </header>
 
-    <main class="ldd-workspace-frame__main">
+    <main class="ldd-workspace-frame__main" :class="{ 'has--side': hasSide }">
+        <div class="ldd-workspace-frame__content">
         <template v-if="fileTitle !== null">
             <mt-button class="ldd-workspace-frame__back" variant="secondary" @click="$emit('close-file')">
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
@@ -125,6 +128,15 @@ export default {
         />
 
         <slot />
+        </div>
+
+        <aside v-if="hasSide" class="ldd-workspace-frame__side" :class="{ 'is--open': sideOpen }" :aria-label="sideTitle || $tc('ldd-design.workspace.sideLabel')">
+            <button type="button" class="ldd-workspace-frame__side-toggle" :aria-expanded="sideOpen ? 'true' : 'false'" @click="sideOpen = !sideOpen">
+                <mt-icon :name="sideOpen ? 'regular-chevron-down-xs' : 'regular-chevron-right-xs'" size="12px" />
+                {{ sideTitle || $tc('ldd-design.workspace.sideLabel') }}
+            </button>
+            <div v-show="sideOpen" class="ldd-workspace-frame__side-body"><slot name="side" /></div>
+        </aside>
     </main>
 </div>`,
 
@@ -137,6 +149,8 @@ export default {
     props: {
         /** Routenname dieses Arbeitsplatzes (wie bei registerWorkspace). */
         route: { type: String, required: true },
+        /** Überschrift des Einschubs (Slot side); Vorgabe „Weitere Angaben“. */
+        sideTitle: { type: String, default: '' },
         title: { type: String, required: true },
         icon: { type: String, required: false, default: 'regular-clipboard' },
         /** Bereiche als Reiter: [{ name, label, icon, count?, warn?, warnText? }] */
@@ -172,10 +186,14 @@ export default {
     },
 
     data() {
-        return { inWindow: isWorkspaceWindow() };
+        return { inWindow: isWorkspaceWindow(), sideOpen: window.matchMedia ? window.matchMedia('(min-width: 1100px)').matches : true };
     },
 
     computed: {
+        hasSide() {
+            return !!this.$slots.side;
+        },
+
         registry() {
             return workspaces();
         },

@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.1.0 (988f0af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Wechsler (DESIGN.md 7.14): ersetzt Reiter, sobald es mehr als etwa 7 Einträge gibt (z. B. Stationen).
  * Ein Knopf mit dem aktiven Eintrag (oder „Übersicht“), daneben die zuletzt gewählten; aufgeklappt eine Liste

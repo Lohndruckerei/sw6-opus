@@ -32,6 +32,7 @@
             "show": "Erklärung anzeigen"
         },
         "workspace": {
+            "sideLabel": "Weitere Angaben",
             "areasLabel": "Arbeitsbereiche",
             "switchLabel": "Weitere Arbeitsplätze",
             "openWindow": "In eigenem Fenster öffnen",

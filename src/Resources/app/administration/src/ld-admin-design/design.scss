@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 2.1.0 (988f0af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -478,6 +478,48 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         max-width: 1600px;
         margin: 0 auto;
         padding: 24px;
+
+        // Einschub eines anderen Plugins (Slot side): rechte Spalte, bei schmalem Fenster unter dem Inhalt
+        &.has--side {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 340px;
+            gap: 24px;
+            align-items: start;
+        }
+    }
+
+    &__content {
+        min-width: 0;
+    }
+
+    &__side {
+        border: 1px solid $p-border;
+        border-radius: 8px;
+        background: $p-surface;
+    }
+
+    &__side-toggle {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        padding: 10px 14px;
+        border: 0;
+        background: transparent;
+        color: $p-text;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    &__side-body {
+        padding: 0 14px 14px;
+    }
+
+    @media (max-width: 1099px) {
+        &__main.has--side {
+            grid-template-columns: minmax(0, 1fr);
+        }
     }
 
     &__head {

@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.1.0 (988f0af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Früher Schalter „Design A | B | C“; seit der Entscheidung für B nur noch der Knopf „Markieren“:
  * Plugin-Markierung (Testmodus) für alle Lohndruckerei-Plugins, siehe marker.js (auch Alt+Umschalt+M).
@@ -6,7 +6,7 @@
  */
 export default {
     template: `
-<div class="ldd-design-switch" role="group" :aria-label="$tc('ldd-design.marker.title')">
+<div v-if="isAdmin" class="ldd-design-switch" role="group" :aria-label="$tc('ldd-design.marker.title')">
     <button
         v-tooltip.bottom="{ message: $tc('ldd-design.marker.toggleTitle'), appearance: 'light' }"
         type="button"
@@ -24,6 +24,15 @@ export default {
             markerActive: window.ldAdminMarker?.active ?? false,
             markerOff: null,
         };
+    },
+
+    computed: {
+        /** Nur Administratoren sehen den Schalter „Markieren“ (Arbeitsplatz-Benutzer nicht). */
+        isAdmin() {
+            const user = Shopware.Store.get('session').currentUser;
+
+            return !!user && Shopware.Service('acl')?.isAdmin() === true;
+        },
     },
 
     created() {

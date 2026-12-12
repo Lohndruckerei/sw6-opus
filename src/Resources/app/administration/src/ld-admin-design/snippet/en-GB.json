@@ -32,6 +32,7 @@
             "show": "Show explanation"
         },
         "workspace": {
+            "sideLabel": "More details",
             "areasLabel": "Work areas",
             "switchLabel": "Other workspaces",
             "openWindow": "Open in own window",
