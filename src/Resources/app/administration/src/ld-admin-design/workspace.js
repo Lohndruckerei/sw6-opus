@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 2.1.0 (988f0af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.2.0 (940ef14) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Vollbild-Arbeitsplätze (DESIGN.md 7.12), gemeinsam für alle Lohndruckerei-Plugins.
  *
@@ -24,6 +24,12 @@ function routerInstance() {
 
     return root ? (root.config?.globalProperties?.$router || null) : null;
 }
+
+const lastKey = () => {
+    const user = Shopware.Store.get('session').currentUser;
+
+    return user ? `ld-admin-workspace-last.${user.id}` : null;
+};
 
 function createRegistry() {
     const workspaces = [];
@@ -75,8 +81,41 @@ function createRegistry() {
          */
         home() {
             const list = registry.allowed();
+            const last = registry.last();
 
-            return list.find((workspace) => !workspace.overview) || list[0];
+            return list.find((workspace) => workspace.route === last)
+                || list.find((workspace) => !workspace.overview)
+                || list[0];
+        },
+
+        /** Zuletzt benutzter Arbeitsplatz dieses Benutzers (Route) oder null; Urlaubsvertretung landet dort wieder. */
+        last() {
+            try {
+                return window.localStorage.getItem(lastKey());
+            } catch {
+                return null;
+            }
+        },
+
+        remember(route) {
+            try {
+                if (route && lastKey()) {
+                    window.localStorage.setItem(lastKey(), route);
+                }
+            } catch {
+                // Ohne Speicher gilt das Startziel nach Regel
+            }
+        },
+
+        /** Zähler aller erlaubten Arbeitsplätze mit `count`: { <route>: { count, warn } }; Fehler einzelner werden übergangen. */
+        loadCounts() {
+            const list = registry.allowed().filter((workspace) => typeof workspace.count === 'function');
+
+            return Promise.all(list.map((workspace) => Promise.resolve()
+                .then(() => workspace.count())
+                .then((result) => [workspace.route, result])
+                .catch(() => null)))
+                .then((pairs) => Object.fromEntries(pairs.filter((pair) => pair && pair[1] && pair[1].count !== undefined && pair[1].count !== null)));
         },
 
         /** true, wenn der Benutzer ausschließlich Arbeitsplatz-Rechte hat (dann ohne normale Administration). */
@@ -152,6 +191,8 @@ function createRegistry() {
  * @param {string} [options.icon]           Icon (Meteor), Standard 'regular-clipboard'
  * @param {string} [options.adminRoute]     Route „Zurück zur Administration“, z. B. 'ld.proba.index'
  * @param {number} [options.order]          Reihenfolge im Umschalter und als Ziel des Guards (klein = zuerst)
+ * @param {Function} [options.count]       `() => Promise<{ count, warn? }>`: Zähler und Warnung in der linken Leiste; ohne count kein Zähler.
+ *                                          Leichte Abfrage (z. B. nur Gesamtzahl, limit 1), sie läuft alle 60 s und beim Öffnen.
  * @param {boolean} [options.overview]      Übersichts-Arbeitsplatz (Ordo): Start nur, wenn der Benutzer keinen Fach-Arbeitsplatz
  *                                          hat; Vorgabe true für das Rechte-Präfix 'ld_ordo.', sonst false
  */

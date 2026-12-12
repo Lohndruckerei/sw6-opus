@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 2.1.0 (988f0af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 2.2.0 (940ef14) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -459,13 +459,152 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         flex: 1;
     }
 
-    &__switch {
-        display: inline-flex;
-        flex-wrap: wrap;
-        gap: 8px;
+    // Linke Leiste „Arbeitsplätze“ (DESIGN.md 7.12)
+    &__layout {
+        display: block;
+
+        &.has--rail {
+            display: grid;
+            grid-template-columns: 220px minmax(0, 1fr);
+            align-items: start;
+
+            &.is--collapsed {
+                grid-template-columns: 56px minmax(0, 1fr);
+            }
+        }
+    }
+
+    &__rail {
+        position: sticky;
+        top: 64px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        height: calc(100vh - 64px);
+        padding: 12px 8px;
+        border-right: 1px solid $p-border;
+        background: $p-surface;
+        overflow-y: auto;
+    }
+
+    &__rail-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 10px;
+        border-radius: 6px;
+        color: $p-text;
+        font-weight: 500;
+        text-decoration: none;
+
+        &:hover {
+            background: $p-sunken;
+        }
+
+        &.is--active {
+            background: color-mix(in srgb, var(--ldd-brand) 12%, transparent);
+            color: var(--ldd-brand-ink);
+            font-weight: 600;
+        }
 
         .mt-icon {
-            margin-right: 4px;
+            flex: none;
+        }
+    }
+
+    &__rail-text {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__rail-count {
+        flex: none;
+        min-width: 22px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: $p-sunken;
+        color: $p-text2;
+        font-size: 12px;
+        text-align: center;
+
+        &.is--warn {
+            background: var(--ldd-warn-bg);
+            color: var(--ldd-warn);
+        }
+    }
+
+    &__rail-toggle {
+        align-self: flex-end;
+        margin-top: auto;
+        padding: 6px 8px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: transparent;
+        color: $p-text2;
+        cursor: pointer;
+    }
+
+    &__layout.is--collapsed &__rail-text {
+        display: none;
+    }
+
+    &__layout.is--collapsed &__rail-count {
+        position: absolute;
+        right: 4px;
+        min-width: 16px;
+        padding: 0 4px;
+        font-size: 10px;
+    }
+
+    &__layout.is--collapsed &__rail-item {
+        position: relative;
+        justify-content: center;
+    }
+
+    &__menu {
+        display: none;
+        padding: 6px 8px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: transparent;
+        color: $p-text;
+        cursor: pointer;
+    }
+
+    // Handy: Leiste als Menü über dem Inhalt
+    @media (max-width: 699px) {
+        &__menu {
+            display: inline-flex;
+        }
+
+        &__layout.has--rail,
+        &__layout.has--rail.is--collapsed {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        &__rail {
+            position: fixed;
+            top: 64px;
+            left: 0;
+            z-index: 20;
+            display: none;
+            width: 260px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+
+            &.is--open {
+                display: flex;
+            }
+        }
+
+        &__layout.is--collapsed &__rail-text {
+            display: inline;
+        }
+
+        &__rail-toggle {
+            display: none;
         }
     }
 

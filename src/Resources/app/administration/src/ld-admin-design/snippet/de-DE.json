@@ -33,6 +33,9 @@
         },
         "workspace": {
             "sideLabel": "Weitere Angaben",
+            "railLabel": "Arbeitsplätze",
+            "menu": "Menü der Arbeitsplätze",
+            "railToggle": "Leiste ein- oder ausklappen",
             "areasLabel": "Arbeitsbereiche",
             "switchLabel": "Weitere Arbeitsplätze",
             "openWindow": "In eigenem Fenster öffnen",
