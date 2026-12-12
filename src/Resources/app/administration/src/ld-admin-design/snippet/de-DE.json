@@ -59,7 +59,8 @@
             "pathLabel": "Ort",
             "bell": "Hinweise",
             "noNotices": "Keine Hinweise.",
-            "hideNotices": "Hinweise ausblenden"
+            "hideNotices": "Hinweise ausblenden",
+            "toggleEntries": "Einträge von {name} ein- oder ausklappen"
         },
         "tileBoard": {
             "flowLabel": "Durchlauf: offene Einträge je Gruppe",

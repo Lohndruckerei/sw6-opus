@@ -59,7 +59,8 @@
             "pathLabel": "Location",
             "bell": "Notices",
             "noNotices": "No notices.",
-            "hideNotices": "Hide notices"
+            "hideNotices": "Hide notices",
+            "toggleEntries": "Expand or collapse entries of {name}"
         },
         "tileBoard": {
             "flowLabel": "Flow: open entries per group",

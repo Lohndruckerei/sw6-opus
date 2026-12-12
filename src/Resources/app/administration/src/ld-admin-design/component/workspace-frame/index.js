@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 3.0.1 (7d13d1a) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 3.0.2 (132eba2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { isWorkspaceWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
 /**
@@ -59,23 +59,36 @@ export default {
 
                 <template v-if="groupOpen(group) || railCollapsed">
                     <div v-for="workspace in group.items" :key="workspace.route" class="ldd-workspace-frame__rail-block">
-                        <a
-                            href="#"
-                            class="ldd-workspace-frame__rail-item ldd-workspace-frame__rail-workspace"
-                            :class="{ 'is--active': workspace.route === route, 'is--current': workspace.route === route && !active }"
-                            :title="$tc(workspace.title)"
-                            @click.prevent="openWorkspace(workspace)"
-                        >
-                            <mt-icon :name="workspace.icon" size="16px" />
-                            <span class="ldd-workspace-frame__rail-text">{{ $tc(workspace.title) }}</span>
-                            <b
-                                v-if="total(workspace) !== null"
-                                class="ldd-workspace-frame__rail-count"
-                                :class="{ 'is--warn': nav[workspace.route] && nav[workspace.route].warn }"
-                            >{{ total(workspace) }}</b>
-                        </a>
+                        <div class="ldd-workspace-frame__rail-row">
+                            <button
+                                v-if="entriesOf(workspace, null).length"
+                                type="button"
+                                class="ldd-workspace-frame__rail-arrow"
+                                :aria-expanded="workspaceOpen(workspace) ? 'true' : 'false'"
+                                :aria-label="$tc('ldd-design.workspace.toggleEntries', 0, { name: $tc(workspace.title) })"
+                                @click="toggleWorkspace(workspace)"
+                            >
+                                <mt-icon :name="workspaceOpen(workspace) ? 'regular-chevron-down-xs' : 'regular-chevron-right-xs'" size="12px" />
+                            </button>
+                            <span v-else class="ldd-workspace-frame__rail-arrow is--none"></span>
+                            <a
+                                href="#"
+                                class="ldd-workspace-frame__rail-item ldd-workspace-frame__rail-workspace"
+                                :class="{ 'is--active': workspace.route === route, 'is--current': workspace.route === route && !active }"
+                                :title="$tc(workspace.title)"
+                                @click.prevent="openWorkspace(workspace)"
+                            >
+                                <mt-icon :name="workspace.icon" size="16px" />
+                                <span class="ldd-workspace-frame__rail-text">{{ $tc(workspace.title) }}</span>
+                                <b
+                                    v-if="total(workspace) !== null"
+                                    class="ldd-workspace-frame__rail-count"
+                                    :class="{ 'is--warn': nav[workspace.route] && nav[workspace.route].warn }"
+                                >{{ total(workspace) }}</b>
+                            </a>
+                        </div>
 
-                        <template v-if="workspaceOpen(workspace, group)">
+                        <template v-if="workspaceOpen(workspace)">
                             <a
                                 v-for="entry in entriesOf(workspace, false)"
                                 :key="entry.name"
@@ -525,6 +538,10 @@ export default {
 
     created() {
         // Zuletzt benutzten Arbeitsplatz merken (Startziel, Urlaubsvertretung), Leiste und Hinweise laden.
+        // Wechsel in einen anderen Arbeitsplatz: der neue klappt auf, der alte bleibt, wie der Benutzer ihn hinterlassen hat (Vorgabe: zu).
+        if (this.registry?.last() !== this.route) {
+            this.setWorkspaceOpen(this.route, true);
+        }
         this.registry?.remember(this.route);
         this.reload();
         this.timer = window.setInterval(() => this.reload(), 60000);
@@ -587,12 +604,23 @@ export default {
             this.writeJson('groups', this.groupState);
         },
 
-        workspaceOpen(workspace, group) {
+        // Arbeitsplatz auf-/zugeklappt: eigene Wahl des Benutzers (je Benutzer im Browser gemerkt), sonst nur der aktive offen.
+        // Schmale Symbolleiste: nur der aktive zeigt seine Einträge.
+        workspaceOpen(workspace) {
             if (this.railCollapsed) {
                 return workspace.route === this.route;
             }
 
-            return workspace.route === this.route || (this.groupState[`ws.${workspace.route}`] ?? group.view === false);
+            return this.groupState[`ws.${workspace.route}`] ?? workspace.route === this.route;
+        },
+
+        toggleWorkspace(workspace) {
+            this.setWorkspaceOpen(workspace.route, !this.workspaceOpen(workspace));
+        },
+
+        setWorkspaceOpen(route, open) {
+            this.groupState = { ...this.groupState, [`ws.${route}`]: open };
+            this.writeJson('groups', this.groupState);
         },
 
         setupOpen(workspace) {
@@ -612,7 +640,7 @@ export default {
 
                 return;
             }
-            this.groupState = { ...this.groupState, [`ws.${workspace.route}`]: true };
+            this.setWorkspaceOpen(workspace.route, true);
             this.$router.push({ name: workspace.route });
         },
 

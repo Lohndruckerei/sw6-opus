@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 3.0.1 (7d13d1a) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 3.0.2 (132eba2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -750,6 +750,41 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         gap: 1px;
     }
 
+    &__rail-row {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+
+        .ldd-workspace-frame__rail-item {
+            flex: 1;
+            min-width: 0;
+        }
+    }
+
+    &__rail-arrow {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: $p-text2;
+        cursor: pointer;
+
+        &:hover {
+            background: $p-sunken;
+        }
+
+        &.is--none {
+            cursor: default;
+            pointer-events: none;
+        }
+    }
+
     &__rail-item {
         display: flex;
         align-items: center;
@@ -960,6 +995,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 
     // ----- Schmale Leiste: Symbole mit Zahlen (Zähler bleiben sichtbar) -----
+    &.is--collapsed &__rail-arrow,
     &.is--collapsed &__rail-text,
     &.is--collapsed &__rail-group,
     &.is--collapsed &__rail-setup {
@@ -1122,6 +1158,10 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         &.is--collapsed &__rail-text,
         &.is--collapsed &__rail-group {
             display: inline;
+        }
+
+        &.is--collapsed &__rail-arrow {
+            display: inline-flex;
         }
 
         &.is--collapsed &__rail-item {
