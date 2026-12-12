@@ -2,7 +2,7 @@ import './acl';
 // „Nur ansehen“ (Admin-Design 2.3.0): luCanEdit für Komponenten im Arbeitsplatz-Rahmen
 import './mixin/lu-edit';
 import { registerWorkspace } from '../../ld-admin-design/workspace';
-import { workspaceCount } from './constants';
+import { buildCounts, buildEntries, buildNotices } from './workspace-nav';
 
 // ldd-info-card kommt seit ld-admin-design 1.2.0 aus dem gemeinsamen Design (gleiche Props und Speicher-Schlüssel)
 Shopware.Component.register('lu-job-card', () => import('./component/lu-job-card'));
@@ -152,6 +152,13 @@ registerWorkspace({
     order: 30,
     // Admin-Design 2.3.0: Bearbeiten nur mit ld_opus.worker; mit ld_opus.viewer allein „Nur ansehen“ (Aktionen ausgeblendet)
     editPrivilege: 'ld_opus.worker',
-    // Admin-Design 2.2.0: Zähler der linken Leiste = offene Schritte der eigenen Stationen; Dienst erst beim Abfragen laden
-    count: () => import('./service/opus-api').then((api) => api.default.stations()).then(({ stations }) => workspaceCount(stations)),
+    // Admin-Design 3.0 (DESIGN.md 7.18): Leiste mit den Stationen, die der Benutzer sieht; Kennzahlen und Einrichtung unter
+    // „Einrichtung“. Einträge, Zähler und Hinweise teilen sich eine Abfrage (navStations); Dienst erst beim Abfragen laden.
+    entries: () => navStations().then((stations) => buildEntries(stations, { canMetrics: Shopware.Service('acl').can('ld_opus.metrics') })),
+    counts: () => navStations().then(buildCounts),
+    notices: () => navStations().then((stations) => buildNotices(stations, (key, n, values) => Shopware.Snippet.tc(key, n, values))),
 });
+
+function navStations() {
+    return import('./service/opus-api').then((api) => api.default.navStations());
+}

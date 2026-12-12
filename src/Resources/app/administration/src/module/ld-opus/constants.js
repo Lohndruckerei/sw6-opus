@@ -51,8 +51,6 @@ export const REFRESH_MS = 30000;
 
 /** Zuletzt gewählte Station je Browser (Komfort, keine Berechtigung). */
 export const LAST_STATION_KEY = 'ld-opus.last-station';
-/** Zuletzt gewählte Stationen für den Wechsler (DESIGN 7.14), JSON-Liste mit höchstens 3 IDs. */
-export const RECENT_STATIONS_KEY = 'ld-opus.stations.recent';
 
 /**
  * 0.12 (N6a): Sammelversand. Status der Sendungsgruppe (admin-shipping.schema.json#/$defs/groupStatus): „sammelt“ gelb,
@@ -158,15 +156,24 @@ export function isDueSoon(item) {
 }
 
 /**
- * Zähler für die linke Leiste „Arbeitsplätze“ (Admin-Design 2.2.0): offene Schritte (wartet, in Arbeit, angehalten) aller
- * Stationen, die der Benutzer sieht; Warnung bei Überfälligem oder Angehaltenem (wie die Kacheln der Übersicht).
+ * Dunkelmodus (DESIGN.md 7.19): Job-Arten haben frei gewählte Datenfarben (z. B. „#2b2b33“). Der Chip tönt Fläche und Schrift
+ * mit dieser Farbe; bei sehr dunklen Farben wäre die Schrift im Dunkelmodus, bei sehr hellen im hellen Modus kaum lesbar.
+ * `colorTone` sagt, ob eine Farbe sehr dunkel (`dark`) oder sehr hell (`light`) ist; der Chip nimmt dann mehr Textfarbe des
+ * Themes (opus.scss, .lu-kind-chip.is--dark-color / .is--light-color). Relative Helligkeit nach WCAG.
  */
-export function workspaceCount(stations) {
-    return (stations || []).reduce((sum, station) => {
-        const c = station?.counts || {};
-        return {
-            count: sum.count + (c.waiting || 0) + (c.inProgress || 0) + (c.blocked || 0),
-            warn: sum.warn || (c.overdue || 0) > 0 || (c.blocked || 0) > 0,
-        };
-    }, { count: 0, warn: false });
+export function colorTone(hex) {
+    const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!match) {
+        return null;
+    }
+    const digits = match[1].length === 3 ? match[1].split('').map((d) => d + d).join('') : match[1];
+    const channel = (offset) => {
+        const value = parseInt(digits.slice(offset, offset + 2), 16) / 255;
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+    if (luminance < 0.08) {
+        return 'dark';
+    }
+    return luminance > 0.4 ? 'light' : null;
 }

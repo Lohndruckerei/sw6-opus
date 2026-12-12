@@ -1,4 +1,5 @@
 import { jobKindInfo, loadJobKinds } from '../../service/job-kinds';
+import { colorTone } from '../../constants';
 
 /**
  * 0.14: Chip der Job-Art (ND „Nachdruck“, REKLA „Reklamation“, eigene Arten) mit Name und Farbe aus der Einstellung
@@ -11,6 +12,7 @@ export default {
 <span
     v-if="kind"
     class="ldd-chip lu-kind-chip"
+    :class="toneClass"
     :style="{ '--ldd-t': info.color }"
     :title="title"
 >
@@ -30,6 +32,11 @@ export default {
     computed: {
         info() {
             return jobKindInfo(this.kind);
+        },
+        /** Dunkelmodus: lesbare Schrift auf sehr dunklen bzw. sehr hellen Datenfarben (colorTone). */
+        toneClass() {
+            const tone = colorTone(this.info.color);
+            return tone ? `is--${tone}-color` : null;
         },
         icon() {
             return this.kind === 'REKLA' ? 'regular-exclamation-circle' : 'regular-repeat';

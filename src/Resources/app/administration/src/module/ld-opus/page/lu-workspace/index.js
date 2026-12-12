@@ -1,9 +1,10 @@
 // Stile von Opus erst mit der Arbeitsoberfläche laden (eigene CSS-Datei, lädt Vite beim Nachladen mit). Alle Routen
 // von Opus zeigen lu-workspace; fremde Admin-Seiten laden so nur noch das gemeinsame Admin-Design.
 import '../../opus.scss';
-import opusApi, { apiError } from '../../service/opus-api';
+import opusApi, { apiError, refreshWorkspaces } from '../../service/opus-api';
 import setupApi from '../../service/setup-api';
-import { LAST_STATION_KEY, RECENT_STATIONS_KEY } from '../../constants';
+import { LAST_STATION_KEY } from '../../constants';
+import { METRICS_ENTRY, SETUP_ENTRY } from '../../workspace-nav';
 
 const { Mixin } = Shopware;
 
@@ -16,8 +17,8 @@ function hasOrderPanel() {
 
 /**
  * Arbeitsoberfläche von Opus (KONZEPT 3): Vollbild ohne Shopware-Menü, große Knöpfe, am PC/Laptop.
- * Kopfleiste mit Stations-Wechsler (ldd-picker, DESIGN 7.14: nach Prozess gegliedert, Zähler „offen“, Warnung bei
- * Überfälligem oder Angehaltenem, die letzten drei Stationen als Chips), Suche, Design-Schalter.
+ * Admin-Design 3.0 (DESIGN 7.18): Stationen, Kennzahlen und Einrichtung stehen in der linken Leiste (registerWorkspace
+ * entries/counts/notices in index.js); die Kopfleiste trägt nur die Suche (Slot search).
  * Ü1 (DESIGN 7.15): #/opus?term=<Bestellnr>-<Pos> sucht wie die Suche; ein Treffer öffnet die Akte an der aktuellen
  * Station, bei mehreren bleibt die Trefferliste offen, ohne Treffer erscheint ein leerer Zustand mit „Zur Liste“.
  * term verschwindet danach aus der Adresse (replace, Zurück springt nicht erneut).
@@ -30,50 +31,13 @@ export default {
     route="ld.opus.workspace"
     :title="$tc('ld-opus.workspace.title')"
     icon="regular-printer"
-    :active="activeStation ? activeStation.id : 'opus'"
-    :design-switch="true"
+    :active="activeEntry"
     :side-title="$tc('ld-opus.workspace.orderPanel')"
 >
-    <template #brand>
-        <a href="#" class="ldd-workspace-frame__brand" @click.prevent="toPicker">
-            <mt-icon name="regular-printer" size="20px" />
-            {{ $tc('ld-opus.workspace.title') }}
-        </a>
-    </template>
-
-    <template #tabs>
-        <ldd-picker
-            v-if="stationItems.length"
-            class="lu-workspace__picker"
-            :items="stationItems"
-            :active="activeStation && !setupTab && !metrics ? activeStation.id : null"
-            :recent="recent"
-            :overview-label="$tc('ld-opus.workspace.allStations')"
-            @select="onPick"
-        />
-    </template>
-
-    <template #actions>
+    <!-- Admin-Design 3.0 (DESIGN.md 7.18): Stationen, Kennzahlen und Einrichtung stehen in der linken Leiste
+         (registerWorkspace entries), die Kopfleiste trägt nur noch die Suche -->
+    <template #search>
         <lu-job-search :initial-term="addressTerm" @open-job="onSearchOpen" @term-handled="clearAddressTerm" />
-        <mt-button
-            v-if="canMetrics"
-            :variant="metrics ? 'primary' : 'secondary'"
-            size="small"
-            :aria-pressed="metrics ? 'true' : 'false'"
-            @click="toMetrics"
-        >
-            <mt-icon name="regular-chart-line" size="14px" />
-            {{ $tc('ld-opus.metrics.button') }}
-        </mt-button>
-        <mt-button
-            :variant="setupTab ? 'primary' : 'secondary'"
-            size="small"
-            :aria-pressed="setupTab ? 'true' : 'false'"
-            @click="toSetup"
-        >
-            <mt-icon name="regular-cog" size="14px" />
-            {{ $tc('ld-opus.setup.button') }}
-        </mt-button>
     </template>
 
 <div class="lu-workspace__content">
@@ -90,7 +54,7 @@ export default {
             icon="regular-lock"
         />
 
-        <lu-setup v-else-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="loadStations" />
+        <lu-setup v-else-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="onStationsChanged" />
 
         <mt-empty-state
             v-else-if="showNotFound"
@@ -204,7 +168,8 @@ export default {
         // processes (0.7): Gliederung nach Prozess und Reihenfolge der Route; ohne Prozesse eine Gruppe „Stationen“
         // notFound (Ü1): Sprung mit term ohne Treffer; gilt nur, solange die Adresse ohne term (path) offen ist
         // fileOrder (A3): Bestellung und Position der offenen Job-Akte für Ordos Seitenleiste
-        return { stations: [], processes: [], visibility: null, isLoading: false, isDemo: false, recent: this.readRecent(), notFound: null, fileOrder: null };
+        // firstOpen: zuletzt benutzte Station nur beim ersten Öffnen vorschlagen, nicht beim Klick auf „Opus“ im Pfad
+        return { stations: [], processes: [], visibility: null, isLoading: false, isDemo: false, notFound: null, fileOrder: null, firstOpen: true };
     },
 
     computed: {
@@ -221,20 +186,15 @@ export default {
         activeStation() {
             return this.stations.find((station) => station.id === this.stationId) || null;
         },
-        stationItems() {
-            return this.sortedStations.map((station) => ({
-                name: station.id,
-                label: station.name,
-                icon: station.icon || 'regular-cog',
-                count: station.counts.waiting + station.counts.inProgress + station.counts.blocked,
-                warn: station.counts.overdue > 0 || station.counts.blocked > 0,
-                group: this.processOf(station)?.id || '',
-                groupLabel: this.processOf(station)?.label || '',
-                warnText: [
-                    station.counts.overdue ? this.$tc('ld-opus.station.overdueCount', station.counts.overdue, { n: station.counts.overdue }) : null,
-                    station.counts.blocked ? this.$tc('ld-opus.station.blockedCount', station.counts.blocked, { n: station.counts.blocked }) : null,
-                ].filter(Boolean).join(' · '),
-            }));
+        /** Aktiver Eintrag der linken Leiste (Namen wie in workspace-nav.js): Kennzahlen, Einrichtung oder die Station. */
+        activeEntry() {
+            if (this.metrics) {
+                return METRICS_ENTRY;
+            }
+            if (this.setupTab || this.ruleId) {
+                return SETUP_ENTRY;
+            }
+            return this.stationId && this.stationId !== '-' ? this.stationId : null;
         },
         /** Stationen sortiert nach Prozess (Routen-Reihenfolge) und innerhalb nach position. */
         sortedStations() {
@@ -325,7 +285,6 @@ export default {
         stationId(id) {
             this.scrollTop();
             this.remember(id);
-            this.addRecent(id);
             if (!this.jobId && !this.orderId) {
                 this.loadStations();
             }
@@ -356,11 +315,11 @@ export default {
                 ]);
                 this.stations = stations;
                 this.processes = processes;
-                this.addRecent(this.stationId);
                 this.visibility = visibility || null;
-                if (!this.stationId && !this.jobId && !this.orderId && !this.setupTab && !this.metrics) {
+                if (this.firstOpen && !this.stationId && !this.jobId && !this.orderId && !this.setupTab && !this.metrics) {
                     this.openLastStation();
                 }
+                this.firstOpen = false;
             } catch (error) {
                 this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.errors.load') });
             } finally {
@@ -426,37 +385,6 @@ export default {
             };
         },
 
-        /** Picker: null = Übersicht „Alle Stationen“. */
-        onPick(id) {
-            if (id) {
-                this.selectStation(id);
-                return;
-            }
-            this.toPicker();
-        },
-
-        readRecent() {
-            try {
-                const list = JSON.parse(window.localStorage.getItem(RECENT_STATIONS_KEY) || '[]');
-                return Array.isArray(list) ? list.filter((id) => typeof id === 'string').slice(0, 3) : [];
-            } catch {
-                return [];
-            }
-        },
-
-        /** Zuletzt gewählte Stationen (höchstens 3, neueste zuerst); nur Stationen, die der Benutzer sieht. */
-        addRecent(id) {
-            if (!id || !this.stations.some((station) => station.id === id)) {
-                return;
-            }
-            this.recent = [id, ...this.recent.filter((entry) => entry !== id)].slice(0, 3);
-            try {
-                window.localStorage.setItem(RECENT_STATIONS_KEY, JSON.stringify(this.recent));
-            } catch {
-                // ohne Speicher keine Chips
-            }
-        },
-
         updateStation(station) {
             const index = this.stations.findIndex((entry) => entry.id === station.id);
             if (index >= 0) {
@@ -515,6 +443,12 @@ export default {
             this.$router.push({ name: 'ld.opus.shipping', params: { stationId: this.stationId || '-', orderId }, query: groupId ? { group: groupId } : {} });
         },
 
+        /** Einrichtung hat Stationen geändert: Liste hier und linke Leiste neu laden. */
+        onStationsChanged() {
+            this.loadStations();
+            refreshWorkspaces();
+        },
+
         /** A3: offene Akte geladen – Bestellung und Position für die Seitenleiste merken. */
         onJobLoaded(job) {
             this.fileOrder = job ? { jobId: job.id, orderId: job.order?.id || null, lineItemId: job.lineItem?.id || null } : null;
@@ -534,14 +468,6 @@ export default {
                 return;
             }
             this.toPicker();
-        },
-
-        toMetrics() {
-            this.$router.push({ name: 'ld.opus.metrics' });
-        },
-
-        toSetup() {
-            this.$router.push({ name: 'ld.opus.setup', params: { tab: 'stationen' } });
         },
 
     },

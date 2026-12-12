@@ -2,6 +2,7 @@ import { jobKindsApi } from '../../service/job-kinds';
 import { fieldErrors } from '../../service/setup-api';
 import { apiError } from '../../service/opus-api';
 import { foldUmlauts } from '../../format';
+import { colorTone } from '../../constants';
 
 const { Mixin } = Shopware;
 
@@ -34,7 +35,7 @@ export default {
 
         <p class="ldd-muted">
             {{ $tc('ld-opus.setup.jobKinds.preview') }}
-            <span class="ldd-chip lu-kind-chip" :style="{ '--ldd-t': color }">
+            <span class="ldd-chip lu-kind-chip" :class="toneClass" :style="{ '--ldd-t': color }">
                 <mt-icon class="ldd-chip__icon" name="regular-repeat" size="12px" />
                 <span class="ldd-chip__label">{{ form.nameDe.trim() || form.code || $tc('ld-opus.setup.jobKinds.previewName') }}</span>
             </span>
@@ -80,6 +81,11 @@ export default {
     },
 
     computed: {
+        /** Vorschau im Dunkelmodus lesbar wie der Chip (colorTone). */
+        toneClass() {
+            const tone = colorTone(this.color);
+            return tone ? `is--${tone}-color` : null;
+        },
         isNew() {
             return !this.jobKind.code;
         },

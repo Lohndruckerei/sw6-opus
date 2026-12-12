@@ -1,8 +1,8 @@
-// Unit-Tests der reinen Hilfsfunktionen der Administration (Bedienung Runde 2: B4 „Heute fällig“, Zähler der Leiste).
+// Unit-Tests der reinen Hilfsfunktionen der Administration (Bedienung Runde 2: B4 „Heute fällig“).
 // Aufruf (Node 20): node --experimental-detect-module --test tests/Administration/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DUE_SOON, isDueSoon, workspaceCount } from '../../src/Resources/app/administration/src/module/ld-opus/constants.js';
+import { DUE_SOON, isDueSoon } from '../../src/Resources/app/administration/src/module/ld-opus/constants.js';
 
 const item = (urgency) => ({ job: { urgency } });
 
@@ -19,21 +19,14 @@ test('Heute fällig: fehlende Dringlichkeit zählt wie ohne Termin', () => {
     assert.equal(isDueSoon(null), true);
 });
 
-test('Zähler: offene Schritte aller Stationen, ohne fertig heute', () => {
-    const stations = [
-        { counts: { waiting: 3, inProgress: 1, blocked: 0, overdue: 0, doneToday: 7 } },
-        { counts: { waiting: 2, inProgress: 0, blocked: 0, overdue: 0, doneToday: 1 } },
-    ];
-    assert.deepEqual(workspaceCount(stations), { count: 6, warn: false });
-});
-
-test('Zähler: Warnung bei Überfälligem oder Angehaltenem', () => {
-    assert.deepEqual(workspaceCount([{ counts: { waiting: 1, overdue: 1 } }]), { count: 1, warn: true });
-    assert.deepEqual(workspaceCount([{ counts: { blocked: 2 } }]), { count: 2, warn: true });
-});
-
-test('Zähler: ohne Stationen 0, fehlende Zahlen zählen als 0', () => {
-    assert.deepEqual(workspaceCount([]), { count: 0, warn: false });
-    assert.deepEqual(workspaceCount(undefined), { count: 0, warn: false });
-    assert.deepEqual(workspaceCount([{}]), { count: 0, warn: false });
+test('Datenfarben: sehr dunkel, sehr hell oder mittel', async () => {
+    const { colorTone } = await import('../../src/Resources/app/administration/src/module/ld-opus/constants.js');
+    assert.equal(colorTone('#2b2b33'), 'dark');
+    assert.equal(colorTone('#000'), 'dark');
+    assert.equal(colorTone('#e0a800'), 'light');
+    assert.equal(colorTone('#ffffff'), 'light');
+    assert.equal(colorTone('#dc2626'), null);
+    assert.equal(colorTone('#009fe3'), null);
+    assert.equal(colorTone('c1'), null);
+    assert.equal(colorTone(null), null);
 });

@@ -1465,6 +1465,10 @@
                 "full": "Weiß vollflächig",
                 "fullOver": "Weiß vollflächig, Konter"
             }
+        },
+        "notices": {
+            "overdue": "{station}: 1 Job überfällig | {station}: {n} Jobs überfällig",
+            "blocked": "{station}: 1 Job angehalten | {station}: {n} Jobs angehalten"
         }
     },
     "sw-privileges": {

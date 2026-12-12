@@ -1465,6 +1465,10 @@
                 "full": "full white",
                 "fullOver": "full white, reverse"
             }
+        },
+        "notices": {
+            "overdue": "{station}: 1 job overdue | {station}: {n} jobs overdue",
+            "blocked": "{station}: 1 job on hold | {station}: {n} jobs on hold"
         }
     },
     "sw-privileges": {
