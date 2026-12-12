@@ -36,6 +36,8 @@
             "railLabel": "Workplaces",
             "menu": "Workplace menu",
             "railToggle": "Expand or collapse the bar",
+            "readOnly": "View only",
+            "readOnlyHelp": "You can view this workplace but not change anything.",
             "areasLabel": "Work areas",
             "switchLabel": "Other workspaces",
             "openWindow": "Open in own window",

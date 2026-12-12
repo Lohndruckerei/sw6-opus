@@ -36,6 +36,8 @@
             "railLabel": "Arbeitsplätze",
             "menu": "Menü der Arbeitsplätze",
             "railToggle": "Leiste ein- oder ausklappen",
+            "readOnly": "Nur ansehen",
+            "readOnlyHelp": "Du darfst diesen Arbeitsplatz ansehen, aber nichts ändern.",
             "areasLabel": "Arbeitsbereiche",
             "switchLabel": "Weitere Arbeitsplätze",
             "openWindow": "In eigenem Fenster öffnen",
