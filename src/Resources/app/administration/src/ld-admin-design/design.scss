@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 2.3.0 (09ec7a6) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 3.0.0 (6fa86fa) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -38,6 +38,28 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     --ldd-c4: #2b2b33;
     // Merkmal ohne Kategorie (p-chip color="neutral", DESIGN.md 7.3)
     --ldd-neutral: #52667a;
+}
+
+// ---------- Dunkelmodus (ab 3.0) ----------
+// Shopware 6.7 setzt das Theme als data-theme="dark" an <html> und schaltet damit die Meteor-Variablen (--color-…) um.
+// Alles, was nur auf Meteor-Variablen beruht ($p-…), folgt von selbst; hier stehen nur die eigenen Statusfarben und die Marke.
+:root[data-theme='dark'] .ldd-design {
+    --ldd-ok: #5fd37a;
+    --ldd-ok-bg: rgba(54, 208, 70, .16);
+    --ldd-ok-dot: #36d046;
+    --ldd-warn: #f5b85a;
+    --ldd-warn-bg: rgba(251, 175, 24, .16);
+    --ldd-warn-dot: #fbaf18;
+    --ldd-err: #ff8a8a;
+    --ldd-err-bg: rgba(226, 38, 42, .18);
+    --ldd-err-dot: #e2262a;
+    --ldd-off: #aab2bd;
+    --ldd-off-bg: rgba(255, 255, 255, .08);
+    --ldd-off-dot: #8a97a6;
+    --ldd-brand: #1b8f9c;
+    --ldd-brand-ink: #5fd0dc;
+    --ldd-c4: #c9cdd6;
+    --ldd-neutral: #9fb0c2;
 }
 
 // ---------- Schalter „Markieren“ (früher „Design A | B | C“) ----------
@@ -110,7 +132,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 .ldd-design .ldd-chip {
     border-radius: 3px;
     background: color-mix(in srgb, var(--ldd-t) 13%, transparent);
-    color: color-mix(in srgb, var(--ldd-t) 72%, #1c1c1c);
+    color: color-mix(in srgb, var(--ldd-t) 72%, #{$p-text});
     box-shadow: inset 3px 0 0 var(--ldd-t);
 }
 
@@ -410,36 +432,19 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 }
 
-// ---------- Vollbild-Arbeitsplatz (DESIGN.md 7.12) ----------
+// ---------- Vollbild-Arbeitsplatz (DESIGN.md 7.12, ab 3.0) ----------
+// Aufbau: linke Leiste (einzige Navigation) | Bühne (Kopfleiste, Hinweis-Streifen, Inhalt). Die Bühne scrollt, die Leiste bleibt stehen.
 .ldd-workspace-frame {
-    // Shopware setzt body/#app auf overflow: hidden – die coreRoute braucht einen eigenen Scroll-Bereich.
+    // Shopware setzt body/#app auf overflow: hidden – die coreRoute braucht eigene Scroll-Bereiche.
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
     height: 100vh;
-    overflow-y: auto;
+    overflow: hidden;
     background: var(--color-background-secondary-default, #f9fafb);
     color: $p-text;
 
-    &__bar {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px 16px;
-        padding: 8px 24px;
-        border-top: 4px solid var(--ldd-brand);
-        border-bottom: 1px solid $p-border;
-        background: $p-surface;
-    }
-
-    &__brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 18px;
-        font-weight: 600;
-        color: var(--ldd-brand-ink);
-        text-decoration: none;
+    &.is--collapsed {
+        grid-template-columns: 64px minmax(0, 1fr);
     }
 
     // Meteor-Karten nehmen sonst die Breite ihres Inhalts an und laufen in schmalen Spalten über den Rand
@@ -449,60 +454,297 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         max-width: 100%;
     }
 
-    // Reiter in der Kopfleiste ohne eigenen Rand
-    &__tabs {
-        margin: 0;
-        border-bottom: 0;
-    }
-
-    &__spacer {
-        flex: 1;
-    }
-
-    // Linke Leiste „Arbeitsplätze“ (DESIGN.md 7.12)
-    &__layout {
-        display: block;
-
-        &.has--rail {
-            display: grid;
-            grid-template-columns: 220px minmax(0, 1fr);
-            align-items: start;
-
-            &.is--collapsed {
-                grid-template-columns: 56px minmax(0, 1fr);
-            }
-        }
-    }
-
-    &__rail {
-        position: sticky;
-        top: 64px;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        height: calc(100vh - 64px);
-        padding: 12px 8px;
-        border-right: 1px solid $p-border;
-        background: $p-surface;
+    &__stage {
+        min-width: 0;
         overflow-y: auto;
     }
 
-    &__rail-item {
+    // ----- Kopfleiste -----
+    &__bar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
         display: flex;
         align-items: center;
-        gap: 10px;
-        padding: 9px 10px;
+        gap: 12px;
+        min-height: 52px;
+        padding: 6px 24px;
+        border-top: 4px solid var(--ldd-brand);
+        border-bottom: 1px solid $p-border;
+        background: $p-surface;
+    }
+
+    &__path {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        color: var(--ldd-brand-ink);
+        font-size: 16px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    &__path-part {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: $p-text2;
+        font-weight: 500;
+        text-decoration: none;
+
+        &:hover {
+            color: $p-text;
+        }
+
+        &.is--last {
+            color: $p-text;
+            font-weight: 600;
+        }
+    }
+
+    &__path-sep {
+        flex: none;
+        color: $p-text3;
+    }
+
+    &__search {
+        flex: 1;
+        max-width: 520px;
+        min-width: 0;
+        margin-left: auto;
+
+        &:empty {
+            flex: 0;
+        }
+
+        .mt-field--text-field,
+        .mt-block-field {
+            margin-bottom: 0;
+        }
+    }
+
+    &__readonly {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: var(--ldd-off-bg);
+        color: var(--ldd-off);
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    &__bell-wrap {
+        position: relative;
+        margin-left: auto;
+
+        .ldd-workspace-frame__search:not(:empty) ~ & {
+            margin-left: 0;
+        }
+    }
+
+    &__bell {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border: 1px solid $p-border;
+        border-radius: 8px;
+        background: transparent;
+        color: $p-text2;
+        cursor: pointer;
+
+        &:hover {
+            background: $p-sunken;
+        }
+
+        &.has--notices {
+            color: var(--ldd-warn);
+        }
+
+        &.has--err {
+            color: var(--ldd-err);
+        }
+    }
+
+    &__bell-count {
+        position: absolute;
+        top: -6px;
+        right: -6px;
+        min-width: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: var(--ldd-err-dot);
+        color: #fff;
+        font-size: 11px;
+        line-height: 18px;
+        text-align: center;
+    }
+
+    &__bell-pop {
+        position: absolute;
+        top: 44px;
+        right: 0;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        width: 360px;
+        max-width: calc(100vw - 24px);
+        padding: 8px;
+        border: 1px solid $p-border;
+        border-radius: 8px;
+        background: $p-surface;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    }
+
+    &__bell-empty {
+        margin: 6px 8px;
+        color: $p-text2;
+    }
+
+    &__notice-item {
+        display: flex;
+        gap: 8px;
+        padding: 8px;
         border-radius: 6px;
         color: $p-text;
-        font-weight: 500;
         text-decoration: none;
 
         &:hover {
             background: $p-sunken;
         }
 
+        &.is--warn .mt-icon {
+            color: var(--ldd-warn);
+        }
+
+        &.is--err .mt-icon {
+            color: var(--ldd-err);
+        }
+    }
+
+    // ----- Hinweis-Streifen unter der Kopfleiste -----
+    &__notices {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 8px 24px;
+        border-bottom: 1px solid $p-border;
+        background: var(--ldd-warn-bg);
+        color: var(--ldd-warn);
+
+        ul {
+            flex: 1;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 24px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        li {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+
+            &.is--err {
+                color: var(--ldd-err);
+            }
+
+            &.is--info {
+                color: $p-text2;
+            }
+        }
+
+        a {
+            color: inherit;
+            text-decoration: underline;
+        }
+    }
+
+    &__notices-close {
+        flex: none;
+        padding: 2px 4px;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+    }
+
+    // ----- Linke Leiste -----
+    &__rail {
+        position: relative;
+        z-index: 15;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        border-right: 1px solid $p-border;
+        background: $p-surface;
+    }
+
+    &__rail-scroll {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 12px 8px;
+        overflow-y: auto;
+    }
+
+    &__rail-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 10px;
+        padding: 4px 10px;
+        border: 0;
+        background: transparent;
+        color: $p-text2;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        cursor: pointer;
+
+        &:first-child {
+            margin-top: 0;
+        }
+    }
+
+    &__rail-block {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+    }
+
+    &__rail-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: $p-text;
+        font: inherit;
+        font-weight: 500;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+
+        &:hover {
+            background: $p-sunken;
+        }
+
         &.is--active {
-            background: color-mix(in srgb, var(--ldd-brand) 12%, transparent);
+            background: color-mix(in srgb, var(--ldd-brand) 14%, transparent);
             color: var(--ldd-brand-ink);
             font-weight: 600;
         }
@@ -510,6 +752,29 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         .mt-icon {
             flex: none;
         }
+    }
+
+    &__rail-workspace {
+        font-weight: 600;
+
+        &.is--current {
+            background: color-mix(in srgb, var(--ldd-brand) 14%, transparent);
+            color: var(--ldd-brand-ink);
+        }
+    }
+
+    &__rail-entry {
+        padding-left: 22px;
+        font-size: 13px;
+        font-weight: 400;
+
+        &.is--sub {
+            padding-left: 34px;
+        }
+    }
+
+    &__rail-setup {
+        color: $p-text2;
     }
 
     &__rail-text {
@@ -536,9 +801,52 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         }
     }
 
+    // ----- Fuß der Leiste: Benutzermenü -----
+    &__rail-foot {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 8px;
+        border-top: 1px solid $p-border;
+    }
+
+    &__user {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        padding: 6px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: $p-text;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover {
+            background: $p-sunken;
+        }
+    }
+
+    &__avatar {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--ldd-brand);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
     &__rail-toggle {
-        align-self: flex-end;
-        margin-top: auto;
+        flex: none;
         padding: 6px 8px;
         border: 1px solid $p-border;
         border-radius: 6px;
@@ -547,21 +855,123 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         cursor: pointer;
     }
 
-    &__layout.is--collapsed &__rail-text {
+    &__usermenu {
+        position: absolute;
+        right: 8px;
+        bottom: calc(100% + 4px);
+        left: 8px;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 220px;
+        padding: 8px;
+        border: 1px solid $p-border;
+        border-radius: 8px;
+        background: $p-surface;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    }
+
+    &__usermenu-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 4px 6px 8px;
+    }
+
+    &__usermenu-label {
+        color: $p-text2;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    &__theme {
+        display: inline-flex;
+        overflow: hidden;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+    }
+
+    &__theme-option {
+        flex: 1;
+        padding: 5px 8px;
+        border: 0;
+        background: transparent;
+        color: $p-text2;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+
+        &.is--active {
+            background: var(--ldd-brand);
+            color: #fff;
+        }
+    }
+
+    &__usermenu-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: $p-text;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover {
+            background: $p-sunken;
+        }
+    }
+
+    &__usermenu-marker {
+        margin: 4px 6px;
+    }
+
+    // ----- Schmale Leiste: Symbole mit Zahlen (Zähler bleiben sichtbar) -----
+    &.is--collapsed &__rail-text,
+    &.is--collapsed &__rail-group,
+    &.is--collapsed &__rail-setup {
         display: none;
     }
 
-    &__layout.is--collapsed &__rail-count {
+    &.is--collapsed &__rail-item {
+        position: relative;
+        justify-content: center;
+        padding: 9px 0;
+    }
+
+    &.is--collapsed &__rail-entry,
+    &.is--collapsed &__rail-entry.is--sub {
+        padding-left: 0;
+    }
+
+    &.is--collapsed &__rail-count {
         position: absolute;
-        right: 4px;
+        top: 0;
+        right: 2px;
         min-width: 16px;
         padding: 0 4px;
         font-size: 10px;
     }
 
-    &__layout.is--collapsed &__rail-item {
-        position: relative;
+    &.is--collapsed &__rail-foot {
+        flex-direction: column;
+    }
+
+    &.is--collapsed &__user {
         justify-content: center;
+        padding: 4px 0;
+    }
+
+    &.is--collapsed &__usermenu {
+        right: auto;
+        left: 8px;
+        width: 240px;
     }
 
     &__menu {
@@ -574,62 +984,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         cursor: pointer;
     }
 
-    // Handy: Leiste als Menü über dem Inhalt
-    @media (max-width: 699px) {
-        &__menu {
-            display: inline-flex;
-        }
-
-        &__layout.has--rail,
-        &__layout.has--rail.is--collapsed {
-            grid-template-columns: minmax(0, 1fr);
-        }
-
-        &__rail {
-            position: fixed;
-            top: 64px;
-            left: 0;
-            z-index: 20;
-            display: none;
-            width: 260px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
-
-            &.is--open {
-                display: flex;
-            }
-        }
-
-        &__layout.is--collapsed &__rail-text {
-            display: inline;
-        }
-
-        &__rail-toggle {
-            display: none;
-        }
-    }
-
-    &__readonly {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 3px 10px;
-        border-radius: 999px;
-        background: var(--ldd-off-bg);
-        color: var(--ldd-off);
-        font-size: 12px;
-        font-weight: 600;
-    }
-
-    &__rail-eye {
-        flex: none;
-        color: $p-text3;
-    }
-
-    &__user {
-        color: $p-text2;
-        font-size: 13px;
-    }
-
+    // ----- Inhalt -----
     &__main {
         max-width: 1600px;
         margin: 0 auto;
@@ -697,22 +1052,14 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         margin-bottom: 16px;
     }
 
-    // Unter 1000 px bricht die Kopfleiste um: nicht mehr sticky (sonst bedeckt sie den halben Bildschirm),
-    // kompakter, Inhalt mit weniger Rand. Oben Titel und Knöpfe, darunter die Reiter in einer Zeile,
-    // waagerecht scrollbar (bewusste Ausnahme von 7.4 „umbrechen“, nur im Rahmen, entschieden am 01.12.2026).
     @media (max-width: 999px) {
         &__bar {
             position: static;
-            padding: 8px 12px 0;
+            padding: 6px 12px;
         }
 
-        &__tabs {
-            order: 10;
-            flex: 0 0 100%;
-            flex-wrap: nowrap;
-            overflow-x: auto;
-            overscroll-behavior-x: contain;
-            scrollbar-width: thin;
+        &__notices {
+            padding: 8px 12px;
         }
 
         &__main {
@@ -720,25 +1067,58 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         }
     }
 
-    // Unter 600 px (Handy): noch kompakter; Nebensächliches (eigenes Fenster, Design-Schalter, Benutzername) entfällt.
-    @media (max-width: 599px) {
-        &__bar {
-            gap: 4px 8px;
-            padding: 6px 8px 0;
+    // Handy: Leiste als Menü über dem Inhalt
+    @media (max-width: 699px) {
+        &,
+        &.is--collapsed {
+            grid-template-columns: minmax(0, 1fr);
         }
 
-        &__brand {
-            font-size: 16px;
+        &__menu {
+            display: inline-flex;
         }
 
-        &__tabs .ldd-tabs__item {
+        &__rail {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            display: none;
+            width: 272px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+
+            &.is--open {
+                display: flex;
+            }
+        }
+
+        &.is--collapsed &__rail-text,
+        &.is--collapsed &__rail-group {
+            display: inline;
+        }
+
+        &.is--collapsed &__rail-item {
+            justify-content: flex-start;
             padding: 8px 10px;
         }
 
-        &__window,
-        &__user,
-        .ldd-design-switch {
+        &.is--collapsed &__rail-count {
+            position: static;
+        }
+
+        &__rail-toggle {
             display: none;
+        }
+
+        &__path {
+            overflow: hidden;
+        }
+    }
+
+    @media (max-width: 599px) {
+        &__bar {
+            gap: 8px;
+            padding: 6px 8px;
         }
 
         &__main {

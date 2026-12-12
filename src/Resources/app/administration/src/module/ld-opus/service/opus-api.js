@@ -6,6 +6,8 @@
  * Oberfläche mit den Beispielfällen des Vertrags (demo-data.js). Die Oberfläche zeigt das mit einem Hinweis an;
  * Aktionen ändern dann nur den Stand im Browser. Sobald die Controller da sind, greift automatisch die echte API.
  */
+import { sharedLoader } from '../workspace-nav';
+
 // Beispielfälle des Vertrags nur über demo-data.js (wird erst im Testbetrieb nachgeladen), nicht hier importieren.
 
 const BASE = '/_action/ld-opus';
@@ -80,7 +82,7 @@ async function call(demoFn, apiFn) {
     return data;
 }
 
-export default {
+const api = {
     async isDemo() {
         return (await detectMode()) === 'demo';
     },
@@ -269,6 +271,39 @@ export default {
         return true;
     },
 };
+
+/** Aktionen, die Zähler und Hinweise der linken Leiste ändern (Admin-Design 3.0, DESIGN.md 7.18). */
+const CHANGING = ['start', 'finish', 'block', 'unblock', 'skip', 'addStep', 'move', 'assignStation', 'reroute', 'shipmentGroup', 'replacement'];
+const REFRESH_DELAY_MS = 400;
+let refreshTimer = null;
+
+/**
+ * Nach einer erfolgreichen Aktion Leiste und Hinweise neu laden (window.ldAdminWorkspaces.refresh). Entprellt, damit
+ * Sammelaktionen (viele Starts nacheinander) nur einmal neu laden. Ohne Rahmen (Registry fehlt) passiert nichts.
+ */
+export function refreshWorkspaces() {
+    window.clearTimeout(refreshTimer);
+    refreshTimer = window.setTimeout(() => {
+        api.navStations.reset();
+        window.ldAdminWorkspaces?.refresh?.();
+    }, REFRESH_DELAY_MS);
+}
+
+/**
+ * Stationsliste für die linke Leiste (Einträge, Zähler, Hinweise in einer Abfrage, DESIGN.md 7.18). Es gibt keine eigene
+ * Zählroute; GET stations liefert die Zahlen aller sichtbaren Stationen ohne Joblisten.
+ */
+api.navStations = sharedLoader(() => api.stations().then((response) => response.stations || []), 3000);
+
+CHANGING.forEach((name) => {
+    const action = api[name];
+    api[name] = (...args) => action.apply(api, args).then((result) => {
+        refreshWorkspaces();
+        return result;
+    });
+});
+
+export default api;
 
 /** Angemeldeter Benutzer als Akteur fürs Protokoll der Testdaten. */
 export function currentActor() {

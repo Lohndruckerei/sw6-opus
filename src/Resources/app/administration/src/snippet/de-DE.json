@@ -27,7 +27,8 @@
             "bottleneckHelp": "„Engpass“ steht an einem Prozess, wenn eine seiner Stationen Überfälliges oder Angehaltenes hat oder mehr offen als ihre Kapazität, z. B. 7 offene Jobs bei Kapazität 5. Die Zahl je Kachel ist alles Offene: wartet, in Arbeit und angehalten.",
             "overCapacity": "über Kapazität {n}",
             "tileMeta": "{active} in Arbeit · {done} fertig",
-            "tileOffRoute": "keiner umgeleitet | 1 umgeleitet | {n} umgeleitet"
+            "tileOffRoute": "keiner umgeleitet | 1 umgeleitet | {n} umgeleitet",
+            "orderPanel": "Auftrag"
         },
         "station": {
             "infoTitle": "Stationsansicht",
@@ -64,7 +65,13 @@
             "nowAt": "jetzt bei {station}",
             "startedBy": "gestartet von {name} um {time}",
             "finishedBy": "fertig von {name} um {time}",
-            "overdueCount": "keiner überfällig | 1 überfällig | {n} überfällig"
+            "overdueCount": "keiner überfällig | 1 überfällig | {n} überfällig",
+            "dueLabel": "Fälligkeit",
+            "dueToday": "Heute fällig",
+            "dueTodayHelp": "Zeigt in „Wartet“ nur Überfälliges, heute Fälliges und Jobs ohne Termin. Was in Arbeit oder angehalten ist, siehst du immer.",
+            "dueAll": "Alle",
+            "hiddenLater": "{n} später fälliger Job ausgeblendet. | {n} später fällige Jobs ausgeblendet.",
+            "showAll": "Alle anzeigen"
         },
         "job": {
             "order": "Bestellung {number}",
@@ -1458,6 +1465,10 @@
                 "full": "Weiß vollflächig",
                 "fullOver": "Weiß vollflächig, Konter"
             }
+        },
+        "notices": {
+            "overdue": "{station}: 1 Job überfällig | {station}: {n} Jobs überfällig",
+            "blocked": "{station}: 1 Job angehalten | {station}: {n} Jobs angehalten"
         }
     },
     "sw-privileges": {

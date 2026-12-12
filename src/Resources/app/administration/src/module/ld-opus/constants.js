@@ -51,8 +51,6 @@ export const REFRESH_MS = 30000;
 
 /** Zuletzt gewählte Station je Browser (Komfort, keine Berechtigung). */
 export const LAST_STATION_KEY = 'ld-opus.last-station';
-/** Zuletzt gewählte Stationen für den Wechsler (DESIGN 7.14), JSON-Liste mit höchstens 3 IDs. */
-export const RECENT_STATIONS_KEY = 'ld-opus.stations.recent';
 
 /**
  * 0.12 (N6a): Sammelversand. Status der Sendungsgruppe (admin-shipping.schema.json#/$defs/groupStatus): „sammelt“ gelb,
@@ -144,4 +142,38 @@ export function vecturaDetail(tc, item, except = []) {
     }
     const text = vecturaText(tc, item, { withDetail: false });
     return [text, ...except].some((t) => String(t || '').includes(detail)) ? null : detail;
+}
+
+/**
+ * B4 „Heute fällig“ (Bedienung Runde 2): Standardfilter der Warteschlange. Sichtbar sind Überfälliges, heute Fälliges und
+ * Jobs ohne Termin (wie im Versand-Arbeitsplatz von Vectura); „Alle“ zeigt auch später Fälliges. Die Reihenfolge nach
+ * Dringlichkeit liefert der Server.
+ */
+export const DUE_SOON = ['overdue', 'today', 'none'];
+
+export function isDueSoon(item) {
+    return DUE_SOON.includes(item?.job?.urgency || 'none');
+}
+
+/**
+ * Dunkelmodus (DESIGN.md 7.19): Job-Arten haben frei gewählte Datenfarben (z. B. „#2b2b33“). Der Chip tönt Fläche und Schrift
+ * mit dieser Farbe; bei sehr dunklen Farben wäre die Schrift im Dunkelmodus, bei sehr hellen im hellen Modus kaum lesbar.
+ * `colorTone` sagt, ob eine Farbe sehr dunkel (`dark`) oder sehr hell (`light`) ist; der Chip nimmt dann mehr Textfarbe des
+ * Themes (opus.scss, .lu-kind-chip.is--dark-color / .is--light-color). Relative Helligkeit nach WCAG.
+ */
+export function colorTone(hex) {
+    const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!match) {
+        return null;
+    }
+    const digits = match[1].length === 3 ? match[1].split('').map((d) => d + d).join('') : match[1];
+    const channel = (offset) => {
+        const value = parseInt(digits.slice(offset, offset + 2), 16) / 255;
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+    if (luminance < 0.08) {
+        return 'dark';
+    }
+    return luminance > 0.4 ? 'light' : null;
 }

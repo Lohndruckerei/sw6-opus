@@ -46,7 +46,20 @@
             "logout": "Abmelden",
             "back": "Zurück zur Liste",
             "noAreaTitle": "Kein Arbeitsbereich freigeschaltet",
-            "noAreaText": "Dein Benutzer hat noch kein Recht für einen Bereich dieses Arbeitsplatzes. Bitte einen Administrator, dir die passende Rolle zu geben."
+            "noAreaText": "Dein Benutzer hat noch kein Recht für einen Bereich dieses Arbeitsplatzes. Bitte einen Administrator, dir die passende Rolle zu geben.",
+            "setup": "Einrichtung",
+            "mine": "Mein Arbeitsplatz",
+            "others": "Andere ansehen",
+            "theme": "Darstellung",
+            "themes": {
+                "light": "Hell",
+                "dark": "Dunkel",
+                "system": "System"
+            },
+            "pathLabel": "Ort",
+            "bell": "Hinweise",
+            "noNotices": "Keine Hinweise.",
+            "hideNotices": "Hinweise ausblenden"
         },
         "tileBoard": {
             "flowLabel": "Durchlauf: offene Einträge je Gruppe",

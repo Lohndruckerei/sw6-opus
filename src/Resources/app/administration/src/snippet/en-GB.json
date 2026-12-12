@@ -27,7 +27,8 @@
             "bottleneckHelp": "A process shows “Bottleneck” when one of its stations has overdue or blocked work or more open than its capacity, e.g. 7 open jobs at capacity 5. The number on each tile is everything open: waiting, in progress and blocked.",
             "overCapacity": "over capacity {n}",
             "tileMeta": "{active} in progress · {done} done",
-            "tileOffRoute": "none rerouted | 1 rerouted | {n} rerouted"
+            "tileOffRoute": "none rerouted | 1 rerouted | {n} rerouted",
+            "orderPanel": "Order"
         },
         "station": {
             "infoTitle": "Station view",
@@ -64,7 +65,13 @@
             "nowAt": "now at {station}",
             "startedBy": "started by {name} at {time}",
             "finishedBy": "done by {name} at {time}",
-            "overdueCount": "none overdue | 1 overdue | {n} overdue"
+            "overdueCount": "none overdue | 1 overdue | {n} overdue",
+            "dueLabel": "Due date",
+            "dueToday": "Due today",
+            "dueTodayHelp": "Shows only overdue jobs, jobs due today and jobs without a due date in “Waiting”. Jobs in progress or on hold are always shown.",
+            "dueAll": "All",
+            "hiddenLater": "{n} job due later is hidden. | {n} jobs due later are hidden.",
+            "showAll": "Show all"
         },
         "job": {
             "order": "Order {number}",
@@ -1458,6 +1465,10 @@
                 "full": "full white",
                 "fullOver": "full white, reverse"
             }
+        },
+        "notices": {
+            "overdue": "{station}: 1 job overdue | {station}: {n} jobs overdue",
+            "blocked": "{station}: 1 job on hold | {station}: {n} jobs on hold"
         }
     },
     "sw-privileges": {

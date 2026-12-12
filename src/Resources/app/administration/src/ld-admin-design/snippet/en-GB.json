@@ -46,7 +46,20 @@
             "logout": "Log out",
             "back": "Back to the list",
             "noAreaTitle": "No work area enabled",
-            "noAreaText": "Your user has no rights for a work area of this workspace yet. Please ask an administrator to assign the matching role."
+            "noAreaText": "Your user has no rights for a work area of this workspace yet. Please ask an administrator to assign the matching role.",
+            "setup": "Setup",
+            "mine": "My workstation",
+            "others": "View others",
+            "theme": "Appearance",
+            "themes": {
+                "light": "Light",
+                "dark": "Dark",
+                "system": "System"
+            },
+            "pathLabel": "Location",
+            "bell": "Notices",
+            "noNotices": "No notices.",
+            "hideNotices": "Hide notices"
         },
         "tileBoard": {
             "flowLabel": "Flow: open entries per group",

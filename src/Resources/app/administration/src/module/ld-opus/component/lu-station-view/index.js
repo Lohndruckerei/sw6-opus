@@ -1,5 +1,5 @@
 import opusApi, { apiError } from '../../service/opus-api';
-import { COLUMNS, REFRESH_MS, permittedActions } from '../../constants';
+import { COLUMNS, REFRESH_MS, isDueSoon, permittedActions } from '../../constants';
 import { formatTime } from '../../format';
 import { clearChecklistDraft } from '../lu-checklist';
 
@@ -45,7 +45,7 @@ export default {
     </ldd-info-card>
 
     <div class="lu-station-view__toolbar">
-        <form v-if="canWork" class="lu-station-view__scan" @submit.prevent="scan">
+        <form v-if="mayWork" class="lu-station-view__scan" @submit.prevent="scan">
             <mt-text-field
                 v-model="scanTerm"
                 :label="$tc('ld-opus.scan.label')"
@@ -84,6 +84,27 @@ export default {
                 {{ entry.label }} <b>{{ entry.count }}</b>
             </button>
         </div>
+        <div v-if="queue" class="ldd-filters" role="group" :aria-label="$tc('ld-opus.station.dueLabel')">
+            <button
+                type="button"
+                class="ldd-filter"
+                :class="{ 'is--active': !showAll }"
+                :aria-pressed="!showAll ? 'true' : 'false'"
+                :title="$tc('ld-opus.station.dueTodayHelp')"
+                @click="showAll = false"
+            >
+                {{ $tc('ld-opus.station.dueToday') }} <b>{{ dueSoonCount }}</b>
+            </button>
+            <button
+                type="button"
+                class="ldd-filter"
+                :class="{ 'is--active': showAll }"
+                :aria-pressed="showAll ? 'true' : 'false'"
+                @click="showAll = true"
+            >
+                {{ $tc('ld-opus.station.dueAll') }} <b>{{ waitingAll.length }}</b>
+            </button>
+        </div>
         <span class="lu-station-view__spacer"></span>
         <span v-if="queue" class="ldd-muted lu-station-view__stand">
             {{ $tc('ld-opus.station.upcoming', queue.upcoming, { n: queue.upcoming }) }} ·
@@ -95,7 +116,7 @@ export default {
         </mt-button>
     </div>
 
-    <div v-if="canWork && isFiltered && queue" class="lu-station-view__bulk" role="group" :aria-label="$tc('ld-opus.bulk.label')">
+    <div v-if="mayWork && isFiltered && queue" class="lu-station-view__bulk" role="group" :aria-label="$tc('ld-opus.bulk.label')">
         <mt-button
             variant="secondary"
             size="small"
@@ -118,6 +139,12 @@ export default {
         </mt-button>
         <span class="ldd-muted">{{ $tc('ld-opus.bulk.hint') }}</span>
     </div>
+
+    <p v-if="queue && hiddenLater" class="ldd-muted lu-station-view__hidden">
+        <mt-icon name="regular-info-circle" size="12px" />
+        {{ $tc('ld-opus.station.hiddenLater', hiddenLater, { n: hiddenLater }) }}
+        <a href="#" @click.prevent="showAll = true">{{ $tc('ld-opus.station.showAll') }}</a>
+    </p>
 
     <mt-empty-state
         v-if="queue && !hasAnything"
@@ -145,7 +172,7 @@ export default {
                 v-for="item in column.items"
                 :key="item.stepId"
                 :item="item"
-                :can-work="canWork"
+                :can-work="mayWork"
                 :shipping-held="!!item.collect && heldGroups.has(item.collect.groupId)"
                 :busy="busyStep === item.stepId"
                 @start="start"
@@ -237,7 +264,7 @@ export default {
     </div>
 </section>`,
 
-    mixins: [Mixin.getByName('notification')],
+    mixins: [Mixin.getByName('notification'), Mixin.getByName('lu-edit')],
 
     emits: ['open-job', 'open-shipping', 'changed'],
 
@@ -252,6 +279,8 @@ export default {
             isLoading: false,
             term: '',
             material: null,
+            // B4: Standard „Heute fällig“ (überfällig, heute, ohne Termin); „Alle“ zeigt auch später Fälliges
+            showAll: false,
             busyStep: null,
             finishing: null,
             blocking: null,
@@ -275,6 +304,10 @@ export default {
     },
 
     computed: {
+        /** Rechte und „Nur ansehen“ (lu-edit): ohne Bearbeiten keine Scan-, Sammel- und Kartenaktionen. */
+        mayWork() {
+            return this.canWork && this.luCanEdit;
+        },
         openItems() {
             return this.queue ? [...this.queue.waiting, ...this.queue.inProgress, ...(this.queue.blocked || [])] : [];
         },
@@ -296,8 +329,24 @@ export default {
                 ...column,
                 title: this.$tc(`ld-opus.station.columns.${column.key}`),
                 empty: this.$tc(`ld-opus.station.columnsEmpty.${column.key}`),
-                items: keep(this.queue?.[column.key] || []),
+                items: keep(column.key === 'waiting' ? this.waitingVisible : (this.queue?.[column.key] || [])),
             })).filter((column) => !column.hideEmpty || column.items.length);
+        },
+        /**
+         * B4: Der Filter „Heute fällig“ gilt für die Spalte „Wartet“ (die Warteschlange). Was schon in Arbeit oder
+         * angehalten ist, bleibt immer sichtbar; die Reihenfolge nach Dringlichkeit liefert der Server.
+         */
+        waitingAll() {
+            return this.queue?.waiting || [];
+        },
+        waitingVisible() {
+            return this.showAll ? this.waitingAll : this.waitingAll.filter(isDueSoon);
+        },
+        dueSoonCount() {
+            return this.waitingAll.filter(isDueSoon).length;
+        },
+        hiddenLater() {
+            return this.waitingAll.length - this.waitingVisible.length;
         },
         /**
          * Nachschliff N6a: Sendungen, von denen ein Schritt hier angehalten ist. Alle Schritte einer Sendung stehen in
@@ -326,6 +375,7 @@ export default {
         'station.id'() {
             this.queue = null;
             this.material = null;
+            this.showAll = false;
             this.load();
         },
     },
@@ -373,7 +423,7 @@ export default {
             (column?.items || []).forEach((item) => {
                 if (item.collect) {
                     skipped.push({ item, reason: 'shipping' });
-                } else if (!permittedActions(item.allowedActions, { canWork: this.canWork }).includes(action)) {
+                } else if (!permittedActions(item.allowedActions, { canWork: this.mayWork }).includes(action)) {
                     skipped.push({ item, reason: 'notAllowed' });
                 } else if (action === 'finish' && item.checklist?.required) {
                     skipped.push({ item, reason: 'checklist' });
@@ -545,7 +595,7 @@ export default {
         async scanAction(item) {
             const number = item.job.jobNumber;
             const station = this.station.name;
-            const actions = permittedActions(item.allowedActions, { canWork: this.canWork });
+            const actions = permittedActions(item.allowedActions, { canWork: this.mayWork });
             if (item.collect && item.status !== 'done') {
                 // Sammelstation: Sendung beginnen bzw. Versand-Ansicht (mit Dialog, wenn die Sendung raus kann)
                 if (item.status !== 'blocked' && Array.isArray(item.collect.allowedActions) && item.collect.allowedActions.includes('start')) {

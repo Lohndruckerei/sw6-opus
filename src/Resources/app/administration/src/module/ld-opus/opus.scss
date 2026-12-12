@@ -130,6 +130,15 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         font-size: 13px;
     }
 
+    // B4: Hinweis auf ausgeblendete, später fällige Jobs mit „Alle anzeigen“
+    &__hidden {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: -4px 0 16px;
+        font-size: 13px;
+    }
+
     &__columns {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1908,6 +1917,22 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 // Chip der Job-Art: Aussehen wie .ldd-chip, Farbe aus der Einstellung „Job-Arten“ (--ldd-t per style)
 .lu-kind-chip {
     flex: none;
+}
+
+// Dunkelmodus (DESIGN.md 7.19): Datenfarben der Job-Arten sind frei gewählt. Sehr helle Farben (colorTone „light“) brauchen
+// im hellen Modus mehr Textfarbe, sehr dunkle („dark“) im Dunkelmodus die Textfarbe des Themes und einen sichtbaren Rand.
+.ldd-design .ldd-chip.lu-kind-chip.is--light-color {
+    color: color-mix(in srgb, var(--ldd-t) 35%, var(--color-text-primary-default));
+}
+
+:root[data-theme='dark'] .ldd-design .ldd-chip.lu-kind-chip.is--light-color {
+    color: color-mix(in srgb, var(--ldd-t) 72%, var(--color-text-primary-default));
+}
+
+:root[data-theme='dark'] .ldd-design .ldd-chip.lu-kind-chip.is--dark-color {
+    color: var(--color-text-primary-default);
+    background: color-mix(in srgb, var(--color-text-primary-default) 10%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-text-primary-default), inset 0 0 0 1px color-mix(in srgb, var(--color-text-primary-default) 25%, transparent);
 }
 
 // Hinweiszeile eines Ersatz-Jobs („Ersatz für 270001 - 1: Druckfehler, 50 Stück“) an Station, Akte und Suche

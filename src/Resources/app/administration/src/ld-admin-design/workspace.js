@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 2.3.0 (09ec7a6) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 3.0.0 (6fa86fa) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Vollbild-Arbeitsplätze (DESIGN.md 7.12), gemeinsam für alle Lohndruckerei-Plugins.
  *
@@ -33,6 +33,7 @@ const lastKey = () => {
 
 function createRegistry() {
     const workspaces = [];
+    const listeners = new Set();
     let router = null;
 
     /** Rechte-Schlüssel (Bereich.Rolle) des Benutzers ohne Entity-Rechte (entity:read); null für Admins. */
@@ -55,7 +56,7 @@ function createRegistry() {
     ));
 
     const registry = {
-        version: 1,
+        version: 2,
         workspaces,
 
         register(workspace) {
@@ -133,6 +134,63 @@ function createRegistry() {
                 .then((result) => [workspace.route, result])
                 .catch(() => null)))
                 .then((pairs) => Object.fromEntries(pairs.filter((pair) => pair && pair[1] && pair[1].count !== undefined && pair[1].count !== null)));
+        },
+
+        /**
+         * Leisteneinträge und Zähler aller erlaubten Arbeitsplätze (3.0): { <route>: { entries: [{ name, label, icon, to?, setup?,
+         * count?, warn? }], count, warn } }. `entries` darf ein Array oder eine Funktion (auch async) sein, `counts` liefert die Zähler
+         * je Eintrag in einer Abfrage; fehlt `counts`, gilt `count` (Summe). Fehler einzelner Arbeitsplätze werden übergangen.
+         */
+        loadNav() {
+            const list = registry.allowed();
+
+            return Promise.all(list.map((workspace) => Promise.resolve()
+                .then(async () => {
+                    const entries = typeof workspace.entries === 'function' ? await workspace.entries() : (workspace.entries || []);
+                    const perEntry = typeof workspace.counts === 'function' ? (await workspace.counts()) || {} : {};
+                    const total = typeof workspace.count === 'function' ? await workspace.count() : null;
+                    const merged = (entries || []).map((entry) => ({ ...entry, ...(perEntry[entry.name] || {}) }));
+                    const withCount = merged.filter((entry) => entry.count !== undefined && entry.count !== null);
+                    const sum = withCount.reduce((acc, entry) => acc + Number(entry.count || 0), 0);
+                    const warn = !!(total && total.warn) || merged.some((entry) => entry.warn);
+
+                    return [workspace.route, {
+                        entries: merged,
+                        count: total && total.count !== undefined && total.count !== null ? total.count : (withCount.length ? sum : null),
+                        warn,
+                    }];
+                })
+                .catch(() => null)))
+                .then((pairs) => Object.fromEntries(pairs.filter(Boolean)));
+        },
+
+        /**
+         * Hinweise aller erlaubten Arbeitsplätze (3.0): `notices` je Arbeitsplatz ist ein Array oder eine Funktion (auch async)
+         * mit `{ key, level: 'info'|'warn'|'err', text, to? }`. Doppelte Schlüssel zählen einmal.
+         */
+        loadNotices() {
+            const list = registry.allowed().filter((workspace) => workspace.notices);
+
+            return Promise.all(list.map((workspace) => Promise.resolve()
+                .then(() => (typeof workspace.notices === 'function' ? workspace.notices() : workspace.notices))
+                .then((items) => (items || []).map((item) => ({ plugin: workspace.plugin, workspace: workspace.route, ...item })))
+                .catch(() => [])))
+                .then((lists) => {
+                    const seen = new Set();
+
+                    return lists.flat().filter((item) => item && item.key && item.text && !seen.has(item.key) && seen.add(item.key));
+                });
+        },
+
+        /** Die offenen Rahmen laden Leiste und Hinweise sofort neu (z. B. nach einer Aktion, die Zähler ändert). */
+        refresh() {
+            listeners.forEach((listener) => listener());
+        },
+
+        onRefresh(listener) {
+            listeners.add(listener);
+
+            return () => listeners.delete(listener);
         },
 
         /** true, wenn der Benutzer ausschließlich Arbeitsplatz-Rechte hat (dann ohne normale Administration). */
@@ -213,6 +271,14 @@ function createRegistry() {
  *                                          alle Aktionen aus (`lddWorkspace.canEdit`, DESIGN.md 7.12). Ohne Angabe immer bearbeiten.
  * @param {Function} [options.count]       `() => Promise<{ count, warn? }>`: Zähler und Warnung in der linken Leiste; ohne count kein Zähler.
  *                                          Leichte Abfrage (z. B. nur Gesamtzahl, limit 1), sie läuft alle 60 s und beim Öffnen.
+ * @param {Array|Function} [options.entries] Einträge der linken Leiste (3.0): `[{ name, label, icon, to?, setup? }]` oder eine Funktion
+ *                                          (auch async, z. B. die Opus-Stationen). `label` ist ein Snippet-Schlüssel. Ohne `to` öffnet der
+ *                                          Eintrag die Route des Arbeitsplatzes mit `params.area = name`; `setup: true` stellt ihn unter
+ *                                          „Einrichtung“ (eingeklappt). Der Arbeitsplatz selbst steht in der Leiste, seine Reiter entfallen.
+ * @param {Function} [options.counts]       `() => Promise<{ [entryName]: { count, warn? } }>`: Zähler und Warnton je Eintrag in einer Abfrage
+ * @param {Array|Function} [options.notices] Hinweise (3.0): `[{ key, level: 'info'|'warn'|'err', text, to? }]` oder Funktion (auch async).
+ *                                          Der Rahmen zeigt sie im Streifen unter der Kopfleiste und in der Glocke; `key` und `text`
+ *                                          bestimmen, wann ein ausgeblendeter Streifen wieder erscheint (ändert sich ein Hinweis).
  * @param {boolean} [options.overview]      Übersichts-Arbeitsplatz (Ordo): Start nur, wenn der Benutzer keinen Fach-Arbeitsplatz
  *                                          hat; Vorgabe true für das Rechte-Präfix 'ld_ordo.', sonst false
  */
@@ -228,6 +294,7 @@ export function registerWorkspace(options) {
         icon: 'regular-clipboard',
         adminRoute: null,
         order: 100,
+        entries: [],
         overview: options.privilegePrefix === 'ld_ordo.',
         ...options,
     });
