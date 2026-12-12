@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 3.0.0 (6fa86fa) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 3.0.1 (7d13d1a) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { isWorkspaceWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
 /**
@@ -232,24 +232,38 @@ export default {
                 </button>
                 <div v-if="bellOpen" class="ldd-workspace-frame__bell-pop" role="dialog" :aria-label="$tc('ldd-design.workspace.bell')">
                     <p v-if="!notices.length" class="ldd-workspace-frame__bell-empty">{{ $tc('ldd-design.workspace.noNotices') }}</p>
-                    <a
-                        v-for="notice in notices"
-                        :key="notice.key"
-                        href="#"
-                        class="ldd-workspace-frame__notice-item"
-                        :class="'is--' + (notice.level || 'info')"
-                        @click.prevent="openNotice(notice)"
-                    >
-                        <mt-icon :name="noticeIcon(notice)" size="14px" />
-                        <span>{{ notice.text }}</span>
-                    </a>
+                    <div v-for="group in noticeGroups" :key="group.route" class="ldd-workspace-frame__notice-group">
+                        <button
+                            type="button"
+                            class="ldd-workspace-frame__notice-head"
+                            :aria-expanded="noticeGroupOpen(group) ? 'true' : 'false'"
+                            @click="toggleNoticeGroup(group)"
+                        >
+                            <mt-icon :name="noticeGroupOpen(group) ? 'regular-chevron-down-xs' : 'regular-chevron-right-xs'" size="12px" />
+                            <span class="ldd-workspace-frame__rail-text">{{ group.title }}</span>
+                            <b class="ldd-workspace-frame__rail-count" :class="{ 'is--warn': group.items.some((item) => item.level !== 'info') }">{{ group.items.length }}</b>
+                        </button>
+                        <template v-if="noticeGroupOpen(group)">
+                            <a
+                                v-for="notice in group.items"
+                                :key="notice.key"
+                                href="#"
+                                class="ldd-workspace-frame__notice-item"
+                                :class="'is--' + (notice.level || 'info')"
+                                @click.prevent="openNotice(notice)"
+                            >
+                                <mt-icon :name="noticeIcon(notice)" size="14px" />
+                                <span>{{ notice.text }}</span>
+                            </a>
+                        </template>
+                    </div>
                 </div>
             </div>
         </header>
 
         <div v-if="stripVisible" class="ldd-workspace-frame__notices" role="status">
             <ul>
-                <li v-for="notice in notices" :key="notice.key" :class="'is--' + (notice.level || 'info')">
+                <li v-for="notice in ownNotices" :key="notice.key" :class="'is--' + (notice.level || 'info')">
                     <mt-icon :name="noticeIcon(notice)" size="14px" />
                     <a v-if="notice.to" href="#" @click.prevent="openNotice(notice)">{{ notice.text }}</a>
                     <span v-else>{{ notice.text }}</span>
@@ -382,6 +396,7 @@ export default {
             railOpen: false,
             userMenuOpen: false,
             bellOpen: false,
+            noticeGroupsOpen: {},
             nav: {},
             notices: [],
             hidden: this.readHidden(),
@@ -477,13 +492,34 @@ export default {
             return this.notices.some((notice) => notice.level === 'err');
         },
 
-        /** Aktuelle Stand der Hinweise (ändert sich einer, erscheint der Streifen wieder). */
+        /** Hinweise des aktiven Arbeitsplatzes: nur sie stehen im Streifen (alle stehen in der Glocke). */
+        ownNotices() {
+            return this.notices.filter((notice) => notice.workspace === this.route);
+        },
+
+        /** Hinweise der Glocke nach Arbeitsplatz gruppiert, der aktive zuerst. */
+        noticeGroups() {
+            const groups = [];
+            this.notices.forEach((notice) => {
+                let group = groups.find((entry) => entry.route === notice.workspace);
+                if (!group) {
+                    const workspace = this.registry?.workspaces.find((entry) => entry.route === notice.workspace);
+                    group = { route: notice.workspace, title: workspace ? this.$tc(workspace.title) : (notice.plugin || ''), items: [] };
+                    groups.push(group);
+                }
+                group.items.push(notice);
+            });
+
+            return groups.sort((a, b) => (b.route === this.route) - (a.route === this.route));
+        },
+
+        /** Aktueller Stand der Hinweise des Streifens (ändert sich einer, erscheint der Streifen wieder). */
         noticeHash() {
-            return this.notices.map((notice) => `${notice.key}|${notice.level || ''}|${notice.text}`).sort().join('\n');
+            return this.ownNotices.map((notice) => `${notice.key}|${notice.level || ''}|${notice.text}`).sort().join('\n');
         },
 
         stripVisible() {
-            return this.notices.length > 0 && this.hidden !== this.noticeHash;
+            return this.ownNotices.length > 0 && this.hidden !== this.noticeHash;
         },
     },
 
@@ -494,9 +530,13 @@ export default {
         this.timer = window.setInterval(() => this.reload(), 60000);
         this.off = this.registry?.onRefresh?.(() => this.reload()) ?? null;
         this.applyStoredTheme();
+        document.addEventListener('keydown', this.onKeydown);
+        document.addEventListener('click', this.onDocumentClick);
     },
 
     beforeUnmount() {
+        document.removeEventListener('keydown', this.onKeydown);
+        document.removeEventListener('click', this.onDocumentClick);
         window.clearInterval(this.timer);
         this.off?.();
     },
@@ -586,6 +626,33 @@ export default {
             this.$router.push(entry.to || { name: workspace.route, params: { area: entry.name } });
         },
 
+        // Glocke: der aktive Arbeitsplatz ist aufgeklappt, die anderen eingeklappt
+        noticeGroupOpen(group) {
+            return this.noticeGroupsOpen[group.route] ?? group.route === this.route;
+        },
+
+        toggleNoticeGroup(group) {
+            this.noticeGroupsOpen = { ...this.noticeGroupsOpen, [group.route]: !this.noticeGroupOpen(group) };
+        },
+
+        // Menüs schließen: Escape und Klick daneben
+        onKeydown(event) {
+            if (event.key === 'Escape' && (this.userMenuOpen || this.bellOpen)) {
+                this.userMenuOpen = false;
+                this.bellOpen = false;
+            }
+        },
+
+        onDocumentClick(event) {
+            const inside = (selector) => !!event.target?.closest?.(selector);
+            if (this.userMenuOpen && !inside('.ldd-workspace-frame__rail-foot')) {
+                this.userMenuOpen = false;
+            }
+            if (this.bellOpen && !inside('.ldd-workspace-frame__bell-wrap')) {
+                this.bellOpen = false;
+            }
+        },
+
         noticeIcon(notice) {
             return { err: 'regular-exclamation-triangle', warn: 'regular-exclamation-triangle', info: 'regular-info-circle' }[notice.level || 'info'] || 'regular-info-circle';
         },
@@ -659,12 +726,20 @@ export default {
             const resolved = theme === 'system'
                 ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
                 : theme;
-            document.documentElement.setAttribute('data-theme', resolved);
+            // Shopwares Theme (Meteor useTheme) liegt in useLocalStorage('mt-theme'): Schreiben allein aktualisiert den Zustand im
+            // selben Fenster nicht, erst das Ereignis „storage“ tut es. Dann schaltet Shopware selbst live um (data-theme, alle
+            // Meteor-Komponenten, Erweiterungs-API); das Attribut zusätzlich zu setzen sichert die Anzeige, falls das Ereignis nicht ankommt.
             try {
                 window.localStorage.setItem('mt-theme', theme);
+                window.dispatchEvent(new StorageEvent('storage', {
+                    key: 'mt-theme',
+                    newValue: theme,
+                    storageArea: window.localStorage,
+                }));
             } catch {
                 // ohne Speicher gilt die Wahl bis zum Neuladen
             }
+            document.documentElement.setAttribute('data-theme', resolved);
             this.themePreference = theme;
             Promise.resolve(Shopware.Service('userConfigService')?.upsert({ 'core.userTheme': { theme } })).catch(() => null);
         },

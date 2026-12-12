@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 3.0.0 (6fa86fa) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 3.0.1 (7d13d1a) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Lohndruckerei Admin-Design 2.0 (Richtung B · Druckbogen) für LdOpus.
  *
@@ -15,7 +15,7 @@ import deDE from './snippet/de-DE.json';
 import enGB from './snippet/en-GB.json';
 import registerMarker from './marker';
 
-const VERSION = '3.0.0';
+const VERSION = '3.0.1';
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins, jedes Plugin meldet sich an.
 registerMarker();
@@ -40,14 +40,38 @@ if (!window.ldAdminShopNameFix) {
     });
 }
 
-// Alles Gemeinsame nur einmal: Wer zuerst lädt, richtet es ein. Weicht die Version ab (Plugin nicht neu gebaut),
-// gilt der erste Stand; die Warnung hilft beim Suchen.
-if (window.ldAdminDesign) {
-    if (window.ldAdminDesign.version !== VERSION) {
-        console.warn(`ld-admin-design: Stand ${window.ldAdminDesign.version} (${window.ldAdminDesign.plugin}) ist geladen, `
+// Alles Gemeinsame nur einmal, und zwar von der **höchsten** Version (seit 3.0.1): Wer zuerst lädt, richtet es ein; bringt ein später
+// geladenes Plugin eine höhere Version mit, ersetzt es Stile, Snippets und Bausteine. Eine niedrigere oder gleiche Version meldet nur
+// eine Warnung (Plugin nicht neu gebaut: alle Plugins gemeinsam synchronisieren und bauen).
+const versionParts = (version) => String(version).split('.').map((part) => parseInt(part, 10) || 0);
+const isNewer = (a, b) => {
+    const x = versionParts(a);
+    const y = versionParts(b);
+    for (let i = 0; i < Math.max(x.length, y.length); i += 1) {
+        if ((x[i] || 0) !== (y[i] || 0)) {
+            return (x[i] || 0) > (y[i] || 0);
+        }
+    }
+
+    return false;
+};
+const loaded = window.ldAdminDesign;
+const replace = !!loaded && isNewer(VERSION, loaded.version);
+
+if (loaded && !replace) {
+    if (loaded.version !== VERSION) {
+        console.warn(`ld-admin-design: Stand ${loaded.version} (${loaded.plugin}) ist geladen, `
             + `LdOpus bringt ${VERSION} mit. Alle Plugins gemeinsam neu bauen.`);
     }
 } else {
+    if (replace) {
+        // Höhere Version später geladen: alte Stile und Bausteine entfernen (Shopware ignoriert sonst doppelte Namen).
+        const registry = Shopware.Component.getComponentRegistry?.();
+        ['ldd-design-switch', 'ldd-status', 'ldd-chip', 'ldd-transport-chip', 'ldd-tabs', 'ldd-info-card', 'ldd-tile-board',
+            'ldd-picker', 'ldd-workplace-jump', 'ldd-workspace-frame'].forEach((name) => registry?.delete(name));
+        document.getElementById('ld-admin-design-styles')?.remove();
+        console.info(`ld-admin-design: ${loaded.version} (${loaded.plugin}) ersetzt durch ${VERSION} (LdOpus).`);
+    }
     window.ldAdminDesign = { version: VERSION, plugin: 'LdOpus' };
 
     const style = document.createElement('style');
@@ -59,6 +83,7 @@ if (window.ldAdminDesign) {
     Shopware.Locale.extend('de-DE', deDE);
     Shopware.Locale.extend('en-GB', enGB);
 
+    if (!replace) {
     Shopware.Mixin.register('ldd-design', {
         computed: {
             lddDesignClass() {
@@ -85,6 +110,7 @@ if (window.ldAdminDesign) {
             previousTitles.delete(this);
         },
     });
+    }
 
     Shopware.Component.register('ldd-design-switch', () => import('./component/design-switch'));
     Shopware.Component.register('ldd-status', () => import('./component/status'));
