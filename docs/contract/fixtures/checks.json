@@ -166,5 +166,7 @@
     "admin/v017/shipping-view-pending.json": "admin-shipping.schema.json#/$defs/shippingView",
     "admin/v017/queue-item-pending.json": "admin-queue.schema.json#/$defs/queueItem",
     "admin/v017/log-shipment-pending-added.json": "admin-job.schema.json#/$defs/logEntry",
-    "admin/v017/log-shipment-pending-cancelled.json": "admin-job.schema.json#/$defs/logEntry"
+    "admin/v017/log-shipment-pending-cancelled.json": "admin-job.schema.json#/$defs/logEntry",
+    "events/v020/job-created-normal-quantity.json": "events.schema.json",
+    "events/v020/job-created-rekla-quantity.json": "events.schema.json"
 }
