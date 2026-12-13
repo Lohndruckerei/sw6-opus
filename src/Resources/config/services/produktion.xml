@@ -80,6 +80,10 @@
         <service id="Lohndruckerei\Opus\Service\ShipmentGroupReader" public="true"/>
         <service id="Lohndruckerei\Opus\Service\StepEventBuilder"/>
         <service id="Lohndruckerei\Opus\Service\ShipmentGroupKeeper" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\OutboxProbe" public="true">
+            <!-- 0.19: Vecturas Ausgangskorb lose erkennen (Dienst-ID Lohndruckerei\Vectura\Service\Dispatch\OutboxService) -->
+            <argument key="$container" type="service" id="service_container"/>
+        </service>
         <service id="Lohndruckerei\Opus\Service\PendingPositions" public="true">
             <!-- 0.17: Sendung wartet auf Druckpositionen ohne Job; Ziel aus Ordo, lose; ohne Ordo keine offenen Druckpositionen -->
             <argument key="$positionTargetProvider" type="service" id="Lohndruckerei\Ordo\Service\PositionTargetProvider" on-invalid="null"/>
