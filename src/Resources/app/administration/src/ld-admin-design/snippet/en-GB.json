@@ -60,7 +60,10 @@
             "bell": "Notices",
             "noNotices": "No notices.",
             "hideNotices": "Hide notices",
-            "toggleEntries": "Expand or collapse entries of {name}"
+            "toggleEntries": "Expand or collapse entries of {name}",
+            "home": "Home",
+            "hideEmpty": "Hide empty stations",
+            "stationSetup": "Stations and workplaces"
         },
         "tileBoard": {
             "flowLabel": "Flow: open entries per group",
@@ -91,6 +94,30 @@
                 "opus": "Opus",
                 "vectura": "Shipping"
             }
+        },
+        "home": {
+            "customize": "Customize tiles",
+            "done": "Done",
+            "customizeHelp": "Choose the stations shown as tiles on this home page. The choice applies only to you.",
+            "emptyTitle": "No workplaces yet",
+            "emptyText": "No workplaces are set up for you yet. Someone with the setup permission assembles them in Ordo under “Stations and workplaces”.",
+            "saveError": "The tile selection could not be saved."
+        },
+        "stationActions": {
+            "label": "Station actions",
+            "forward": "Forward",
+            "back": "Send back",
+            "reroute": "Reroute",
+            "move": "Move",
+            "skip": "Skip",
+            "hold": "Put on hold",
+            "resume": "Resume",
+            "problem": "Report a problem",
+            "reasonLabel": "Reason for “{action}” (required)",
+            "cancel": "Cancel"
+        },
+        "orderPath": {
+            "label": "Order path"
         }
     }
 }

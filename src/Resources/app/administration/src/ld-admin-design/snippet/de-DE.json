@@ -60,7 +60,10 @@
             "bell": "Hinweise",
             "noNotices": "Keine Hinweise.",
             "hideNotices": "Hinweise ausblenden",
-            "toggleEntries": "Einträge von {name} ein- oder ausklappen"
+            "toggleEntries": "Einträge von {name} ein- oder ausklappen",
+            "home": "Startseite",
+            "hideEmpty": "Leere Stationen ausblenden",
+            "stationSetup": "Stationen und Arbeitsplätze"
         },
         "tileBoard": {
             "flowLabel": "Durchlauf: offene Einträge je Gruppe",
@@ -91,6 +94,30 @@
                 "opus": "Opus",
                 "vectura": "Versand"
             }
+        },
+        "home": {
+            "customize": "Kacheln anpassen",
+            "done": "Fertig",
+            "customizeHelp": "Wähle die Stationen, die auf dieser Startseite als Kachel erscheinen. Die Wahl gilt nur für dich.",
+            "emptyTitle": "Noch keine Arbeitsplätze",
+            "emptyText": "Für dich sind noch keine Arbeitsplätze eingerichtet. Wer das Einrichte-Recht hat, stellt sie in Ordo unter „Stationen und Arbeitsplätze“ zusammen.",
+            "saveError": "Die Auswahl der Kacheln konnte nicht gespeichert werden."
+        },
+        "stationActions": {
+            "label": "Aktionen der Station",
+            "forward": "Weiterleiten",
+            "back": "Zurück",
+            "reroute": "Umleiten",
+            "move": "Verschieben",
+            "skip": "Überspringen",
+            "hold": "Anhalten",
+            "resume": "Fortsetzen",
+            "problem": "Problem melden",
+            "reasonLabel": "Grund für „{action}“ (Pflicht)",
+            "cancel": "Abbrechen"
+        },
+        "orderPath": {
+            "label": "Auftragsweg"
         }
     }
 }

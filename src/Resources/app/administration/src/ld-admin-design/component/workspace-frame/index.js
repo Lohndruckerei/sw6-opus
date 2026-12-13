@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 3.0.2 (132eba2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.0.0 (cd64e67) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { isWorkspaceWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
 /**
@@ -32,6 +32,13 @@ import { isWorkspaceWindow, openWorkspaceWindow, workspaces } from '../../worksp
  * Slots: default (Inhalt), search (Suchfeld in der Kopfleiste), actions (weitere plugin-eigene Bedienelemente der Kopfleiste),
  * heading-actions (neben der Überschrift), side (Einschub eines anderen Plugins neben der Akte; DESIGN.md 7.17).
  * Beim Wechsel von Eintrag oder Akte springt der Scroll-Bereich nach oben.
+ *
+ * Stationen (4.0, DESIGN.md 7.20): Hat Ordo Arbeitsplätze für den Benutzer eingerichtet (registerStationNav), baut die Leiste sich
+ * daraus: oben „Startseite“, dann „Mein Arbeitsplatz“ (Bearbeiten) und „Andere ansehen“ (Ansehen) mit den Ordo-Arbeitsplätzen und
+ * ihren Stationen, zuletzt „Einrichtung“ (Einrichtungs-Einträge der Plugins). Leere Stationen sind ausblendbar (je Station in Ordo,
+ * für sich selbst im Benutzermenü). Sonst genau wie 3.0. Slot `station-actions` (in der Akte unter der Überschrift) trägt die
+ * Aktionsleiste `ldd-station-actions`; `lddWorkspace.station` ist die aktive Station (oder null).
+ * Startseiten: Props `home` (true) und `home-workspace` (Ordo-Arbeitsplatz oder null = Gesamt), Ereignis `nav` mit der Stationen-Leiste.
  */
 const THEMES = ['light', 'dark', 'system'];
 
@@ -44,7 +51,20 @@ export default {
         :aria-label="$tc('ldd-design.workspace.railLabel')"
     >
         <div class="ldd-workspace-frame__rail-scroll">
-            <template v-for="group in groups" :key="group.key">
+            <a
+                v-if="rail.home"
+                href="#"
+                class="ldd-workspace-frame__rail-item ldd-workspace-frame__rail-workspace ldd-workspace-frame__rail-home"
+                :class="{ 'is--active is--current': rail.home.active }"
+                :aria-current="rail.home.active ? 'page' : null"
+                :title="rail.home.title"
+                @click.prevent="openHome()"
+            >
+                <mt-icon name="regular-home" size="16px" />
+                <span class="ldd-workspace-frame__rail-text">{{ rail.home.title }}</span>
+            </a>
+
+            <template v-for="group in rail.groups" :key="group.key">
                 <button
                     v-if="group.title"
                     type="button"
@@ -58,46 +78,46 @@ export default {
                 </button>
 
                 <template v-if="groupOpen(group) || railCollapsed">
-                    <div v-for="workspace in group.items" :key="workspace.route" class="ldd-workspace-frame__rail-block">
+                    <div v-for="block in group.items" :key="block.key" class="ldd-workspace-frame__rail-block">
                         <div class="ldd-workspace-frame__rail-row">
                             <button
-                                v-if="entriesOf(workspace, null).length"
+                                v-if="block.entries.length || block.setupEntries.length"
                                 type="button"
                                 class="ldd-workspace-frame__rail-arrow"
-                                :aria-expanded="workspaceOpen(workspace) ? 'true' : 'false'"
-                                :aria-label="$tc('ldd-design.workspace.toggleEntries', 0, { name: $tc(workspace.title) })"
-                                @click="toggleWorkspace(workspace)"
+                                :aria-expanded="blockOpen(block) ? 'true' : 'false'"
+                                :aria-label="$tc('ldd-design.workspace.toggleEntries', 0, { name: block.title })"
+                                @click="toggleBlock(block)"
                             >
-                                <mt-icon :name="workspaceOpen(workspace) ? 'regular-chevron-down-xs' : 'regular-chevron-right-xs'" size="12px" />
+                                <mt-icon :name="blockOpen(block) ? 'regular-chevron-down-xs' : 'regular-chevron-right-xs'" size="12px" />
                             </button>
                             <span v-else class="ldd-workspace-frame__rail-arrow is--none"></span>
                             <a
                                 href="#"
                                 class="ldd-workspace-frame__rail-item ldd-workspace-frame__rail-workspace"
-                                :class="{ 'is--active': workspace.route === route, 'is--current': workspace.route === route && !active }"
-                                :title="$tc(workspace.title)"
-                                @click.prevent="openWorkspace(workspace)"
+                                :class="{ 'is--active': block.active, 'is--current': block.current }"
+                                :title="block.title"
+                                @click.prevent="block.open()"
                             >
-                                <mt-icon :name="workspace.icon" size="16px" />
-                                <span class="ldd-workspace-frame__rail-text">{{ $tc(workspace.title) }}</span>
+                                <mt-icon :name="block.icon" size="16px" />
+                                <span class="ldd-workspace-frame__rail-text">{{ block.title }}</span>
                                 <b
-                                    v-if="total(workspace) !== null"
+                                    v-if="block.count !== null && block.count !== undefined"
                                     class="ldd-workspace-frame__rail-count"
-                                    :class="{ 'is--warn': nav[workspace.route] && nav[workspace.route].warn }"
-                                >{{ total(workspace) }}</b>
+                                    :class="{ 'is--warn': block.warn }"
+                                >{{ block.count }}</b>
                             </a>
                         </div>
 
-                        <template v-if="workspaceOpen(workspace)">
+                        <template v-if="blockOpen(block)">
                             <a
-                                v-for="entry in entriesOf(workspace, false)"
-                                :key="entry.name"
+                                v-for="entry in block.entries"
+                                :key="entry.key"
                                 href="#"
                                 class="ldd-workspace-frame__rail-item ldd-workspace-frame__rail-entry"
-                                :class="{ 'is--active': isActive(workspace, entry) }"
-                                :aria-current="isActive(workspace, entry) ? 'page' : null"
+                                :class="{ 'is--active': entry.active }"
+                                :aria-current="entry.active ? 'page' : null"
                                 :title="entry.label"
-                                @click.prevent="openEntry(workspace, entry)"
+                                @click.prevent="entry.open()"
                             >
                                 <mt-icon :name="entry.icon || 'regular-circle'" size="14px" />
                                 <span class="ldd-workspace-frame__rail-text">{{ entry.label }}</span>
@@ -108,26 +128,26 @@ export default {
                                 >{{ entry.count }}</b>
                             </a>
 
-                            <template v-if="entriesOf(workspace, true).length">
+                            <template v-if="block.setupEntries.length">
                                 <button
                                     type="button"
                                     class="ldd-workspace-frame__rail-item ldd-workspace-frame__rail-entry ldd-workspace-frame__rail-setup"
-                                    :aria-expanded="setupOpen(workspace) ? 'true' : 'false'"
-                                    @click="toggleSetup(workspace)"
+                                    :aria-expanded="setupOpen(block) ? 'true' : 'false'"
+                                    @click="toggleSetup(block)"
                                 >
                                     <mt-icon name="regular-cog" size="14px" />
                                     <span class="ldd-workspace-frame__rail-text">{{ $tc('ldd-design.workspace.setup') }}</span>
-                                    <mt-icon :name="setupOpen(workspace) ? 'regular-chevron-down-xs' : 'regular-chevron-right-xs'" size="12px" />
+                                    <mt-icon :name="setupOpen(block) ? 'regular-chevron-down-xs' : 'regular-chevron-right-xs'" size="12px" />
                                 </button>
                                 <a
-                                    v-for="entry in (setupOpen(workspace) ? entriesOf(workspace, true) : [])"
-                                    :key="entry.name"
+                                    v-for="entry in (setupOpen(block) ? block.setupEntries : [])"
+                                    :key="entry.key"
                                     href="#"
                                     class="ldd-workspace-frame__rail-item ldd-workspace-frame__rail-entry is--sub"
-                                    :class="{ 'is--active': isActive(workspace, entry) }"
-                                    :aria-current="isActive(workspace, entry) ? 'page' : null"
+                                    :class="{ 'is--active': entry.active }"
+                                    :aria-current="entry.active ? 'page' : null"
                                     :title="entry.label"
-                                    @click.prevent="openEntry(workspace, entry)"
+                                    @click.prevent="entry.open()"
                                 >
                                     <mt-icon :name="entry.icon || 'regular-circle'" size="14px" />
                                     <span class="ldd-workspace-frame__rail-text">{{ entry.label }}</span>
@@ -160,12 +180,23 @@ export default {
                         >{{ $tc('ldd-design.workspace.themes.' + item) }}</button>
                     </span>
                 </div>
+                <button
+                    v-if="stationNav"
+                    type="button"
+                    role="menuitemcheckbox"
+                    class="ldd-workspace-frame__usermenu-item"
+                    :aria-checked="hideEmpty ? 'true' : 'false'"
+                    @click="toggleHideEmpty"
+                >
+                    <mt-icon :name="hideEmpty ? 'regular-checkmark-xs' : 'regular-circle'" size="14px" />
+                    {{ $tc('ldd-design.workspace.hideEmpty') }}
+                </button>
                 <button v-if="!inWindow" type="button" role="menuitem" class="ldd-workspace-frame__usermenu-item" @click="openWindow">
                     <mt-icon name="regular-external-link" size="14px" />
                     {{ $tc('ldd-design.workspace.openWindow') }}
                 </button>
                 <button v-if="showAdministration" type="button" role="menuitem" class="ldd-workspace-frame__usermenu-item" @click="toAdministration">
-                    <mt-icon name="regular-arrow-left" size="14px" />
+                    <mt-icon name="regular-long-arrow-left" size="14px" />
                     {{ $tc('ldd-design.workspace.toAdministration') }}
                 </button>
                 <ldd-design-switch v-if="designSwitch" class="ldd-workspace-frame__usermenu-marker" />
@@ -298,6 +329,7 @@ export default {
                     <h1 class="ldd-workspace-frame__heading">{{ fileTitle }}</h1>
                     <slot name="heading-actions" />
                 </div>
+                <slot name="station-actions" />
             </template>
 
             <template v-else-if="active">
@@ -316,7 +348,7 @@ export default {
             </template>
 
             <mt-empty-state
-                v-else-if="!areas.length && !hasEntries"
+                v-else-if="!home && !areas.length && !hasEntries"
                 :headline="$tc('ldd-design.workspace.noAreaTitle')"
                 :description="$tc('ldd-design.workspace.noAreaText')"
                 icon="regular-lock"
@@ -347,13 +379,20 @@ export default {
                 get canEdit() {
                     return frame.canEdit;
                 },
+                // Aktive Station (4.0): { id, typeKey, name, config, … } oder null; Arbeitsplatz: { id, name, mode }
+                get station() {
+                    return frame.activeStation?.station || null;
+                },
+                get stationWorkspace() {
+                    return frame.activeStation?.workspace || null;
+                },
             },
         };
     },
 
     mixins: [Shopware.Mixin.getByName('ldd-design'), Shopware.Mixin.getByName('ldd-page-title')],
 
-    emits: ['select', 'close-file'],
+    emits: ['select', 'close-file', 'nav'],
 
     props: {
         /** Routenname dieses Arbeitsplatzes (wie bei registerWorkspace). */
@@ -377,6 +416,10 @@ export default {
         adminRoute: { type: String, required: false, default: null },
         /** Schalter „Markieren“ im Benutzermenü (nur für Administratoren sichtbar) */
         designSwitch: { type: Boolean, required: false, default: true },
+        /** Startseite (4.0, ldd-workspace-home): kein Eintrag aktiv, „Startseite“ bzw. der Arbeitsplatz ist hervorgehoben. */
+        home: { type: Boolean, required: false, default: false },
+        /** Ordo-Arbeitsplatz der Startseite; null = Gesamt-Startseite der Person */
+        homeWorkspace: { type: String, required: false, default: null },
     },
 
     watch: {
@@ -410,7 +453,10 @@ export default {
             userMenuOpen: false,
             bellOpen: false,
             noticeGroupsOpen: {},
-            nav: {},
+            // Letzter Stand der Leiste (Register), damit sie beim Seitenwechsel nicht leer aufblitzt
+            nav: workspaces()?.lastNav || {},
+            stationNav: workspaces()?.lastStationNav || null,
+            hideEmpty: this.readJson('hideEmpty', false),
             notices: [],
             hidden: this.readHidden(),
             groupState: this.readJson('groups', {}),
@@ -453,7 +499,45 @@ export default {
 
         /** true, wenn der Benutzer in diesem Arbeitsplatz bearbeiten darf. */
         canEdit() {
+            if (this.activeStation?.workspace.mode === 'view') {
+                return false;
+            }
+
             return this.own ? this.registry.canEdit(this.own) : true;
+        },
+
+        /** Aktive Station im Stationen-Modus: { workspace, station } oder null. Erst `?station=`, dann Route und Eintrag. */
+        activeStation() {
+            if (!this.stationNav || this.home) {
+                return null;
+            }
+            const candidates = [];
+            this.stationNav.workspaces.forEach((workspace) => workspace.stations.forEach((station) => {
+                if (this.stationMatches(station)) {
+                    candidates.push({ workspace, station });
+                }
+            }));
+            if (!candidates.length) {
+                return null;
+            }
+            const query = this.$route?.query || {};
+            const byId = candidates.filter((candidate) => candidate.station.id === query.station);
+            const list = byId.length ? byId : candidates;
+            const wsId = query.ws || this.readSession('ws');
+
+            return list.find((candidate) => candidate.workspace.id === wsId) || list[0];
+        },
+
+        /** Leiste als Gruppen von Blöcken (3.0: Plugin-Arbeitsplätze mit Einträgen; 4.0: Ordo-Arbeitsplätze mit Stationen). */
+        rail() {
+            if (this.stationNav) {
+                return this.stationRail();
+            }
+
+            return {
+                home: null,
+                groups: this.groups.map((group) => ({ ...group, items: group.items.map((workspace) => this.workspaceBlock(workspace)) })),
+            };
         },
 
         readOnly() {
@@ -488,6 +572,26 @@ export default {
         /** Ort für die Kopfleiste: Arbeitsplatz › Eintrag › Akte (die vorderen Teile führen zurück). */
         path() {
             const parts = [];
+            if (this.home) {
+                const workspace = this.homeWorkspace ? this.stationNav?.workspaces.find((item) => item.id === this.homeWorkspace) : null;
+                parts.push({ text: this.$tc('ldd-design.workspace.home'), back: workspace ? () => this.openHome() : null });
+                if (workspace) {
+                    parts.push({ text: workspace.name });
+                }
+
+                return parts;
+            }
+            if (this.activeStation) {
+                const { workspace, station } = this.activeStation;
+                const hasFile = this.fileTitle !== null;
+                parts.push({ text: workspace.name, back: () => this.openStationWorkspace(workspace) });
+                parts.push({ text: station.label, back: hasFile ? () => this.$emit('close-file') : null });
+                if (hasFile) {
+                    parts.push({ text: this.fileTitle });
+                }
+
+                return parts;
+            }
             const entryText = this.activeEntry?.label || this.areas.find((area) => area.name === this.active)?.label || null;
             const hasFile = this.fileTitle !== null;
             parts.push({ text: this.title, back: this.active || hasFile ? () => this.$router.push({ name: this.route }) : null });
@@ -565,9 +669,20 @@ export default {
         },
 
         reload() {
-            this.registry?.loadNav().then((nav) => {
-                this.nav = nav;
-            });
+            const registry = this.registry;
+            registry?.loadNav()
+                .then((nav) => {
+                    this.nav = nav;
+                    registry.lastNav = nav;
+
+                    return typeof registry.loadStationNav === 'function' ? registry.loadStationNav(nav) : null;
+                })
+                .catch(() => null)
+                .then((stationNav) => {
+                    this.stationNav = stationNav || null;
+                    registry.lastStationNav = this.stationNav;
+                    this.$emit('nav', this.stationNav);
+                });
             this.registry?.loadNotices().then((notices) => {
                 this.notices = notices;
             });
@@ -604,33 +719,232 @@ export default {
             this.writeJson('groups', this.groupState);
         },
 
-        // Arbeitsplatz auf-/zugeklappt: eigene Wahl des Benutzers (je Benutzer im Browser gemerkt), sonst nur der aktive offen.
+        // Block (Arbeitsplatz) auf-/zugeklappt: eigene Wahl des Benutzers (je Benutzer im Browser gemerkt), sonst nur der aktive offen.
         // Schmale Symbolleiste: nur der aktive zeigt seine Einträge.
-        workspaceOpen(workspace) {
+        blockOpen(block) {
             if (this.railCollapsed) {
-                return workspace.route === this.route;
+                return block.active;
             }
 
-            return this.groupState[`ws.${workspace.route}`] ?? workspace.route === this.route;
+            return this.groupState[block.stateKey] ?? block.active;
         },
 
-        toggleWorkspace(workspace) {
-            this.setWorkspaceOpen(workspace.route, !this.workspaceOpen(workspace));
+        toggleBlock(block) {
+            this.setBlockOpen(block.stateKey, !this.blockOpen(block));
         },
 
-        setWorkspaceOpen(route, open) {
-            this.groupState = { ...this.groupState, [`ws.${route}`]: open };
+        setBlockOpen(stateKey, open) {
+            this.groupState = { ...this.groupState, [stateKey]: open };
             this.writeJson('groups', this.groupState);
         },
 
-        setupOpen(workspace) {
-            const entries = this.entriesOf(workspace, true);
-
-            return this.setupState[workspace.route] ?? entries.some((entry) => this.isActive(workspace, entry));
+        setWorkspaceOpen(route, open) {
+            this.setBlockOpen(`ws.${route}`, open);
         },
 
-        toggleSetup(workspace) {
-            this.setupState = { ...this.setupState, [workspace.route]: !this.setupOpen(workspace) };
+        setupOpen(block) {
+            return this.setupState[block.key] ?? block.setupEntries.some((entry) => entry.active);
+        },
+
+        toggleSetup(block) {
+            this.setupState = { ...this.setupState, [block.key]: !this.setupOpen(block) };
+        },
+
+        /** Block eines Plugin-Arbeitsplatzes (3.0). */
+        workspaceBlock(workspace) {
+            const self = workspace.route === this.route;
+            const entry = (item) => ({
+                ...item,
+                key: item.name,
+                active: this.isActive(workspace, item),
+                open: () => this.openEntry(workspace, item),
+            });
+
+            return {
+                key: workspace.route,
+                stateKey: `ws.${workspace.route}`,
+                title: this.$tc(workspace.title),
+                icon: workspace.icon,
+                count: this.total(workspace),
+                warn: !!this.nav[workspace.route]?.warn,
+                active: self,
+                current: self && !this.active,
+                entries: this.entriesOf(workspace, false).map(entry),
+                setupEntries: this.entriesOf(workspace, true).map(entry),
+                open: () => this.openWorkspace(workspace),
+            };
+        },
+
+        /** Leiste im Stationen-Modus (4.0). */
+        stationRail() {
+            const active = this.activeStation;
+            const block = (workspace) => {
+                const isActive = active?.workspace.id === workspace.id || (this.home && this.homeWorkspace === workspace.id);
+                const stations = workspace.stations.filter((station) => this.stationVisible(station, active));
+
+                return {
+                    key: `ordo:${workspace.id}`,
+                    stateKey: `ws.ordo:${workspace.id}`,
+                    title: workspace.name,
+                    icon: workspace.icon || 'regular-users',
+                    count: workspace.count,
+                    warn: workspace.warn,
+                    active: isActive,
+                    current: this.home && this.homeWorkspace === workspace.id,
+                    entries: stations.map((station) => ({
+                        key: station.id,
+                        label: station.label,
+                        icon: station.icon,
+                        count: station.count,
+                        warn: station.warn,
+                        active: active?.workspace.id === workspace.id && active.station.id === station.id,
+                        open: () => this.openStation(workspace, station),
+                    })),
+                    setupEntries: [],
+                    open: () => this.openStationWorkspace(workspace),
+                };
+            };
+            const mine = this.stationNav.workspaces.filter((workspace) => workspace.mode !== 'view');
+            const others = this.stationNav.workspaces.filter((workspace) => workspace.mode === 'view');
+            const groups = [];
+            if (mine.length) {
+                groups.push({ key: 'mine', title: this.$tc('ldd-design.workspace.mine'), items: mine.map(block), view: false, open: true });
+            }
+            if (others.length) {
+                groups.push({ key: 'others', title: this.$tc('ldd-design.workspace.others'), items: others.map(block), view: true, open: false });
+            }
+            const setupItems = this.stationNav.setup.map(({ workspace, entries }) => {
+                const item = (entry) => {
+                    const label = entry.label && /^[a-z0-9-]+(\.[A-Za-z0-9_-]+)+$/.test(entry.label) ? this.$tc(entry.label) : entry.label;
+
+                    return {
+                        ...entry,
+                        label,
+                        key: entry.name,
+                        active: this.isActive(workspace, entry),
+                        open: () => this.openEntry(workspace, entry),
+                    };
+                };
+                const list = entries.map(item);
+
+                return {
+                    key: `setup:${workspace.route}`,
+                    stateKey: `setup.${workspace.route}`,
+                    title: this.$tc(workspace.title),
+                    icon: workspace.icon,
+                    count: null,
+                    warn: false,
+                    active: list.some((entry) => entry.active),
+                    current: false,
+                    entries: list,
+                    setupEntries: [],
+                    open: () => this.openEntry(workspace, entries[0]),
+                };
+            });
+            const source = this.registry?.navSource?.();
+            if (source?.setupRoute) {
+                setupItems.unshift({
+                    key: 'setup:stations',
+                    stateKey: 'setup.stations',
+                    title: this.$tc('ldd-design.workspace.stationSetup'),
+                    icon: 'regular-cog',
+                    count: null,
+                    warn: false,
+                    active: this.$route?.name === source.setupRoute,
+                    current: this.$route?.name === source.setupRoute,
+                    entries: [],
+                    setupEntries: [],
+                    open: () => this.go({ name: source.setupRoute }),
+                });
+            }
+            if (setupItems.length) {
+                groups.push({ key: 'setup', title: this.$tc('ldd-design.workspace.setup'), items: setupItems, view: false, open: false });
+            }
+
+            return { home: source?.homeRoute ? { title: this.$tc('ldd-design.workspace.home'), active: this.home && !this.homeWorkspace } : null, groups };
+        },
+
+        /** Passt die Station zur offenen Seite? Liste: Arbeitsplatz und Eintrag; eigener Typ: Routenname (und area, falls gesetzt). */
+        stationMatches(station) {
+            const resolved = station.resolved;
+            if (!resolved) {
+                return false;
+            }
+            if (resolved.source === 'list') {
+                return resolved.workspace.route === this.route && resolved.entryName === this.active;
+            }
+            const to = station.to || {};
+            const routeName = this.$route?.name;
+            if (to.name !== routeName && to.name !== this.route) {
+                return false;
+            }
+            // Alle Parameter des Ziels müssen passen (z. B. Opus params.stationId, auch in der Akte); area auch über `active`
+            const params = this.$route?.params || {};
+
+            return Object.entries(to.params || {}).every(([key, value]) => (
+                String(params[key] ?? '') === String(value) || (key === 'area' && value === this.active)
+            ));
+        },
+
+        /** Leere Station ausblenden (Zähler 0): in Ordo festgelegt (hideWhenEmpty) oder eigene Wahl; die aktive bleibt sichtbar. */
+        stationVisible(station, active) {
+            if (Number(station.count) !== 0 || station.count === null || station.count === undefined) {
+                return true;
+            }
+            if (active && active.station.id === station.id) {
+                return true;
+            }
+
+            return !(station.hideWhenEmpty || this.hideEmpty);
+        },
+
+        toggleHideEmpty() {
+            this.hideEmpty = !this.hideEmpty;
+            this.writeJson('hideEmpty', this.hideEmpty);
+        },
+
+        openHome() {
+            const source = this.registry?.navSource?.();
+            if (source?.homeRoute) {
+                this.go({ name: source.homeRoute });
+            }
+        },
+
+        openStationWorkspace(workspace) {
+            this.setBlockOpen(`ws.ordo:${workspace.id}`, true);
+            this.writeSession('ws', workspace.id);
+            const source = this.registry?.navSource?.();
+            if (source?.homeRoute) {
+                this.go({ name: source.homeRoute, params: { workspaceId: workspace.id } });
+            } else if (workspace.stations[0]) {
+                this.go(workspace.stations[0].to);
+            }
+        },
+
+        openStation(workspace, station) {
+            this.writeSession('ws', workspace.id);
+            this.go(station.to);
+        },
+
+        go(to) {
+            this.railOpen = false;
+            this.$router.push(to);
+        },
+
+        readSession(name) {
+            try {
+                return window.sessionStorage.getItem(this.storageKey(name));
+            } catch {
+                return null;
+            }
+        },
+
+        writeSession(name, value) {
+            try {
+                window.sessionStorage.setItem(this.storageKey(name), value);
+            } catch {
+                // ohne Speicher gilt die Wahl der Adresse (?ws=)
+            }
         },
 
         openWorkspace(workspace) {
