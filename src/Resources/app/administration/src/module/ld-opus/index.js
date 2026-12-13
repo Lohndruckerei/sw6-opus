@@ -186,7 +186,7 @@ registerStationType({
     list: (station) => (opusIds(station).length ? { name: 'ld.opus.workspace', params: { stationId: opusIds(station)[0] } } : null),
     counts: (stations) => navStations().then((list) => stationTypeCounts(stations, buildCounts(list))),
     actions: () => Promise.resolve([
-        { key: 'problem', handlerName: 'opus.problem', handler: (context) => openProblem(context).then((done) => (done === false ? openInOpus(context) : done)) },
+        { key: 'problem', handlerName: 'opus.problem', handler: (context) => openProblem(context).then((done) => (done === null ? openInOpus(context) : done)) },
         { key: 'specific:opus_open', handlerName: 'opus.open', handler: (context) => openInOpus(context) },
     ]),
 });

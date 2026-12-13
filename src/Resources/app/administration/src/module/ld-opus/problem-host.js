@@ -25,14 +25,15 @@ export function stepIdOf(stepKey) {
 }
 
 /**
- * Dialog öffnen; Promise löst nach dem Schließen auf (gemeldet oder abgebrochen), danach lädt Ordo die Leiste neu.
- * Ohne Host (z. B. alte Administration) false: der Aufrufer öffnet dann die Akte in Opus.
+ * Dialog öffnen; Promise löst nach dem Schließen auf: true = gemeldet, false = abgebrochen oder nicht möglich (Hinweis
+ * kam schon); danach lädt Ordo die Leiste neu. Ohne Host (z. B. alte Administration) null: der Aufrufer öffnet dann die
+ * Akte in Opus.
  *
  * @param {{stepKey: string, positionId?: string, ordoOrderId?: string}} context
  */
 export function openProblem(context) {
     if (!host || !stepIdOf(context?.stepKey)) {
-        return Promise.resolve(false);
+        return Promise.resolve(null);
     }
     return host.open(context);
 }
