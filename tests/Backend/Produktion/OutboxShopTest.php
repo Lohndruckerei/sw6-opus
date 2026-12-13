@@ -3,7 +3,9 @@
 // Verkaufskanal der Bestellung), Korb aus (Sammeln nach N6a wie bisher), Korb an (keine Sendungsgruppe, Verpackung als
 // gewöhnlicher Schritt: ready, collect null, start/finish, Pflicht-Prüfliste, opus.job.finished, shipmentGroup null, kein
 // collect_waiting/pickup_ready; Ordos Weg mit forward, skippable false), Umschalten aus → an mit offener Gruppe (alter Weg
-// bis „Versand fertig“) und an → aus (Job ohne Gruppe kommt bei der nächsten Bewertung in eine Gruppe).
+// bis „Versand fertig“) und an → aus (Job ohne Gruppe kommt bei der nächsten Bewertung in eine Gruppe; 0.20: ein wartender
+// Verpackungs-Schritt ohne Gruppe wird vor „Fertig“ zugeordnet, 409 SHIPPING_VIA_GROUP, Ordo ohne forward).
+// 0.20: quantity in opus.job.created (normaler Job und Ersatz), bei anderen Ereignissen null.
 // Vecturas Ausgangskorb wird über einen Stub-Dienst geschaltet (ein eigener Container für die OutboxProbe); ist Vecturas
 // echter OutboxService im Shop, prüft der Test zusätzlich die Einstellung LdVectura.config.outboxActive und stellt sie zurück.
 // Legt eigene Prozesse, Stationen, eine Regel und vier Jobs auf zwei Bestellungen an (Präfix ZO), setzt die
@@ -109,7 +111,7 @@ $a = $c->get(ShipmentActionService::class);
 $actions = new ShipmentActionService($conn, $groupReader, $keeper, $steps, $prop($a, 'actorResolver'), $builder, $reader, $dispatcher, $prop($a, 'container'), $prop($a, 'checklistResolver'));
 $setVectura = fn (bool $on) => (function () use ($on) { $this->reportToVectura = $on; })->call($actions);
 $setVectura(false); // keine echte Sendung bei Vectura aus diesem Test
-$path = new OrdoPathService($conn, $reader, $steps, $builder, $c->get(DefinitionInstanceRegistry::class), $jobService, $actorResolver);
+$path = new OrdoPathService($conn, $reader, $steps, $builder, $c->get(DefinitionInstanceRegistry::class), $jobService, $actorResolver, $probe);
 $pathLog = $newLogger();
 $pathSub = new OrdoPathSubscriber($path, $pathLog);
 
@@ -287,6 +289,13 @@ try {
     $korb('on');
     $events = [];
     [$b1, $b2] = $make($orders[1]);
+    // 0.20: quantity in opus.job.created = Stückzahl am Job
+    $created = $named(OpusStepEvent::JOB_CREATED);
+    $qty = fn (string $jobId) => (int) $conn->fetchOne('SELECT quantity FROM ld_opus_job WHERE id = UNHEX(?)', [$jobId]);
+    $check(count($created) === 2 && $opus($created[0])['quantity'] === $qty($b1) && $opus($created[1])['quantity'] === $qty($b2) && $qty($b1) >= 1,
+        'opus.job.created mit quantity (Stückzahl der Position)', array_map(fn ($e) => [$e->getJobId(), $opus($e)['quantity']], $created));
+    $check(array_key_exists('quantity', $opus($named(OpusStepEvent::STEP_READY, $b1)[0])) && $opus($named(OpusStepEvent::STEP_READY, $b1)[0])['quantity'] === null,
+        'andere Ereignisse: quantity null');
     $check($newGroups($orders[1]) === [] && $groupId($b1) === null && $groupId($b2) === null && $logs($b1, 'shipment.grouped') === [], 'Korb an: keine Sendungsgruppe, kein shipment.grouped', $newGroups($orders[1]));
     $steps->finish($stepAt($reader->job($b1, $admin), 'ZODR')['id'], 'waiting', null, $admin);
     $b1vs = $stepAt($reader->job($b1, $admin), 'ZOVS');
@@ -336,13 +345,42 @@ try {
     $check($reader->job($a1, $admin)['status'] === 'done' && $reader->job($a2, $admin)['status'] === 'done'
         && $conn->fetchOne('SELECT status FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$gA]) === 'done', 'alte Gruppe: „Versand fertig“ schließt beide Jobs');
 
-    // --- 5. Umschalten an → aus: Job ohne Gruppe kommt bei der nächsten Bewertung in eine Gruppe
-    $korb('off');
-    $events = [];
-    $steps->finish($stepAt($reader->job($b2, $admin), 'ZODR')['id'], 'waiting', null, $admin);
+    // --- 5. Umschalten an → aus (0.20): wartender Verpackungs-Schritt ohne Gruppe wird vor „Fertig“ zugeordnet
+    $steps->finish($stepAt($reader->job($b2, $admin), 'ZODR')['id'], 'waiting', null, $admin); // Korb an: kommt ohne Gruppe an
     $b2vs = $stepAt($reader->job($b2, $admin), 'ZOVS');
-    $check($groupId($b2) !== null && count($logs($b2, 'shipment.grouped')) === 1 && $groupId($b1) === null, 'Korb aus: B2 kommt in eine Gruppe, B1 (fertig) bleibt ohne', [$groupId($b2), $groupId($b1)]);
-    $check(($b2vs['collect']['total'] ?? null) === 1 && ($b2vs['collect']['status'] ?? null) === 'ready' && !in_array('finish', $b2vs['allowedActions'], true), 'Gruppe nur mit B2, ready, Fertig je Sendung', $b2vs['collect']);
+    $check($groupId($b2) === null && $b2vs['ready'] === true && $b2vs['collect'] === null, 'B2 an der Verpackung ohne Gruppe (Korb an)', $b2vs);
+    $korb('off');
+    $cur = $current($collect($lineItem($b2)));
+    $check($cur !== null && ($cur['section'] ?? null) === 'shipping' && !in_array('forward', $cur['actions'], true) && $cur['skippable'] === false,
+        'Korb aus: Ordos Weg ohne forward am Verpackungs-Schritt ohne Gruppe', $cur);
+    $check($groupId($b2) === null, 'Lesen ordnet nicht zu (erst beim Fertigmelden)');
+    $events = [];
+    $err = $fails(fn () => $steps->finish($b2vs['id'], 'waiting', null, $admin, $tick($b2vs)));
+    $gB2 = $groupId($b2);
+    $check(($err['code'] ?? null) === 'OPUS__SHIPPING_VIA_GROUP' && $err['status'] === 409 && $gB2 !== null && ($err['meta']['groupId'] ?? null) === $gB2,
+        'Korb aus: Fertig ohne Gruppe → erst zugeordnet, dann 409 SHIPPING_VIA_GROUP mit groupId', [$err, $gB2]);
+    $check(count($logs($b2, 'shipment.grouped')) === 1 && $groupId($b1) === null && $conn->fetchOne('SELECT status FROM ld_opus_job_step WHERE id = UNHEX(?)', [$b2vs['id']]) === 'waiting',
+        'Zuordnung bleibt (shipment.grouped), Schritt nicht fertig, B1 (fertig) ohne Gruppe');
+    $check(count(array_filter($named(OpusStepEvent::STEP_READY, $b2), fn ($e) => $e->getStepId() === $b2vs['id'] && $opus($e)['shipmentGroup'] !== null)) === 1,
+        'Gruppe nur mit B2 vollständig: opus.step.ready mit shipmentGroup', array_map(fn ($e) => $e->getName(), $events));
+    $b2vs = $stepAt($reader->job($b2, $admin), 'ZOVS');
+    $check(($b2vs['collect']['total'] ?? null) === 1 && ($b2vs['collect']['status'] ?? null) === 'ready' && !in_array('finish', $b2vs['allowedActions'], true), 'danach Gruppenweg: collect ready, kein finish', $b2vs['collect']);
+    $cur = $current($collect($lineItem($b2)));
+    $e = $execute('forward', $cur['key'], $lineItem($b2));
+    $check(!$e->handled && str_contains((string) $e->error, 'je Sendung'), 'Ordo forward → fail „je Sendung“', $e->error);
+    // Korb wieder an: Gruppe bleibt (0.19 §4), kein forward
+    $korb('on');
+    $cur = $current($collect($lineItem($b2)));
+    $check(!in_array('forward', $cur['actions'], true) && $groupId($b2) === $gB2, 'Korb wieder an: B2 bleibt in seiner offenen Gruppe, ohne forward', $cur);
+
+    // --- 6. 0.20: Ersatz-Job meldet seine gewählte Stückzahl
+    $korb('on');
+    $events = [];
+    $rep = $jobService->createReplacement($lineItem($b1), ['kind' => 'ND', 'quantity' => 7, 'reason' => 'ZO Ersatz', 'source' => 'manual', 'originalJobId' => $b1], $actorResolver->resolve($admin), $admin);
+    $jobs[] = $rep['jobId'];
+    $created = $named(OpusStepEvent::JOB_CREATED, $rep['jobId']);
+    $check($rep['created'] === true && count($created) === 1 && $opus($created[0])['quantity'] === 7 && $opus($created[0])['kind'] === 'ND',
+        'Ersatz: opus.job.created mit quantity 7 und kind ND', $created ? $opus($created[0]) : $rep);
 } catch (\Throwable $e) {
     $check(false, 'Abbruch: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
 } finally {

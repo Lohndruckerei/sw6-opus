@@ -94,7 +94,6 @@ $named = function (string $name, ?string $jobId = null) use (&$events): array {
     return array_values(array_filter($events, fn ($e) => $e->getName() === $name && ($jobId === null || $e->getJobId() === $jobId)));
 };
 $opus = fn (OpusStepEvent $e) => $e->getValues()['opus'];
-$view = fn (string $orderId) => $actions->view($orderId, $admin);
 // keine echte Sendung bei Vectura aus diesem Test (die Meldung prüft ShipmentVecturaShopTest mit Aufräumen)
 $setVectura = fn (bool $on) => (function () use ($on) { $this->reportToVectura = $on; })->call($actions);
 $setVectura(false);
@@ -106,6 +105,14 @@ $paths = fn (?array $err) => array_column($err['meta']['errors'] ?? [], 'path');
 // neue, leere Gruppen löschen – bestehende Gruppen echter Bestellungen bleiben unberührt. Eine Gruppe einer echten
 // Bestellung ist nie leer (der Keeper legt sie nur mit einem Job an und entfernt leere selbst).
 $groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
+// Versand-Ansicht nur mit den Gruppen dieses Tests: Gruppen, die es vorher schon gab (z. B. Altlasten früherer Tests an
+// denselben Bestellungen), zählen nicht mit
+$view = function (string $orderId) use ($actions, $admin, $groupsBefore): array {
+    $v = $actions->view($orderId, $admin);
+    $v['groups'] = array_values(array_filter($v['groups'], fn ($g) => !in_array($g['id'], $groupsBefore, true)));
+
+    return $v;
+};
 $cleanGroups = function () use ($conn, $groupsBefore): int {
     $empty = static fn () => $conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)');
     foreach (array_diff($empty(), $groupsBefore) as $id) {
@@ -326,7 +333,7 @@ try {
     // Bestellung 10350 aus dem Vectura-Test (nur lesend): Abholung erkannt, Gruppen mit pickup
     $o10350 = $conn->fetchOne("SELECT LOWER(HEX(id)) FROM `order` WHERE order_number = '10350' AND version_id = UNHEX(?)", [Defaults::LIVE_VERSION]);
     if (is_string($o10350)) {
-        $v10350 = $view($o10350);
+        $v10350 = $actions->view($o10350, $admin); // echte Bestellung: alle Gruppen
         $check($v10350['pickup'] === true && array_filter($v10350['groups'], fn ($g) => $g['pickup'] !== true) === [], 'Bestellung 10350: Abholung erkannt, alle Gruppen pickup (' . count($v10350['groups']) . ' Gruppen)', [$v10350['pickup'], array_column($v10350['groups'], 'pickup', 'groupKey')]);
     } else {
         echo 'hinweis Bestellung 10350 fehlt – Fall übersprungen' . PHP_EOL;

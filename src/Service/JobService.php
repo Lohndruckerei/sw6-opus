@@ -483,7 +483,7 @@ class JobService
     {
         $job = $this->connection->fetchAssociative(
             'SELECT j.job_number, LOWER(HEX(j.order_id)) AS order_id, j.label, j.status, LOWER(HEX(o.sales_channel_id)) AS sales_channel_id,
-                    j.base_number, j.kind, j.counter, LOWER(HEX(j.complaint_id)) AS complaint_id, j.version,
+                    j.base_number, j.kind, j.counter, LOWER(HEX(j.complaint_id)) AS complaint_id, j.version, j.quantity,
                     oc.email, oc.first_name, oc.last_name
              FROM ld_opus_job j
              JOIN `order` o ON o.id = j.order_id AND o.version_id = j.order_version_id
@@ -502,6 +502,8 @@ class JobService
             // 0.14
             ...JobNumber::fields($job['base_number'], $job['kind'], $job['counter'] !== null ? (int) $job['counter'] : null, $job['complaint_id']),
             'version' => $job['version'] !== null ? (int) $job['version'] : null,
+            // 0.20: Stückzahl des neuen Jobs (Ordos Nachkalkulation von „Ersatz produzieren“)
+            'quantity' => $job['quantity'] !== null ? (int) $job['quantity'] : null,
         ];
         $this->eventDispatcher->dispatch(
             OpusStepEvent::create(OpusStepEvent::JOB_CREATED, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, null, null, $context, $details),
@@ -529,6 +531,7 @@ class JobService
                 OpusStepEvent::create(OpusStepEvent::STEP_READY, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, (string) $first['id'], $first['station_id'] ?: null, $context, [
                     'stationName' => $first['station_id'] ? (string) $first['name'] : null, 'note' => $first['note'],
                     'processId' => $first['process_id'] ?: null, 'processName' => $first['process_name'],
+                    'quantity' => null, // 0.20: nur bei opus.job.created
                 ] + $details),
                 OpusStepEvent::STEP_READY,
             );
