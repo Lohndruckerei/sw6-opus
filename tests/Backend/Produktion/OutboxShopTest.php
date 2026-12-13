@@ -171,13 +171,15 @@ $named = function (string $name, ?string $jobId = null) use (&$events): array {
 };
 $opus = fn (OpusStepEvent $e) => $e->getValues()['opus'];
 $view = fn (string $orderId) => $actions->view($orderId, $admin);
+// nur Gruppen dieses Tests (alte leere Gruppen echter Bestellungen bleiben außen vor)
+$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
+$newGroups = fn (string $orderId) => array_values(array_filter($view($orderId)['groups'], fn ($g) => !in_array($g['id'], $groupsBefore, true)));
 $groupId = fn (string $jobId) => $conn->fetchOne('SELECT LOWER(HEX(shipment_group_id)) FROM ld_opus_job WHERE id = UNHEX(?)', [$jobId]) ?: null;
 $logs = fn (string $jobId, string $action) => $conn->fetchAllAssociative('SELECT action, old_value, new_value FROM ld_opus_log WHERE job_id = UNHEX(?) AND action = ? ORDER BY created_at', [$jobId, $action]);
 $tick = fn (array $step) => array_values(array_map(fn ($i) => ['key' => $i['key'], 'ok' => true], $step['checklist']['items'] ?? []));
 $ticks = fn (array $g) => array_values(array_map(fn ($j) => ['stepId' => $j['stepId'], 'checklist' => array_column($j['checklist']['items'] ?? [], 'key')], array_filter($g['jobs'], fn ($j) => $j['checklist'] !== null)));
 $lineItem = fn (string $jobId) => (string) $conn->fetchOne('SELECT LOWER(HEX(order_line_item_id)) FROM ld_opus_job WHERE id = UNHEX(?)', [$jobId]);
 
-$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
 $cleanGroups = function () use ($conn, $groupsBefore): int {
     $empty = static fn () => $conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)');
     foreach (array_diff($empty(), $groupsBefore) as $id) {
@@ -274,8 +276,8 @@ try {
     $korb('off');
     $events = [];
     [$a1, $a2] = $make($orders[0]);
-    $va = $view($orders[0]);
-    $check(count($va['groups']) === 1 && $va['groups'][0]['status'] === 'collecting' && $va['groups'][0]['total'] === 2, 'Korb aus: eine Sendungsgruppe, 0 von 2', $va['groups']);
+    $va = $newGroups($orders[0]);
+    $check(count($va) === 1 && $va[0]['status'] === 'collecting' && $va[0]['total'] === 2, 'Korb aus: eine Sendungsgruppe, 0 von 2', $va);
     $steps->finish($stepAt($reader->job($a1, $admin), 'ZODR')['id'], 'waiting', null, $admin);
     $a1vs = $stepAt($reader->job($a1, $admin), 'ZOVS');
     $check($a1vs['ready'] === false && ($a1vs['collect']['status'] ?? null) === 'collecting' && !in_array('finish', $a1vs['allowedActions'], true), 'Korb aus: Verpackung wartet auf die Gruppe', $a1vs);
@@ -285,13 +287,13 @@ try {
     $korb('on');
     $events = [];
     [$b1, $b2] = $make($orders[1]);
-    $check($view($orders[1])['groups'] === [] && $groupId($b1) === null && $groupId($b2) === null && $logs($b1, 'shipment.grouped') === [], 'Korb an: keine Sendungsgruppe, kein shipment.grouped', $view($orders[1])['groups']);
+    $check($newGroups($orders[1]) === [] && $groupId($b1) === null && $groupId($b2) === null && $logs($b1, 'shipment.grouped') === [], 'Korb an: keine Sendungsgruppe, kein shipment.grouped', $newGroups($orders[1]));
     $steps->finish($stepAt($reader->job($b1, $admin), 'ZODR')['id'], 'waiting', null, $admin);
     $b1vs = $stepAt($reader->job($b1, $admin), 'ZOVS');
     $check($b1vs['status'] === 'waiting' && $b1vs['ready'] === true && $b1vs['collect'] === null
     && $conn->fetchOne('SELECT status_key FROM ld_opus_job_step WHERE id = UNHEX(?)', [$b1vs['id']]) === null, 'Verpackung ready, collect null, kein collect_waiting-Stand', $b1vs);
     $check(in_array('start', $b1vs['allowedActions'], true) && in_array('finish', $b1vs['allowedActions'], true), 'allowedActions mit start und finish', $b1vs['allowedActions']);
-    $check($named(OpusStepEvent::STEP_COLLECT_WAITING) === [] && count($named(OpusStepEvent::STEP_READY, $b1)) === 1, 'kein collect_waiting, opus.step.ready wie an jedem Schritt',
+    $check($named(OpusStepEvent::STEP_COLLECT_WAITING) === [] && count(array_filter($named(OpusStepEvent::STEP_READY, $b1), fn ($e) => $e->getStepId() === $b1vs['id'])) === 1, 'kein collect_waiting, opus.step.ready an der Verpackung wie an jedem Schritt',
         array_map(fn ($e) => $e->getName(), $events));
     $queue = $reader->queue($st['vers'], [], $admin);
     $qi = array_values(array_filter($queue['waiting'], fn ($x) => $x['stepId'] === $b1vs['id']))[0] ?? null;
@@ -328,7 +330,7 @@ try {
     $check($cur !== null && !in_array('forward', $cur['actions'], true), 'alte Gruppe: Ordos Weg ohne forward', $cur);
     $e = $execute('forward', $cur['key'], $lineItem($a2));
     $check(!$e->handled && str_contains((string) $e->error, 'je Sendung'), 'alte Gruppe: Ordo forward → fail „je Sendung“', $e->error);
-    $g = $view($orders[0])['groups'][0];
+    $g = $newGroups($orders[0])[0];
     $events = [];
     $actions->finish($g['id'], ['expectedRevision' => $g['revision'], 'checklists' => $ticks($g)], $admin);
     $check($reader->job($a1, $admin)['status'] === 'done' && $reader->job($a2, $admin)['status'] === 'done'
