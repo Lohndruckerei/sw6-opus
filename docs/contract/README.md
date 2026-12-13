@@ -97,6 +97,11 @@ Auftragsweg (`ordo.position_path.collect`) und führt Weiterleiten, Zurück, Ver
 Datenprüfung; Job zum Wareneingang; „Problem melden“ mit `holdJob`; Stationstyp `opus.station` von Opus selbst; Oberfläche
 „Maschinen und Arbeitsschritte“. Nur erweitert.
 
+**0.19 (Entwurf 13.12.2026 von der Hauptsitzung, Vectura Stufe 4 / Ordo-Vertrag 1.24 §5.15.12)**: „Verpackung je Position“ –
+Ist Vecturas Ausgangskorb aktiv, sammelt die Verpackung (Station mit Code `shipping`) nicht mehr: Quittieren beendet den Job,
+keine Sendungsgruppe, kein „Versand fertig“/„Abholbereit“, keine Meldung an Vectura. Ohne Ausgangskorb alles wie 0.18.
+Keine neuen Felder, keine Migration.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2053,6 +2058,59 @@ nur noch die Ordo-Station. Technik (Routen, Felder, Rechte-Schlüssel) bleibt. D
 - `admin-action.schema.json`: `stepBlock.holdJob`, `stepBlock.workspaceId`.
 - `events.schema.json`: `opus.step.problem_reported` + `holdJob`, `text`, `workspaceId`; `customerActionByReason.ordo_hold` false.
 - Fehler `OPUS__STEP_BLOCKED_BY_ORDO` (409, wie `OPUS__STEP_BLOCKED_BY_EXCHANGE` mit aktueller Akte).
+
+## 0.19 (Entwurf 13.12.2026, Hauptsitzung „Opus-Entwicklung“): Verpackung je Position, Versand im Ausgangskorb (Vectura Stufe 4)
+
+Grundlage: `fragenkatalog/KONZEPT-STATIONEN.md` §4.7 (Verpackung arbeitet je Position; Sammeln je Bestellung, Paketschein,
+Teillieferung und „Abholbereit“ macht die Vectura-Station „Versand“, der Ausgangskorb), Ordo-Vertrag 1.24 §5.15.12
+(Verpackung = Schritt PACK im Opus-Job, VERS wird nicht mehr eingerichtet), Abstimmung mit „Vectura Arbeitsplatz: Stationen
+Stufe 4“ vom 13.12.2026. **Nur erweitert.** Ohne Vectura, Vectura ohne Ausgangskorb oder Ausgangskorb ausgeschaltet: N6a/0.12–0.17
+gelten unverändert.
+
+### 1. Erkennung (lose Kopplung, keine Vectura-Klassen)
+- Opus prüft `container->has('Lohndruckerei\Vectura\Service\Dispatch\OutboxService')` (Dienst-ID = Klassenname, öffentlich)
+  und ruft `isActive(?string $salesChannelId): bool` mit dem Verkaufskanal der Bestellung auf. `true` nur, wenn Vecturas
+  Einstellung `LdVectura.config.outboxActive` („Bestellungen im Ausgangskorb sammeln“, Vorgabe an) an ist **und** Ordo da ist.
+- Kein Dienst, `false` oder Fehler beim Aufruf (Shopware-Log) → „Sammeln“ wie bisher (sicherer Rückfall).
+- **Entschieden wird je Job, wenn er an der Verpackung ankommt** (dort, wo heute die Sendungsgruppe zugeordnet wird). Ein Job,
+  der schon in einer Sendungsgruppe ist, bleibt dort (Abschnitt 4).
+
+### 2. Verhalten im Korb-Betrieb (Schritt an der Station mit Code `shipping`)
+- Der Schritt ist ein gewöhnlicher Schritt: `ready` wie jeder andere, `collect` **null**, `allowedActions` mit `start`/`finish`
+  (kein 409 `OPUS__SHIPPING_VIA_GROUP`). Die Pflicht-Prüfliste (0.11) bleibt und wird beim Fertigmelden quittiert.
+- Fertig an der Verpackung = Job fertig: `opus.step.finished`, `opus.job.finished` wie bisher → Ordo setzt `ready_to_ship`,
+  Vectura nimmt die Position in den Ausgangskorb.
+- **Entfällt:** Sendungsgruppe (`ld_opus_shipment_group`), `opus.step.collect_waiting`, `opus.shipment.pickup_ready`,
+  „Versand fertig“ mit `registerExternal`, Wartestand „Sendung wartet auf Druckpositionen“ (0.17), Chip „Sammelversand“.
+  `shipmentGroup` in Ereignissen ist null.
+- **Bleibt bei Opus:** „Problem melden“ (0.18 §5, mit „Job anhalten“), „Ersatz produzieren“, Umleiten/Zurück.
+- **Ordos Weg (0.18 §1):** Abschnitt bleibt `shipping`; `actions` am aktuellen Verpackungs-Schritt jetzt **mit** `forward`
+  (Quittieren). `skippable` bleibt false. Ordos `forward` → `finish` wie 0.18 §2.
+- Versand außerhalb von Opus (eigener Versand, Plugin 0.4.0) schließt den offenen Job wie bisher.
+- Die Versand-Ansicht je Sendung bleibt für Gruppen aus der Zeit vor dem Umschalten; für neue Jobs ist sie leer.
+
+### 3. Station und Weg
+- Keine Datenänderung: PACK behält Code und Merker `shipping` (sie bleibt die Verpackung, Abschnitt `shipping` in Ordos Weg,
+  Ziel für Wareneingang und Artikel ohne Druck). Was sich ändert, steuert nur Abschnitt 1.
+- VERS (seit 0.13 nicht mehr in der Standard-Route) wird nicht mehr eingerichtet; Opus ändert daran nichts.
+
+### 4. Umschalten (an → aus, aus → an)
+- **aus → an:** Offene Sendungsgruppen (`collecting`, `ready`) laufen nach altem Weg zu Ende (Warten, „Versand fertig“ mit
+  `registerExternal`, „Trotzdem freigeben“); Vectura nimmt `registerExternal` dafür weiter an. Neue Jobs gehen in den Korb.
+- **an → aus:** Jobs, die schon fertig sind, bleiben im Korb (Vectura). Jobs, die danach an der Verpackung ankommen, sammeln
+  wieder nach N6a; ein noch wartender Verpackungs-Schritt ohne Gruppe wird bei der nächsten Bewertung einer Gruppe zugeordnet.
+- Kein Befehl, keine Migration nötig.
+
+### 5. Ereignisse, Protokoll, Schema
+- Keine neuen Ereignisse oder Felder; `collect`/`shipmentGroup` sind schon heute nullable. Im Korb-Betrieb kommen
+  `opus.step.collect_waiting` und `opus.shipment.pickup_ready` nicht mehr.
+- Protokoll an der Akte wie bei jedem Schritt (`step.finished` mit Prüfliste).
+
+### 6. Umsetzung (nach Freigabe, Sitzung „Opus Kern“)
+- Kleiner Dienst `OutboxProbe` (Erkennung, Abschnitt 1) im Kern; `ShipmentGroupKeeper` ordnet im Korb-Betrieb keine Gruppe zu,
+  `StepService`/`JobReader` geben `finish` frei, `OrdoPathService` setzt `forward` am Verpackungs-Schritt.
+- Tests: Shop-Test mit Ausgangskorb an/aus (Gruppe entsteht nicht bzw. wie bisher), Umschalten mit offener Gruppe.
+- Arbeitsplatz: keine Änderung nötig (richtet sich nach `allowedActions` und `collect`).
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
