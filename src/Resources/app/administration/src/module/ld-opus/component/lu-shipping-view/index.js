@@ -275,16 +275,16 @@ export default {
         },
 
         /** Schritt an der Sammelstation anhalten (step/{id}/block; erwarteter Status nach groupJob.started) */
-        async block({ reasonCode, note, checkKeys }) {
+        async block({ reasonCode, note, checkKeys, holdJob = true, workspaceId = null }) {
             const { job, group } = this.jobActing;
             this.busy = true;
             this.modalError = null;
             try {
-                await opusApi.block(job.stepId, job.started ? 'in_progress' : 'waiting', reasonCode, note, checkKeys);
+                await opusApi.block(job.stepId, job.started ? 'in_progress' : 'waiting', reasonCode, note, checkKeys, { holdJob, workspaceId });
                 if (checkKeys && group) {
                     clearChecklistDraft(`${group.id}:${job.stepId}`);
                 }
-                this.createNotificationWarning({ message: this.$tc('ld-opus.notify.blocked', 0, { number: job.jobNumber, station: this.stationName }) });
+                this.createNotificationWarning({ message: this.$tc(holdJob ? 'ld-opus.notify.blocked' : 'ld-opus.notify.problemReported', 0, { number: job.jobNumber, station: this.stationName }) });
                 this.closeJobAction();
                 this.load();
             } catch (error) {

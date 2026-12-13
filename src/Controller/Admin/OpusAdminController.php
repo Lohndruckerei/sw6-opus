@@ -121,6 +121,23 @@ class OpusAdminController extends AbstractController
         return new JsonResponse($this->filterJob($this->jobReader->job(strtolower($jobId), $context), $context));
     }
 
+    /** 0.18: Akte zum Schritt (Opus-Dialog „Problem melden“ aus Ordos Seitenleiste, Schlüssel opus:step:<stepId>) */
+    #[Route(
+        path: self::PREFIX . '/step/{stepId}',
+        name: 'api.action.ld-opus.step.job',
+        defaults: ['_acl' => ['ld_opus.viewer']],
+        methods: ['GET'],
+    )]
+    public function stepJob(string $stepId, Context $context): JsonResponse
+    {
+        $jobId = $this->jobReader->jobIdOfStep(strtolower($stepId));
+        if ($jobId === null) {
+            throw OpusException::stepNotFound($stepId, $this->german($context));
+        }
+
+        return new JsonResponse($this->filterJob($this->jobReader->job($jobId, $context), $context));
+    }
+
     /** 0.16 (o26-3): ältere Protokolleinträge der Akte („Mehr laden“) */
     #[Route(
         path: self::PREFIX . '/job/{jobId}/log',

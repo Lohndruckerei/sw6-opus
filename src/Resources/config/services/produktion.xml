@@ -147,6 +147,11 @@
             <argument key="$positionTargetProvider" type="service" id="Lohndruckerei\Ordo\Service\PositionTargetProvider" on-invalid="null"/>
             <tag name="kernel.event_subscriber"/>
         </service>
+        <!-- 0.18 (Ordo 1.22): Auftragsweg, Ausführen, Anhalten durch Ordo, Wareneingang, Stationstyp opus.station; lose über die Namen -->
+        <service id="Lohndruckerei\Opus\Service\OrdoPathService" public="true"/>
+        <service id="Lohndruckerei\Opus\Subscriber\OrdoPathSubscriber">
+            <tag name="kernel.event_subscriber"/>
+        </service>
         <!-- 0.14: Job-Arten, Ersatz produzieren, REKLA-Jobs aus Ordos Reklamation -->
         <service id="Lohndruckerei\Opus\Service\JobKindService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\ReplacementService" public="true"/>

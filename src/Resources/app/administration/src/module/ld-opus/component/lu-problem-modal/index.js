@@ -6,6 +6,9 @@ import { BLOCK_REASONS } from '../../constants';
  * 0.11 (N9): Hat der Schritt eine Prüfliste, gibt es den Grund „Abweichung in der Prüfung“ (check_failed): dann die
  * abweichenden Punkte wählen (checkKeys, Pflicht). Gibt es zu den Punkten einen Umleit-Vorschlag, steht er hier; nach
  * dem Anhalten bietet der Aufrufer das Umleiten an.
+ * 0.18 (S-OP-3 c): „Job anhalten“ wählbar (holdJob, Vorgabe an; an einem schon angehaltenen Schritt nur melden) und, wenn
+ * Ordo Arbeitsplätze liefert, an wen die Aufgabe geht (workspaceId, leer = Kundenservice). Ordo legt die Aufgabe aus
+ * opus.step.problem_reported an.
  */
 export default {
     template: `
@@ -44,10 +47,25 @@ export default {
         :maxlength="1000"
         :required="reasonCode === 'other'"
     />
+    <mt-checkbox
+        v-model:checked="holdJob"
+        class="lu-problem__hold"
+        :label="$tc('ld-opus.problem.holdJob')"
+        :help-text="$tc(holdLocked ? 'ld-opus.problem.holdJobLocked' : 'ld-opus.problem.holdJobHelp')"
+        :disabled="holdLocked"
+    />
+    <mt-select
+        v-if="workspaces && workspaces.length"
+        v-model="workspaceId"
+        :label="$tc('ld-opus.problem.workspace')"
+        :help-text="$tc('ld-opus.problem.workspaceHelp')"
+        :placeholder="$tc('ld-opus.problem.workspaceDefault')"
+        :options="workspaceOptions"
+    />
     <template #modal-footer>
         <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
         <mt-button variant="critical" size="small" :disabled="busy || !canSubmit" @click="submit">
-            {{ $tc('ld-opus.problem.button') }}
+            {{ $tc(holdJob ? 'ld-opus.problem.button' : 'ld-opus.problem.buttonReport') }}
         </mt-button>
     </template>
 </sw-modal>`,
@@ -66,6 +84,10 @@ export default {
         checklist: { type: Object, default: null },
         /** 0.11: vorgewählte abweichende Punkte (aus dem Fertig-Dialog); gesetzt = Grund check_failed vorbelegt */
         presetKeys: { type: Array, default: null },
+        /** 0.18: Schritt ist schon angehalten → nur melden (holdJob false, nicht änderbar) */
+        alreadyBlocked: { type: Boolean, default: false },
+        /** 0.18: Ordo-Arbeitsplätze für die Aufgabe [{id, name}] (aus Ordos Knopf „problem“); leer = keine Auswahl */
+        workspaces: { type: Array, default: null },
     },
 
     data() {
@@ -73,10 +95,18 @@ export default {
             reasonCode: this.presetKeys && this.checklist ? 'check_failed' : null,
             note: '',
             checkKeys: [...(this.presetKeys || [])],
+            holdJob: !this.alreadyBlocked,
+            workspaceId: null,
         };
     },
 
     computed: {
+        holdLocked() {
+            return this.alreadyBlocked;
+        },
+        workspaceOptions() {
+            return (this.workspaces || []).map((w) => ({ value: w.id, label: w.name }));
+        },
         reasonOptions() {
             const reasons = this.checklist ? ['check_failed', ...BLOCK_REASONS] : BLOCK_REASONS;
             return reasons.map((r) => ({ value: r, label: this.$tc(`ld-opus.problem.reasons.${r}`) }));
@@ -112,8 +142,10 @@ export default {
                 reasonCode: this.reasonCode,
                 note: this.note.trim() || null,
                 checkKeys: failed ? this.checkKeys : null,
+                holdJob: this.holdJob && !this.alreadyBlocked,
+                workspaceId: this.workspaceId || null,
                 // erster Vorschlag mit Station für das Umleiten nach dem Anhalten
-                rerouteHint: failed
+                rerouteHint: failed && this.holdJob
                     ? (this.checklist.items.find((i) => this.checkKeys.includes(i.key) && i.rerouteHint?.station)?.rerouteHint || null)
                     : null,
             });

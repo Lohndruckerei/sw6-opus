@@ -1,14 +1,20 @@
 import './acl';
 // „Nur ansehen“ (Admin-Design 2.3.0): luCanEdit für Komponenten im Arbeitsplatz-Rahmen
 import './mixin/lu-edit';
-import { registerWorkspace } from '../../ld-admin-design/workspace';
-import { buildCounts, buildEntries, buildNotices } from './workspace-nav';
+import { registerStationType, registerWorkspace } from '../../ld-admin-design/workspace';
+import { buildCounts, buildEntries, buildNotices, stationTypeCounts } from './workspace-nav';
+import { openProblem, stepIdOf } from './problem-host';
 
 // ldd-info-card kommt seit ld-admin-design 1.2.0 aus dem gemeinsamen Design (gleiche Props und Speicher-Schlüssel)
 Shopware.Component.register('lu-job-card', () => import('./component/lu-job-card'));
 Shopware.Component.register('lu-finish-modal', () => import('./component/lu-finish-modal'));
 // Admin-API 0.3: Problem melden, Schritte von Hand
 Shopware.Component.register('lu-problem-modal', () => import('./component/lu-problem-modal'));
+// 0.18: Opus-Dialog „Problem melden“ für Ordos Seitenleiste, einmal an der Administration (auch in der Bestellansicht)
+Shopware.Component.register('lu-problem-host', () => import('./component/lu-problem-host'));
+Shopware.Component.override('sw-admin', {
+    template: '{% block sw_admin %}{% parent %}<lu-problem-host v-if="isLoggedIn" />{% endblock %}',
+});
 Shopware.Component.register('lu-note-modal', () => import('./component/lu-note-modal'));
 Shopware.Component.register('lu-add-step-modal', () => import('./component/lu-add-step-modal'));
 Shopware.Component.register('lu-station-view', () => import('./component/lu-station-view'));
@@ -161,4 +167,43 @@ registerWorkspace({
 
 function navStations() {
     return import('./service/opus-api').then((api) => api.default.navStations());
+}
+
+/**
+ * 0.18 (Ordo-Vertrag 1.22, DESIGN.md 7.20): Stationstyp `opus.station` meldet Opus selbst (ersetzt Ordos Übergang). Eine
+ * Ordo-Station fasst eine oder mehrere Opus-Maschinen zusammen (`config.opusStationIds`): Ziel = erste, Zähler = Summe aus der
+ * Opus-Leiste (eine Abfrage). Aktionen für Ordos Seitenleiste: `opus.problem` (Opus-Dialog „Problem melden“) und `opus.open`.
+ */
+const opusIds = (station) => (station?.config?.opusStationIds || []).map(String);
+registerStationType({
+    key: 'opus.station',
+    plugin: 'LdOpus',
+    label: 'ld-opus.stationType.label',
+    icon: 'regular-cog',
+    kind: 'flow',
+    privilege: 'ld_opus.viewer',
+    editPrivilege: 'ld_opus.worker',
+    list: (station) => (opusIds(station).length ? { name: 'ld.opus.workspace', params: { stationId: opusIds(station)[0] } } : null),
+    counts: (stations) => navStations().then((list) => stationTypeCounts(stations, buildCounts(list))),
+    actions: () => Promise.resolve([
+        { key: 'problem', handlerName: 'opus.problem', handler: (context) => openProblem(context).then((done) => (done === null ? openInOpus(context) : done)) },
+        { key: 'specific:opus_open', handlerName: 'opus.open', handler: (context) => openInOpus(context) },
+    ]),
+});
+
+/** Akte des Schritts in Opus öffnen (von dort führt die Verpackung in die Versand-Ansicht). */
+async function openInOpus(context) {
+    const stepId = stepIdOf(context?.stepKey);
+    if (!stepId) {
+        return false;
+    }
+    const api = (await import('./service/opus-api')).default;
+    const job = await api.stepJob(stepId);
+    const step = (job.steps || []).find((s) => s.id === stepId);
+    const stationId = step?.station?.id || job.currentStation?.id;
+    if (!stationId) {
+        return false;
+    }
+    Shopware.Application.view?.router?.push({ name: 'ld.opus.job', params: { stationId, jobId: job.id } });
+    return true;
 }

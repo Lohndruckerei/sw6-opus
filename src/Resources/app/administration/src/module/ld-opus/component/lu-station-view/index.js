@@ -216,6 +216,7 @@ export default {
             :error="modalError"
             :checklist="stepChecklist"
             :preset-keys="presetKeys"
+            :already-blocked="blocking.status === 'blocked'"
             @close="blocking = null; modalError = null; presetKeys = null"
             @confirm="block"
         />
@@ -683,14 +684,14 @@ export default {
             this.load();
         },
 
-        async block({ reasonCode, note, checkKeys, rerouteHint }) {
+        async block({ reasonCode, note, checkKeys, rerouteHint, holdJob = true, workspaceId = null }) {
             const item = this.blocking;
             this.busyStep = item.stepId;
             this.modalError = null;
             try {
-                await opusApi.block(item.stepId, item.status, reasonCode, note, checkKeys);
+                await opusApi.block(item.stepId, item.status, reasonCode, note, checkKeys, { holdJob, workspaceId });
                 this.createNotificationWarning({
-                    message: this.$tc('ld-opus.notify.blocked', 0, { number: item.job.jobNumber, station: this.station.name }),
+                    message: this.$tc(holdJob ? 'ld-opus.notify.blocked' : 'ld-opus.notify.problemReported', 0, { number: item.job.jobNumber, station: this.station.name }),
                 });
                 this.blocking = null;
                 this.presetKeys = null;

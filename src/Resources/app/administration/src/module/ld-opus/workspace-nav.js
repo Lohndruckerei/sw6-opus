@@ -47,6 +47,19 @@ export function buildCounts(stations) {
 }
 
 /**
+ * 0.18: Zähler der Ordo-Stationen vom Typ `opus.station` (DESIGN.md 7.20): Summe der Opus-Maschinen aus `config.opusStationIds`,
+ * Warnton, wenn eine warnt; ohne sichtbare Maschine `count: null` (unbekannt).
+ */
+export function stationTypeCounts(stations, counts) {
+    return Object.fromEntries((stations || []).map((station) => {
+        const values = (station?.config?.opusStationIds || []).map((id) => counts?.[String(id)]).filter((v) => v && typeof v.count === 'number');
+        return [station.id, values.length
+            ? { count: values.reduce((sum, v) => sum + v.count, 0), warn: values.some((v) => v.warn) }
+            : { count: null }];
+    }));
+}
+
+/**
  * Hinweise je Station: überfällige Jobs (err) und angehaltene Jobs (warn); Klick öffnet die Station. `tc(key, n, values)`
  * übersetzt (Shopware-Snippets). Die Zahl steht im Text, damit der Streifen bei einer Änderung wieder erscheint (7.18).
  */

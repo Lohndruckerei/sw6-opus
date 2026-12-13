@@ -187,7 +187,12 @@ final class StepFlow
             $step->getStatus() === StepStatus::WAITING && $ready => ['start', 'finish', 'block', 'skip', 'move', 'assignStation', 'reroute'],
             $step->getStatus() === StepStatus::WAITING => ['skip', 'move', 'assignStation'],
             $step->getStatus() === StepStatus::IN_PROGRESS => ['finish', 'block', 'reroute'],
-            $step->getStatus() === StepStatus::BLOCKED => $step->getBlockReasonCode() === BlockReason::EXCHANGE ? [] : ['unblock', 'reroute'],
+            $step->getStatus() === StepStatus::BLOCKED => match ($step->getBlockReasonCode()) {
+                BlockReason::EXCHANGE => [],
+                // 0.18: in Ordo angehalten – nur Ordo setzt fort, Umleiten bleibt
+                BlockReason::ORDO_HOLD => ['reroute'],
+                default => ['unblock', 'reroute'],
+            },
             default => [],
         };
     }

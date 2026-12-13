@@ -140,7 +140,7 @@ export default {
     <!-- A3 (Bedienung Runde 2, DESIGN.md 7.17): Ordos Seitenleiste „Auftrag“ neben Akte und Versand-Ansicht, nur wenn Ordo
          sie registriert hat (lose Kopplung über den Namen, Ordo-Vertrag 1.20, 5.11) -->
     <template v-if="orderPanel" #side>
-        <component :is="orderPanel.component" :order-id="orderPanel.orderId" :line-item-id="orderPanel.lineItemId" @changed="onOrderPanelChanged" />
+        <component :is="orderPanel.component" :order-id="orderPanel.orderId" :line-item-id="orderPanel.lineItemId" :station-id="$route.query.station || null" @changed="onOrderPanelChanged" />
     </template>
 </ldd-workspace-frame>`,
 

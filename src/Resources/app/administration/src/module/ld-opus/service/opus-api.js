@@ -128,12 +128,24 @@ const api = {
 
     // ---------------- 0.3 ----------------
 
-    /** 0.11: checkKeys nur bei reasonCode check_failed (abweichende Punkte der Prüfliste). */
-    block(stepId, expectedStatus, reasonCode, note = null, checkKeys = null) {
+    /**
+     * 0.11: checkKeys nur bei reasonCode check_failed (abweichende Punkte der Prüfliste).
+     * 0.18: options.holdJob false = nur melden (Schritt bleibt), options.workspaceId = Ordo-Arbeitsplatz der Aufgabe.
+     */
+    block(stepId, expectedStatus, reasonCode, note = null, checkKeys = null, options = {}) {
+        const extra = {
+            ...(options.holdJob === false ? { holdJob: false } : {}),
+            ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
+        };
         return call(
             (d) => d.block(stepId, expectedStatus, reasonCode, note, currentActor()),
-            (h, o) => h.post(`${BASE}/step/${stepId}/block`, { expectedStatus, reasonCode, note, ...(checkKeys ? { checkKeys } : {}) }, o),
+            (h, o) => h.post(`${BASE}/step/${stepId}/block`, { expectedStatus, reasonCode, note, ...(checkKeys ? { checkKeys } : {}), ...extra }, o),
         );
+    },
+
+    /** 0.18: Akte zum Schritt (GET step/{stepId}), für den Problem-Dialog aus Ordos Seitenleiste. */
+    stepJob(stepId) {
+        return call(() => Promise.reject(new Error('demo')), (h, o) => h.get(`${BASE}/step/${stepId}`, o));
     },
 
     unblock(stepId, note = null) {

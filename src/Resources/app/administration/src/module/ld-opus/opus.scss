@@ -2000,3 +2000,8 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 .lu-bulk__skipped-title {
     margin-bottom: 4px;
 }
+
+/* 0.18: Abstand zwischen „Job anhalten“ und „Aufgabe an“ im Problem-Dialog */
+.lu-problem__hold {
+    margin-bottom: 16px;
+}

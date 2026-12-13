@@ -89,6 +89,8 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         'reroute',
         // 0.12: Sendungsgruppe (collect_waiting, pickup_ready, ready/started/finished an „Versand“; sonst null)
         'shipmentGroup',
+        // 0.18: nur bei opus.step.problem_reported (sonst null)
+        'holdJob', 'text', 'workspaceId',
         // 0.14: Nummernschema (Grundnummer, Art, Zähler, Reklamation) und Datenversion; vor 0.14 null
         'baseNumber', 'kind', 'counter', 'complaintId', 'version',
     ];

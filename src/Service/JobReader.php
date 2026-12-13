@@ -952,6 +952,17 @@ class JobReader
     }
 
     /** 0.16: gibt es den Job (ohne ihn zu laden)? */
+    /** 0.18: Job eines Schritts (GET step/{stepId}) */
+    public function jobIdOfStep(string $stepId): ?string
+    {
+        if (!Uuid::isValid($stepId)) {
+            return null;
+        }
+        $jobId = $this->connection->fetchOne('SELECT LOWER(HEX(job_id)) FROM ld_opus_job_step WHERE id = :id', ['id' => Uuid::fromHexToBytes($stepId)]);
+
+        return \is_string($jobId) ? $jobId : null;
+    }
+
     public function exists(string $jobId): bool
     {
         return Uuid::isValid($jobId)

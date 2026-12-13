@@ -9,6 +9,7 @@ use Lohndruckerei\Opus\Core\Content\Log\LogActor;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Service\Actor;
 use Lohndruckerei\Opus\Service\JobService;
+use Lohndruckerei\Opus\Service\OrdoPathService;
 use Lohndruckerei\Opus\Service\PendingPositions;
 use Lohndruckerei\Opus\Service\ShipmentGroupKeeper;
 use Lohndruckerei\Opus\Service\StepService;
@@ -38,6 +39,10 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  *   (PendingPositions::close, auch ohne Job); danach und bei jedem target_changed (beide Richtungen) bewertet
  *   ShipmentGroupKeeper::reviewOrder die offenen Sendungen der Bestellung neu und versendet die Ereignisse.
  *
+ * - 0.18 (Ordo 1.22, 5.13.6): to on_hold → aktueller Schritt blocked ordo_hold; danach in der Datenprüfung bleibt der Halt,
+ *   sonst werden nur die ordo_hold-Schritte frei; released mit afterArtworkRequest → derselbe Job beginnt beim RIP neu
+ *   (OrdoPathService). Nie abbrechen.
+ *
  * Der Lieferantenname kommt über die supplierId aus dem LieferLotse (Entity ld_supplier), wenn er aktiv ist.
  * Ein Fehler in Opus darf Ordos Ablauf nicht abbrechen: er wird protokolliert (Shopware-Log), mehr nicht.
  */
@@ -62,6 +67,7 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
         private readonly ?PendingPositions $pending = null,
         private readonly ?ShipmentGroupKeeper $keeper = null,
         private readonly ?EventDispatcherInterface $eventDispatcher = null,
+        private readonly ?OrdoPathService $ordoPath = null,
     ) {
     }
 
@@ -98,6 +104,20 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
     public function onStateChanged(object $event): void
     {
         $position = self::values($event, 'position');
+        // 0.18: Anhalten und Fortsetzen durch Ordo (vor dem Rest; abgebrochen wird weiter nur bei cancelled)
+        if ($position !== null && $this->ordoPath !== null) {
+            $context = self::context($event);
+            $this->run(self::STATE_CHANGED, $position, function () use ($position, $context): void {
+                $lineItemId = (string) $position['lineItemId'];
+                if (($position['to'] ?? null) === 'on_hold') {
+                    $this->ordoPath->hold($lineItemId, self::text($position['reason'] ?? null), $context);
+
+                    return;
+                }
+                $this->ordoPath->stateChanged($lineItemId, self::text($position['from'] ?? null), self::text($position['to'] ?? null),
+                    self::text($position['reason'] ?? null), self::text($position['afterArtworkRequest'] ?? null), $context);
+            });
+        }
         if ($position !== null && ($position['to'] ?? null) === self::STATE_RELEASED) {
             $context = self::context($event);
             $this->run(self::STATE_CHANGED, $position, fn () => $this->releasedWithoutPrint($position, $context));

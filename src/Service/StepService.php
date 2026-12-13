@@ -151,7 +151,7 @@ class StepService
      *
      * @return array<string, mixed> neue Akte
      */
-    public function block(string $stepId, string $expectedStatus, string $reasonCode, ?string $note, Context $context, ?array $checkKeys = null): array
+    public function block(string $stepId, string $expectedStatus, string $reasonCode, ?string $note, Context $context, ?array $checkKeys = null, bool $holdJob = true, ?string $workspaceId = null): array
     {
         $actor = $this->actorResolver->resolve($context);
         $this->stationAccess->assertStep($stepId, $context, $actor->german);
@@ -178,11 +178,18 @@ class StepService
         if ($note !== null && mb_strlen($note) > self::NOTE_LENGTH) {
             $errors[] = ['path' => 'note', 'message' => $actor->german ? 'Hinweis: höchstens 1000 Zeichen.' : 'Note: at most 1000 characters.'];
         }
+        if ($workspaceId !== null && preg_match('/^[0-9a-f]{32}$/', $workspaceId) !== 1) {
+            $errors[] = ['path' => 'workspaceId', 'message' => $actor->german ? 'Arbeitsplatz unbekannt.' : 'Unknown workspace.'];
+        }
         if ($errors !== []) {
             throw OpusException::validationFailed($errors, $actor->german);
         }
+        // 0.18 (S-OP-3 c): nur melden, der Schritt bleibt, wie er ist
+        if (!$holdJob) {
+            return $this->reportOnly($stepId, $expectedStatus, $reasonCode, $note, $checkKeys, $workspaceId, $actor, $context);
+        }
 
-        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $reasonCode, $note, $checkKeys, $actor, $context): array {
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $reasonCode, $note, $checkKeys, $workspaceId, $actor, $context): array {
             $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS], $actor, $context);
             if ($step->getStatus() === StepStatus::WAITING) {
                 $this->assertReady($job, $step, $sorted, $actor, $context);
@@ -196,9 +203,43 @@ class StepService
             }
             $events = $this->applyBlock($job, $step, $sorted, $reasonCode, $text, $note, $actor, $context, $failed);
             // 0.6: nur „Problem melden“ (nicht Datentausch, nicht Abbruch) – darauf hört die Flow-Vorlage für den Kundenservice
-            $events[] = $this->event(OpusStepEvent::STEP_PROBLEM_REPORTED, $job, $step, $context, $actor, $events[0]->getOccurredAt());
+            $events[] = $this->event(OpusStepEvent::STEP_PROBLEM_REPORTED, $job, $step, $context, $actor, $events[0]->getOccurredAt(), [
+                'holdJob' => true, 'text' => $step->getBlockReason(), 'workspaceId' => $workspaceId,
+            ]);
 
             return $events;
+        });
+        $this->dispatch($events);
+
+        return $this->jobReader->job($job->getId(), $context);
+    }
+
+    /**
+     * 0.18: „Problem melden“ ohne Anhalten (holdJob false): Protokoll step.problem_reported, nur opus.step.problem_reported.
+     * Erlaubt an wartenden (dran), laufenden und angehaltenen Schritten.
+     *
+     * @param list<mixed>|null $checkKeys
+     *
+     * @return array<string, mixed> neue Akte
+     */
+    private function reportOnly(string $stepId, string $expectedStatus, string $reasonCode, ?string $note, ?array $checkKeys, ?string $workspaceId, Actor $actor, Context $context): array
+    {
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $reasonCode, $note, $checkKeys, $workspaceId, $actor, $context): array {
+            $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS, StepStatus::BLOCKED], $actor, $context);
+            if ($step->getStatus() === StepStatus::WAITING) {
+                $this->assertReady($job, $step, $sorted, $actor, $context);
+            }
+            $text = BlockReason::text($reasonCode, $note, $actor->german);
+            if ($reasonCode === BlockReason::CHECK_FAILED) {
+                [$text] = $this->checkFailed($job, $step, $sorted, array_values($checkKeys ?? []), $note, $actor);
+            }
+            $text = mb_substr($text, 0, self::NOTE_LENGTH);
+            $now = $this->jobNow($job);
+            $this->log($job, $step, 'step.problem_reported', null, ['reasonCode' => $reasonCode, 'holdJob' => false, 'workspaceId' => $workspaceId], $text, $actor, $now, $context);
+
+            return [$this->event(OpusStepEvent::STEP_PROBLEM_REPORTED, $job, $step, $context, $actor, $now, [
+                'blockReason' => $text, 'blockReasonCode' => $reasonCode, 'holdJob' => false, 'text' => $text, 'workspaceId' => $workspaceId,
+            ])];
         });
         $this->dispatch($events);
 
@@ -220,6 +261,9 @@ class StepService
             $this->assertStatus($job, $step, $expectedStatus, [StepStatus::BLOCKED], $actor, $context);
             if ($step->getBlockReasonCode() === BlockReason::EXCHANGE) {
                 throw OpusException::stepBlockedByExchange($step->getId(), $step->getStation()?->getName() ?? '', $job->getJobNumber(), $this->jobReader->format($job, $context), $actor->german);
+            }
+            if ($step->getBlockReasonCode() === BlockReason::ORDO_HOLD) {
+                throw OpusException::stepBlockedByOrdo($step->getId(), $step->getStation()?->getName() ?? '', $job->getJobNumber(), $this->jobReader->format($job, $context), $actor->german);
             }
 
             return $this->applyUnblock($job, $step, $sorted, $note, $actor, $context);
@@ -487,10 +531,13 @@ class StepService
      *
      * @return array<string, mixed> neue Akte
      */
-    public function reroute(string $stepId, string $expectedStatus, int $expectedRevision, string $toStationId, string $reasonCode, ?string $note, string $followUp, Context $context): array
+    public function reroute(string $stepId, string $expectedStatus, int $expectedRevision, string $toStationId, string $reasonCode, ?string $note, string $followUp, Context $context, ?Actor $as = null): array
     {
-        $actor = $this->actorResolver->resolve($context);
-        $this->stationAccess->assertStep($stepId, $context, $actor->german);
+        // 0.18: $as = Integration (Ordo, Neustart ab RIP) ohne Zuordnungsprüfung
+        $actor = $as ?? $this->actorResolver->resolve($context);
+        if ($as === null) {
+            $this->stationAccess->assertStep($stepId, $context, $actor->german);
+        }
         $note = self::clean($note);
         $german = $actor->german;
         $errors = [];
