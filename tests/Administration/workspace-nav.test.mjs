@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    buildCounts, buildEntries, buildNotices, sharedLoader, METRICS_ENTRY, SETUP_ENTRY, WORKSPACE_ROUTE,
+    buildCounts, buildEntries, buildNotices, sharedLoader, stationTypeCounts, METRICS_ENTRY, SETUP_ENTRY, WORKSPACE_ROUTE,
 } from '../../src/Resources/app/administration/src/module/ld-opus/workspace-nav.js';
 
 const stations = [
@@ -64,4 +64,21 @@ test('Gemeinsame Abfrage: einmal je Frist, reset lädt frisch, Fehler wird nicht
     await assert.rejects(load());
     fail = false;
     assert.equal(await load(), 5);
+});
+
+test('Ordo-Stationstyp opus.station: Zähler je Ordo-Station aus den zugeordneten Opus-Maschinen', () => {
+    const counts = { a: { count: 3, warn: false }, b: { count: 2, warn: true }, c: { count: null } };
+    const result = stationTypeCounts([
+        { id: 'o1', config: { opusStationIds: ['a', 'b'] } },
+        { id: 'o2', config: { opusStationIds: ['a'] } },
+        { id: 'o3', config: { opusStationIds: ['c', 'x'] } },
+        { id: 'o4', config: {} },
+    ], counts);
+    assert.deepEqual(result, {
+        o1: { count: 5, warn: true },
+        o2: { count: 3, warn: false },
+        o3: { count: null },
+        o4: { count: null },
+    });
+    assert.deepEqual(stationTypeCounts(null, counts), {});
 });
