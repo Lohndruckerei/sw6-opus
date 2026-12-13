@@ -102,6 +102,10 @@ Ist Vecturas Ausgangskorb aktiv, sammelt die Verpackung (Station mit Code `shipp
 keine Sendungsgruppe, kein „Versand fertig“/„Abholbereit“, keine Meldung an Vectura. Ohne Ausgangskorb alles wie 0.18.
 Keine neuen Felder, keine Migration.
 
+**0.20 (Entwurf 13.12.2026 vom Kern, Auftrag der Hauptsitzung, vom Benutzer freigegeben; Ordo-Vertrag 1.25)**: `opus.job.created`
+meldet die Stückzahl des neuen Jobs (`quantity`, für Ordos Nachkalkulation von „Ersatz produzieren“). Ausgangskorb aus: Ein
+Verpackungs-Schritt ohne Sendungsgruppe kommt vor „Fertig“ bzw. Ordos `forward` in eine Gruppe (0.19 §4 ergänzt). Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2099,6 +2103,13 @@ gelten unverändert.
   `registerExternal`, „Trotzdem freigeben“); Vectura nimmt `registerExternal` dafür weiter an. Neue Jobs gehen in den Korb.
 - **an → aus:** Jobs, die schon fertig sind, bleiben im Korb (Vectura). Jobs, die danach an der Verpackung ankommen, sammeln
   wieder nach N6a; ein noch wartender Verpackungs-Schritt ohne Gruppe wird bei der nächsten Bewertung einer Gruppe zugeordnet.
+- **0.20 ergänzt (an → aus):** Spätestens beim Fertigmelden (`step/{id}/finish`, auch durch Ordos `forward`) prüft Opus einen
+  Verpackungs-Schritt (Code `shipping`) ohne Sendungsgruppe: Ist der Ausgangskorb aus, ordnet Opus ihn **vorher** einer Gruppe zu
+  wie N6a (Protokoll `shipment.grouped`, Ereignisse wie bei der Ankunft). Danach gilt der Gruppenweg: das einzelne Fertigmelden
+  wird mit 409 `OPUS__SHIPPING_VIA_GROUP` abgelehnt (die Gruppe ist jetzt bekannt, `meta.groupId`), Ordos `forward` scheitert
+  mit dem Hinweis auf die Versand-Ansicht, und in Ordos Weg fehlt `forward` am Schritt. Ist der Korb an, bleibt es beim
+  gewöhnlichen Schritt (Abschnitt 2). Ein Job, der so nur auf dem Papier „ohne Gruppe“ war, wird damit nie am Sammeln vorbei
+  fertig.
 - Kein Befehl, keine Migration nötig.
 
 ### 5. Ereignisse, Protokoll, Schema
@@ -2111,6 +2122,32 @@ gelten unverändert.
   `StepService`/`JobReader` geben `finish` frei, `OrdoPathService` setzt `forward` am Verpackungs-Schritt.
 - Tests: Shop-Test mit Ausgangskorb an/aus (Gruppe entsteht nicht bzw. wie bisher), Umschalten mit offener Gruppe.
 - Arbeitsplatz: keine Änderung nötig (richtet sich nach `allowedActions` und `collect`).
+
+## 0.20 (Entwurf 13.12.2026, Sitzung „Opus Kern“, Auftrag der Hauptsitzung „Opus-Entwicklung“, vom Benutzer freigegeben 13.12.2026)
+
+Grundlage: Ordo-Vertrag 1.25 (Nachkalkulation „Ersatz produzieren“, Teil `rework`), Shop-Test zu 0.19 (Lücke beim Ausschalten
+des Ausgangskorbs). **Nur erweitert**, bestehende Hörer und Aufrufer bleiben verträglich.
+
+### 1. `quantity` in `opus.job.created`
+- Neues Feld `quantity` (integer ≥ 1) in `getValues()['opus']` (Schema `events.schema.json`): Stückzahl des neuen Jobs, so wie
+  sie am Job steht (`ld_opus_job.quantity`). Normale Produktion: Menge der Bestellposition. Ersatz („Ersatz produzieren“ von Hand,
+  REKLA aus Ordo, eigene Job-Arten): die beim Anlegen gewählte Menge.
+- Nur bei `opus.job.created` gesetzt; bei allen anderen Ereignissen `null` (wie andere unpassende Felder). Im Flow Builder als
+  `{{ opus.quantity }}`.
+- Beispiele: `fixtures/events/v020/job-created-normal-quantity.json`, `fixtures/events/v020/job-created-rekla-quantity.json`.
+
+### 2. Verpackung ohne Gruppe bei ausgeschaltetem Korb (Ergänzung zu 0.19 §4)
+- Siehe 0.19 §4 „0.20 ergänzt“: Vor `finish` (Arbeitsplatz, Ordos `forward`, Integration) wird ein Verpackungs-Schritt ohne
+  Gruppe bei ausgeschaltetem Korb erst nach N6a zugeordnet; danach Gruppenweg (409 `OPUS__SHIPPING_VIA_GROUP`, kein `forward`).
+- Lesen (Akte, Arbeitsliste, Ordos Weg) zeigt einen solchen Schritt bis zur nächsten Bewertung noch ohne `collect`; die
+  Zuordnung beim Fertigmelden ist die verbindliche Stelle. Ordos Weg (`ordo.position_path.collect`) fragt den Korb selbst ab
+  (OutboxProbe) und gibt bei ausgeschaltetem Korb am Verpackungs-Schritt kein `forward` mehr aus.
+- Keine neuen Fehlercodes, Ereignisse oder Felder.
+
+### 3. Umsetzung (Sitzung „Opus Kern“, Branch `kern/ausgangskorb-2`)
+- `JobService` setzt `quantity` beim Anlegen in `opus.job.created`; `OpusStepEvent` kennt das Feld.
+- `StepService` ordnet vor `finish` zu (`ShipmentGroupKeeper::sync` in derselben Transaktion), `OrdoPathService` prüft den Korb.
+- Shop-Tests: `OutboxShopTest` (an → aus vor dem Fertigmelden), `quantity` an normalem Job und Ersatz.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
