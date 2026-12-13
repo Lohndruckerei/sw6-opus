@@ -22,6 +22,8 @@ final class BlockReason
     public const CHECK_FAILED = 'check_failed';
     /** 0.14: Ersatz-Job ohne freigegebene Druckdaten (nur Opus; gibt sich bei proba.artwork.released selbst frei) */
     public const DATA_MISSING = 'data_missing';
+    /** 0.18: Position in Ordo angehalten (ordo.position.state_changed to on_hold); gibt nur Ordo frei */
+    public const ORDO_HOLD = 'ordo_hold';
 
     /**
      * 0.6: muss der Kunde etwas tun? Festlegung je Code (events.schema.json#/$defs/customerActionByReason).
@@ -37,6 +39,7 @@ final class BlockReason
         self::JOB_CANCELLED => false,
         self::CHECK_FAILED => false,
         self::DATA_MISSING => false,
+        self::ORDO_HOLD => false,
     ];
 
     /** von Hand meldbar */
@@ -52,6 +55,7 @@ final class BlockReason
         self::JOB_CANCELLED => ['Auftrag abgebrochen', 'Job cancelled'],
         self::CHECK_FAILED => ['Prüfung', 'Check'],
         self::DATA_MISSING => ['Keine freigegebenen Druckdaten', 'No released artwork'],
+        self::ORDO_HOLD => ['In Ordo angehalten', 'On hold in Ordo'],
     ];
 
     private function __construct()

@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Opus\Subscriber;
+
+use Lohndruckerei\Opus\Service\OrdoPathService;
+use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Context;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+
+/**
+ * Vertrag 0.18 (Ordo-Vertrag 1.22, admin-api.md 5.12.2, 5.13): Opus im Auftragsweg und als Stationstyp. Hört nur auf die
+ * Namen (keine Ordo-Klassen); ohne Ordo passiert nichts.
+ *
+ * - ordo.position_path.collect (Priorität 10, vor Vectura): Schritte des Opus-Jobs
+ * - ordo.position_path.execute: forward, back, move, skip an Opus-Schritten
+ * - ordo.position.goods_received: Job zum Wareneingang
+ * - ordo.station_types.collect (Priorität 0, vor Ordos Übergang −100): Typ `opus.station`
+ *
+ * Fehler beim Sammeln und beim Wareneingang dürfen Ordo nie abbrechen (Shopware-Log); execute meldet sie über fail().
+ */
+class OrdoPathSubscriber implements EventSubscriberInterface
+{
+    public const COLLECT = 'ordo.position_path.collect';
+    public const EXECUTE = 'ordo.position_path.execute';
+    public const GOODS_RECEIVED = 'ordo.position.goods_received';
+    public const STATION_TYPES = 'ordo.station_types.collect';
+
+    public function __construct(
+        private readonly OrdoPathService $path,
+        private readonly LoggerInterface $logger,
+    ) {
+    }
+
+    public static function getSubscribedEvents(): array
+    {
+        return [
+            self::COLLECT => ['onCollect', 10],
+            self::EXECUTE => ['onExecute', 0],
+            self::GOODS_RECEIVED => ['onGoodsReceived', 0],
+            self::STATION_TYPES => ['onStationTypes', 0],
+        ];
+    }
+
+    public function onCollect(object $event): void
+    {
+        try {
+            $this->path->collect($event);
+        } catch (\Throwable $e) {
+            $this->logger->error('Opus: Auftragsweg für Ordo nicht gemeldet.', ['exception' => $e]);
+        }
+    }
+
+    public function onExecute(object $event): void
+    {
+        try {
+            $this->path->execute($event);
+        } catch (\Throwable $e) {
+            $this->logger->error('Opus: Aktion aus Ordo fehlgeschlagen.', ['exception' => $e]);
+            if (method_exists($event, 'fail') && method_exists($event, 'getPlugin') && $event->getPlugin() === OrdoPathService::PLUGIN) {
+                $event->fail('Opus konnte die Aktion nicht ausführen. Bitte in Opus prüfen.');
+            }
+        }
+    }
+
+    public function onGoodsReceived(object $event): void
+    {
+        try {
+            $values = method_exists($event, 'getValues') ? $event->getValues() : [];
+            $path = \is_array($values['path'] ?? null) ? $values['path'] : null;
+            if ($path !== null) {
+                $context = method_exists($event, 'getContext') && $event->getContext() instanceof Context ? $event->getContext() : Context::createDefaultContext();
+                $this->path->goodsReceived($path, $context);
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Opus: Job zum Wareneingang nicht angelegt.', ['exception' => $e]);
+        }
+    }
+
+    /**
+     * Typ `opus.station` (5.12.2): eine oder mehrere Opus-Maschinen als eine Ordo-Station.
+     */
+    public function onStationTypes(object $event): void
+    {
+        if (!method_exists($event, 'addType')) {
+            return;
+        }
+        $event->addType([
+            'key' => OrdoPathService::STATION_TYPE,
+            'plugin' => OrdoPathService::PLUGIN,
+            'kind' => 'flow',
+            'label' => ['de-DE' => 'Opus-Maschine oder Arbeitsschritt', 'en-GB' => 'Opus machine or work step'],
+            'icon' => 'regular-cog',
+            'configSchema' => [['name' => 'opusStationIds', 'type' => 'ids', 'required' => true]],
+            'privileges' => ['view' => ['ld_opus.viewer'], 'edit' => ['ld_opus.worker']],
+            'orderStates' => ['released', 'in_production', 'ready_to_ship'],
+        ]);
+    }
+}

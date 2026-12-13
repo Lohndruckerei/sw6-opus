@@ -52,7 +52,16 @@ class OpusStepController extends AbstractController
     public function block(string $stepId, Request $request, Context $context): JsonResponse
     {
         $body = $request->request->all();
-        $expected = $this->choice($body, 'expectedStatus', ['waiting', 'in_progress']);
+        // 0.18 (S-OP-3 c): holdJob false = nur melden (auch an angehaltenen Schritten), workspaceId nur durchgereicht
+        $holdJob = $body['holdJob'] ?? true;
+        if (!\is_bool($holdJob)) {
+            throw RoutingException::invalidRequestParameter('holdJob');
+        }
+        $workspaceId = $body['workspaceId'] ?? null;
+        if ($workspaceId !== null && (!\is_string($workspaceId) || !Uuid::isValid($workspaceId))) {
+            throw RoutingException::invalidRequestParameter('workspaceId');
+        }
+        $expected = $this->choice($body, 'expectedStatus', $holdJob ? ['waiting', 'in_progress'] : ['waiting', 'in_progress', 'blocked']);
         $reason = $this->choice($body, 'reasonCode', self::REASONS);
 
         // 0.11: abweichende Punkte der Prüfliste (nur und Pflicht bei check_failed; Prüfung im Dienst)
@@ -61,7 +70,7 @@ class OpusStepController extends AbstractController
             throw RoutingException::invalidRequestParameter('checkKeys');
         }
 
-        return $this->job($this->stepService->block($this->stepId($stepId, $context), $expected, $reason, $this->text($body, 'note'), $context, $checkKeys), $context);
+        return $this->job($this->stepService->block($this->stepId($stepId, $context), $expected, $reason, $this->text($body, 'note'), $context, $checkKeys, $holdJob, $workspaceId !== null ? strtolower($workspaceId) : null), $context);
     }
 
     #[Route(path: self::PREFIX . '/step/{stepId}/unblock', name: 'api.action.ld-opus.step.unblock', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]

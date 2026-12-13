@@ -75,7 +75,22 @@ class JobService
         return $this->create($orderLineItemId, $context, $integrationName, $reason, true);
     }
 
-    private function create(string $orderLineItemId, Context $context, ?string $integrationName, ?string $reason, bool $withoutPrint): string
+    /**
+     * 0.18 (Wareneingang aus Ordo, `ordo.position.goods_received`): Job mit je einem Schritt je Prozess aus $processIds plus
+     * Verpackung (RoutingEngine::routeForProcesses); leere Liste = nur Verpackung. Sonst wie createWithoutPrint() (idempotent,
+     * Termin, Sendungsgruppe).
+     *
+     * @param list<string> $processIds
+     */
+    public function createForGoodsIn(string $orderLineItemId, array $processIds, Context $context, string $integrationName, string $reason): string
+    {
+        return $this->create($orderLineItemId, $context, $integrationName, $reason, true, $processIds);
+    }
+
+    /**
+     * @param list<string>|null $processIds 0.18: nur Wareneingang
+     */
+    private function create(string $orderLineItemId, Context $context, ?string $integrationName, ?string $reason, bool $withoutPrint, ?array $processIds = null): string
     {
         if (!Uuid::isValid($orderLineItemId)) {
             throw JobCreationException::lineItemNotFound($orderLineItemId);
@@ -85,7 +100,7 @@ class JobService
             : $this->actorResolver->resolve($context);
 
         $created = null;
-        $jobId = $this->connection->transactional(function () use ($orderLineItemId, $actor, $reason, $context, $withoutPrint, &$created): string {
+        $jobId = $this->connection->transactional(function () use ($orderLineItemId, $actor, $reason, $context, $withoutPrint, $processIds, &$created): string {
             $item = $this->lockLineItem($orderLineItemId);
 
             // 0.14: nur der normale Job (ohne Art) zählt; Ersatz-Jobs (ND, REKLA) laufen daneben
@@ -109,7 +124,7 @@ class JobService
             // Route aus Standard-Route und Routing-Regeln (Schnappschuss: spätere Regeländerungen ändern den Job nicht)
             $input = RoutingInput::fromConfiguration($configuration, $quantity, $express);
             $route = $withoutPrint
-                ? $this->routingEngine->routeWithoutPrint($input)
+                ? $this->routingEngine->routeForProcesses($input, $processIds ?? [])
                 : $this->routingEngine->route($input->withRepeat($previous['routing'] ?? null));
             $repeatOf = $previous !== null ? self::repeatSnapshot($previous, $route['repeat'] ?? null) : null;
             if ($route['steps'] === []) {

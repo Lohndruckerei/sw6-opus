@@ -95,6 +95,20 @@ class RoutingEngine
      */
     public function routeWithoutPrint(RoutingInput $input): array
     {
+        return $this->routeForProcesses($input, []);
+    }
+
+    /**
+     * 0.18 (Wareneingang, Ordo 1.22 5.13.8): je aktivem Prozess aus $processIds ein Schritt (Reihenfolge der Prozesse,
+     * Maschine per Automatik), danach wie routeWithoutPrint() die Versand-Station. Unbekannte oder inaktive Prozesse und
+     * der Prozess der Versand-Station selbst werden übergangen. Leere Liste = routeWithoutPrint().
+     *
+     * @param list<string> $processIds
+     *
+     * @return array{steps: list<array<string, mixed>>, priority: int, rules: list<array{id: string, name: string}>, repeat: null}
+     */
+    public function routeForProcesses(RoutingInput $input, array $processIds): array
+    {
         $data = $this->machineChooser->load();
         $stations = $data['stations'];
         $processes = $data['processes'];
@@ -122,6 +136,30 @@ class RoutingEngine
             return ['steps' => [], 'priority' => $priority, 'rules' => [], 'repeat' => null];
         }
 
+        $wanted = array_flip(array_map('strtolower', array_filter($processIds, 'is_string')));
+        $steps = [];
+        // $processes ist nach Position sortiert (MachineChooser::load)
+        foreach ($processes as $id => $process) {
+            if (isset($wanted[(string) $id]) && $process['active'] && (string) $id !== $pid) {
+                $steps[] = $this->processStep((string) $id, null, $data);
+            }
+        }
+        $steps[] = $this->processStep($pid, $pinned, $data);
+
+        return ['steps' => $steps, 'priority' => $priority, 'rules' => [], 'repeat' => null];
+    }
+
+    /**
+     * Ein Routen-Schritt für einen Prozess (Maschine per Automatik bzw. festgelegt), Vorgaben der Maschine als Einstellungen.
+     *
+     * @param array<string, mixed> $data aus MachineChooser::load()
+     *
+     * @return array<string, mixed>
+     */
+    private function processStep(string $pid, ?string $pinned, array $data): array
+    {
+        $stations = $data['stations'];
+        $processes = $data['processes'];
         $entry = self::entry(['type' => StepOrigin::ROUTE, 'ruleId' => null, 'ruleName' => null]);
         $entry['pinned'] = $pinned;
         $choice = $this->machineChooser->choose($pid, $entry, $data, true);
@@ -133,7 +171,7 @@ class RoutingEngine
             }
         }
 
-        return ['steps' => [[
+        return [
             'processId' => $pid,
             'processName' => (string) $processes[$pid]['name'],
             'stationId' => $sid,
@@ -143,7 +181,7 @@ class RoutingEngine
             'note' => null,
             'settings' => $settings,
             'machine' => $choice['machine'],
-        ]], 'priority' => $priority, 'rules' => [], 'repeat' => null];
+        ];
     }
 
     /**

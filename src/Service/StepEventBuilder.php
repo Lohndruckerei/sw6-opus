@@ -19,10 +19,28 @@ use Shopware\Core\Framework\Context;
 class StepEventBuilder
 {
     /** Felder, die ein Aufrufer setzen bzw. überschreiben darf */
-    private const EXTRA = ['blockReason', 'blockReasonCode', 'cancelReason', 'cancelReasonCode', 'haltedStepId', 'reroute', 'statusKey', 'statusLabel', 'shipmentGroup', 'note'];
+    private const EXTRA = ['blockReason', 'blockReasonCode', 'cancelReason', 'cancelReasonCode', 'haltedStepId', 'reroute', 'statusKey', 'statusLabel', 'shipmentGroup', 'note', 'holdJob', 'text', 'workspaceId', 'eventId'];
+
+    /** 0.18: eventId von Ordo für das erste passende Ereignis eines Vorgangs (ordo.position_path.execute) */
+    private ?string $claimedEventId = null;
+
+    /** @var list<string> */
+    private array $claimedNames = [];
 
     public function __construct(private readonly ShipmentGroupReader $shipmentGroupReader)
     {
+    }
+
+    /**
+     * 0.18: Das nächste Ereignis mit einem dieser Namen trägt $eventId (Ordo fasst es mit seinem path_*-Eintrag zu einem
+     * Protokolleintrag zusammen). null hebt auf. Gilt genau einmal.
+     *
+     * @param list<string> $names
+     */
+    public function claimEventId(?string $eventId, array $names = []): void
+    {
+        $this->claimedEventId = $eventId !== null && preg_match('/^[0-9a-f]{32}$/', $eventId) === 1 ? $eventId : null;
+        $this->claimedNames = $names;
     }
 
     /**
@@ -30,6 +48,10 @@ class StepEventBuilder
      */
     public function build(string $name, OpusJobEntity $job, ?OpusJobStepEntity $step, Context $context, Actor $actor, \DateTimeImmutable $at, array $extra = []): OpusStepEvent
     {
+        if ($this->claimedEventId !== null && \in_array($name, $this->claimedNames, true) && !isset($extra['eventId'])) {
+            $extra['eventId'] = $this->claimedEventId;
+            $this->claimedEventId = null;
+        }
         $customer = $job->getOrder()?->getOrderCustomer();
         $jobEvent = \in_array($name, [OpusStepEvent::JOB_CREATED, OpusStepEvent::JOB_FINISHED, OpusStepEvent::JOB_CANCELLED], true);
         $step = $jobEvent ? null : $step;
@@ -39,7 +61,7 @@ class StepEventBuilder
             default => null,
         };
         $halt = \in_array($name, [OpusStepEvent::STEP_BLOCKED, OpusStepEvent::STEP_PROBLEM_REPORTED], true);
-        $code = $halt ? $step?->getBlockReasonCode() : null;
+        $code = $halt ? ($extra['blockReasonCode'] ?? $step?->getBlockReasonCode()) : null;
         if (!\array_key_exists('shipmentGroup', $extra) && $step !== null && $step->getStation()?->getCode() === StationCode::SHIPPING
             && \in_array($name, [OpusStepEvent::STEP_READY, OpusStepEvent::STEP_STARTED, OpusStepEvent::STEP_FINISHED], true)) {
             $extra['shipmentGroup'] = $this->shipmentGroupReader->eventGroupForStep($job->getId(), $step->getId());

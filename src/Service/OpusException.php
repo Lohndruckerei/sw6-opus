@@ -26,6 +26,8 @@ class OpusException extends HttpException
     public const RULE_CHANGED = 'OPUS__RULE_CHANGED';
     public const STATION_IN_USE = 'OPUS__STATION_IN_USE';
     public const STEP_BLOCKED_BY_EXCHANGE = 'OPUS__STEP_BLOCKED_BY_EXCHANGE';
+    /** 0.18 */
+    public const STEP_BLOCKED_BY_ORDO = 'OPUS__STEP_BLOCKED_BY_ORDO';
     public const JOB_CHANGED = 'OPUS__JOB_CHANGED';
     public const STATION_NOT_ASSIGNED = 'OPUS__STATION_NOT_ASSIGNED';
     public const USER_NOT_FOUND = 'OPUS__USER_NOT_FOUND';
@@ -239,6 +241,24 @@ class OpusException extends HttpException
      *
      * @param array<string, mixed> $job aktuelle Akte
      */
+    /**
+     * 409 (0.18): in Ordo angehalten (blockReasonCode ordo_hold) – nur Ordo setzt fort.
+     *
+     * @param array<string, mixed> $job
+     */
+    public static function stepBlockedByOrdo(string $stepId, string $stationName, string $jobNumber, array $job, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::STEP_BLOCKED_BY_ORDO,
+            $german ? 'In Ordo angehalten' : 'On hold in Ordo',
+            $german
+                ? \sprintf('„%s“ für %s ist in Ordo angehalten. Fortsetzen geht in der Seitenleiste „Auftrag“ (Ordo).', $stationName, $jobNumber)
+                : \sprintf('“%s” for %s is on hold in Ordo. Resume it in the “Order” side panel (Ordo).', $stationName, $jobNumber),
+            ['stepId' => $stepId, 'currentStatus' => 'blocked', 'job' => $job],
+        );
+    }
+
     public static function stepBlockedByExchange(string $stepId, string $stationName, string $jobNumber, array $job, bool $german): self
     {
         return new self(
