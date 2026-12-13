@@ -1,5 +1,28 @@
 # Changelog LdOpus
 
+## 0.4.0 – 2026-12-13 (Stationen Stufe 2)
+
+Vertrag Kern ↔ Arbeitsplatz: Admin-API 0.18.0 (`docs/contract/`, 0.17 und 0.18 nur ergänzt). Migration 1796002200.
+
+### Produktion (Kern)
+- Stationen Stufe 2 (Ordo-Vertrag 1.22, 0.18): Opus meldet die Schritte seines Jobs an Ordos Auftragsweg (Verpackung und
+  Versand unter „Versand“) und führt Weiterleiten, Zurück, Verschieben und Überspringen aus. Ordo hält Jobs an (`ordo_hold`)
+  und gibt sie frei. Nach einer Anfrage an die Datenprüfung startet derselbe Job wieder beim RIP. Beim Wareneingang legt
+  Opus einen Job an. „Problem melden“ mit „Job anhalten“ und Ziel-Arbeitsplatz. Stationstyp `opus.station`.
+- Sendung wartet auf Druckpositionen, die noch keinen Job haben, mit „Trotzdem freigeben“ (0.17, R-OD-1 a).
+- Artikel ohne Druck bekommen bei der Freigabe in Ordo einen Job nur für die Verpackung.
+- Außerhalb von Opus versendete Positionen schließen den offenen Job. Der eigene „Versand fertig“ zählt nicht als außerhalb.
+- Fehlermeldungen ohne „Converted binary string“, Versandmeldung mit Stationsname.
+
+### Arbeitsplatz (Administration)
+- Gemeinsamer Arbeitsplatz-Rahmen mit Leiste, Zählern, Hinweisen, Dunkelmodus und „Nur ansehen“ (Admin-Design bis 4.0.0).
+- Ordos Seitenleiste „Auftrag“ in der Akte, Standardfilter „Heute fällig“ in den Warteschlangen.
+- Ordo-Link, Sammelstart und -fertig, Laufzettel scannen.
+- Einrichtung heißt „Maschinen und Arbeitsschritte“. Texte duzen.
+
+### Startdaten
+- `zuordnung.py` ordnet die Testbenutzer `test-sp` und `test-lv` zu; fehlende Benutzer werden übersprungen.
+
 ## 0.3.0 – 2026-12-08 (Runde 32)
 
 Vertrag Kern ↔ Arbeitsplatz unverändert: Admin-API 0.16.0 (`docs/contract/`).

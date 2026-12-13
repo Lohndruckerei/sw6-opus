@@ -1,5 +1,28 @@
 # Changelog LdOpus
 
+## 0.4.0 – 2026-12-13 (stations stage 2)
+
+Contract core ↔ workspace: Admin API 0.18.0 (`docs/contract/`, 0.17 and 0.18 additions only). Migration 1796002200.
+
+### Production (core)
+- Stations stage 2 (Ordo contract 1.22, 0.18): Opus reports its job steps to Ordo's order path (packing and shipping
+  under "shipping") and executes forward, back, move and skip. Ordo holds jobs (`ordo_hold`) and releases them. After an
+  artwork request the same job restarts at RIP. Goods-in creates a job. "Report problem" with "hold job" and target
+  workspace. Station type `opus.station`.
+- A shipment waits for print positions without a job yet, with "Release anyway" (0.17, R-OD-1 a).
+- Items without print get a packing-only job when released in Ordo.
+- Positions shipped outside Opus close the open job; Opus's own "shipping done" does not count as outside.
+- Error messages without "Converted binary string", shipping message with station name.
+
+### Workspace (administration)
+- Shared workspace frame with sidebar, counters, notices, dark mode and "view only" (admin design up to 4.0.0).
+- Ordo's "Order" side panel in the job file, default filter "Due today" in the queues.
+- Ordo link, bulk start and finish, scan job tickets.
+- Setup is called "Machines and work steps". Texts use the informal "du".
+
+### Start data
+- `zuordnung.py` assigns the test users `test-sp` and `test-lv`; missing users are skipped.
+
 ## 0.3.0 – 2026-12-08 (round 32)
 
 Contract core ↔ workspace unchanged: Admin API 0.16.0 (`docs/contract/`).
