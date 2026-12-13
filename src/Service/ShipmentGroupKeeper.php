@@ -32,6 +32,11 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * shipment.pending_changed an allen aktiven Jobs (nicht, wenn eine Position nur ihren Job bekommen hat).
  * In Gruppen mit origin release kommen keine Jobs mehr automatisch. reviewOrder() bewertet die offenen Gruppen einer
  * Bestellung neu (Ordo: Storno, Versand, Ziel geändert).
+ *
+ * 0.19 (Ausgangskorb): Sammelt Vecturas Ausgangskorb (OutboxProbe), bekommt ein Job ohne Gruppe keine: Sein
+ * Verpackungs-Schritt ist ein gewöhnlicher Schritt (kein collect, kein collect_waiting, kein pickup_ready, kein Warten
+ * auf Druckpositionen). Entschieden wird bei jeder Bewertung eines Jobs ohne Gruppe neu (an → aus: ein noch offener
+ * Verpackungs-Schritt kommt dann in eine Gruppe); Jobs in einer offenen Gruppe laufen nach altem Weg zu Ende.
  */
 class ShipmentGroupKeeper
 {
@@ -50,6 +55,7 @@ class ShipmentGroupKeeper
         private readonly JobReader $jobReader,
         private readonly StepEventBuilder $events,
         private readonly ?PendingPositions $pending = null,
+        private readonly ?OutboxProbe $outbox = null,
     ) {
     }
 
@@ -120,6 +126,10 @@ class ShipmentGroupKeeper
         }
         if ($open) {
             return $this->evaluate($groupId, $actor, $context, $jobId);
+        }
+        // 0.19: Ausgangskorb aktiv → keine Sendungsgruppe, Versand und Sammeln macht Vectura
+        if ($this->outbox !== null && $this->outbox->activeForOrder($job['order_id'])) {
+            return [];
         }
 
         // in eine offene Gruppe (gleicher Termin, gleiche Adresse) oder in eine neue

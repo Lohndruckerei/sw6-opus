@@ -128,7 +128,7 @@ class OrdoPathService
                 'state' => $state,
                 'stationTypeKey' => self::STATION_TYPE,
                 'skippable' => $skippable,
-                'actions' => $isCurrent ? self::actions($step, $section, $skippable) : [],
+                'actions' => $isCurrent ? self::actions($step, $section, $skippable, $this->viaGroup($job->getId(), $step)) : [],
             ];
             if ($step->getStationId() !== null) {
                 $entry['stationRef'] = self::STATION_TYPE . ':' . $step->getStationId();
@@ -211,7 +211,7 @@ class OrdoPathService
                 if ($step->getStatus() === StepStatus::BLOCKED) {
                     throw new \DomainException($german ? 'Der Schritt ist angehalten. Zuerst das Problem lösen bzw. fortsetzen.' : 'The step is on hold. Resolve the problem first.');
                 }
-                if ($step->getStation()?->getCode() === StationCode::SHIPPING) {
+                if ($this->viaGroup($job->getId(), $step)) {
                     throw new \DomainException($german ? '„Versand fertig“ gibt es je Sendung in der Versand-Ansicht von Opus.' : '“Shipping done” is per shipment in Opus’ shipping view.');
                 }
                 $this->eventBuilder->claimEventId($eventId, [OpusStepEvent::STEP_FINISHED]);
@@ -462,12 +462,28 @@ class OrdoPathService
     }
 
     /**
+     * 0.12/0.19: Verpackungs-Schritt eines Jobs in einer offenen Sendungsgruppe – „Versand fertig“ nur je Sendung in Opus.
+     * Ohne Gruppe (Ausgangskorb von Vectura, 0.19 §2) ist er ein gewöhnlicher Schritt mit forward.
+     */
+    private function viaGroup(string $jobId, OpusJobStepEntity $step): bool
+    {
+        if ($step->getStation()?->getCode() !== StationCode::SHIPPING) {
+            return false;
+        }
+
+        return $this->connection->fetchOne(
+            'SELECT 1 FROM ld_opus_job j JOIN ld_opus_shipment_group g ON g.id = j.shipment_group_id WHERE j.id = :id AND g.status <> :done',
+            ['id' => Uuid::fromHexToBytes($jobId), 'done' => ShipmentGroupReader::DONE],
+        ) !== false;
+    }
+
+    /**
      * @return list<string|array<string, mixed>>
      */
-    private static function actions(OpusJobStepEntity $step, string $section, bool $skippable): array
+    private static function actions(OpusJobStepEntity $step, string $section, bool $skippable, bool $viaGroup): array
     {
         $actions = [];
-        if ($step->getStatus() !== StepStatus::BLOCKED && $step->getStationId() !== null && $step->getStation()?->getCode() !== StationCode::SHIPPING) {
+        if ($step->getStatus() !== StepStatus::BLOCKED && $step->getStationId() !== null && !$viaGroup) {
             $actions[] = 'forward';
         }
         $actions[] = 'back';
