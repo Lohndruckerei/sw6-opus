@@ -531,6 +531,7 @@ class JobService
                 OpusStepEvent::create(OpusStepEvent::STEP_READY, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, (string) $first['id'], $first['station_id'] ?: null, $context, [
                     'stationName' => $first['station_id'] ? (string) $first['name'] : null, 'note' => $first['note'],
                     'processId' => $first['process_id'] ?: null, 'processName' => $first['process_name'],
+                    'quantity' => null, // 0.20: nur bei opus.job.created
                 ] + $details),
                 OpusStepEvent::STEP_READY,
             );
