@@ -123,6 +123,7 @@ class StepService
         $actor = $this->actorResolver->resolve($context);
         $this->stationAccess->assertStep($stepId, $context, $actor->german);
         $note = self::clean($note);
+        $this->groupBeforeFinish($stepId, $actor, $context);
 
         $done = false;
         $jobId = $this->runFinish($stepId, $expectedStatus, $note, $note, $actor, $context, $done, $checklist);
@@ -1971,6 +1972,36 @@ class StepService
     private function event(string $name, OpusJobEntity $job, ?OpusJobStepEntity $step, Context $context, Actor $actor, \DateTimeImmutable $at, array $extra = []): OpusStepEvent
     {
         return $this->eventBuilder->build($name, $job, $step, $context, $actor, $at, $extra);
+    }
+
+    /**
+     * 0.20 (0.19 §4 ergänzt): Verpackungs-Schritt (Code shipping) ohne Sendungsgruppe vor „Fertig“ bewerten. Ist Vecturas
+     * Ausgangskorb aus, ordnet der ShipmentGroupKeeper ihn wie N6a einer Gruppe zu; danach gilt der Gruppenweg (runFinish
+     * lehnt mit 409 OPUS__SHIPPING_VIA_GROUP ab). Ist der Korb an, ordnet der Keeper nichts zu, es bleibt der gewöhnliche
+     * Schritt. Eigene Transaktion, damit die Zuordnung auch bei der Ablehnung bestehen bleibt.
+     */
+    private function groupBeforeFinish(string $stepId, Actor $actor, Context $context): void
+    {
+        if (!Uuid::isValid($stepId)) {
+            return;
+        }
+        $row = $this->connection->fetchAssociative(
+            'SELECT LOWER(HEX(s.job_id)) AS job_id, s.status, st.code, j.shipment_group_id IS NULL AS without_group
+             FROM ld_opus_job_step s JOIN ld_opus_job j ON j.id = s.job_id LEFT JOIN ld_opus_station st ON st.id = s.station_id
+             WHERE s.id = :id',
+            ['id' => Uuid::fromHexToBytes($stepId)],
+        );
+        if ($row === false || $row['code'] !== StationCode::SHIPPING || !(bool) $row['without_group']
+            || !\in_array($row['status'], [StepStatus::WAITING, StepStatus::IN_PROGRESS], true)) {
+            return;
+        }
+        $jobId = (string) $row['job_id'];
+        $events = $this->connection->transactional(function () use ($jobId, $actor, $context): array {
+            $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
+
+            return $context->scope(Context::SYSTEM_SCOPE, fn () => $this->shipments->sync($jobId, $actor, $context));
+        });
+        $this->dispatch($events);
     }
 
     /**

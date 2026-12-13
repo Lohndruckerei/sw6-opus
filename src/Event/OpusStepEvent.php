@@ -30,7 +30,7 @@ use Symfony\Contracts\EventDispatcher\Event;
  * - Im Flow Builder auswählbar (FlowEventCollectorSubscriber): Daten `order` (Bestellung) und `opus`
  *   (Felder wie events.schema.json: occurredAt, actor, jobId, jobNumber, orderId, lineItemId, lineItemLabel, jobStatus,
  *   stepId, stationId, stationName, statusKey, statusLabel, blockReason, blockReasonCode, customerActionRequired, note,
- *   skipReason, cancelReason, cancelReasonCode, haltedStepId; 0.14 baseNumber, kind, counter, complaintId, version);
+ *   skipReason, cancelReason, cancelReasonCode, haltedStepId; 0.14 baseNumber, kind, counter, complaintId, version; 0.20 quantity);
  *   „E-Mail versenden“ geht standardmäßig an den Kunden der Bestellung, eigene Empfänger (z. B. Kundenservice) im Flow.
  *
  * Erzeugen über create(); je Name gibt es eine eigene Klasse (Shopware liest den Namen aus der Klasse).
@@ -93,6 +93,8 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         'holdJob', 'text', 'workspaceId',
         // 0.14: Nummernschema (Grundnummer, Art, Zähler, Reklamation) und Datenversion; vor 0.14 null
         'baseNumber', 'kind', 'counter', 'complaintId', 'version',
+        // 0.20: Stückzahl des neuen Jobs, nur bei opus.job.created (sonst null)
+        'quantity',
     ];
 
     private readonly string $eventId;
