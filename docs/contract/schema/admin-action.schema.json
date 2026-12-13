@@ -37,10 +37,12 @@
       "additionalProperties": false,
       "description": "0.3 „Problem melden“: am laufenden Schritt oder am wartenden, der dran ist (ready). Fehlt ready → 409 OPUS__STEP_NOT_READY.",
       "properties": {
-        "expectedStatus": { "enum": ["waiting", "in_progress"] },
+        "expectedStatus": { "enum": ["waiting", "in_progress", "blocked"], "description": "0.18: blocked nur mit holdJob false" },
         "reasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "check_failed"], "description": "Datenfehler, Material fehlt, Fehldruck/Nachdruck, Maschine defekt, Sonstiges; 0.11: check_failed = Abweichung in der Prüfliste (checkKeys Pflicht)" },
         "checkKeys": { "type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 40 }, "description": "0.11, nur und Pflicht bei check_failed: abweichende Punkte (step.checklist.items[].key); unbekannte Schlüssel → 422. Opus bildet daraus blockReason, z. B. „Prüfung: Laminat – erwartet 3J Laminat matt“, note ergänzt ihn" },
-        "note": { "type": ["string", "null"], "maxLength": 1000, "description": "bei other Pflicht (sonst 422), sonst optional, z. B. „Rolle 1370 mm leer, Nachschub Donnerstag“" }
+        "note": { "type": ["string", "null"], "maxLength": 1000, "description": "bei other Pflicht (sonst 422), sonst optional, z. B. „Rolle 1370 mm leer, Nachschub Donnerstag“" },
+        "holdJob": { "type": "boolean", "default": true, "description": "0.18 (S-OP-3 c): true = Schritt anhalten (wie bisher); false = nur melden, der Schritt bleibt, wie er ist (dann ist auch expectedStatus blocked erlaubt). Ordo legt die Aufgabe aus opus.step.problem_reported an" },
+        "workspaceId": { "type": ["string", "null"], "pattern": "^[0-9a-f]{32}$", "description": "0.18: Ordo-Arbeitsplatz für die Aufgabe, nur durchgereicht (opus.step.problem_reported.workspaceId); null = Kundenservice" }
       }
     },
     "stepUnblock": {

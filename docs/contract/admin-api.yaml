@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.17.0
+  version: 0.18.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -329,6 +329,24 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
 
   # ---------------------------------------------------------------- 0.3: Problem melden
+  /_action/ld-opus/step/{stepId}:
+    get:
+      summary: Akte zum Schritt (0.18)
+      description: |
+        Akte des Jobs, zu dem der Schritt gehört (wie `GET job/{jobId}`). Für den Opus-Dialog „Problem melden“ aus Ordos
+        Seitenleiste, die nur den Schlüssel `opus:step:<stepId>` kennt.
+      operationId: opusStepJob
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Akte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /_action/ld-opus/step/{stepId}/block:
     post:
       summary: Problem melden – Schritt anhalten (0.3, KONZEPT 3)
@@ -336,6 +354,8 @@ paths:
         Am laufenden Schritt oder am wartenden, der dran ist. Setzt `blocked`, `blockReasonCode`, `blockReason` (Text des
         Grundes in der Sprache des Benutzers, dazu der Hinweis), `blockedAt`, `blockedBy`; Protokoll `step.blocked`,
         Ereignis `opus.step.blocked` (Flow Builder: z. B. Mail an den Kundenservice). Der Job wird `blocked`.
+        0.18: `holdJob: false` meldet nur (Schritt bleibt, auch `blocked` als expectedStatus; Protokoll `step.problem_reported`);
+        `opus.step.problem_reported` trägt `holdJob`, `text`, `workspaceId` (Ordo legt die Aufgabe an, README 0.18).
       operationId: opusStepBlock
       x-acl: ld_opus.worker
       parameters:
@@ -367,6 +387,7 @@ paths:
         Zurück in den Status vor dem Anhalten (`waiting` bzw. `in_progress`); Protokoll `step.unblocked`, Ereignis
         `opus.step.unblocked`. Hat der Datentausch mit Proba den Schritt angehalten (`blockReasonCode: exchange`), gibt
         nur Proba frei → 409 `OPUS__STEP_BLOCKED_BY_EXCHANGE`.
+        0.18: in Ordo angehalten (`blockReasonCode: ordo_hold`) gibt nur Ordo frei → 409 `OPUS__STEP_BLOCKED_BY_ORDO`.
       operationId: opusStepUnblock
       x-acl: ld_opus.worker
       parameters:

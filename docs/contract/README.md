@@ -91,6 +91,12 @@ Sendung bleibt `collecting`, solange eine interne Druckposition derselben Bestel
 hat; `shipmentGroup.pendingPositions`, `groupBrief.pending`, `total` zählt sie mit; Protokoll `shipment.pending_changed`;
 in Gruppen mit origin `release` kommen keine Jobs mehr automatisch. Form nur erweitert.
 
+**0.18 (Entwurf 13.12.2026 vom Arbeitsplatz, Ordo-Vertrag 1.22)**: „Stationen Stufe 2“ – Opus meldet seine Schritte an Ordos
+Auftragsweg (`ordo.position_path.collect`) und führt Weiterleiten, Zurück, Verschieben, Überspringen aus
+(`ordo.position_path.execute`); Anhalten durch Ordo als `ordo_hold`; Neustart desselben Jobs ab RIP nach einer Anfrage an die
+Datenprüfung; Job zum Wareneingang; „Problem melden“ mit `holdJob`; Stationstyp `opus.station` von Opus selbst; Oberfläche
+„Maschinen und Arbeitsschritte“. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -1945,6 +1951,108 @@ kein zweites Protokoll.
 ### Arbeitsplatz
 Nötig ist nur die Anzeige von `pendingPositions` in der Versand-Ansicht (und optional der Hinweis bei `pending`). Ohne
 diese Änderung zeigt der Arbeitsplatz die Gruppe korrekt als „wartet“ mit „1 von 2 da“, nennt aber nicht, worauf.
+
+## 0.18 (Entwurf 13.12.2026, Sitzung „Opus Arbeitsplatz“): Stationen Stufe 2 „Eine Akte, ein Weg“ (Ordo-Vertrag 1.22)
+
+Grundlage: Ordo-Vertrag 1.22 (`sw6-ordo` main 80b3633, `docs/contract/admin-api.md` §5.13, für Opus §5.13.12),
+`fragenkatalog/KONZEPT-STATIONEN.md` Fassung 2.1 (§4.5, §4.7, §11.4). Eingearbeitete Opus-Einwände: Verpacken und
+Versand-Sammelstation gehören zum Opus-Job; nach einer Anfrage an die Datenprüfung startet **derselbe** Job beim RIP neu;
+„Problem melden“ gibt es nur einmal, als Opus-Dialog; Opus entscheidet, was übersprungen werden darf, und ein Überspringen
+ist genau ein Protokolleintrag; Opus' Stationen heißen in der Oberfläche „Maschinen und Arbeitsschritte“.
+**Nur erweitert.** Ohne Ordo (oder Ordo vor 1.22) kommen die neuen Ereignisse nicht, alles bleibt wie 0.17.
+
+### 1. Auftragsweg: `ordo.position_path.collect` (Priorität 10)
+Opus hört nur auf den Namen (Typ-Hinweis `object`) und meldet je Position mit Job `addSteps('opus', <Abschnitt>, positionId, …)`.
+- **Welcher Job:** der normale Job der Position (`kind` null), nicht abgebrochen. Ohne ihn meldet Opus nichts (Ordos Rückfall
+  „Produktion“). Ersatz-Jobs (ND, REKLA) stehen nicht im Weg, sie haben ihre Akte in Opus.
+- **Welche Schritte:** alle Schritte des Jobs in ihrer Reihenfolge, außer an der Station der Datenprüfung (Code `data_check`,
+  gehört zu Proba). Abschnitt `shipping` für Stationen mit Code `shipping` (Verpackung mit Sammelversand) und `vers`,
+  alle übrigen `production`.
+
+| Feld | Wert |
+|---|---|
+| `key` | `opus:step:<stepId>` |
+| `label` | Name der Maschine, ohne Maschine der Prozess (`{de-DE, en-GB}`) |
+| `state` | `done` ← done · `skipped` ← skipped · `blocked` ← blocked · `current` ← in_progress oder wartend und dran · sonst `planned` |
+| `at`, `by` | erledigt: `finishedAt`, Name aus `finishedBy`; angehalten: `blockedAt`, `blockedBy` |
+| `hint` | übersprungen: `skipReason`; angehalten: Grund-Text; wartend und dran: Hinweis des Vorgängers (`note`) |
+| `stationTypeKey`, `stationRef` | `opus.station`, `opus.station:<opusStationId>` (Ordo ordnet über `config.opusStationIds` zu) |
+| `actions` | nur am aktuellen Schritt: `forward` (nicht angehalten, nicht am Sammelversand-Schritt Code `shipping`: „Versand fertig“ bleibt in der Versand-Ansicht je Sendung), `back`, `move`, `skip` (wenn `skippable`), Fachaktion `specific:opus_open` „In Opus öffnen“ (`handler` `opus.open`) |
+| `skippable` | **Opus' Regel:** nur wartende Schritte im Abschnitt `production`. Verpackung und Versand nie (dort wird das Teil geprüft und die Sendung gebildet, §4.7), laufende und angehaltene nie |
+| `problemHandler` | `opus.problem` an jedem offenen Schritt (Opus-Dialog, Abschnitt 5) |
+| `privileges` | keine zusätzlichen (Bearbeiten des Typs `opus.station` = `ld_opus.worker`) |
+
+Ein abgebrochener Job wird nicht gemeldet. Fehler beim Sammeln schreibt Opus ins Shopware-Log, der Weg bricht nie ab.
+
+### 2. Ausführen: `ordo.position_path.execute`
+Opus antwortet nur, wenn `getPlugin() === 'opus'` und der Schritt zum normalen Job der Position gehört; sonst `fail()`.
+Akteur ist der angemeldete Benutzer aus dem Context (wie bisher); Opus prüft selbst die Zuordnung Mitarbeiter ↔ Maschine
+(wie bei Start/Fertig, 0.5), nicht `ld_opus.planner` (die Ausnahme-Rechte prüft Ordo, Konzept 4.5).
+
+| `getAction()` | Opus tut | wie |
+|---|---|---|
+| `forward` | Schritt fertig melden, weiter zum nächsten | `step/{id}/finish` (0.1), Grund als Hinweis; Pflicht-Prüfliste (0.11) → `fail("… bitte in Opus quittieren")` |
+| `back` mit `step:<key>` | zurück auf die Maschine des früheren Schritts | Umleiten (0.8), Grund-Code `other` + Grund, Vorschlag `recommended` |
+| `move` mit `step:<key>` | vor: Umleiten mit Vorschlag `none` (Schritte dazwischen übersprungen); zurück: wie `back` | 0.8 |
+| `move` mit `station:<ordoStationId>` | auf eine Maschine ohne Schritt im Job | erste Opus-Station aus `config.opusStationIds` der Ordo-Station; Umleiten mit Vorschlag `recommended` (Opus fügt den Schritt ein) |
+| `skip` | Schritt als „übersprungen“ quittieren | `step/{id}/skip` (0.3) mit Grund; nur `skippable` |
+
+Fehler aus Opus (409, 422) gehen mit ihrem Text als `fail()` zurück. **Ein Eintrag je Vorgang:** Die Opus-Ereignisse
+dieses Vorgangs (`opus.step.finished`, `opus.step.skipped`, `opus.step.rerouted`) tragen als `eventId` die `getEventId()`
+von Ordo, damit Ordo sie mit seinem `path_*`-Eintrag zusammenfasst (5.13.9). Opus' eigenes Protokoll an der Akte bleibt.
+
+### 3. Anhalten durch Ordo: `ordo.position.state_changed` (5.13.6)
+- **`to = on_hold`:** der aktuelle Schritt des normalen Jobs (in Arbeit, sonst wartend und dran) wird `blocked` mit neuem
+  `blockReasonCode` **`ordo_hold`** (Text „In Ordo angehalten: <Grund>“, Akteur integration „Ordo“, `customerActionRequired`
+  false). Ist er schon angehalten (Problem, Datentausch), bleibt er so. Nie abbrechen.
+- **Raus aus `on_hold`:** `to` in der Datenprüfung (`awaiting_artwork`, `artwork_check`, `artwork_rejected`, `awaiting_approval`)
+  → bleibt angehalten, Grund wird „Wartet auf die Datenprüfung“ (`step.block_reason`). Jeder andere Stand außer `cancelled`
+  → **nur** die `ordo_hold`-Schritte frei (Status vor dem Anhalten). Schritte mit anderem Grund bleiben angehalten.
+- **`ordo_hold` gibt nur Ordo frei:** `step/{id}/unblock` → 409 `OPUS__STEP_BLOCKED_BY_ORDO` („In Ordo angehalten – in der
+  Seitenleiste „Auftrag“ fortsetzen“); `allowedActions` ohne `unblock`. Umleiten bleibt möglich.
+- **Neustart ab RIP (`afterArtworkRequest`, 5.13.5):** Kommt `to = released` mit `afterArtworkRequest`, löst Opus den Ordo-Halt
+  und setzt **denselben** Job auf den ersten Schritt nach der Datenprüfung (RIP) zurück: Umleiten (0.8) vom aktuellen
+  Schritt auf die Maschine dieses ersten Schritts, Vorschlag `recommended`, Grund-Code `data_error` „Neue Druckdaten nach
+  Anfrage an die Datenprüfung“, Akteur integration „Ordo“. Steht der Job schon dort, wird er nur freigegeben; ein fertiger
+  Job bleibt fertig. Verlauf, Einstellungen und Dateien bleiben, kein zweiter Job. Doppelte Ereignisse ändern nichts.
+
+### 4. Wareneingang: `ordo.position.goods_received` (`getValues()['path']`, 5.13.6, 5.13.8)
+- `next = production` mit `processes[]` (IDs aus `ld_opus_process`): normaler Job mit je einem Schritt je aktivem Prozess
+  (Reihenfolge der Prozesse, Maschine per Automatik wie 0.7) plus Verpackung (Station mit Code `shipping`).
+- `next = shipping` oder ohne `processes`: Job nur mit Verpackung (wie Artikel ohne Druck). Ohne `processes` bei `production`
+  steht im Grund „Weiterverarbeitung ohne Auswahl – Schritte in Opus hinzufügen“ (Abweichung von 5.13.6, an Ordo gemeldet:
+  RIP und Druck lassen sich in Opus nicht sicher erkennen).
+- Idempotent: Gibt es schon einen normalen Job der Position, bleibt es bei ihm. Termin wie bei Artikeln ohne Druck;
+  Sammelversand wie 0.12/0.17. Protokoll `job.created` mit Grund „Wareneingang in Ordo“.
+
+### 5. Problem melden mit „Job anhalten“ (S-OP-3 c)
+- `POST step/{id}/block` Body neu: `holdJob` (bool, Vorgabe **true** = wie bisher), `workspaceId` (Ordo-Arbeitsplatz, optional,
+  nur durchgereicht). Mit `holdJob: false` bleibt der Schritt, wie er ist (wartend, in Arbeit oder angehalten); Protokoll
+  `step.problem_reported` mit Grund, nur `opus.step.problem_reported` (kein `opus.step.blocked`).
+- `opus.step.problem_reported` trägt neu `holdJob`, `text` (Grund-Text wie `blockReason`), `workspaceId` (oder null). Ordo legt
+  daraus die Aufgabe an und hält mit `holdJob` die Position an (der Schritt ist dann schon angehalten, `ordo_hold` kommt nicht
+  dazu).
+- Neu `GET step/{stepId}` (`ld_opus.viewer`) → Akte des Jobs, zu dem der Schritt gehört (für den Dialog aus der Seitenleiste).
+
+### 6. Stationstyp `opus.station` meldet Opus selbst
+- Server `ordo.station_types.collect` (Priorität 0, vor Ordos Übergang): `addType` `{key: opus.station, plugin: opus, kind: flow,
+  label: {de-DE: „Opus-Maschine oder Arbeitsschritt“, en-GB: „Opus machine or work step“}, icon: regular-cog, configSchema:
+  [{name: opusStationIds, type: ids, required: true}], privileges: {view: [ld_opus.viewer], edit: [ld_opus.worker]},
+  orderStates: [released, in_production, ready_to_ship]}`.
+- Browser `registerStationType('opus.station')` (ersetzt Ordos Übergang): Ziel = erste Maschine, Zähler = Summe der Maschinen
+  aus der Opus-Leiste (eine Abfrage), `actions` mit den Handlern `opus.problem` (Opus-Dialog „Problem melden“ mit
+  „Job anhalten“ und Arbeitsplatz) und `opus.open` (Akte bzw. Versand-Ansicht in Opus).
+
+### 7. Oberfläche
+Opus' Stationen heißen in allen Texten „Maschinen“, Überschriften „Maschinen und Arbeitsschritte“ (§11.4); „Station“ heißt
+nur noch die Ordo-Station. Technik (Routen, Felder, Rechte-Schlüssel) bleibt. Die Akte zeigt Ordos Seitenleiste
+`lo-order-panel` mit Weg und Knöpfen (`station-id` der geöffneten Ordo-Station) und lädt nach `changed` neu.
+
+### Schema (nur erweitert)
+- `admin-job.schema.json`: `blockReasonCode` + `ordo_hold`; Protokoll `step.problem_reported`.
+- `admin-action.schema.json`: `stepBlock.holdJob`, `stepBlock.workspaceId`.
+- `events.schema.json`: `opus.step.problem_reported` + `holdJob`, `text`, `workspaceId`; `customerActionByReason.ordo_hold` false.
+- Fehler `OPUS__STEP_BLOCKED_BY_ORDO` (409, wie `OPUS__STEP_BLOCKED_BY_EXCHANGE` mit aktueller Akte).
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
