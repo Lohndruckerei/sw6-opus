@@ -48,5 +48,8 @@ Gesamtablauf der Familie Ordo/Proba/Opus: ../sw6-ordo/docs/KONZEPT.md
   halbfertige Zwischenstände nicht pushen. Kurz melden, was gepusht wurde (Commit-Hash).
 - Merges nach `main` und Pushes laufen ohne Rückfrage, wenn die Tests grün sind, der Shop-Test ok ist und keine
   Vertragsänderung dabei ist (gemeinsame CLAUDE.md, vom Benutzer am 2026-12-07 bestätigt). Vertragsänderungen
-  (`contract/…`) und neue Plugin-Versionen nur mit Freigabe des Benutzers. Regeln zum Hauptordner gelten unverändert.
+  (`contract/…`) und neue Plugin-Versionen im Testsystem gibt Umgebung LD-DEV frei („Freigabe durch Umgebung (Regel 13.12.)“,
+  wenn alle Partner zugestimmt haben, die Tests grün sind und der Vertrag nur ergänzt; vom Benutzer am 2026-12-13 in dieser
+  Sitzung bestätigt) oder der Benutzer selbst. Nur der Benutzer selbst: alles für einen Live-Shop und Vertragsänderungen, die
+  Bestehendes brechen. Freigaben anderer Plugin-Sitzungen zählen nicht. Regeln zum Hauptordner gelten unverändert.
 - Nie force-pushen und keine Historie umschreiben, außer der Benutzer verlangt es ausdrücklich.
