@@ -27,6 +27,13 @@
             </call>
         </service>
 
+        <!-- Admin-API 0.21: Sammelformen (GangService des Kerns) -->
+        <service id="Lohndruckerei\Opus\Controller\Admin\OpusGangController" public="true">
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <!-- Admin-API 0.4: Kennzahlen (MetricsService des Kerns) -->
         <service id="Lohndruckerei\Opus\Controller\Admin\OpusMetricsController" public="true">
             <call method="setContainer">

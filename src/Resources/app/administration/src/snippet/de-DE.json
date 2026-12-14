@@ -253,6 +253,12 @@
             },
             "complaint": {
                 "replacement_cancelled": "Ersatz von Ordo zurückgenommen"
+            },
+            "gang": {
+                "joined": "In Sammelform aufgenommen",
+                "left": "Aus Sammelform gelöst",
+                "dissolved": "Sammelform aufgelöst",
+                "closed": "Sammelform abgeschlossen"
             }
         },
         "time": {
@@ -1493,6 +1499,75 @@
             "overCapacityHint": "Maschinen mit mehr offenen Schritten als Kapazität; Zahl = Schritte darüber",
             "inProgress": "In Arbeit",
             "waiting": "Wartet"
+        },
+        "gang": {
+            "title": "Sammelform {number}",
+            "cardTitle": "Sammelform",
+            "material": "Material",
+            "laminate": "Laminat",
+            "unknown": "unbekannt",
+            "pieces": "Stück",
+            "text": "Diese Positionen werden zusammen gerippt und gedruckt. Das Anordnen auf dem Bogen macht die RIP-Software. Jeder Job behält seine Menge, seinen Stand und sein Protokoll; schneiden und trennen geht je Position.",
+            "status": {
+                "open": "läuft",
+                "closed": "abgeschlossen",
+                "dissolved": "aufgelöst"
+            },
+            "chip": "{number} · {share} %",
+            "chipHelp": "In einer Sammelform mit {n} Jobs ({here} an dieser Maschine). Der Anteil nach Fläche verteilt die Kosten in der Nachkalkulation.",
+            "start": "Alle starten | Sammelform starten | Alle {n} starten",
+            "startHelp": "Startet alle Jobs der Sammelform, die an dieser Maschine warten, auf einmal.",
+            "finish": "Alle fertig | Sammelform fertig | Alle {n} fertig",
+            "finishHelp": "Meldet alle Jobs der Sammelform an dieser Maschine fertig; jeder geht danach an seinen nächsten Schritt.",
+            "finishTitle": "{number} an „{station}“ fertig melden",
+            "finishText": "Alle Jobs der Sammelform an dieser Maschine werden fertig gemeldet. | Der Job der Sammelform an dieser Maschine wird fertig gemeldet. | Alle {n} Jobs der Sammelform an dieser Maschine werden fertig gemeldet.",
+            "finishNoteHelp": "Hinweis an den nächsten Schritt jedes Jobs, z. B. „Bogen trocknet noch, erst ab 14 Uhr laminieren“.",
+            "blockedHint": "Ein Job ist angehalten | Ein Job ist angehalten – erst lösen oder freigeben | {n} Jobs sind angehalten – erst lösen oder freigeben",
+            "leave": "Lösen",
+            "leaveHelp": "Diesen Job aus der Sammelform nehmen; er läuft danach allein weiter.",
+            "leaveTitle": "{job} aus {number} lösen",
+            "leaveText": "Der Job läuft danach allein weiter. Bleibt nur noch ein Job übrig, wird die Sammelform aufgelöst.",
+            "reasonLabel": "Grund",
+            "leaveReasonHelp": "Warum der Job nicht mehr mitläuft, z. B. „Rund schneiden auf dem Plotter, eckig auf der Schneidemaschine“.",
+            "dissolve": "Sammelform auflösen",
+            "dissolveTitle": "{number} auflösen",
+            "dissolveText": "Alle Jobs laufen danach einzeln weiter. Ihr Stand und ihr Protokoll bleiben.",
+            "dissolveReasonHelp": "Warum die Sammelform aufgelöst wird, z. B. „Bogen passt nicht, getrennt drucken“.",
+            "left": "gelöst: {reason}",
+            "error": "Die Sammelform konnte nicht geändert werden. Bitte die Ansicht neu laden.",
+            "done": {
+                "start": "{number} gestartet",
+                "finish": "{number} fertig gemeldet",
+                "leave": "Job aus {number} gelöst",
+                "dissolve": "{number} aufgelöst"
+            },
+            "col": {
+                "job": "Job",
+                "item": "Position",
+                "quantity": "Menge",
+                "format": "Format",
+                "share": "Anteil",
+                "shareHelp": "Anteil an der Fläche der Sammelform; danach verteilt die Nachkalkulation die gemeinsamen Kosten.",
+                "where": "Steht gerade"
+            },
+            "create": {
+                "open": "Sammelform bilden",
+                "openHelp": "Mehrere Positionen derselben Bestellung mit gleicher Folie und gleichem Laminat zusammen rippen und drucken.",
+                "title": "Sammelform bilden an „{station}“",
+                "info": "Opus schlägt Jobs vor, die hier warten und zusammenpassen: gleiche Bestellung, gleiches Material, gleiches Laminat. Du entscheidest, welche zusammen auf einen Bogen kommen.",
+                "emptyTitle": "Gerade nichts zum Zusammenfassen",
+                "emptyText": "Eine Sammelform braucht mindestens zwei wartende Jobs derselben Bestellung mit gleicher Folie und gleichem Laminat an dieser Maschine.",
+                "groupTitle": "Bestellung {order}",
+                "jobHelp": "Haken setzen, wenn dieser Job mit auf den Bogen soll.",
+                "button": "Sammelform bilden | Sammelform bilden | Sammelform aus {n} Jobs bilden",
+                "addTitle": "Zu {number} hinzufügen",
+                "addHelp": "Haken setzen, wenn dieser Job zusätzlich in die offene Sammelform soll.",
+                "addButton": "Hinzufügen | 1 Job zu {number} hinzufügen | {n} Jobs zu {number} hinzufügen",
+                "noteLabel": "Hinweis",
+                "noteHelp": "Steht im Protokoll jedes Jobs, z. B. „zusammen auf einen Bogen 1300 mm“.",
+                "notePlaceholder": "z. B. zusammen auf einen Bogen",
+                "done": "{number} gebildet ({n} Jobs)"
+            }
         }
     },
     "sw-privileges": {

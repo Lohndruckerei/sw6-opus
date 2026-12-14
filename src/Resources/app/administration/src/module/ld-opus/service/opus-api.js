@@ -236,6 +236,41 @@ const api = {
         );
     },
 
+    /** 0.21: Vorschläge für Sammelformen an einer Maschine (admin-gang.schema.json#/$defs/candidates). */
+    gangCandidates(stationId) {
+        return call(
+            () => ({ station: null, suggestions: [], openGangs: [], single: [] }),
+            (h, o) => h.get(`${BASE}/station/${stationId}/gang-candidates`, o),
+        );
+    },
+
+    /** 0.21: Sammelform lesen; Antwort {gang, warnings}. */
+    gang(gangId) {
+        return call(
+            () => { throw { status: 404, code: 'DEMO', detail: null }; },
+            (h, o) => h.get(`${BASE}/gang/${gangId}`, o),
+        );
+    },
+
+    /** 0.21: Sammelform bilden {stationId, jobIds, note}; Antwort {gang, warnings}. */
+    gangCreate(body) {
+        return call(
+            () => { throw { status: 400, code: 'DEMO', detail: null }; },
+            (h, o) => h.post(`${BASE}/gang`, body, o),
+        );
+    },
+
+    /**
+     * 0.21: Aktion an einer Sammelform: jobs ({jobIds}), leave ({jobId, reason}), dissolve ({reason}),
+     * start ({stationId, note}), finish ({stationId, note, checklists}); expectedRevision = revision der Sammelform.
+     */
+    gangAction(gangId, action, body, expectedRevision) {
+        return call(
+            () => { throw { status: 400, code: 'DEMO', detail: null }; },
+            (h, o) => h.post(`${BASE}/gang/${gangId}/${action}`, { ...body, expectedRevision }, o),
+        );
+    },
+
     /** 0.4: Kennzahlen für ganze Tage (YYYY-MM-DD, Europe/Berlin); ohne Angabe die letzten 30 Tage. */
     metrics(from = null, to = null) {
         const params = {};
@@ -285,7 +320,7 @@ const api = {
 };
 
 /** Aktionen, die Zähler und Hinweise der linken Leiste ändern (Admin-Design 3.0, DESIGN.md 7.18). */
-const CHANGING = ['start', 'finish', 'block', 'unblock', 'skip', 'addStep', 'move', 'assignStation', 'reroute', 'shipmentGroup', 'replacement'];
+const CHANGING = ['start', 'finish', 'block', 'unblock', 'skip', 'addStep', 'move', 'assignStation', 'reroute', 'shipmentGroup', 'replacement', 'gangCreate', 'gangAction'];
 const REFRESH_DELAY_MS = 400;
 let refreshTimer = null;
 

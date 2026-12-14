@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Service;
 
+use Lohndruckerei\Opus\Service\Gang\GangReader;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
@@ -42,6 +43,7 @@ class JobStatusProvider
     public function __construct(
         private readonly EntityRepository $ldOpusJobRepository,
         private readonly Connection $connection,
+        private readonly ?GangReader $gangReader = null,
     ) {
     }
 
@@ -115,8 +117,11 @@ class JobStatusProvider
             $winners[$key] = $job;
         }
         $updated = $this->lastLog(array_values(array_map(static fn (OpusJobEntity $j) => $j->getId(), $winners)));
+        // 0.21: aktive Sammelform je Position
+        $gangs = $this->gangReader?->activeForJobs(array_values(array_map(static fn (OpusJobEntity $j) => $j->getId(), $winners))) ?? [];
 
-        return array_map(fn (OpusJobEntity $job) => $this->entry($job, $updated[$job->getId()] ?? null), $winners);
+        return array_map(fn (OpusJobEntity $job) => $this->entry($job, $updated[$job->getId()] ?? null)
+            + ['gang' => isset($gangs[$job->getId()]) ? ['gangId' => $gangs[$job->getId()]['gangId'], 'number' => $gangs[$job->getId()]['number']] : null], $winners);
     }
 
     /**

@@ -275,6 +275,10 @@ export default {
                     </div>
                 </mt-card>
 
+                <mt-card v-if="job.gang" :title="$tc('ld-opus.gang.cardTitle')" position-identifier="lu-job-file-gang">
+                    <lu-gang-card :gang="job.gang" :job-id="job.id" :can-work="rights.canWork" @changed="load" @open-job="openRepeatJob" />
+                </mt-card>
+
                 <mt-card v-if="job.repeatOf" :title="$tc('ld-opus.repeat.title')" position-identifier="lu-job-file-repeat">
                     <lu-repeat-of :repeat-of="job.repeatOf" @open-job="openRepeatJob" />
                 </mt-card>

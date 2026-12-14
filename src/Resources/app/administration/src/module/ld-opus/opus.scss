@@ -2005,3 +2005,113 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 .lu-problem__hold {
     margin-bottom: 16px;
 }
+
+/* 0.21 (E7): Sammelformen – Karte in Stationsansicht und Akte, Dialog „Sammelform bilden“ */
+.lu-station-view__gangs {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.lu-station-view__gangs .lu-gang-card {
+    padding: 12px 16px;
+    border: 1px solid var(--color-border-primary-default);
+    border-left: 3px solid var(--ldd-brand);
+    border-radius: 8px;
+    background: var(--color-elevation-surface-raised);
+}
+
+.lu-gang-card {
+    &.is--off {
+        opacity: 0.8;
+    }
+
+    &__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    &__spacer {
+        flex: 1;
+    }
+
+    &__blocked {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--ldd-warn);
+        font-size: 12px;
+    }
+
+    &__text {
+        margin: 6px 0 8px;
+        font-size: 12px;
+    }
+
+    &__members {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+
+        th,
+        td {
+            padding: 4px 8px;
+            border-bottom: 1px solid var(--color-border-secondary-default);
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        th {
+            color: var(--color-text-secondary-default);
+            font-weight: 600;
+        }
+
+        .is--num {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        tr.is--off td {
+            color: var(--color-text-tertiary-default);
+        }
+
+        tr.is--self td {
+            background: var(--color-background-secondary-default);
+        }
+    }
+}
+
+.lu-gang-modal {
+    &__group {
+        margin: 16px 0;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--color-border-secondary-default);
+    }
+
+    &__head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 4px;
+        font-size: 14px;
+    }
+
+    &__jobs {
+        margin: 8px 0;
+        padding: 0;
+        list-style: none;
+
+        li {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+    }
+
+    &__error {
+        color: var(--ldd-err);
+    }
+}

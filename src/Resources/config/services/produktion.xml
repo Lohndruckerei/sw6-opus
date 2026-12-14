@@ -79,6 +79,16 @@
         <!-- 0.12: Sammelversand an „Versand“ (Sendungsgruppen, Meldung an Vectura) -->
         <service id="Lohndruckerei\Opus\Service\ShipmentGroupReader" public="true"/>
         <service id="Lohndruckerei\Opus\Service\StepEventBuilder"/>
+        <!-- 0.21: Sammelformen (E7) -->
+        <service id="Lohndruckerei\Opus\Service\Gang\GangReader" public="true">
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Service\Gang\GangService" public="true">
+            <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Subscriber\GangSubscriber">
+            <tag name="kernel.event_subscriber"/>
+        </service>
         <service id="Lohndruckerei\Opus\Service\ShipmentGroupKeeper" public="true"/>
         <service id="Lohndruckerei\Opus\Service\OutboxProbe" public="true">
             <!-- 0.19: Vecturas Ausgangskorb lose erkennen (Dienst-ID Lohndruckerei\Vectura\Service\Dispatch\OutboxService) -->

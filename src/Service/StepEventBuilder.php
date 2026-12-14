@@ -10,6 +10,7 @@ use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 use Lohndruckerei\Opus\Core\Content\Station\StatusMark;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
+use Lohndruckerei\Opus\Service\Gang\GangReader;
 use Shopware\Core\Framework\Context;
 
 /**
@@ -19,7 +20,7 @@ use Shopware\Core\Framework\Context;
 class StepEventBuilder
 {
     /** Felder, die ein Aufrufer setzen bzw. überschreiben darf */
-    private const EXTRA = ['blockReason', 'blockReasonCode', 'cancelReason', 'cancelReasonCode', 'haltedStepId', 'reroute', 'statusKey', 'statusLabel', 'shipmentGroup', 'note', 'holdJob', 'text', 'workspaceId', 'eventId'];
+    private const EXTRA = ['blockReason', 'blockReasonCode', 'cancelReason', 'cancelReasonCode', 'haltedStepId', 'reroute', 'statusKey', 'statusLabel', 'shipmentGroup', 'note', 'holdJob', 'text', 'workspaceId', 'eventId', 'gang'];
 
     /** 0.18: eventId von Ordo für das erste passende Ereignis eines Vorgangs (ordo.position_path.execute) */
     private ?string $claimedEventId = null;
@@ -27,8 +28,25 @@ class StepEventBuilder
     /** @var list<string> */
     private array $claimedNames = [];
 
-    public function __construct(private readonly ShipmentGroupReader $shipmentGroupReader)
+    /** 0.21: Sammelform, deren gemeinsame Aktion gerade läuft (gang.joint true) */
+    private ?string $jointGangId = null;
+
+    /** 0.21: lineItemId der Position, an der Ordo die Sammelform gemeldet hat (gang.triggeredBy) */
+    private ?string $jointTriggeredBy = null;
+
+    public function __construct(
+        private readonly ShipmentGroupReader $shipmentGroupReader,
+        private readonly ?GangReader $gangReader = null,
+    ) {
+    }
+
+    /**
+     * 0.21: Ereignisse von Mitgliedern dieser Sammelform tragen gang.joint true, bis null gesetzt wird.
+     */
+    public function jointGang(?string $gangId, ?string $triggeredBy = null): void
     {
+        $this->jointGangId = $gangId;
+        $this->jointTriggeredBy = $gangId !== null ? $triggeredBy : null;
     }
 
     /**
@@ -67,6 +85,20 @@ class StepEventBuilder
             $extra['shipmentGroup'] = $this->shipmentGroupReader->eventGroupForStep($job->getId(), $step->getId());
         }
 
+        // 0.21: Sammelform eines aktiven Mitglieds
+        if (!\array_key_exists('gang', $extra) && $this->gangReader !== null) {
+            $active = $this->gangReader->activeForJobs([$job->getId()])[$job->getId()] ?? null;
+            $extra['gang'] = $active === null ? null : [
+                'gangId' => $active['gangId'],
+                'number' => $active['number'],
+                'share' => $active['share'],
+                'areaSqm' => $active['areaSqm'],
+                'jobCount' => max(1, $active['jobCount']),
+                'joint' => $joint = $this->jointGangId !== null && $this->jointGangId === $active['gangId'],
+                'triggeredBy' => $joint ? $this->jointTriggeredBy : null,
+            ];
+        }
+
         return OpusStepEvent::create($name, $job->getId(), $job->getJobNumber(), $job->getOrderId(), $job->getOrderLineItemId(), $step?->getId(), $step?->getStationId(), $context, array_replace([
             'occurredAt' => $at,
             'actor' => $actor->toArray(),
@@ -86,6 +118,7 @@ class StepEventBuilder
             'customerEmail' => $customer?->getEmail(),
             'customerName' => $customer !== null ? trim($customer->getFirstName() . ' ' . $customer->getLastName()) : null,
             'shipmentGroup' => null,
+            'gang' => null,
             // 0.14
             ...JobNumber::fields($job->getBaseNumber(), $job->getKind(), $job->getCounter(), $job->getComplaintId()),
             'version' => $job->getVersion(),

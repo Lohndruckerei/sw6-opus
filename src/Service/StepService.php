@@ -1341,6 +1341,22 @@ class StepService
     }
 
     /**
+     * 0.21: Schritt eines Mitglieds beim gemeinsamen „Fertig“ der Sammelform erledigen, in deren Transaktion. Prüft wie
+     * „Fertig“ am Arbeitsplatz (Status, dran, Maschine, Prüfliste); $note geht als Hinweis an den nächsten Schritt,
+     * $reason ins Protokoll. Ereignisse versendet der Aufrufer nach dem Commit.
+     *
+     * @param list<mixed>|null $checklist stepFinish.checklist [{key, ok: true}]
+     *
+     * @return list<OpusStepEvent>
+     */
+    public function finishForGang(string $stepId, string $expectedStatus, ?string $note, string $reason, ?array $checklist, Actor $actor, Context $context): array
+    {
+        $done = false;
+
+        return $this->runFinishEvents($stepId, $expectedStatus, self::clean($note), $reason, $actor, $context, $done, $checklist)[1];
+    }
+
+    /**
      * 0.13: Schritt an der Sammelstation beim „Verpacken beginnen“ der Gruppe (bzw. vor einer Teilsendung) starten,
      * in deren Transaktion; nur aus waiting, sonst nichts. Ereignisse versendet der Aufrufer nach dem Commit.
      *

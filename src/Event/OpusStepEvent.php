@@ -95,6 +95,8 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         'baseNumber', 'kind', 'counter', 'complaintId', 'version',
         // 0.20: Stückzahl des neuen Jobs, nur bei opus.job.created (sonst null)
         'quantity',
+        // 0.21: Sammelform eines aktiven Mitglieds (sonst null)
+        'gang',
     ];
 
     private readonly string $eventId;

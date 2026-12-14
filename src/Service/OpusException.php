@@ -49,6 +49,59 @@ class OpusException extends HttpException
     public const JOB_KIND_NOT_FOUND = 'OPUS__JOB_KIND_NOT_FOUND';
     public const JOB_KIND_IN_USE = 'OPUS__JOB_KIND_IN_USE';
     public const REPLACEMENT_NOT_ALLOWED = 'OPUS__REPLACEMENT_NOT_ALLOWED';
+    // 0.21: Sammelformen
+    public const GANG_NOT_FOUND = 'OPUS__GANG_NOT_FOUND';
+    public const GANG_CHANGED = 'OPUS__GANG_CHANGED';
+    public const GANG_MEMBER_BLOCKED = 'OPUS__GANG_MEMBER_BLOCKED';
+
+    public static function gangNotFound(string $gangId, bool $german): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::GANG_NOT_FOUND,
+            $german ? 'Sammelform nicht gefunden' : 'Gang form not found',
+            $german ? 'Diese Sammelform gibt es nicht. Bitte die Ansicht neu laden.' : 'This gang form does not exist. Please reload the view.',
+            ['gangId' => $gangId],
+        );
+    }
+
+    /**
+     * 0.21: expectedRevision veraltet, Sammelform nicht mehr offen oder nichts zu tun (409), aktuelle Sammelform in meta.gang.
+     *
+     * @param array<string, mixed> $gang
+     */
+    public static function gangChanged(string $detail, array $gang, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::GANG_CHANGED,
+            $german ? 'Sammelform geändert' : 'Gang form changed',
+            $detail,
+            ['gangId' => $gang['id'] ?? null, 'gang' => $gang],
+        );
+    }
+
+    /**
+     * 0.21: ein Mitglied an der Maschine ist angehalten (409).
+     *
+     * @param list<string>         $jobIds
+     * @param list<string>         $jobNumbers
+     * @param array<string, mixed> $gang
+     */
+    public static function gangMemberBlocked(array $jobIds, array $jobNumbers, string $stationName, array $gang, bool $german): self
+    {
+        $list = implode(', ', $jobNumbers);
+
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::GANG_MEMBER_BLOCKED,
+            $german ? 'Mitglied angehalten' : 'Member on hold',
+            $german
+                ? \sprintf('%s ist an „%s“ angehalten. Erst den Halt lösen oder den Job aus der Sammelform lösen.', $list, $stationName)
+                : \sprintf('%s is on hold at “%s”. Release the hold first or remove the job from the gang form.', $list, $stationName),
+            ['jobIds' => $jobIds, 'gang' => $gang],
+        );
+    }
 
     public static function jobKindNotFound(string $code, bool $german): self
     {
