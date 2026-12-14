@@ -2180,14 +2180,18 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
   (nicht gestartet, nicht angehalten), die nicht abgebrochen und in keiner offenen Sammelform sind. Gruppiert nach
   **Bestellung + Material + Laminat**; Vorschläge nur ab zwei Jobs. Dazu offene Sammelformen an dieser Maschine, in die
   einzelne Kandidaten passen (`openGangs[].addableJobIds`).
-- **Material** = `configuration.material.key` aus Mensuras Schnappschuss am Job (0.1 Punkt 7), **Laminat** = Wert der
-  Optionsgruppe `laminat` aus demselben Schnappschuss (z. B. `kein-laminat`, `3j-laminat-matt`); Anzeige mit den Namen.
+- **Material** (abgestimmt mit Mensura 14.12.): verglichen wird Mensuras `material.id` (ändert sich nie), nur ohne id der
+  technische Name `material.key`; angezeigt werden `configuration.material` {key, label}. **Laminat/Veredelung** = Werte der
+  Optionsgruppen `laminat` (Folien) und `veredelung` (Platten) aus demselben Schnappschuss; eine fehlende Gruppe oder ein Wert
+  wie `kein-laminat`, `keine`, `ohne` gilt als „keine“ (Schlüssel `none`). Bereits kaschierte Materialien deckt „gleiches
+  Material“ ab. `gang.laminate.key` ist der zusammengesetzte Vergleichsschlüssel (z. B. `laminat:3j-laminat-matt`), `label`
+  die Namen.
 - **Bedingungen beim Anlegen und Hinzufügen** (`POST gang`, `POST gang/{gangId}/jobs`), sonst 422 `OPUS__VALIDATION_FAILED`
   mit `meta.errors` (Pfad `jobIds/<i>` bzw. `jobIds`):
   1. zwei bis 20 Jobs (Hinzufügen: mindestens einer);
   2. **gleiche Bestellung** (Pflicht, keine Ausnahme);
-  3. **gleiches Material und gleiches Laminat**, wenn beide Werte bekannt sind. Fehlt ein Wert im Schnappschuss, geht es mit
-     Warnung (`warnings[]`, z. B. „Laminat unbekannt bei 10042 - 2 – bitte am Auftrag prüfen“);
+  3. **gleiches Material und gleiches Laminat/Veredelung**. Fehlt der Mensura-Schnappschuss (Material unbekannt), geht es mit
+     Warnung (`warnings[]`, z. B. „Material unbekannt bei 10042 - 2 – bitte am Auftrag prüfen“);
   4. jeder Job: aktueller Schritt an `stationId`, `waiting` und dran, nicht angehalten, nicht abgebrochen, in keiner offenen
      Sammelform. **Nur freigegebene Daten:** Opus legt Jobs erst nach der Freigabe an (S-OP-1 a); ein Job im Datentausch
      (Halt `exchange`) ist angehalten und damit ausgeschlossen.
@@ -2254,12 +2258,14 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
   Grund), `gang.dissolved` (am letzten Mitglied bzw. bei „auflösen“ an allen), `gang.closed`. Gemeinsame Schritte: `step.started`
   bzw. `step.finished` mit Grund „Sammelform SF_10042“.
 - **Keine neuen Ereignisnamen.** Alle `opus.*` eines aktiven Mitglieds tragen neu `gang` {gangId, number, share, areaSqm,
-  jobCount, joint} (sonst null); `joint` true, wenn die Aktion für die ganze Sammelform lief (Sammelaktion oder Ordos `forward`).
+  jobCount, joint, triggeredBy} (sonst null); `joint` true, wenn die Aktion für die ganze Sammelform lief (Sammelaktion oder
+  Ordos `forward`); `triggeredBy` = lineItemId der Position, an der Ordo per `forward` gemeldet hat (Wunsch Ordo 14.12., für
+  „fertig über Sammelform SF_… (gemeldet an 10042 - 1)“), sonst null.
   Ordo bekommt die Stände weiter **je Job**.
 
 ### 8. Migration und Umsetzung (nach Freigabe, Branch `arbeitsplatz/stationen-6`)
 - Kern: Migration `1796002300` mit `ld_opus_gang` (id, order_id, order_version_id, number, counter, status, station_id,
-  material_key/-label, laminate_key/-label, note, revision, created_by_*, closed_at, Zeitstempel) und `ld_opus_gang_job` (gang_id,
+  material_key/-match/-label, laminate_key/-label, note, revision, created_by_*, closed_at, Zeitstempel) und `ld_opus_gang_job` (gang_id,
   job_id, area_sqm, share, joined_at, left_at, left_reason; ein offener Eintrag je Job). Dienst `GangService`, Lesen in
   `JobReader`/`JobStatusProvider`, `gang` in `OpusStepEvent`, automatisches Verlassen in `GangSubscriber` (Abbruch, Umleiten,
   Überspringen, Datentausch), `OrdoPathService` (Hinweis, `forward` gemeinsam), Laufzettel.

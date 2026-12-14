@@ -13,7 +13,7 @@
       "label": "Folie monomer weiß glänzend"
     },
     "laminate": {
-      "key": "3j-laminat-matt",
+      "key": "laminat:3j-laminat-matt",
       "label": "3J Laminat matt"
     },
     "areaSqm": 13.2,

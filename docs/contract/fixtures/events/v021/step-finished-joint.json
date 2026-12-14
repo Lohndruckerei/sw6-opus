@@ -38,6 +38,7 @@
     "share": 0.2424,
     "areaSqm": 3.2,
     "jobCount": 2,
-    "joint": true
+    "joint": true,
+    "triggeredBy": null
   }
 }
