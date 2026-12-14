@@ -2211,15 +2211,19 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
   freigeben oder das Mitglied lösen. Nichts zu starten bzw. Revision veraltet → 409 `OPUS__GANG_CHANGED` (`meta.gang`).
 - `POST gang/{gangId}/finish` {stationId, expectedRevision, note?, checklists?}: meldet alle wartenden oder laufenden Schritte
   der Mitglieder an X fertig, je Job wie `step/{id}/finish` (Hinweis `note` geht an den nächsten Schritt jedes Jobs). Pflicht-
-  Prüfliste (0.11) je Schritt in `checklists` [{stepId, keys}] wie 0.13; fehlt eine → 422 `OPUS__CHECKLIST_INCOMPLETE` mit
-  `meta.missingSteps`. Angehalten → 409 `OPUS__GANG_MEMBER_BLOCKED`.
+  Prüfliste (0.11) je Schritt in `checklists` [{stepId, keys}] wie 0.13; fehlt eine → 422 `OPUS__CHECKLIST_INCOMPLETE` wie am Schritt
+  (0.11: `meta.missing`, `meta.job` des ersten unvollständigen Mitglieds), nichts wird gemeldet. Angehalten → 409
+  `OPUS__GANG_MEMBER_BLOCKED`.
 - Alles in **einer** Transaktion: entweder alle Mitglieder an X oder keines. Ereignisse nach dem Commit, je Job.
 - An Stationen mit Code `shipping` gibt es keine Sammelaktionen (422 `OPUS__VALIDATION_FAILED`, Pfad `stationId`).
 - **Trennen je Position:** Die Einzelaktionen (`step/{id}/start|finish|block|skip|reroute`, 0.1–0.18) bleiben erlaubt. Wer
   einzeln weitermacht, geht ab dort allein weiter (z. B. Schneiden auf verschiedenen Plottern) und bleibt Mitglied. Laufen die
   Mitglieder später wieder an derselben Maschine zusammen, gelten die Sammelaktionen dort wieder.
 - **Ordos Weg (0.18 §2):** `forward` am aktuellen Schritt eines Mitglieds meldet **die ganze Sammelform an dieser Maschine**
-  fertig (wie `gang/{id}/finish`, ein Bogen ist ein Vorgang); alle Ereignisse tragen Ordos `eventId`. `back`, `move`, `skip`
+  fertig (wie `gang/{id}/finish`, ein Bogen ist ein Vorgang). Ordos `eventId` trägt nur das `opus.step.finished` der Position,
+  an der Ordo gehandelt hat (Ordo fasst es mit seinem `path_*`-Eintrag zusammen, 0.18); die übrigen Mitglieder melden sich mit
+  eigener `eventId` und `gang.joint` true. Lässt sich die Sammelform dort nicht gemeinsam melden (ein Mitglied angehalten, nur
+  eines an der Maschine), meldet `forward` die Position allein fertig wie bisher. `back`, `move`, `skip`
   wirken nur auf die Position und lösen sie aus der Sammelform (Abschnitt 5). Im Weg trägt der aktuelle Schritt eines Mitglieds
   den Hinweis „Sammelform SF_10042 mit 10042 - 2“ (`hint`, wenn kein anderer Hinweis da ist).
 - „Problem melden“ (0.18 §5) wirkt auf den einzelnen Job. Mit `holdJob` hält es die Sammelform an dieser Maschine auf
@@ -2257,8 +2261,8 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
 - Kern: Migration `1796002300` mit `ld_opus_gang` (id, order_id, order_version_id, number, counter, status, station_id,
   material_key/-label, laminate_key/-label, note, revision, created_by_*, closed_at, Zeitstempel) und `ld_opus_gang_job` (gang_id,
   job_id, area_sqm, share, joined_at, left_at, left_reason; ein offener Eintrag je Job). Dienst `GangService`, Lesen in
-  `JobReader`/`JobStatusProvider`, `gang` in `OpusStepEvent`, automatisches Verlassen in `StepService` (Abbruch, Umleiten,
-  Datentausch), `OrdoPathService` (Hinweis, `forward` gemeinsam), Laufzettel.
+  `JobReader`/`JobStatusProvider`, `gang` in `OpusStepEvent`, automatisches Verlassen in `GangSubscriber` (Abbruch, Umleiten,
+  Überspringen, Datentausch), `OrdoPathService` (Hinweis, `forward` gemeinsam), Laufzettel.
 - Arbeitsplatz: Routen in `OpusGangController`, Knopf „Sammelform bilden“ an der Maschine, Sammelform-Karte in der Warteschlange
   mit „Alle starten/fertig“, Karte „Sammelform“ in der Akte mit „Aus Sammelform lösen“.
 
