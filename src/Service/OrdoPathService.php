@@ -128,8 +128,8 @@ class OrdoPathService
                 StepStatus::WAITING => $step->getNote(),
                 default => null,
             };
-            if ($gangHint !== null && $isCurrent && (!\is_string($hint) || trim($hint) === '')) {
-                $hint = $gangHint;
+            if ($gangHint !== null && $isCurrent) {
+                $hint = \is_string($hint) && trim($hint) !== '' ? $gangHint . ' · ' . trim($hint) : $gangHint;
             }
             $skippable = self::skippable($step, $section);
             $open = \in_array($step->getStatus(), [StepStatus::WAITING, StepStatus::IN_PROGRESS, StepStatus::BLOCKED], true);

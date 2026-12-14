@@ -224,7 +224,7 @@ try {
     // --- 1. Vorschläge am RIP
     $cand = $gangs->candidates($st['rip'], $admin);
     $sugA = array_values(array_filter($cand['suggestions'], fn ($s) => $s['order']['id'] === $orders[0]))[0] ?? null;
-    $check($sugA !== null && count($sugA['jobs']) === 2 && $sugA['material']['key'] === 'zg-folie' && $sugA['laminate']['key'] === 'matt' && abs($sugA['areaSqm'] - 13.2) < 0.0001,
+    $check($sugA !== null && count($sugA['jobs']) === 2 && $sugA['material']['key'] === 'zg-folie' && $sugA['laminate']['key'] === 'laminat:matt' && abs($sugA['areaSqm'] - 13.2) < 0.0001,
         'Vorschlag am RIP: Bestellung A mit beiden Positionen, Folie, Laminat matt, 13,2 m²', $sugA);
     $inB = array_merge(...array_map(fn ($s) => array_column($s['jobs'], 'jobId'), array_values(array_filter($cand['suggestions'], fn ($s) => $s['order']['id'] === $orders[1]))));
     $check($inB === [], 'Bestellung B: anderes Laminat → kein Vorschlag', $inB);
@@ -249,7 +249,7 @@ try {
     $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $a2]], $admin));
     $check($err !== null, 'Job schon in einer offenen Sammelform → kein zweites Bilden', $err);
     $q = $reader->queue($st['rip'], [], $admin);
-    $qi = array_values(array_filter($q['waiting'], fn ($x) => $x['jobId'] === $a2))[0] ?? null;
+    $qi = array_values(array_filter($q['waiting'], fn ($x) => ($x['jobId'] ?? $x['job']['id'] ?? null) === $a2))[0] ?? null;
     $check(($qi['gang']['number'] ?? null) === 'SF_' . $numA && abs($qi['gang']['share'] - 0.7576) < 0.00001 && $qi['gang']['jobCount'] === 2, 'Arbeitsliste: Eintrag mit gang (Nummer, Anteil)', $qi['gang'] ?? $qi);
     $check(($reader->job($a1, $admin)['gang']['id'] ?? null) === $gA, 'Akte: job.gang');
     $status = $c->get(JobStatusProvider::class)->forOrder($orders[0], $admin);
@@ -267,7 +267,7 @@ try {
     $check($stepOf($a1, 'ZGRP')['status'] === 'in_progress' && $stepOf($a2, 'ZGRP')['status'] === 'in_progress', 'Alle starten: beide RIP-Schritte in Arbeit');
     $check(count($started) === 2 && array_reduce($started, fn ($k, $e) => $k && ($opus($e)['gang']['joint'] ?? null) === true && $opus($e)['gang']['number'] === 'SF_' . $numA, true),
         'zwei opus.step.started mit gang.joint true', array_map(fn ($e) => $opus($e)['gang'] ?? null, $started));
-    $check(($opus($started[0])['gang']['triggeredBy'] ?? 'x') === null, 'Sammelaktion am Arbeitsplatz: triggeredBy null');
+    $check(array_key_exists('triggeredBy', $opus($started[0])['gang'] ?? []) && $opus($started[0])['gang']['triggeredBy'] === null, 'Sammelaktion am Arbeitsplatz: triggeredBy null');
 
     // --- 5. gemeinsam fertig am RIP
     $events = [];
@@ -280,6 +280,15 @@ try {
     $druck = array_values(array_filter($g['stations'], fn ($s) => $s['station']['id'] === $st['druck']))[0] ?? null;
     $check($druck !== null && count($druck['jobIds']) === 2 && in_array('gangStart', $druck['allowedActions'], true), 'Sammelform steht jetzt am Druck, gemeinsamer Start möglich', $g['stations']);
 
+    // Pause für die Browser-Prüfung (nur mit ZG_PAUSE=1): IDs nach /tmp/zg-ids.json, weiter mit /tmp/zg-weiter (höchstens 240 s)
+    if (getenv('ZG_PAUSE') === '1') {
+        @unlink('/tmp/zg-weiter');
+        file_put_contents('/tmp/zg-ids.json', json_encode(['druck' => $st['druck'], 'rip' => $st['rip'], 'a1' => $a1, 'a2' => $a2, 'gang' => $gA]));
+        echo 'PAUSE  Daten liegen bereit: /tmp/zg-ids.json' . PHP_EOL;
+        for ($i = 0; $i < 240 && !file_exists('/tmp/zg-weiter'); ++$i) { sleep(1); }
+        @unlink('/tmp/zg-ids.json');
+    }
+
     // --- 6. angehaltenes Mitglied blockiert die gemeinsame Aktion
     $d2 = $stepOf($a2, 'ZGDR');
     $steps->block($d2['id'], 'waiting', 'material_missing', 'ZG Folie fehlt', $admin);
@@ -290,7 +299,7 @@ try {
 
     // --- 7. Ordos forward am Druck: ganze Sammelform fertig, nur Ordos Position trägt Ordos eventId
     $cur = $current($collect($lineItem($a1)));
-    $check(str_contains((string) ($cur['hint'] ?? ''), 'SF_' . $numA), 'Ordos Weg: Hinweis „Sammelform SF_… mit …“', $cur);
+    $check(str_starts_with((string) ($cur['hint'] ?? ''), 'Sammelform SF_' . $numA . ' mit ') && str_contains($cur['hint'], 'ZG geript'), 'Ordos Weg: Hinweis „Sammelform SF_… mit …“ vor dem Hinweis vom RIP', $cur['hint'] ?? $cur);
     $events = [];
     $ordoEvent = Uuid::randomHex();
     $e = $execute('forward', $cur['key'], $lineItem($a1), $ordoEvent);
@@ -319,7 +328,7 @@ try {
     $steps->start($v2['id'], 'waiting', $admin);
     $steps->finish($v2['id'], 'in_progress', null, $admin, $tick($v2));
     $check($gangRow($gA)['status'] === 'closed' && $logs($a2, 'gang.closed') !== [], 'letzter Job fertig → Sammelform geschlossen, Protokoll gang.closed', $gangRow($gA));
-    $check(($reader->job($a1, $admin)['gang'] ?? null) === null, 'geschlossene Sammelform: job.gang null');
+    $check(($reader->job($a1, $admin)['gang']['status'] ?? null) === 'closed', 'Akte nach dem Ende: job.gang zeigt die geschlossene Sammelform');
 
     // --- 9. Lösen (bei < 2 aufgelöst) und erneutes Bilden mit Zähler (Bestellung B, gleiches Laminat erzwungen)
     $conn->executeStatement("UPDATE ld_opus_job SET configuration = JSON_SET(configuration, '$.options[1].value', 'matt') WHERE id = UNHEX(?)", [$b2]);

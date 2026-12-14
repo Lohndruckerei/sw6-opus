@@ -76,7 +76,7 @@ export default {
                 <td class="is--num">{{ m.leftAt ? '–' : percent(m.share) }}</td>
                 <td>
                     <template v-if="m.leftAt">{{ $tc('ld-opus.gang.left', 0, { reason: m.leftReason || '' }) }}</template>
-                    <template v-else-if="m.currentStation">{{ m.currentStation.name }} · {{ $tc('ld-opus.stepStatus.' + m.currentStepStatus) }}</template>
+                    <template v-else-if="m.currentStation">{{ m.currentStation.name }} · {{ $tc('ld-opus.stepStatus.' + (m.currentStepStatus === 'waiting' && m.currentStepReady ? 'ready' : m.currentStepStatus)) }}</template>
                     <template v-else>{{ $tc('ld-opus.jobStatus.' + m.jobStatus) }}</template>
                 </td>
                 <td>
