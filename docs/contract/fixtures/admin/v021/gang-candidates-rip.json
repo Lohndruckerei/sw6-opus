@@ -1,0 +1,105 @@
+{
+  "station": {
+    "id": "01960000000070008000000000005101",
+    "name": "RIP",
+    "shortName": "RIP"
+  },
+  "suggestions": [
+    {
+      "key": "10042|folie-monomer-weiss|3j-laminat-matt",
+      "order": {
+        "id": "0196000000007000800000000000c210",
+        "orderNumber": "10042"
+      },
+      "material": {
+        "key": "folie-monomer-weiss",
+        "label": "Folie monomer weiß glänzend"
+      },
+      "laminate": {
+        "key": "laminat:3j-laminat-matt",
+        "label": "3J Laminat matt"
+      },
+      "areaSqm": 13.2,
+      "jobs": [
+        {
+          "jobId": "0196000000007000800000000000a211",
+          "jobNumber": "10042 - 1",
+          "stepId": "0196000000007000800000000000b211",
+          "lineItem": {
+            "id": "0196000000007000800000000000d211",
+            "position": 1,
+            "label": "Aufkleber rund 80 × 80 mm, 500 Stück, matt laminiert",
+            "quantity": 500,
+            "format": {
+              "widthMm": 80,
+              "heightMm": 80
+            }
+          },
+          "material": {
+            "key": "folie-monomer-weiss",
+            "label": "Folie monomer weiß glänzend"
+          },
+          "laminate": {
+            "key": "laminat:3j-laminat-matt",
+            "label": "3J Laminat matt"
+          },
+          "areaSqm": 3.2,
+          "dueDate": "2026-12-18"
+        },
+        {
+          "jobId": "0196000000007000800000000000a212",
+          "jobNumber": "10042 - 2",
+          "stepId": "0196000000007000800000000000b212",
+          "lineItem": {
+            "id": "0196000000007000800000000000d212",
+            "position": 2,
+            "label": "Aufkleber eckig 100 × 100 mm, 1000 Stück, matt laminiert",
+            "quantity": 1000,
+            "format": {
+              "widthMm": 100,
+              "heightMm": 100
+            }
+          },
+          "material": {
+            "key": "folie-monomer-weiss",
+            "label": "Folie monomer weiß glänzend"
+          },
+          "laminate": {
+            "key": "laminat:3j-laminat-matt",
+            "label": "3J Laminat matt"
+          },
+          "areaSqm": 10.0,
+          "dueDate": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "openGangs": [],
+  "single": [
+    {
+      "jobId": "0196000000007000800000000000a213",
+      "jobNumber": "10042 - 3",
+      "stepId": "0196000000007000800000000000b213",
+      "lineItem": {
+        "id": "0196000000007000800000000000d213",
+        "position": 3,
+        "label": "Aufkleber eckig 50 × 50 mm, 200 Stück, glänzend laminiert",
+        "quantity": 200,
+        "format": {
+          "widthMm": 50,
+          "heightMm": 50
+        }
+      },
+      "material": {
+        "key": "folie-monomer-weiss",
+        "label": "Folie monomer weiß glänzend"
+      },
+      "laminate": {
+        "key": "laminat:3j-laminat-glanz",
+        "label": "3J Laminat glänzend"
+      },
+      "areaSqm": 0.5,
+      "dueDate": "2026-12-18"
+    }
+  ]
+}

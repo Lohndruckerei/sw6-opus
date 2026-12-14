@@ -106,6 +106,12 @@ Keine neuen Felder, keine Migration.
 meldet die Stückzahl des neuen Jobs (`quantity`, für Ordos Nachkalkulation von „Ersatz produzieren“). Ausgangskorb aus: Ein
 Verpackungs-Schritt ohne Sendungsgruppe kommt vor „Fertig“ bzw. Ordos `forward` in eine Gruppe (0.19 §4 ergänzt). Nur erweitert.
 
+**0.21 (Entwurf 14.12.2026 vom Arbeitsplatz, Stationen Stufe 6, E7)**: „Sammelformen“ – Jobs derselben Bestellung mit gleichem
+Material und Laminat (Mensura-Schnappschuss) an der Maschine (meist RIP) zu einer Sammelform `SF[n]_<Best.-Nr.>` zusammenfassen
+(Vorschlag `station/{id}/gang-candidates`, Mitarbeiter entscheidet), gemeinsam starten/fertig melden (`gang/{id}/start|finish`),
+je Position lösen; Flächenanteil `share` für die Nachkalkulation, `gang` in Akte, Warteschlange, Stand je Position und allen
+`opus.*`; Ordos `forward` wirkt auf die ganze Sammelform an der Maschine. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2148,6 +2154,128 @@ des Ausgangskorbs). **Nur erweitert**, bestehende Hörer und Aufrufer bleiben ve
 - `JobService` setzt `quantity` beim Anlegen in `opus.job.created`; `OpusStepEvent` kennt das Feld.
 - `StepService` ordnet vor `finish` zu (`ShipmentGroupKeeper::sync` in derselben Transaktion), `OrdoPathService` prüft den Korb.
 - Shop-Tests: `OutboxShopTest` (an → aus vor dem Fertigmelden), `quantity` an normalem Job und Ersatz.
+
+## 0.21 (Entwurf 14.12.2026, Sitzung „Opus Arbeitsplatz: Stationen 6“): Sammelformen (E7)
+
+Grundlage: `fragenkatalog/KONZEPT-STATIONEN.md` §7 Stufe 6, §9 E7 und §11.4 („nur ‚diese Positionen werden zusammen gedruckt‘
+– Gruppe, gemeinsamer Durchlauf; das Anordnen auf dem Bogen macht die RIP-Software“), Antworten Runde 35: S-OP-1 **a** (RIP
+nach der Freigabe), E7 **jetzt**. Beispiel des Benutzers: 500 runde 80 × 80 und 1000 eckige 100 × 100, gleiche Folie, gleiches
+Laminat, gleiche Bestellung, im RIP zusammengefasst. **Nur erweitert:** neue Routen, neue nullable Felder, neue Protokollaktionen
+und Fehlercodes. Ohne Sammelform bleibt alles wie 0.20.
+
+### 1. Begriff
+Eine **Sammelform** (`gang`) fasst mehrere Jobs **derselben Bestellung** zusammen, die gemeinsam gerippt, gedruckt, laminiert …
+werden. Opus merkt sich nur die Gruppe und führt die Schritte gemeinsam; wie die Motive auf dem Bogen liegen, entscheidet die
+RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, eigenes Protokoll, eigene Ereignisse für Ordo.
+- Nummer `SF[n]_<Best.-Nr.>` wie das Präfix-Schema 0.14, z. B. `SF_10042`, die zweite Sammelform derselben Bestellung `SF2_10042`.
+- Status `open` (läuft), `closed` (alle verbliebenen Jobs fertig oder abgebrochen), `dissolved` (aufgelöst: weniger als zwei
+  Jobs übrig oder „Sammelform auflösen“). Nur `open` nimmt Aktionen an.
+- Ein Job ist höchstens in **einer offenen** Sammelform. Wer sie verlässt, bleibt in der Geschichte (Mitglied mit `leftAt`).
+- `revision` an der Sammelform (wie an Job und Sendung): jede Änderung zählt hoch; schreibende Aufrufe nennen `expectedRevision`.
+
+### 2. Bilden (Opus schlägt vor, der Mitarbeiter entscheidet)
+- **Wo:** an der Maschine, an der die Jobs gerade warten, in der Regel am RIP (S-OP-1 a: der RIP ist der erste Schritt nach der
+  Freigabe). Nicht an Stationen mit Code `shipping` (Verpackung arbeitet je Position, 0.19).
+- **Vorschlag** `GET station/{stationId}/gang-candidates`: Jobs, deren aktueller Schritt an dieser Maschine **wartet und dran ist**
+  (nicht gestartet, nicht angehalten), die nicht abgebrochen und in keiner offenen Sammelform sind. Gruppiert nach
+  **Bestellung + Material + Laminat**; Vorschläge nur ab zwei Jobs. Dazu offene Sammelformen an dieser Maschine, in die
+  einzelne Kandidaten passen (`openGangs[].addableJobIds`).
+- **Material** (abgestimmt mit Mensura 14.12.): verglichen wird Mensuras `material.id` (ändert sich nie), nur ohne id der
+  technische Name `material.key`; angezeigt werden `configuration.material` {key, label}. **Laminat/Veredelung** = Werte der
+  Optionsgruppen `laminat` (Folien) und `veredelung` (Platten) aus demselben Schnappschuss; eine fehlende Gruppe oder ein Wert
+  wie `kein-laminat`, `keine`, `ohne` gilt als „keine“ (Schlüssel `none`). Bereits kaschierte Materialien deckt „gleiches
+  Material“ ab. `gang.laminate.key` ist der zusammengesetzte Vergleichsschlüssel (z. B. `laminat:3j-laminat-matt`), `label`
+  die Namen.
+- **Bedingungen beim Anlegen und Hinzufügen** (`POST gang`, `POST gang/{gangId}/jobs`), sonst 422 `OPUS__VALIDATION_FAILED`
+  mit `meta.errors` (Pfad `jobIds/<i>` bzw. `jobIds`):
+  1. zwei bis 20 Jobs (Hinzufügen: mindestens einer);
+  2. **gleiche Bestellung** (Pflicht, keine Ausnahme);
+  3. **gleiches Material und gleiches Laminat/Veredelung**. Fehlt der Mensura-Schnappschuss (Material unbekannt), geht es mit
+     Warnung (`warnings[]`, z. B. „Material unbekannt bei 10042 - 2 – bitte am Auftrag prüfen“);
+  4. jeder Job: aktueller Schritt an `stationId`, `waiting` und dran, nicht angehalten, nicht abgebrochen, in keiner offenen
+     Sammelform. **Nur freigegebene Daten:** Opus legt Jobs erst nach der Freigabe an (S-OP-1 a); ein Job im Datentausch
+     (Halt `exchange`) ist angehalten und damit ausgeschlossen.
+- Recht `ld_opus.worker` und der Maschine zugeordnet (0.5), wie Start/Fertig.
+
+### 3. Flächenanteil (für die Nachkalkulation)
+- Fläche je Job `areaSqm` = Mensuras `area.total` (m², Schnappschuss); fehlt sie: Breite × Höhe × Menge aus dem Schnappschuss;
+  fehlt auch das: null.
+- `share` = Fläche des Jobs ÷ Summe der Flächen aller **aktiven** Mitglieder, vier Nachkommastellen, Summe genau 1 (der letzte
+  Job nimmt den Rest). Hat ein Mitglied keine Fläche, teilen alle zu gleichen Teilen. Neu berechnet bei jedem Hinzufügen und
+  Verlassen; Ereignisse tragen den Anteil zum Zeitpunkt der Aktion.
+- Vorschlag an Ordo (Nachkalkulation, Ordo 1.25 §5.16.6, Zeiten ab E10): Zeiten und Kosten eines **gemeinsamen** Schritts
+  (`gang.joint` true) einmal zählen und nach `gang.share` auf die Positionen verteilen.
+
+### 4. Gemeinsamer Lauf
+- „An der Maschine X“ sind die aktiven Mitglieder, deren **aktueller** Schritt an X liegt. Wer weiter ist oder woanders steht,
+  wird nicht berührt.
+- `POST gang/{gangId}/start` {stationId, expectedRevision, note?}: startet alle wartenden, dranen Schritte der Mitglieder an X,
+  je Job wie `step/{id}/start` (Protokoll `step.started` mit Grund „Sammelform SF_10042“, `opus.step.started` je Job, ggf.
+  `opus.job.started`). Ist ein Mitglied an X angehalten → 409 `OPUS__GANG_MEMBER_BLOCKED` (`meta.jobIds`, `meta.gang`): erst
+  freigeben oder das Mitglied lösen. Nichts zu starten bzw. Revision veraltet → 409 `OPUS__GANG_CHANGED` (`meta.gang`).
+- `POST gang/{gangId}/finish` {stationId, expectedRevision, note?, checklists?}: meldet alle wartenden oder laufenden Schritte
+  der Mitglieder an X fertig, je Job wie `step/{id}/finish` (Hinweis `note` geht an den nächsten Schritt jedes Jobs). Pflicht-
+  Prüfliste (0.11) je Schritt in `checklists` [{stepId, keys}] wie 0.13; fehlt eine → 422 `OPUS__CHECKLIST_INCOMPLETE` wie am Schritt
+  (0.11: `meta.missing`, `meta.job` des ersten unvollständigen Mitglieds), nichts wird gemeldet. Angehalten → 409
+  `OPUS__GANG_MEMBER_BLOCKED`.
+- Alles in **einer** Transaktion: entweder alle Mitglieder an X oder keines. Ereignisse nach dem Commit, je Job.
+- An Stationen mit Code `shipping` gibt es keine Sammelaktionen (422 `OPUS__VALIDATION_FAILED`, Pfad `stationId`).
+- **Trennen je Position:** Die Einzelaktionen (`step/{id}/start|finish|block|skip|reroute`, 0.1–0.18) bleiben erlaubt. Wer
+  einzeln weitermacht, geht ab dort allein weiter (z. B. Schneiden auf verschiedenen Plottern) und bleibt Mitglied. Laufen die
+  Mitglieder später wieder an derselben Maschine zusammen, gelten die Sammelaktionen dort wieder.
+- **Ordos Weg (0.18 §2):** `forward` am aktuellen Schritt eines Mitglieds meldet **die ganze Sammelform an dieser Maschine**
+  fertig (wie `gang/{id}/finish`, ein Bogen ist ein Vorgang). Ordos `eventId` trägt nur das `opus.step.finished` der Position,
+  an der Ordo gehandelt hat (Ordo fasst es mit seinem `path_*`-Eintrag zusammen, 0.18); die übrigen Mitglieder melden sich mit
+  eigener `eventId` und `gang.joint` true. Lässt sich die Sammelform dort nicht gemeinsam melden (ein Mitglied angehalten, nur
+  eines an der Maschine), meldet `forward` die Position allein fertig wie bisher. `back`, `move`, `skip`
+  wirken nur auf die Position und lösen sie aus der Sammelform (Abschnitt 5). Im Weg trägt der aktuelle Schritt eines Mitglieds
+  den Hinweis „Sammelform SF_10042 mit 10042 - 2“ (`hint`; ein anderer Hinweis folgt nach „ · “, gekürzt auf 200 Zeichen).
+- „Problem melden“ (0.18 §5) wirkt auf den einzelnen Job. Mit `holdJob` hält es die Sammelform an dieser Maschine auf
+  (409 oben), bis der Halt gelöst ist oder der Job die Sammelform verlässt.
+
+### 5. Verlassen und Auflösen
+- `POST gang/{gangId}/leave` {jobId, reason (Pflicht, bis 1000 Zeichen), expectedRevision}: „Aus Sammelform lösen“.
+- **Automatisch** (Akteur wie die Ursache, Grund im Protokoll): Job abgebrochen (`opus.job.cancelled`), Umleiten oder
+  Verschieben eines einzelnen Mitglieds (0.8, auch Ordos `back`/`move`, Neustart ab RIP nach Anfrage an die Datenprüfung 0.18 §3),
+  Datentausch angefordert (Proba `exchange_requested`: die Sammelform würde alte Daten drucken).
+- Bleibt weniger als zwei aktive Mitglieder, wird die Sammelform `dissolved`. `POST gang/{gangId}/dissolve` {reason,
+  expectedRevision} löst sie von Hand auf (alle Mitglieder verlassen sie). Sind alle aktiven Jobs fertig oder abgebrochen: `closed`.
+- Recht `ld_opus.worker` (Lösen, Auflösen, Hinzufügen) mit Zuordnung zur Maschine eines aktuellen Mitglieds-Schritts.
+
+### 6. Lesen
+- `GET gang/{gangId}` → `{gang, warnings: []}` (`admin-gang.schema.json#/$defs/gangResponse`); dieselbe Antwort geben alle
+  schreibenden Gang-Routen zurück.
+- `gang.stations[]`: je Maschine, an der aktive Mitglieder gerade stehen, die Job-IDs, ob gemeinsam gestartet bzw. fertig gemeldet
+  werden kann (`allowedActions` `gangStart`, `gangFinish`) und welche Mitglieder angehalten sind.
+- Akte: `job.gang` (die Sammelform, in der der Job aktiv ist, sonst die zuletzt verlassene; null ohne Sammelform).
+- Warteschlange: `queueItem.gang` {id, number, status, revision, jobCount, here, share, allowedActions} – `here` = Mitglieder
+  an dieser Maschine; `allowedActions` aus Sicht dieser Maschine. Die Oberfläche zeigt die Mitglieder als eine Karte.
+- Stand je Position (`JobStatusProvider`, `job-status.schema.json`): `gang` {gangId, number} oder null.
+- **Laufzettel:** Kasten „Sammelform SF_10042“ mit allen Mitgliedern (Jobnummer, Bezeichnung, Menge, Format, Anteil).
+
+### 7. Protokoll und Ereignisse
+- Protokoll je Job: `gang.joined` (newValue {gangId, number, share, jobNumbers}), `gang.left` (oldValue {gangId, number},
+  Grund), `gang.dissolved` (am letzten Mitglied bzw. bei „auflösen“ an allen), `gang.closed`. Gemeinsame Schritte: `step.started`
+  bzw. `step.finished` mit Grund „Sammelform SF_10042“.
+- **Keine neuen Ereignisnamen.** Alle `opus.*` eines aktiven Mitglieds tragen neu `gang` {gangId, number, share, areaSqm,
+  jobCount, joint, triggeredBy} (sonst null); `joint` true, wenn die Aktion für die ganze Sammelform lief (Sammelaktion oder
+  Ordos `forward`); `triggeredBy` = lineItemId der Position, an der Ordo per `forward` gemeldet hat (Wunsch Ordo 14.12., für
+  „fertig über Sammelform SF_… (gemeldet an 10042 - 1)“), sonst null.
+  Ordo bekommt die Stände weiter **je Job**.
+
+### 8. Migration und Umsetzung (nach Freigabe, Branch `arbeitsplatz/stationen-6`)
+- Kern: Migration `1796002300` mit `ld_opus_gang` (id, order_id, order_version_id, number, counter, status, station_id,
+  material_key/-match/-label, laminate_key/-label, note, revision, created_by_*, closed_at, Zeitstempel) und `ld_opus_gang_job` (gang_id,
+  job_id, area_sqm, share, joined_at, left_at, left_reason; ein offener Eintrag je Job). Dienst `GangService`, Lesen in
+  `JobReader`/`JobStatusProvider`, `gang` in `OpusStepEvent`, automatisches Verlassen in `GangSubscriber` (Abbruch, Umleiten,
+  Überspringen, Datentausch), `OrdoPathService` (Hinweis, `forward` gemeinsam), Laufzettel.
+- Arbeitsplatz: Routen in `OpusGangController`, Knopf „Sammelform bilden“ an der Maschine, Sammelform-Karte in der Warteschlange
+  mit „Alle starten/fertig“, Karte „Sammelform“ in der Akte mit „Aus Sammelform lösen“.
+
+### Beispielfälle (`fixtures/admin/v021/`, `fixtures/events/v021/`, `fixtures/status/v021/`, nur Beispiele)
+`gang-candidates-rip.json`, `gang-create-request.json`, `gang-created.json`, `gang-finish-request.json`, `gang-after-print.json`,
+`gang-leave-request.json`, `gang-member-blocked.json`, `queue-item-gang.json`, `log-gang-joined.json`,
+`events/v021/step-finished-joint.json`, `status/v021/for-order-gang.json`.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

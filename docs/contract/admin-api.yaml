@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.18.0
+  version: 0.21.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -77,6 +77,10 @@ info:
     **0.17 (Entwurf 10.12.2026 vom Kern, R-OD-1 a):** Eine Sendung wartet auch auf interne Druckpositionen derselben
     Bestellung ohne Job (`collecting`): `shipmentGroup.pendingPositions`, `groupBrief.pending`, `total` mit ihnen; in Gruppen
     mit origin `release` kommen keine Jobs mehr automatisch. Sonst nur erweitert (README 0.17).
+    **0.18–0.20:** siehe README (Auftragsweg für Ordo, Ausgangskorb, `quantity` in `opus.job.created`).
+    **0.21 (Entwurf 14.12.2026 vom Arbeitsplatz, E7):** Sammelformen – Vorschlag `station/{stationId}/gang-candidates`,
+    `gang` anlegen, lesen, Jobs hinzufügen, lösen, auflösen, gemeinsam starten und fertig melden; `queueItem.gang`, `job.gang`,
+    Fehler `OPUS__GANG_NOT_FOUND`, `OPUS__GANG_CHANGED`, `OPUS__GANG_MEMBER_BLOCKED`. Nur erweitert (README 0.21).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -1552,6 +1556,232 @@ paths:
               examples:
                 prueflisteFehlt: { externalValue: 'fixtures/admin/v013/group-checklist-incomplete.json' }
 
+  /_action/ld-opus/station/{stationId}/gang-candidates:
+    get:
+      summary: Vorschläge für Sammelformen an einer Maschine (0.21)
+      description: |
+        Wartende, dran stehende Jobs an der Maschine ohne offene Sammelform, gruppiert nach Bestellung, Material und Laminat (README 0.21 §2).
+      operationId: opusGangCandidates
+      x-acl: ld_opus.viewer (der Maschine zugeordnet)
+      parameters:
+        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Sammelform
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-gang.schema.json#/$defs/candidates' }
+              examples:
+                beispiel: { externalValue: 'fixtures/admin/v021/gang-candidates-rip.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /_action/ld-opus/gang:
+    post:
+      summary: Sammelform bilden (0.21)
+      description: |
+        Zwei bis 20 Jobs derselben Bestellung mit gleichem Material und Laminat, aktueller Schritt an stationId wartend und dran (README 0.21 §2).
+      operationId: opusGangCreate
+      x-acl: ld_opus.worker (der Maschine zugeordnet)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangCreate' }
+            examples:
+              beispiel: { externalValue: 'fixtures/admin/v021/gang-create-request.json' }
+      responses:
+        '201':
+          description: Sammelform
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangResponse' }
+              examples:
+                beispiel: { externalValue: 'fixtures/admin/v021/gang-created.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`OPUS__GANG_CHANGED` (Revision veraltet, nichts zu tun) bzw. `OPUS__GANG_MEMBER_BLOCKED` (Mitglied an der Maschine angehalten)'
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                angehalten: { externalValue: 'fixtures/admin/v021/gang-member-blocked.json' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /_action/ld-opus/gang/{gangId}:
+    get:
+      summary: Sammelform lesen (0.21)
+      description: |
+        Mitglieder, Flächenanteile, Maschinen mit gemeinsamen Aktionen (README 0.21 §6).
+      operationId: opusGang
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: gangId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Sammelform
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangResponse' }
+              examples:
+                beispiel: { externalValue: 'fixtures/admin/v021/gang-after-print.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /_action/ld-opus/gang/{gangId}/jobs:
+    post:
+      summary: Jobs zur Sammelform hinzufügen (0.21)
+      description: |
+        Bedingungen wie beim Bilden; Anteile werden neu berechnet.
+      operationId: opusGangAdd
+      x-acl: ld_opus.worker
+      parameters:
+        - { name: gangId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangAdd' }
+      responses:
+        '200':
+          description: Sammelform
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangResponse' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`OPUS__GANG_CHANGED` (Revision veraltet, nichts zu tun) bzw. `OPUS__GANG_MEMBER_BLOCKED` (Mitglied an der Maschine angehalten)'
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                angehalten: { externalValue: 'fixtures/admin/v021/gang-member-blocked.json' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /_action/ld-opus/gang/{gangId}/leave:
+    post:
+      summary: Job aus der Sammelform lösen (0.21)
+      description: |
+        Pflichtgrund; bleiben weniger als zwei Mitglieder, wird die Sammelform aufgelöst (README 0.21 §5).
+      operationId: opusGangLeave
+      x-acl: ld_opus.worker
+      parameters:
+        - { name: gangId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangLeave' }
+            examples:
+              beispiel: { externalValue: 'fixtures/admin/v021/gang-leave-request.json' }
+      responses:
+        '200':
+          description: Sammelform
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangResponse' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`OPUS__GANG_CHANGED` (Revision veraltet, nichts zu tun) bzw. `OPUS__GANG_MEMBER_BLOCKED` (Mitglied an der Maschine angehalten)'
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                angehalten: { externalValue: 'fixtures/admin/v021/gang-member-blocked.json' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /_action/ld-opus/gang/{gangId}/dissolve:
+    post:
+      summary: Sammelform auflösen (0.21)
+      description: |
+        Alle Mitglieder verlassen die Sammelform, Status dissolved.
+      operationId: opusGangDissolve
+      x-acl: ld_opus.worker
+      parameters:
+        - { name: gangId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangDissolve' }
+      responses:
+        '200':
+          description: Sammelform
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangResponse' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`OPUS__GANG_CHANGED` (Revision veraltet, nichts zu tun) bzw. `OPUS__GANG_MEMBER_BLOCKED` (Mitglied an der Maschine angehalten)'
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                angehalten: { externalValue: 'fixtures/admin/v021/gang-member-blocked.json' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /_action/ld-opus/gang/{gangId}/start:
+    post:
+      summary: Sammelform an einer Maschine gemeinsam starten (0.21)
+      description: |
+        Startet alle wartenden, dran stehenden Schritte der Mitglieder an stationId in einer Transaktion; je Job Protokoll und Ereignisse (README 0.21 §4).
+      operationId: opusGangStart
+      x-acl: ld_opus.worker (der Maschine zugeordnet)
+      parameters:
+        - { name: gangId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangStart' }
+      responses:
+        '200':
+          description: Sammelform
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangResponse' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`OPUS__GANG_CHANGED` (Revision veraltet, nichts zu tun) bzw. `OPUS__GANG_MEMBER_BLOCKED` (Mitglied an der Maschine angehalten)'
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                angehalten: { externalValue: 'fixtures/admin/v021/gang-member-blocked.json' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /_action/ld-opus/gang/{gangId}/finish:
+    post:
+      summary: Sammelform an einer Maschine gemeinsam fertig melden (0.21)
+      description: |
+        Meldet alle offenen Schritte der Mitglieder an stationId fertig; Pflicht-Prüflisten je Schritt in checklists (422 OPUS__CHECKLIST_INCOMPLETE).
+      operationId: opusGangFinish
+      x-acl: ld_opus.worker (der Maschine zugeordnet)
+      parameters:
+        - { name: gangId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangFinish' }
+            examples:
+              beispiel: { externalValue: 'fixtures/admin/v021/gang-finish-request.json' }
+      responses:
+        '200':
+          description: Sammelform
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-gang.schema.json#/$defs/gangResponse' }
+              examples:
+                beispiel: { externalValue: 'fixtures/admin/v021/gang-after-print.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`OPUS__GANG_CHANGED` (Revision veraltet, nichts zu tun) bzw. `OPUS__GANG_MEMBER_BLOCKED` (Mitglied an der Maschine angehalten)'
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                angehalten: { externalValue: 'fixtures/admin/v021/gang-member-blocked.json' }
+        '422': { $ref: '#/components/responses/Invalid' }
 components:
   schemas:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }

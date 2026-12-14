@@ -1,0 +1,15 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "OPUS__GANG_MEMBER_BLOCKED",
+      "title": "Conflict",
+      "detail": "10042 - 2 ist an „Laminieren“ angehalten. Erst den Halt lösen oder den Job aus der Sammelform lösen.",
+      "meta": {
+        "jobIds": [
+          "0196000000007000800000000000a212"
+        ]
+      }
+    }
+  ]
+}

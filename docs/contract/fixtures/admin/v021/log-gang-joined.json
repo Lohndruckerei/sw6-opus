@@ -1,0 +1,22 @@
+{
+  "action": "gang.joined",
+  "actor": {
+    "type": "user",
+    "name": "Sepp Rieder",
+    "userId": "0196000000007000800000000000e001"
+  },
+  "createdAt": "2026-12-14T08:10:00+01:00",
+  "stationName": "RIP",
+  "oldValue": null,
+  "newValue": {
+    "gangId": "0196000000007000800000000000f211",
+    "number": "SF_10042",
+    "share": 0.2424,
+    "jobNumbers": [
+      "10042 - 1",
+      "10042 - 2"
+    ]
+  },
+  "reason": "zusammen auf einen Bogen",
+  "stepId": "0196000000007000800000000000b211"
+}

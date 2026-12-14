@@ -1,0 +1,113 @@
+{
+  "gang": {
+    "id": "0196000000007000800000000000f211",
+    "number": "SF_10042",
+    "status": "open",
+    "revision": 5,
+    "order": {
+      "id": "0196000000007000800000000000c210",
+      "orderNumber": "10042"
+    },
+    "material": {
+      "key": "folie-monomer-weiss",
+      "label": "Folie monomer weiß glänzend"
+    },
+    "laminate": {
+      "key": "laminat:3j-laminat-matt",
+      "label": "3J Laminat matt"
+    },
+    "areaSqm": 13.2,
+    "note": "zusammen auf einen Bogen",
+    "createdAt": "2026-12-14T08:10:00+01:00",
+    "createdBy": {
+      "type": "user",
+      "name": "Sepp Rieder",
+      "userId": "0196000000007000800000000000e001"
+    },
+    "closedAt": null,
+    "members": [
+      {
+        "jobId": "0196000000007000800000000000a211",
+        "jobNumber": "10042 - 1",
+        "baseNumber": "10042 - 1",
+        "lineItem": {
+          "id": "0196000000007000800000000000d211",
+          "position": 1,
+          "label": "Aufkleber rund 80 × 80 mm, 500 Stück, matt laminiert",
+          "quantity": 500,
+          "format": {
+            "widthMm": 80,
+            "heightMm": 80
+          }
+        },
+        "areaSqm": 3.2,
+        "share": 0.2424,
+        "joinedAt": "2026-12-14T08:10:00+01:00",
+        "leftAt": null,
+        "leftReason": null,
+        "jobStatus": "in_progress",
+        "currentStation": {
+          "id": "01960000000070008000000000005104",
+          "name": "Laminieren",
+          "shortName": "LA"
+        },
+        "currentStepId": "0196000000007000800000000000b231",
+        "currentStepStatus": "waiting",
+        "currentStepReady": true
+      },
+      {
+        "jobId": "0196000000007000800000000000a212",
+        "jobNumber": "10042 - 2",
+        "baseNumber": "10042 - 2",
+        "lineItem": {
+          "id": "0196000000007000800000000000d212",
+          "position": 2,
+          "label": "Aufkleber eckig 100 × 100 mm, 1000 Stück, matt laminiert",
+          "quantity": 1000,
+          "format": {
+            "widthMm": 100,
+            "heightMm": 100
+          }
+        },
+        "areaSqm": 10.0,
+        "share": 0.7576,
+        "joinedAt": "2026-12-14T08:10:00+01:00",
+        "leftAt": null,
+        "leftReason": null,
+        "jobStatus": "in_progress",
+        "currentStation": {
+          "id": "01960000000070008000000000005104",
+          "name": "Laminieren",
+          "shortName": "LA"
+        },
+        "currentStepId": "0196000000007000800000000000b232",
+        "currentStepStatus": "waiting",
+        "currentStepReady": true
+      }
+    ],
+    "stations": [
+      {
+        "station": {
+          "id": "01960000000070008000000000005104",
+          "name": "Laminieren",
+          "shortName": "LA"
+        },
+        "jobIds": [
+          "0196000000007000800000000000a211",
+          "0196000000007000800000000000a212"
+        ],
+        "blockedJobIds": [],
+        "allowedActions": [
+          "gangStart",
+          "gangFinish"
+        ]
+      }
+    ],
+    "allowedActions": [
+      "add",
+      "leave",
+      "dissolve"
+    ]
+  },
+  "warnings": []
+}
