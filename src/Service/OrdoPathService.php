@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Service;
 
+use Lohndruckerei\Opus\Service\Gang\GangReader;
+use Lohndruckerei\Opus\Service\Gang\GangService;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
@@ -54,6 +56,8 @@ class OrdoPathService
         private readonly JobService $jobService,
         private readonly ActorResolver $actorResolver,
         private readonly ?OutboxProbe $outbox = null,
+        private readonly ?GangService $gangService = null,
+        private readonly ?GangReader $gangReader = null,
     ) {
     }
 
@@ -91,6 +95,9 @@ class OrdoPathService
         $ready = StepFlow::readiness($sorted);
         $current = $job->getStatus() === JobStatus::DONE ? null : StepFlow::current($sorted);
         $result = [];
+        // 0.21: Hinweis „Sammelform SF_… mit …“ am aktuellen Schritt eines Mitglieds
+        $gang = $current !== null ? ($this->gangReader?->activeForJobs([$job->getId()])[$job->getId()] ?? null) : null;
+        $gangHint = $gang !== null ? 'Sammelform ' . $gang['number'] . (($others = $this->gangReader->otherJobNumbers($gang['gangId'], $job->getId())) !== [] ? ' mit ' . implode(', ', $others) : '') : null;
         foreach ($sorted as $step) {
             $code = $step->getStation()?->getCode();
             if ($code === StationCode::DATA_CHECK) {
@@ -121,6 +128,9 @@ class OrdoPathService
                 StepStatus::WAITING => $step->getNote(),
                 default => null,
             };
+            if ($gangHint !== null && $isCurrent && (!\is_string($hint) || trim($hint) === '')) {
+                $hint = $gangHint;
+            }
             $skippable = self::skippable($step, $section);
             $open = \in_array($step->getStatus(), [StepStatus::WAITING, StepStatus::IN_PROGRESS, StepStatus::BLOCKED], true);
             $entry = [
@@ -214,6 +224,10 @@ class OrdoPathService
                 }
                 if ($this->inOpenGroup($job->getId(), $step)) {
                     throw new \DomainException(self::viaGroupText($german));
+                }
+                // 0.21: in einer Sammelform meldet forward die ganze Sammelform an dieser Maschine fertig
+                if ($this->gangService?->forwardFromOrdo($job, $step, $reason, $eventId, $context)) {
+                    return;
                 }
                 // 0.20: ohne Gruppe bei ausgeschaltetem Korb ordnet finish zuerst zu und lehnt dann mit SHIPPING_VIA_GROUP ab
                 $this->eventBuilder->claimEventId($eventId, [OpusStepEvent::STEP_FINISHED]);

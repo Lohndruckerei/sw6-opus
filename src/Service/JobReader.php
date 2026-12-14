@@ -6,6 +6,7 @@ namespace Lohndruckerei\Opus\Service;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Opus\Service\Gang\GangReader;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
@@ -41,6 +42,7 @@ class JobReader
         private readonly SettingCatalog $settingCatalog,
         private readonly ChecklistResolver $checklistResolver,
         private readonly ShipmentGroupReader $shipmentGroupReader,
+        private readonly ?GangReader $gangReader = null,
     ) {
     }
 
@@ -164,6 +166,9 @@ class JobReader
         }
         $jobs = $this->loadForQueue(array_keys($jobIds), $context);
         $briefs = [];
+        // 0.21: Sammelformen der Jobs (aktive Mitgliedschaft), je Sammelform einmal aus Sicht dieser Maschine
+        $gangs = $this->gangReader?->activeForJobs(array_keys($jobIds)) ?? [];
+        $queueGangs = [];
         foreach ($columns as $name => $list) {
             $items = [];
             foreach ($list as $light) {
@@ -192,7 +197,11 @@ class JobReader
                 if ($group !== null) {
                     $item['allowedActions'] = self::groupActions(StepFlow::allowedActions($step, $isReady, $job->getStatus()), $group);
                 }
-                $items[] = $item + ['collect' => $group['collect'] ?? null];
+                $gang = $gangs[$job->getId()] ?? null;
+                if ($gang !== null && $this->gangReader !== null) {
+                    $gang = ['share' => $gang['share']] + ($queueGangs[$gang['gangId']] ??= $this->gangReader->queueGang($gang, $stationId, $context));
+                }
+                $items[] = $item + ['collect' => $group['collect'] ?? null, 'gang' => $gang];
             }
             $columns[$name] = $items;
         }
@@ -646,6 +655,8 @@ class JobReader
             ...JobNumber::fields($job->getBaseNumber(), $job->getKind(), $job->getCounter(), $job->getComplaintId()),
             'version' => $job->getVersion(),
             'replacement' => self::replacement($job->getReplacement(), $job->getBaseNumber(), $german),
+            // 0.21: Sammelform (aktiv, sonst die zuletzt verlassene)
+            'gang' => ($gangId = $this->gangReader?->gangIdForJob($job->getId())) !== null ? $this->gangReader->format($gangId, $context) : null,
             'steps' => $steps,
             'log' => $logs['items'],
             'logTotal' => $logs['total'],

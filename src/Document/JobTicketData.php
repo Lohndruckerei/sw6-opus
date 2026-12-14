@@ -22,6 +22,7 @@ final class JobTicketData
             'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie %s (Job %s)', 'print' => 'Druck',
             'repeat_not_found' => '%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag', 'order_setting' => 'aus Bestellung',
             'version' => 'Datenversion',
+            'gang' => 'Sammelform', 'gang_text' => 'Diese Positionen werden zusammen gerippt und gedruckt (gleiche Folie, gleiches Laminat).', 'share' => 'Anteil', 'gang_this' => 'dieser Job',
             'attachment' => 'Anlage', 'job_sheet' => 'Auftragsblatt Druckdaten', 'no_job_sheet' => 'kein Auftragsblatt aus Proba',
             'scan' => 'QR-Code = Job-ID (Suche im Arbeitsplatz)', 'printed' => 'gedruckt', 'pieces' => 'Stück',
             'status' => ['waiting' => 'offen', 'in_progress' => 'in Arbeit', 'done' => 'fertig', 'blocked' => 'gesperrt', 'skipped' => 'übersprungen'],
@@ -34,6 +35,7 @@ final class JobTicketData
             'repeat' => 'Previous order', 'repeat_line' => 'As %s (job %s)', 'print' => 'Print',
             'repeat_not_found' => '%s not produced in-house', 'repeat_setting' => 'as previous order', 'order_setting' => 'from order',
             'version' => 'Artwork version',
+            'gang' => 'Gang form', 'gang_text' => 'These items are ripped and printed together (same film, same laminate).', 'share' => 'Share', 'gang_this' => 'this job',
             'attachment' => 'Attachment', 'job_sheet' => 'Artwork job sheet', 'no_job_sheet' => 'no job sheet from Proba',
             'scan' => 'QR code = job ID (search in the workplace)', 'printed' => 'printed', 'pieces' => 'pcs',
             'status' => ['waiting' => 'open', 'in_progress' => 'in progress', 'done' => 'done', 'blocked' => 'blocked', 'skipped' => 'skipped'],
@@ -138,11 +140,45 @@ final class JobTicketData
             'priority' => (int) ($job['priority'] ?? 0),
             'configuration' => $configuration,
             'route' => $route,
+            // 0.21: Sammelform mit allen aktiven Positionen
+            'gang' => self::gang($job, $de),
             'jobSheet' => $jobSheet !== null && ($jobSheet['documentNumber'] ?? null) !== null
                 ? ['number' => $jobSheet['documentNumber']]
                 : null,
             'printedAt' => $date(\DateTimeImmutable::createFromInterface($printedAt)->format(\DATE_ATOM), true),
         ];
+    }
+
+    /**
+     * 0.21: Kasten „Sammelform“ – Nummer und alle aktiven Mitglieder (Jobnummer, Bezeichnung, Menge, Format, Anteil).
+     *
+     * @param array<string, mixed> $job
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function gang(array $job, bool $de): ?array
+    {
+        $gang = $job['gang'] ?? null;
+        if (!\is_array($gang) || ($gang['status'] ?? null) !== 'open') {
+            return null;
+        }
+        $rows = [];
+        foreach ($gang['members'] ?? [] as $m) {
+            if (($m['leftAt'] ?? null) !== null) {
+                continue;
+            }
+            $f = $m['lineItem']['format'] ?? null;
+            $rows[] = [
+                'jobNumber' => (string) $m['jobNumber'],
+                'label' => (string) ($m['lineItem']['label'] ?? ''),
+                'quantity' => (int) ($m['lineItem']['quantity'] ?? 0),
+                'format' => \is_array($f) ? self::number($f['widthMm']) . ' × ' . self::number($f['heightMm']) . ' mm' : '',
+                'share' => number_format((float) ($m['share'] ?? 0) * 100, 0, $de ? ',' : '.', '') . ' %',
+                'self' => $m['jobId'] === $job['id'],
+            ];
+        }
+
+        return ['number' => (string) $gang['number'], 'rows' => $rows];
     }
 
     private static function settingValue(mixed $value): string

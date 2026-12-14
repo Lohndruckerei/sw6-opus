@@ -64,6 +64,13 @@ export default {
             :title="collectHelp"
         />
         <ldd-chip
+            v-if="item.gang"
+            color="neutral"
+            icon="regular-layer-group"
+            :label="$tc('ld-opus.gang.chip', 0, { number: item.gang.number, share: Math.round(item.gang.share * 100) })"
+            :title="$tc('ld-opus.gang.chipHelp', item.gang.jobCount, { n: item.gang.jobCount, here: item.gang.here })"
+        />
+        <ldd-chip
             v-if="item.offRoute"
             color="c3"
             icon="regular-shuffle"

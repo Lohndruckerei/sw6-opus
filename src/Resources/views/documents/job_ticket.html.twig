@@ -73,6 +73,24 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
             {% endif %}
         {% endblock %}
 
+        {% block ld_opus_job_ticket_gang %}
+            {% if ldOpus.gang %}
+                <h2>{{ l.gang }} {{ ldOpus.gang.number }}</h2>
+                <p>{{ l.gang_text }}</p>
+                <table class="lo-gang">
+                    {% for row in ldOpus.gang.rows %}
+                        <tr>
+                            <th>{{ row.jobNumber }}{% if row.self %} ({{ l.gang_this }}){% endif %}</th>
+                            <td>{{ row.label }}</td>
+                            <td>{{ row.quantity }} {{ l.pieces }}</td>
+                            <td>{{ row.format }}</td>
+                            <td>{{ l.share }} {{ row.share }}</td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+        {% endblock %}
+
         {% block ld_opus_job_ticket_route %}
             <h2>{{ l.route }}</h2>
             <table class="lo-route">

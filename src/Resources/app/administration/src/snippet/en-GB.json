@@ -253,6 +253,12 @@
             },
             "complaint": {
                 "replacement_cancelled": "Replacement withdrawn by Ordo"
+            },
+            "gang": {
+                "joined": "Added to gang form",
+                "left": "Removed from gang form",
+                "dissolved": "Gang form dissolved",
+                "closed": "Gang form completed"
             }
         },
         "time": {
@@ -1493,6 +1499,75 @@
             "overCapacityHint": "Machines with more open steps than capacity; number = steps above",
             "inProgress": "In progress",
             "waiting": "Waiting"
+        },
+        "gang": {
+            "title": "Gang form {number}",
+            "cardTitle": "Gang form",
+            "material": "Material",
+            "laminate": "Laminate",
+            "unknown": "unknown",
+            "pieces": "pcs",
+            "text": "These items are ripped and printed together. The RIP software arranges them on the sheet. Each job keeps its quantity, status and log; cutting and separating is done per item.",
+            "status": {
+                "open": "running",
+                "closed": "completed",
+                "dissolved": "dissolved"
+            },
+            "chip": "{number} · {share} %",
+            "chipHelp": "In a gang form with {n} jobs ({here} at this machine). The share by area splits the costs in the post-calculation.",
+            "start": "Start all | Start gang form | Start all {n}",
+            "startHelp": "Starts all jobs of the gang form waiting at this machine at once.",
+            "finish": "Finish all | Finish gang form | Finish all {n}",
+            "finishHelp": "Reports all jobs of the gang form at this machine as done; each then moves to its next step.",
+            "finishTitle": "Finish {number} at “{station}”",
+            "finishText": "All jobs of the gang form at this machine will be reported as done. | The job of the gang form at this machine will be reported as done. | All {n} jobs of the gang form at this machine will be reported as done.",
+            "finishNoteHelp": "Note for the next step of each job, e.g. “Sheet still drying, laminate after 2 pm”.",
+            "blockedHint": "A job is on hold | A job is on hold – remove or release it first | {n} jobs are on hold – remove or release them first",
+            "leave": "Remove",
+            "leaveHelp": "Take this job out of the gang form; it then continues on its own.",
+            "leaveTitle": "Remove {job} from {number}",
+            "leaveText": "The job then continues on its own. If only one job is left, the gang form is dissolved.",
+            "reasonLabel": "Reason",
+            "leaveReasonHelp": "Why the job no longer runs with the others, e.g. “Round cut on the plotter, square on the guillotine”.",
+            "dissolve": "Dissolve gang form",
+            "dissolveTitle": "Dissolve {number}",
+            "dissolveText": "All jobs then continue separately. Their status and log remain.",
+            "dissolveReasonHelp": "Why the gang form is dissolved, e.g. “Sheet does not fit, print separately”.",
+            "left": "removed: {reason}",
+            "error": "The gang form could not be changed. Please reload the view.",
+            "done": {
+                "start": "{number} started",
+                "finish": "{number} reported as done",
+                "leave": "Job removed from {number}",
+                "dissolve": "{number} dissolved"
+            },
+            "col": {
+                "job": "Job",
+                "item": "Item",
+                "quantity": "Quantity",
+                "format": "Format",
+                "share": "Share",
+                "shareHelp": "Share of the gang form's area; the post-calculation splits the joint costs by it.",
+                "where": "Currently at"
+            },
+            "create": {
+                "open": "Build gang form",
+                "openHelp": "Rip and print several items of the same order with the same film and laminate together.",
+                "title": "Build gang form at “{station}”",
+                "info": "Opus suggests jobs waiting here that fit together: same order, same material, same laminate. You decide which go on one sheet.",
+                "emptyTitle": "Nothing to combine right now",
+                "emptyText": "A gang form needs at least two waiting jobs of the same order with the same film and laminate at this machine.",
+                "groupTitle": "Order {order}",
+                "jobHelp": "Tick if this job should go on the sheet.",
+                "button": "Build gang form | Build gang form | Build gang form of {n} jobs",
+                "addTitle": "Add to {number}",
+                "addHelp": "Tick if this job should be added to the open gang form.",
+                "addButton": "Add | Add 1 job to {number} | Add {n} jobs to {number}",
+                "noteLabel": "Note",
+                "noteHelp": "Written to the log of each job, e.g. “together on one 1300 mm sheet”.",
+                "notePlaceholder": "e.g. together on one sheet",
+                "done": "{number} built ({n} jobs)"
+            }
         }
     },
     "sw-privileges": {

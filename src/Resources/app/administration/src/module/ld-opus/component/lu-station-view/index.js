@@ -110,10 +110,33 @@ export default {
             {{ $tc('ld-opus.station.upcoming', queue.upcoming, { n: queue.upcoming }) }} ·
             {{ $tc('ld-opus.station.updated', 0, { time: formatTime(queue.generatedAt) }) }}
         </span>
+        <mt-button
+            v-if="mayWork && !station.shipping"
+            variant="secondary"
+            size="small"
+            :title="$tc('ld-opus.gang.create.openHelp')"
+            @click="gangCreating = true"
+        >
+            <mt-icon name="regular-layer-group" size="14px" />
+            {{ $tc('ld-opus.gang.create.open') }}
+        </mt-button>
         <mt-button variant="secondary" size="small" :disabled="isLoading" @click="load">
             <mt-icon name="regular-sync" size="14px" />
             {{ $tc('ld-opus.station.reload') }}
         </mt-button>
+    </div>
+
+    <!-- 0.21: Sammelformen, deren Mitglieder gerade an dieser Maschine stehen -->
+    <div v-if="gangs.length" class="lu-station-view__gangs">
+        <lu-gang-card
+            v-for="gang in gangs"
+            :key="gang.id"
+            :gang="gang"
+            :station-id="station.id"
+            :can-work="mayWork"
+            @changed="load"
+            @open-job="$emit('open-job', $event)"
+        />
     </div>
 
     <div v-if="mayWork && isFiltered && queue" class="lu-station-view__bulk" role="group" :aria-label="$tc('ld-opus.bulk.label')">
@@ -236,6 +259,15 @@ export default {
         />
     </div>
 
+    <div v-if="gangCreating">
+        <lu-gang-modal
+            :station-id="station.id"
+            :station-name="station.name"
+            @close="gangCreating = false"
+            @changed="gangCreating = false; load()"
+        />
+    </div>
+
     <div v-if="bulk">
         <lu-bulk-modal
             :mode="bulk.mode"
@@ -278,6 +310,9 @@ export default {
         return {
             queue: null,
             isLoading: false,
+            // 0.21: Sammelformen an dieser Maschine (GET gang/{id}) und Dialog „Sammelform bilden“
+            gangs: [],
+            gangCreating: false,
             term: '',
             material: null,
             // B4: Standard „Heute fällig“ (überfällig, heute, ohne Termin); „Alle“ zeigt auch später Fälliges
@@ -409,11 +444,21 @@ export default {
                 const request = this.term.trim() ? { term: this.term.trim() } : {};
                 this.queue = await opusApi.queue(this.station.id, request);
                 this.$emit('changed', this.queue.station);
+                await this.loadGangs();
             } catch (error) {
                 this.showError(error, 'ld-opus.errors.load');
             } finally {
                 this.isLoading = false;
             }
+        },
+
+        /** 0.21: Sammelformen, von denen mindestens ein Mitglied gerade hier steht (queueItem.gang.here > 0). */
+        async loadGangs() {
+            const ids = [...new Set([...this.queue.waiting, ...this.queue.inProgress, ...(this.queue.blocked || [])]
+                .filter((item) => item.gang && item.gang.here > 0)
+                .map((item) => item.gang.id))];
+            const results = await Promise.all(ids.map((id) => opusApi.gang(id).then((r) => r.gang).catch(() => null)));
+            this.gangs = results.filter((g) => g && g.status === 'open');
         },
 
         /** U3: sichtbare Schritte einer Spalte, die mitgehen, und die, die nicht mitgehen (mit Grund). */
