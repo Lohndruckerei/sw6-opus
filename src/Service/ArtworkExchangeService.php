@@ -10,6 +10,7 @@ use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Log\LogActor;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogCollection;
+use Lohndruckerei\Opus\Service\Gang\GangService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -42,6 +43,7 @@ class ArtworkExchangeService
         private readonly EntityRepository $ldOpusJobRepository,
         private readonly EntityRepository $ldOpusLogRepository,
         private readonly Connection $connection,
+        private readonly ?GangService $gangService = null,
     ) {
     }
 
@@ -72,6 +74,7 @@ class ArtworkExchangeService
             $exchange = ['state' => self::STATE_REQUESTED, 'versionId' => $versionId, 'versionNumber' => $versionNumber, 'source' => $artwork['source'] ?? null, 'note' => $note, 'requestedAt' => OpusTime::dateTime(OpusTime::now())] + $exchange;
             $this->save($job->getId(), $exchange, $context);
             $this->log($job->getId(), 'exchange.requested', null, ['versionNumber' => $versionNumber, 'source' => $artwork['source'] ?? null], $note, $actor, $context);
+            $this->gangService?->leaveAutomatically($job->getId(), \sprintf('Datentausch angefordert (Version %s)', (string) $versionNumber), $actor, $context);
 
             return $job->getId();
         }
@@ -98,6 +101,8 @@ class ArtworkExchangeService
             'requestedAt' => OpusTime::dateTime(OpusTime::now()),
         ], $context);
         $this->log($job->getId(), 'exchange.requested', null, ['versionNumber' => $versionNumber, 'source' => $artwork['source'] ?? null, 'stepId' => $current->getId()], $note, $actor, $context);
+        // 0.21: neue Druckdaten → die Position verlässt ihre Sammelform (auch wenn der Schritt schon aus anderem Grund angehalten war)
+        $this->gangService?->leaveAutomatically($job->getId(), \sprintf('Datentausch angefordert (Version %s)', (string) $versionNumber), $actor, $context);
 
         return $job->getId();
     }

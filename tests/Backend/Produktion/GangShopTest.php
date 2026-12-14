@@ -19,6 +19,8 @@ use Lohndruckerei\Opus\Document\JobTicketData;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
 use Lohndruckerei\Opus\Routing\RoutingRuleService;
 use Lohndruckerei\Opus\Service\Actor;
+use Lohndruckerei\Opus\Service\ArtworkExchangeService;
+use Lohndruckerei\Opus\Service\ArtworkHandoverService;
 use Lohndruckerei\Opus\Service\Gang\GangReader;
 use Lohndruckerei\Opus\Service\Gang\GangService;
 use Lohndruckerei\Opus\Service\JobReader;
@@ -351,6 +353,21 @@ try {
     $events = [];
     $steps->cancelJob($b2, 'position_cancelled', 'ZG Test', Actor::system(), null, Context::createDefaultContext());
     $check($gangRow($gB3['id'])['status'] === 'dissolved' && count($logs($b2, 'gang.left')) >= 1 && $subLog->lines === [], 'Job abgebrochen → verlässt die Sammelform, Rest aufgelöst', [$gangRow($gB3['id']), $subLog->lines]);
+
+    // --- 10b. Datentausch an einem schon angehaltenen Mitglied (kein neues step.blocked): Position verlässt die Sammelform trotzdem
+    $nd = $jobService->createReplacement($lineItem($b1), ['kind' => 'ND', 'quantity' => 5, 'reason' => 'ZG Ersatz', 'source' => 'manual', 'originalJobId' => $b1], $actorResolver->resolve($admin), $admin)['jobId'];
+    $jobs[] = $nd;
+    $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'done', s.finished_at = NOW(3)
+        WHERE s.job_id = UNHEX(?) AND st.short_name NOT LIKE 'ZG%'", [$nd]);
+    $conn->executeStatement("UPDATE ld_opus_job_step SET status = 'done', finished_at = NOW(3) WHERE job_id = UNHEX(?) AND station_id IS NULL", [$nd]);
+    $conn->executeStatement("UPDATE ld_opus_job SET configuration = (SELECT configuration FROM (SELECT configuration FROM ld_opus_job WHERE id = UNHEX(?)) x) WHERE id = UNHEX(?)", [$b1, $nd]);
+    $g4 = $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$b1, $nd]], $admin)['gang'];
+    $steps->block($stepOf($b1, 'ZGRP')['id'], 'waiting', 'other', 'ZG anderer Grund', $admin);
+    $check($gangRow($g4['id'])['status'] === 'open', 'Mitglied aus anderem Grund angehalten → bleibt in der Sammelform', $gangRow($g4['id']));
+    $exchange = new ArtworkExchangeService($reader, $steps, $c->get('ld_opus_job.repository'), $c->get('ld_opus_log.repository'), $conn, $gangs);
+    $exchange->requested(['target' => ArtworkHandoverService::TARGET_OPUS, 'lineItemId' => $lineItem($b1), 'versionId' => Uuid::randomHex(), 'versionNumber' => 2, 'source' => 'proba'], $admin);
+    $check($gangRow($g4['id'])['status'] === 'dissolved' && str_contains((string) $conn->fetchOne('SELECT left_reason FROM ld_opus_gang_job WHERE gang_id = UNHEX(?) AND job_id = UNHEX(?)', [$g4['id'], $b1]), 'Datentausch'),
+        'Datentausch (Proba, neue Version) am angehaltenen Mitglied → verlässt die Sammelform, Rest aufgelöst', [$gangRow($g4['id']), $logs($b1, 'gang.left')]);
 
     // --- 11. aufgelöste Sammelform: keine weiteren Aktionen
     $err = $fails(fn () => $gangs->dissolve($gB3['id'], ['reason' => 'ZG', 'expectedRevision' => $gangRow($gB3['id'])['revision']], $admin));
