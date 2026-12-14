@@ -2229,7 +2229,7 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
   eigener `eventId` und `gang.joint` true. Lässt sich die Sammelform dort nicht gemeinsam melden (ein Mitglied angehalten, nur
   eines an der Maschine), meldet `forward` die Position allein fertig wie bisher. `back`, `move`, `skip`
   wirken nur auf die Position und lösen sie aus der Sammelform (Abschnitt 5). Im Weg trägt der aktuelle Schritt eines Mitglieds
-  den Hinweis „Sammelform SF_10042 mit 10042 - 2“ (`hint`, wenn kein anderer Hinweis da ist).
+  den Hinweis „Sammelform SF_10042 mit 10042 - 2“ (`hint`; ein anderer Hinweis folgt nach „ · “, gekürzt auf 200 Zeichen).
 - „Problem melden“ (0.18 §5) wirkt auf den einzelnen Job. Mit `holdJob` hält es die Sammelform an dieser Maschine auf
   (409 oben), bis der Halt gelöst ist oder der Job die Sammelform verlässt.
 
