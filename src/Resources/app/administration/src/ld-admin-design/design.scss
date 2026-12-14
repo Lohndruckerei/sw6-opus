@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.2.0 (275f882) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.3.0 (3d8c254) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -1638,14 +1638,17 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         &.is--edit.is--off { background: transparent; color: $p-text3; border-style: dashed; }
     }
 
+    // 4.3: Titel bis zu zwei Zeilen, danach Auslassung (voller Titel als Tooltip, `title` am Element)
     &__tile-head {
-        display: flex;
-        align-items: center;
-        gap: 6px;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
         min-width: 0;
         overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
+        line-height: 1.25;
+
+        .mt-icon { vertical-align: -2px; margin-right: 6px; }
     }
 
     &__tile-value {
@@ -2033,4 +2036,97 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 
     &.is--compact &__button { padding: 4px 6px; }
+}
+
+
+// 4.3: Mail-Menü mit Textbausteinen (7.24) und Textbaustein-Editor (7.25)
+.ldd-contact {
+    &__mail { position: relative; display: inline-flex; }
+
+    &__menu {
+        position: absolute;
+        z-index: 20;
+        top: calc(100% + 4px);
+        left: 0;
+        display: flex;
+        flex-direction: column;
+        min-width: 200px;
+        padding: 4px;
+        border: 1px solid $p-border;
+        border-radius: 8px;
+        background: $p-surface;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    }
+
+    &__menu-item {
+        padding: 6px 10px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: $p-text;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible { background: $p-sunken; }
+    }
+}
+
+.ldd-token-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    &__field {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: $p-surface;
+        color: $p-text;
+        font: inherit;
+        resize: vertical;
+    }
+
+    &__tokens {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    &__chip {
+        padding: 3px 10px;
+        border: 1px solid $p-border;
+        border-radius: 999px;
+        background: $p-surface;
+        color: $p-text2;
+        font-size: 12px;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible { border-color: $p-primary; color: $p-primary; }
+    }
+
+    &__preview {
+        padding: 8px 10px;
+        border: 1px dashed $p-border;
+        border-radius: 6px;
+        background: $p-sunken;
+    }
+
+    &__preview-title {
+        display: block;
+        margin-bottom: 4px;
+        color: $p-text3;
+        font-size: 11px;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    &__preview-text {
+        color: $p-text;
+        font-size: 13px;
+        white-space: pre-wrap;
+    }
 }

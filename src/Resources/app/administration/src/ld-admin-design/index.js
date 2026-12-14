@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.2.0 (275f882) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.3.0 (3d8c254) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Lohndruckerei Admin-Design 4.2 (Richtung B · Druckbogen) für LdOpus.
  *
@@ -17,7 +17,7 @@ import deDE from './snippet/de-DE.json';
 import enGB from './snippet/en-GB.json';
 import registerMarker from './marker';
 
-const VERSION = '4.2.0';
+const VERSION = '4.3.0';
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins, jedes Plugin meldet sich an.
 registerMarker();
@@ -194,6 +194,7 @@ if (loaded && !replace) {
     // Vollbild-Arbeitsplatz (DESIGN.md 7.12); Routen und Guard: import { registerWorkspace, workspaceRoutes } from './ld-admin-design/workspace'
     Shopware.Component.register('ldd-workspace-frame', () => import('./component/workspace-frame'));
     // Stationen (4.0, DESIGN.md 7.20): Startseiten (Route über workspaceHomeRoutes, Ordo) und Aktionsleiste (Inhalt ab Stufe 2)
+    Shopware.Component.register('ldd-token-editor', () => import('./component/token-editor'));
     Shopware.Component.register('ldd-help-hint', () => import('./component/help-hint'));
     Shopware.Component.register('ldd-workspace-home', () => import('./component/workspace-home'));
     Shopware.Component.register('ldd-station-actions', () => import('./component/station-actions'));

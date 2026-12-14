@@ -143,7 +143,13 @@
             "mailTo": "Mail an {to} in Outlook schreiben",
             "callTo": "{to} über Starface anrufen",
             "noMail": "Keine Mail-Adresse hinterlegt",
-            "noPhone": "Keine Telefonnummer hinterlegt"
+            "noPhone": "Keine Telefonnummer hinterlegt",
+            "withoutText": "Ohne Text",
+            "clipboard": "Text in der Zwischenablage, mit Strg+V einfügen."
+        },
+        "tokenEditor": {
+            "tokens": "Platzhalter einfügen",
+            "preview": "Vorschau"
         }
     }
 }

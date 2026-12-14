@@ -143,7 +143,13 @@
             "mailTo": "Write to {to} in Outlook",
             "callTo": "Call {to} via Starface",
             "noMail": "No email address on file",
-            "noPhone": "No phone number on file"
+            "noPhone": "No phone number on file",
+            "withoutText": "Without text",
+            "clipboard": "Text copied to the clipboard, paste it with Ctrl+V."
+        },
+        "tokenEditor": {
+            "tokens": "Insert placeholder",
+            "preview": "Preview"
         }
     }
 }
