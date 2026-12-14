@@ -1,0 +1,30 @@
+[
+  {
+    "lineItemId": "0196000000007000800000000000d211",
+    "jobId": "0196000000007000800000000000a211",
+    "jobNumber": "10042 - 1",
+    "status": "in_progress",
+    "started": true,
+    "currentStation": {
+      "id": "01960000000070008000000000005104",
+      "name": "Laminieren",
+      "shortName": "LA"
+    },
+    "startedAt": "2026-12-14T09:00:00+01:00",
+    "statusKey": "print_done",
+    "statusLabel": "Gedruckt",
+    "blocked": null,
+    "cancelled": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-14T10:30:00+01:00",
+    "baseNumber": "10042 - 1",
+    "kind": null,
+    "counter": null,
+    "complaintId": null,
+    "version": 1,
+    "gang": {
+      "gangId": "0196000000007000800000000000f211",
+      "number": "SF_10042"
+    }
+  }
+]

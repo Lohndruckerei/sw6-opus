@@ -168,5 +168,16 @@
     "admin/v017/log-shipment-pending-added.json": "admin-job.schema.json#/$defs/logEntry",
     "admin/v017/log-shipment-pending-cancelled.json": "admin-job.schema.json#/$defs/logEntry",
     "events/v020/job-created-normal-quantity.json": "events.schema.json",
-    "events/v020/job-created-rekla-quantity.json": "events.schema.json"
+    "events/v020/job-created-rekla-quantity.json": "events.schema.json",
+    "admin/v021/gang-candidates-rip.json": "admin-gang.schema.json#/$defs/candidates",
+    "admin/v021/gang-create-request.json": "admin-gang.schema.json#/$defs/gangCreate",
+    "admin/v021/gang-created.json": "admin-gang.schema.json#/$defs/gangResponse",
+    "admin/v021/gang-finish-request.json": "admin-gang.schema.json#/$defs/gangFinish",
+    "admin/v021/gang-after-print.json": "admin-gang.schema.json#/$defs/gangResponse",
+    "admin/v021/gang-leave-request.json": "admin-gang.schema.json#/$defs/gangLeave",
+    "admin/v021/gang-member-blocked.json": "admin-action.schema.json#/$defs/errors",
+    "admin/v021/queue-item-gang.json": "admin-queue.schema.json#/$defs/queueItem",
+    "admin/v021/log-gang-joined.json": "admin-job.schema.json#/$defs/logEntry",
+    "events/v021/step-finished-joint.json": "events.schema.json",
+    "status/v021/for-order-gang.json": "job-status.schema.json#/$defs/forOrderResult"
 }

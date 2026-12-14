@@ -42,6 +42,7 @@
         "complaintId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "0.14: nur bei kind REKLA die Reklamation in Ordo (complaintId aus ordo.complaint.replacement_requested), sonst null. Fehlt vor 0.14, ab 0.14 immer gesetzt" },
         "version": { "type": ["integer", "null"], "minimum": 1, "description": "0.14: Datenversion der Druckdaten, mit der gedruckt wird (Feld version aus dem letzten proba.artwork.released des Jobs, ab Proba 0.9), null = unbekannt. Nicht Teil der Jobnummer" },
         "quantity": { "type": ["integer", "null"], "minimum": 1, "description": "0.20: Stückzahl des neuen Jobs (wie ld_opus_job.quantity: bei normaler Produktion die Menge der Bestellposition, beim Ersatz die beim Anlegen gewählte Menge). Gesetzt bei opus.job.created, bei allen anderen Ereignissen null. Fehlt vor 0.20; Hörer übergehen unbekannte Felder. Ordo nutzt es für die Nachkalkulation von „Ersatz produzieren“ (Ordo 1.25, rework)" },
+        "gang": { "oneOf": [{ "$ref": "admin-gang.schema.json#/$defs/eventGang" }, { "type": "null" }], "description": "0.21: Sammelform, wenn der Job aktives Mitglied ist, sonst null; joint true, wenn die Aktion für die ganze Sammelform lief (Zeiten einmal zählen, nach share verteilen). Fehlt vor 0.21" },
         "orderId": { "$ref": "#/$defs/id" },
         "lineItemId": { "$ref": "#/$defs/id" },
         "lineItemLabel": { "type": ["string", "null"] },

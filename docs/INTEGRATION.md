@@ -84,3 +84,15 @@ Kacheln (`format` number, wenn nicht anders angegeben; Texte als Snippet-Schlüs
 | `opus.station_load` „Auslastung“ (an der Ordo-Station, `stationId`) | offene Schritte der Maschinen dieser Station; `percent` der Kapazität, wenn alle eine haben | `warn` über Kapazität | Stationskachel | mehrere Maschinen: je Maschine; eine: In Arbeit, Wartet, Heute erledigt | vollste Maschine der Station |
 
 `opus.station_load` kommt nur, wenn an der Station etwas offen ist oder heute erledigt wurde. Test: `tests/Backend/Arbeitsplatz/HomeTilesShopTest.php`.
+
+## Sammelformen (E7, Opus-Vertrag 0.21, Stationen Stufe 6)
+Opus fasst Jobs **derselben Bestellung** mit gleichem Material und Laminat zu einer Sammelform `SF[n]_<Best.-Nr.>` zusammen,
+die RIP, Druck, Laminieren … gemeinsam durchläuft (README 0.21). Jeder Job bleibt ein eigener Job.
+- **Mensura (lesend, Schnappschuss am Job):** Material `configuration.material.key`, Laminat = Optionsgruppe `laminat`,
+  Fläche `area.total` (m², Rückfall Breite × Höhe × Menge). Kein Aufruf zur Laufzeit, keine neue Schnittstelle.
+- **Ordo:** Ereignisse und Stände weiter **je Job**; alle `opus.*` eines Mitglieds tragen `gang` {gangId, number, share, areaSqm,
+  jobCount, joint}, der Stand je Position `gang` {gangId, number}. Nachkalkulation (Vorschlag): gemeinsame Schritte (`joint`) einmal
+  zählen und nach Flächenanteil `share` verteilen. `forward` in Ordos Weg meldet die ganze Sammelform an der Maschine fertig,
+  `back`/`move`/`skip` lösen die Position heraus; Hinweis „Sammelform SF_… mit …“ am aktuellen Schritt.
+- **Proba:** nichts zu bauen. Sammelformen entstehen nur aus Jobs, also nach der Freigabe (S-OP-1 a); ein Datentausch
+  (`proba.artwork.exchange_requested`) oder „zurück zur Prüfung“ löst den Job aus der Sammelform.
