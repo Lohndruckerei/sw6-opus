@@ -362,11 +362,11 @@ try {
     $conn->executeStatement("UPDATE ld_opus_job_step SET status = 'done', finished_at = NOW(3) WHERE job_id = UNHEX(?) AND station_id IS NULL", [$nd]);
     $conn->executeStatement("UPDATE ld_opus_job SET configuration = (SELECT configuration FROM (SELECT configuration FROM ld_opus_job WHERE id = UNHEX(?)) x) WHERE id = UNHEX(?)", [$b1, $nd]);
     $g4 = $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$b1, $nd]], $admin)['gang'];
-    $steps->block($stepOf($b1, 'ZGRP')['id'], 'waiting', 'other', 'ZG anderer Grund', $admin);
+    $steps->block($stepOf($nd, 'ZGRP')['id'], 'waiting', 'other', 'ZG anderer Grund', $admin); // Datentausch trifft den neuesten Job der Position
     $check($gangRow($g4['id'])['status'] === 'open', 'Mitglied aus anderem Grund angehalten → bleibt in der Sammelform', $gangRow($g4['id']));
     $exchange = new ArtworkExchangeService($reader, $steps, $c->get('ld_opus_job.repository'), $c->get('ld_opus_log.repository'), $conn, $gangs);
     $exchange->requested(['target' => ArtworkHandoverService::TARGET_OPUS, 'lineItemId' => $lineItem($b1), 'versionId' => Uuid::randomHex(), 'versionNumber' => 2, 'source' => 'proba'], $admin);
-    $check($gangRow($g4['id'])['status'] === 'dissolved' && str_contains((string) $conn->fetchOne('SELECT left_reason FROM ld_opus_gang_job WHERE gang_id = UNHEX(?) AND job_id = UNHEX(?)', [$g4['id'], $b1]), 'Datentausch'),
+    $check($gangRow($g4['id'])['status'] === 'dissolved' && str_contains((string) $conn->fetchOne('SELECT left_reason FROM ld_opus_gang_job WHERE gang_id = UNHEX(?) AND job_id = UNHEX(?)', [$g4['id'], $nd]), 'Datentausch'),
         'Datentausch (Proba, neue Version) am angehaltenen Mitglied → verlässt die Sammelform, Rest aufgelöst', [$gangRow($g4['id']), $logs($b1, 'gang.left')]);
 
     // --- 11. aufgelöste Sammelform: keine weiteren Aktionen
