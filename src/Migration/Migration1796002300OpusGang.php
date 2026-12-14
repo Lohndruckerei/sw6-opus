@@ -34,6 +34,7 @@ class Migration1796002300OpusGang extends MigrationStep
                 `status` VARCHAR(16) NOT NULL,
                 `station_id` BINARY(16) NULL,
                 `material_key` VARCHAR(255) NULL,
+                `material_match` VARCHAR(255) NULL,
                 `material_label` VARCHAR(255) NULL,
                 `laminate_key` VARCHAR(255) NULL,
                 `laminate_label` VARCHAR(255) NULL,

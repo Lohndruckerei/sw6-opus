@@ -267,6 +267,7 @@ try {
     $check($stepOf($a1, 'ZGRP')['status'] === 'in_progress' && $stepOf($a2, 'ZGRP')['status'] === 'in_progress', 'Alle starten: beide RIP-Schritte in Arbeit');
     $check(count($started) === 2 && array_reduce($started, fn ($k, $e) => $k && ($opus($e)['gang']['joint'] ?? null) === true && $opus($e)['gang']['number'] === 'SF_' . $numA, true),
         'zwei opus.step.started mit gang.joint true', array_map(fn ($e) => $opus($e)['gang'] ?? null, $started));
+    $check(($opus($started[0])['gang']['triggeredBy'] ?? 'x') === null, 'Sammelaktion am Arbeitsplatz: triggeredBy null');
 
     // --- 5. gemeinsam fertig am RIP
     $events = [];
@@ -298,6 +299,8 @@ try {
     $check($e->handled && $stepOf($a1, 'ZGDR')['status'] === 'done' && $stepOf($a2, 'ZGDR')['status'] === 'done', 'Ordo forward an A1 → Druck für beide Positionen fertig', [$e->error, array_map(fn ($x) => $x->getName(), $events)]);
     $check(count($f1) === 1 && count($f2) === 1 && $f1[0]->getEventId() === $ordoEvent && $f2[0]->getEventId() !== $ordoEvent && ($opus($f2[0])['gang']['joint'] ?? null) === true,
         'nur Ordos Position trägt Ordos eventId, die andere eine eigene (gang.joint true)', [$f1 ? $f1[0]->getEventId() : null, $f2 ? $f2[0]->getEventId() : null, $ordoEvent]);
+    $check(($opus($f2[0])['gang']['triggeredBy'] ?? null) === $lineItem($a1) && ($opus($f1[0])['gang']['triggeredBy'] ?? null) === $lineItem($a1),
+        'gang.triggeredBy = Position, an der Ordo gemeldet hat', $f2 ? $opus($f2[0])['gang'] : null);
 
     // --- 8. Verpackung: je Position, keine gemeinsame Aktion
     $g = $gangReader->format($gA, $admin);

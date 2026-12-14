@@ -31,6 +31,9 @@ class StepEventBuilder
     /** 0.21: Sammelform, deren gemeinsame Aktion gerade läuft (gang.joint true) */
     private ?string $jointGangId = null;
 
+    /** 0.21: lineItemId der Position, an der Ordo die Sammelform gemeldet hat (gang.triggeredBy) */
+    private ?string $jointTriggeredBy = null;
+
     public function __construct(
         private readonly ShipmentGroupReader $shipmentGroupReader,
         private readonly ?GangReader $gangReader = null,
@@ -40,9 +43,10 @@ class StepEventBuilder
     /**
      * 0.21: Ereignisse von Mitgliedern dieser Sammelform tragen gang.joint true, bis null gesetzt wird.
      */
-    public function jointGang(?string $gangId): void
+    public function jointGang(?string $gangId, ?string $triggeredBy = null): void
     {
         $this->jointGangId = $gangId;
+        $this->jointTriggeredBy = $gangId !== null ? $triggeredBy : null;
     }
 
     /**
@@ -90,7 +94,8 @@ class StepEventBuilder
                 'share' => $active['share'],
                 'areaSqm' => $active['areaSqm'],
                 'jobCount' => max(1, $active['jobCount']),
-                'joint' => $this->jointGangId !== null && $this->jointGangId === $active['gangId'],
+                'joint' => $joint = $this->jointGangId !== null && $this->jointGangId === $active['gangId'],
+                'triggeredBy' => $joint ? $this->jointTriggeredBy : null,
             ];
         }
 

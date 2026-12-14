@@ -31,8 +31,11 @@ class GangReader
     public const CLOSED = 'closed';
     public const DISSOLVED = 'dissolved';
 
-    /** Optionsgruppe des Laminats im Mensura-Schnappschuss */
-    public const LAMINATE_GROUP = 'laminat';
+    /** Optionsgruppen, die Laminat bzw. Veredelung tragen (Mensura: Folien „laminat“, Platten „veredelung“) */
+    public const LAMINATE_GROUPS = ['laminat', 'veredelung'];
+
+    /** Schlüssel für „ohne Laminat/Veredelung“ (fehlende Gruppe oder Wert wie kein-laminat, keine, ohne) */
+    public const NO_LAMINATE = 'none';
 
     /**
      * @param EntityRepository<OpusJobCollection> $ldOpusJobRepository
@@ -121,7 +124,7 @@ class GangReader
         }
         $row = $this->connection->fetchAssociative(
             'SELECT LOWER(HEX(id)) AS id, LOWER(HEX(order_id)) AS order_id, LOWER(HEX(order_version_id)) AS order_version_id, number, counter,
-                    status, LOWER(HEX(station_id)) AS station_id, material_key, material_label, laminate_key, laminate_label, note, revision,
+                    status, LOWER(HEX(station_id)) AS station_id, material_key, material_match, material_label, laminate_key, laminate_label, note, revision,
                     created_by_type, LOWER(HEX(created_by_id)) AS created_by_id, created_by_name, closed_at, created_at
              FROM ld_opus_gang WHERE id = :id' . ($forUpdate ? ' FOR UPDATE' : ''),
             ['id' => Uuid::fromHexToBytes($gangId)],
@@ -310,7 +313,7 @@ class GangReader
     }
 
     /**
-     * @return array{key: string, label: string}|null Material aus dem Schnappschuss am Job
+     * @return array{key: string, label: string}|null Material aus dem Schnappschuss am Job (Anzeige)
      */
     public static function material(OpusJobEntity $job): ?array
     {
@@ -320,17 +323,60 @@ class GangReader
     }
 
     /**
-     * @return array{key: string, label: string}|null Laminat = Optionsgruppe „laminat“ aus dem Schnappschuss am Job
+     * Vergleichsschlüssel des Materials: Mensuras material.id (ändert sich nie), sonst der technische Name.
+     */
+    public static function materialMatch(OpusJobEntity $job): ?string
+    {
+        $config = $job->getConfiguration() ?? [];
+        $id = $config['mensura']['material']['id'] ?? null;
+        if (\is_string($id) && preg_match('/^[0-9a-f]{32}$/i', $id) === 1 && trim($id, '0') !== '') {
+            return 'id:' . strtolower($id);
+        }
+        $m = self::material($job);
+
+        return $m !== null ? 'key:' . $m['key'] : null;
+    }
+
+    /**
+     * Laminat/Veredelung aus den Optionsgruppen LAMINATE_GROUPS; eine fehlende Gruppe oder ein Wert wie „kein-laminat“,
+     * „keine“, „ohne“ gilt als „keine“. null nur ohne Mensura-Schnappschuss (unbekannt).
+     *
+     * @return array{key: string, label: string}|null
      */
     public static function laminate(OpusJobEntity $job): ?array
     {
-        foreach (($job->getConfiguration() ?? [])['options'] ?? [] as $o) {
-            if (\is_array($o) && ($o['group'] ?? null) === self::LAMINATE_GROUP && ($o['value'] ?? '') !== '') {
-                return ['key' => (string) $o['value'], 'label' => (string) ($o['valueLabel'] ?? $o['value'])];
-            }
+        $config = $job->getConfiguration() ?? [];
+        if (($config['material'] ?? null) === null && ($config['options'] ?? []) === []) {
+            return null;
         }
+        $keys = [];
+        $labels = [];
+        $noneLabels = [];
+        foreach ($config['options'] ?? [] as $o) {
+            if (!\is_array($o) || !\in_array($o['group'] ?? null, self::LAMINATE_GROUPS, true)) {
+                continue;
+            }
+            $value = strtolower(trim((string) ($o['value'] ?? '')));
+            $label = (string) ($o['valueLabel'] ?? $o['value'] ?? '');
+            if (self::isNone($value)) {
+                $noneLabels[] = $label;
+                continue;
+            }
+            $keys[$o['group']] = $o['group'] . ':' . $value;
+            $labels[$o['group']] = $label;
+        }
+        if ($keys === []) {
+            return ['key' => self::NO_LAMINATE, 'label' => $noneLabels[0] ?? 'ohne'];
+        }
+        ksort($keys);
+        ksort($labels);
 
-        return null;
+        return ['key' => implode('|', $keys), 'label' => implode(', ', $labels)];
+    }
+
+    private static function isNone(string $value): bool
+    {
+        return $value === '' || \in_array($value, ['keine', 'kein', 'ohne', 'none', 'no'], true) || str_starts_with($value, 'kein-') || str_starts_with($value, 'ohne-');
     }
 
     /**
