@@ -429,6 +429,17 @@
         "joint": {
           "type": "boolean",
           "description": "true = die Aktion lief für die ganze Sammelform (Sammelaktion oder Ordos forward); Zeiten dann nur einmal zählen und nach share verteilen"
+        },
+        "triggeredBy": {
+          "oneOf": [
+            {
+              "$ref": "admin-job.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "lineItemId der Position, an der Ordo die Sammelform gemeldet hat (forward); sonst null bzw. fehlt"
         }
       },
       "description": "0.21: Sammelform eines aktiven Mitglieds in opus.*"
