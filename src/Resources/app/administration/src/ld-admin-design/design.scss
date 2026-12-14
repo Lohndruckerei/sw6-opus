@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.0.0 (cd64e67) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.2.0 (275f882) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -1754,4 +1754,283 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         color: $p-text3;
         text-decoration: line-through;
     }
+}
+
+
+// Hilfemodus (ab 4.1, DESIGN.md 7.21)
+.ldd-help-hint {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border: 1px dashed $p-primary;
+    border-radius: 8px;
+    background: color-mix(in srgb, #{$p-primary} 8%, transparent);
+    color: $p-text;
+    font-size: 13px;
+
+    &__title {
+        display: block;
+        margin-bottom: 2px;
+    }
+
+    &__text {
+        color: $p-text2;
+    }
+}
+
+.ldd-workspace-frame {
+    &__help-strip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 16px;
+        background: color-mix(in srgb, #{$p-primary} 12%, transparent);
+        color: $p-text;
+        font-size: 12px;
+    }
+
+    &__help-off {
+        margin-left: auto;
+        padding: 2px 8px;
+        border: 1px solid $p-primary;
+        border-radius: 6px;
+        background: transparent;
+        color: $p-primary;
+        font-size: 12px;
+        cursor: pointer;
+    }
+
+    &.ldd-help-mode .sw-help-text,
+    &.ldd-help-mode .mt-help-text {
+        color: $p-primary;
+        outline: 2px solid color-mix(in srgb, #{$p-primary} 40%, transparent);
+        border-radius: 50%;
+    }
+}
+
+// ===== 4.2: Shopware-Seite im Rahmen (DESIGN.md 7.22) =====
+// Ausgeblendetes (Reiter, Karten, `hide`) – gesetzt von ldd-page-frame
+.ldd-is-hidden {
+    display: none !important;
+}
+
+.ldd-workspace-frame {
+    // Schlank (Akten-Fenster): ohne Leiste
+    &.is--slim {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    // Eingebettet: die Shopware-Seite füllt die Bühne und scrollt selbst (sw-page__main-content)
+    &.is--embedded {
+        .ldd-workspace-frame__stage {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .ldd-workspace-frame__main {
+            flex: 1 1 auto;
+            min-height: 0;
+            max-width: none;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+        }
+
+        .ldd-workspace-frame__content {
+            height: 100%;
+        }
+    }
+}
+
+.ldd-page-frame {
+    &__page {
+        height: 100%;
+        min-height: 0;
+
+        // Shopware-Kopf: Suchleiste, obere Leiste (Hilfe, Benachrichtigungen) und Zurück-Knopf weg; Smart-Bar (Speichern) bleibt
+        .sw-page__top-bar,
+        .sw-page__search-bar,
+        .sw-page__smart-bar-divider,
+        .sw-page__back-btn-container {
+            display: none !important;
+        }
+    }
+
+    &__action {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: $p-surface;
+        color: $p-text;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        white-space: nowrap;
+
+        &:hover,
+        &:focus-visible { border-color: var(--ldd-brand); color: var(--ldd-brand-ink); }
+    }
+
+    @media (max-width: 999px) {
+        &__action-text { display: none; }
+    }
+}
+
+// Shopwares Bühne ohne Rand, solange eine Seite gerahmt ist
+.sw-desktop.ldd-desktop--framed .sw-desktop__content {
+    height: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+}
+
+// ===== 4.2: Startseiten-Kacheln (DESIGN.md 7.23) =====
+.ldd-workspace-home {
+    &__tile {
+        &.is--wide { grid-column: span 2; }
+        &.is--ok { border-left: 4px solid var(--ldd-ok-dot); }
+        &.is--static { cursor: default; }
+        &.is--static:hover { border-color: $p-border; }
+        &.is--drag { opacity: .5; }
+
+        &.is--edit {
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            cursor: grab;
+        }
+    }
+
+    &__pin {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    }
+
+    &__move {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        flex: none;
+        color: $p-text3;
+
+        button {
+            display: inline-flex;
+            padding: 3px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            background: none;
+            color: $p-text2;
+            cursor: pointer;
+
+            &:hover:not(:disabled),
+            &:focus-visible { border-color: $p-border; color: $p-text; }
+            &:disabled { opacity: .35; cursor: default; }
+        }
+    }
+
+    &__tile.is--muted { color: $p-text3; }
+
+    // Kleines Balkendiagramm (series, z. B. Aufträge je Tag)
+    &__series {
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 28px;
+
+        i {
+            flex: 1 1 0;
+            min-width: 3px;
+            border-radius: 2px 2px 0 0;
+            background: var(--ldd-brand);
+            opacity: .7;
+        }
+    }
+
+    &__tile-unit {
+        margin-left: 3px;
+        font-size: 13px;
+        font-weight: 500;
+        color: $p-text2;
+    }
+
+    &__tile-text {
+        color: $p-text2;
+        font-size: 12px;
+    }
+
+    &__tile-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 12px;
+
+        li {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 3px 0;
+            border-top: 1px solid $p-border;
+        }
+
+        a { color: var(--ldd-brand-ink); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        b { font-variant-numeric: tabular-nums; }
+    }
+
+    @media (max-width: 599px) {
+        &__tile.is--wide { grid-column: auto; }
+    }
+}
+
+// ===== 4.2: Mail und Anrufen (DESIGN.md 7.24) =====
+.ldd-contact {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    &__button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: $p-surface;
+        color: $p-text;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible { border-color: var(--ldd-brand); color: var(--ldd-brand-ink); }
+
+        &.is--disabled {
+            color: $p-text3;
+            border-style: dashed;
+            cursor: not-allowed;
+
+            &:hover { border-color: $p-border; color: $p-text3; }
+        }
+    }
+
+    &.is--compact &__button { padding: 4px 6px; }
 }

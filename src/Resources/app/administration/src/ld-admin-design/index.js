@@ -1,6 +1,6 @@
-/* GENERIERT aus ld-admin-design 4.0.0 (cd64e67) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.2.0 (275f882) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Lohndruckerei Admin-Design 4.0 (Richtung B · Druckbogen) für LdOpus.
+ * Lohndruckerei Admin-Design 4.2 (Richtung B · Druckbogen) für LdOpus.
  *
  * Gemeinsames Präfix `ldd-` für alle Plugins: Der erste geladene Stand richtet Stile, Snippets, Mixins und Bausteine
  * einmal für alle ein (window.ldAdminDesign, Versionsprüfung); jedes Plugin bringt trotzdem seine Kopie mit und
@@ -9,14 +9,15 @@
  * `lddDesignClass` an ihr Wurzelelement (mit einer eigenen Klasse `lu-…` daneben, dadurch erkennt der Marker das Plugin).
  * Bausteine: ldd-design-switch (nur „Markieren“), ldd-status, ldd-chip, ldd-transport-chip, ldd-tabs, ldd-info-card,
  * ldd-tile-board, ldd-picker, ldd-workplace-jump, ldd-workspace-frame (mit workspace.js), ab 4.0 ldd-workspace-home und
- * ldd-station-actions, ldd-order-path (Stationen: registerStationType, registerStationNav, workspaceHomeRoutes); Klassen siehe design.scss und DESIGN.md.
+ * ldd-station-actions, ldd-order-path (Stationen: registerStationType, registerStationNav, workspaceHomeRoutes); ab 4.2 ldd-page-frame
+ * (Shopware-Seite im Rahmen, registerFramedPage), ldd-contact (Mail/Anrufen) und Kacheln (registerHomeTile); Klassen siehe design.scss und DESIGN.md.
  */
 import designCss from './design.scss?inline';
 import deDE from './snippet/de-DE.json';
 import enGB from './snippet/en-GB.json';
 import registerMarker from './marker';
 
-const VERSION = '4.0.0';
+const VERSION = '4.2.0';
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins, jedes Plugin meldet sich an.
 registerMarker();
@@ -36,6 +37,73 @@ if (!window.ldAdminShopNameFix) {
                 }
 
                 this.$super('loadShopName');
+            },
+        },
+    });
+}
+
+// Shopware-Seiten im Arbeitsplatz-Rahmen (4.2, DESIGN.md 7.22): Ist die Route mit registerFramedPage angemeldet und gilt für den
+// Benutzer der Rahmen (window.ldAdminWorkspaces.frameFor), entfällt das Shopware-Hauptmenü und die Seite steht in ldd-page-frame
+// (Leiste, Pfad, Glocke). Nur einmal für alle Plugins; ohne Anmeldung ändert sich nichts.
+if (!window.ldAdminFrameShell) {
+    window.ldAdminFrameShell = true;
+    Shopware.Component.override('sw-desktop', {
+        template: `
+{% block sw_desktop_sidebar %}
+<sw-admin-menu v-if="!noNavigation && !lddFrame" />
+{% endblock %}
+
+{% block sw_desktop_content_view %}
+<ldd-page-frame v-if="lddFrame" :key="lddFrame.route" :page="lddFrame">
+    <sw-error-boundary>
+        <router-view />
+    </sw-error-boundary>
+</ldd-page-frame>
+<template v-else>
+    {% parent %}
+</template>
+{% endblock %}`,
+
+        data() {
+            return { lddFrame: null, lddFrameOff: [] };
+        },
+
+        computed: {
+            desktopClasses() {
+                return {
+                    ...this.$super('desktopClasses'),
+                    'sw-desktop--no-nav': this.noNavigation || !!this.lddFrame,
+                    'ldd-desktop--framed': !!this.lddFrame,
+                };
+            },
+        },
+
+        watch: {
+            $route() {
+                this.lddUpdateFrame();
+            },
+        },
+
+        created() {
+            this.lddUpdateFrame();
+            const registry = window.ldAdminWorkspaces;
+            if (registry?.onFrameChange) {
+                this.lddFrameOff.push(registry.onFrameChange(() => this.lddUpdateFrame()));
+            }
+            // Rechte kommen nach der Anmeldung: Arbeitsplatz-Benutzer erst dann erkennbar
+            this.lddFrameOff.push(Shopware.Store.get('session').$subscribe(() => this.lddUpdateFrame()));
+        },
+
+        beforeUnmount() {
+            this.lddFrameOff.forEach((off) => typeof off === 'function' && off());
+        },
+
+        methods: {
+            lddUpdateFrame() {
+                const page = window.ldAdminWorkspaces?.frameFor?.(this.$route) || null;
+                if (page !== this.lddFrame) {
+                    this.lddFrame = page;
+                }
             },
         },
     });
@@ -69,7 +137,8 @@ if (loaded && !replace) {
         // Höhere Version später geladen: alte Stile und Bausteine entfernen (Shopware ignoriert sonst doppelte Namen).
         const registry = Shopware.Component.getComponentRegistry?.();
         ['ldd-design-switch', 'ldd-status', 'ldd-chip', 'ldd-transport-chip', 'ldd-tabs', 'ldd-info-card', 'ldd-tile-board',
-            'ldd-picker', 'ldd-workplace-jump', 'ldd-workspace-frame', 'ldd-workspace-home', 'ldd-station-actions', 'ldd-order-path'].forEach((name) => registry?.delete(name));
+            'ldd-picker', 'ldd-workplace-jump', 'ldd-workspace-frame', 'ldd-workspace-home', 'ldd-station-actions', 'ldd-order-path', 'ldd-help-hint',
+            'ldd-page-frame', 'ldd-contact'].forEach((name) => registry?.delete(name));
         document.getElementById('ld-admin-design-styles')?.remove();
         console.info(`ld-admin-design: ${loaded.version} (${loaded.plugin}) ersetzt durch ${VERSION} (LdOpus).`);
     }
@@ -125,7 +194,11 @@ if (loaded && !replace) {
     // Vollbild-Arbeitsplatz (DESIGN.md 7.12); Routen und Guard: import { registerWorkspace, workspaceRoutes } from './ld-admin-design/workspace'
     Shopware.Component.register('ldd-workspace-frame', () => import('./component/workspace-frame'));
     // Stationen (4.0, DESIGN.md 7.20): Startseiten (Route über workspaceHomeRoutes, Ordo) und Aktionsleiste (Inhalt ab Stufe 2)
+    Shopware.Component.register('ldd-help-hint', () => import('./component/help-hint'));
     Shopware.Component.register('ldd-workspace-home', () => import('./component/workspace-home'));
     Shopware.Component.register('ldd-station-actions', () => import('./component/station-actions'));
     Shopware.Component.register('ldd-order-path', () => import('./component/order-path'));
+    // 4.2: Shopware-Seite im Rahmen (über sw-desktop, DESIGN.md 7.22) und Mail/Anrufen (7.24)
+    Shopware.Component.register('ldd-page-frame', () => import('./component/page-frame'));
+    Shopware.Component.register('ldd-contact', () => import('./component/contact'));
 }

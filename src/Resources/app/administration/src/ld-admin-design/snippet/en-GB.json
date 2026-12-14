@@ -98,10 +98,16 @@
         "home": {
             "customize": "Customize tiles",
             "done": "Done",
-            "customizeHelp": "Choose the stations shown as tiles on this home page. The choice applies only to you.",
+            "customizeHelp": "Choose the tiles shown on this home page (tick) and reorder them with the arrows or by dragging. The choice applies only to you.",
             "emptyTitle": "No workplaces yet",
             "emptyText": "No workplaces are set up for you yet. Someone with the setup permission assembles them in Ordo under “Stations and workplaces”.",
-            "saveError": "The tile selection could not be saved."
+            "saveError": "The tile selection could not be saved.",
+            "reset": "Restore default",
+            "overview": "Overview",
+            "moveBack": "Move “{name}” forward",
+            "moveForward": "Move “{name}” back",
+            "tileError": "Currently unavailable",
+            "compare": "Comparison"
         },
         "stationActions": {
             "label": "Station actions",
@@ -118,6 +124,26 @@
         },
         "orderPath": {
             "label": "Order path"
+        },
+        "help": {
+            "mode": "Help mode",
+            "on": "Help mode is on: explanations and “How it works” hints are shown.",
+            "off": "Turn off",
+            "hintTitle": "How it works"
+        },
+        "frame": {
+            "openWindow": "New window",
+            "openWindowHelp": "Open this file in its own window, e.g. on a second screen. All files share the same window.",
+            "fullView": "Full view",
+            "fullViewHelp": "Show this page in the full Shopware administration (manager and admin only)."
+        },
+        "contact": {
+            "mail": "Mail",
+            "call": "Call",
+            "mailTo": "Write to {to} in Outlook",
+            "callTo": "Call {to} via Starface",
+            "noMail": "No email address on file",
+            "noPhone": "No phone number on file"
         }
     }
 }

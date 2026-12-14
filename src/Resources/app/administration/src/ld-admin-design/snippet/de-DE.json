@@ -98,10 +98,16 @@
         "home": {
             "customize": "Kacheln anpassen",
             "done": "Fertig",
-            "customizeHelp": "Wähle die Stationen, die auf dieser Startseite als Kachel erscheinen. Die Wahl gilt nur für dich.",
+            "customizeHelp": "Wähle die Kacheln, die auf dieser Startseite erscheinen (Häkchen), und verschiebe sie mit den Pfeilen oder durch Ziehen. Die Wahl gilt nur für dich.",
             "emptyTitle": "Noch keine Arbeitsplätze",
             "emptyText": "Für dich sind noch keine Arbeitsplätze eingerichtet. Wer das Einrichte-Recht hat, stellt sie in Ordo unter „Stationen und Arbeitsplätze“ zusammen.",
-            "saveError": "Die Auswahl der Kacheln konnte nicht gespeichert werden."
+            "saveError": "Die Auswahl der Kacheln konnte nicht gespeichert werden.",
+            "reset": "Vorgabe wiederherstellen",
+            "overview": "Überblick",
+            "moveBack": "„{name}“ nach vorn",
+            "moveForward": "„{name}“ nach hinten",
+            "tileError": "Gerade nicht verfügbar",
+            "compare": "Vergleich"
         },
         "stationActions": {
             "label": "Aktionen der Station",
@@ -118,6 +124,26 @@
         },
         "orderPath": {
             "label": "Auftragsweg"
+        },
+        "help": {
+            "mode": "Hilfemodus",
+            "on": "Hilfemodus an: Erklärungen und „So geht’s“-Hinweise sind eingeblendet.",
+            "off": "Ausschalten",
+            "hintTitle": "So geht’s"
+        },
+        "frame": {
+            "openWindow": "Neues Fenster",
+            "openWindowHelp": "Diese Akte in einem eigenen Fenster öffnen, z. B. auf dem zweiten Bildschirm. Alle Akten nutzen dasselbe Fenster.",
+            "fullView": "Volle Ansicht",
+            "fullViewHelp": "Diese Seite in der vollen Shopware-Administration zeigen (nur Chef und Admin)."
+        },
+        "contact": {
+            "mail": "Mail",
+            "call": "Anrufen",
+            "mailTo": "Mail an {to} in Outlook schreiben",
+            "callTo": "{to} über Starface anrufen",
+            "noMail": "Keine Mail-Adresse hinterlegt",
+            "noPhone": "Keine Telefonnummer hinterlegt"
         }
     }
 }

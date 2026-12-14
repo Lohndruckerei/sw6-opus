@@ -1,5 +1,6 @@
-/* GENERIERT aus ld-admin-design 4.0.0 (cd64e67) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
-import { isWorkspaceWindow, openWorkspaceWindow, workspaces } from '../../workspace';
+/* GENERIERT aus ld-admin-design 4.2.0 (275f882) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+import { helpMixin } from '../../help';
+import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
 /**
  * Rahmen für Vollbild-Arbeitsplätze (DESIGN.md 7.12, ab 3.0): eigene Route ohne Shopware-Menü.
@@ -39,13 +40,19 @@ import { isWorkspaceWindow, openWorkspaceWindow, workspaces } from '../../worksp
  * für sich selbst im Benutzermenü). Sonst genau wie 3.0. Slot `station-actions` (in der Akte unter der Überschrift) trägt die
  * Aktionsleiste `ldd-station-actions`; `lddWorkspace.station` ist die aktive Station (oder null).
  * Startseiten: Props `home` (true) und `home-workspace` (Ordo-Arbeitsplatz oder null = Gesamt), Ereignis `nav` mit der Stationen-Leiste.
+ *
+ * Ab 4.2 (DESIGN.md 7.22): `embedded` = eine Shopware-Seite (z. B. Bestellansicht) steht als Inhalt im Rahmen (ldd-page-frame): keine
+ * Überschrift, kein Zurück-Knopf, der Inhalt füllt die Bühne und scrollt selbst; die Akte steht nur im Pfad. `slim` = Akten-Fenster
+ * (zweiter Bildschirm): ohne Leiste und Benutzermenü. `station-id`/`station-ws` = Station und Arbeitsplatz, aus denen die Seite geöffnet
+ * wurde (Hervorhebung in der Leiste, Pfad), wenn die Route selbst keine Station ist.
  */
 const THEMES = ['light', 'dark', 'system'];
 
 export default {
     template: `
-<div class="ldd-workspace-frame" :class="[lddDesignClass, { 'is--collapsed': railCollapsed }]">
+<div class="ldd-workspace-frame" :class="[lddDesignClass, { 'is--collapsed': railCollapsed, 'ldd-help-mode': lddHelpMode, 'is--embedded': embedded, 'is--slim': slim || fileWindow }]">
     <nav
+        v-if="!(slim || fileWindow)"
         class="ldd-workspace-frame__rail"
         :class="{ 'is--open': railOpen }"
         :aria-label="$tc('ldd-design.workspace.railLabel')"
@@ -191,6 +198,16 @@ export default {
                     <mt-icon :name="hideEmpty ? 'regular-checkmark-xs' : 'regular-circle'" size="14px" />
                     {{ $tc('ldd-design.workspace.hideEmpty') }}
                 </button>
+                <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    class="ldd-workspace-frame__usermenu-item"
+                    :aria-checked="lddHelpMode ? 'true' : 'false'"
+                    @click="lddToggleHelp"
+                >
+                    <mt-icon :name="lddHelpMode ? 'regular-checkmark-xs' : 'regular-question-circle'" size="14px" />
+                    {{ $tc('ldd-design.help.mode') }}
+                </button>
                 <button v-if="!inWindow" type="button" role="menuitem" class="ldd-workspace-frame__usermenu-item" @click="openWindow">
                     <mt-icon name="regular-external-link" size="14px" />
                     {{ $tc('ldd-design.workspace.openWindow') }}
@@ -230,6 +247,7 @@ export default {
     <div class="ldd-workspace-frame__stage" ref="stage">
         <header class="ldd-workspace-frame__bar">
             <button
+                v-if="!(slim || fileWindow)"
                 type="button"
                 class="ldd-workspace-frame__menu"
                 :aria-expanded="railOpen ? 'true' : 'false'"
@@ -305,6 +323,12 @@ export default {
             </div>
         </header>
 
+        <div v-if="lddHelpMode" class="ldd-workspace-frame__help-strip" role="status">
+            <mt-icon name="regular-lightbulb" size="14px" />
+            <span>{{ $tc('ldd-design.help.on') }}</span>
+            <button type="button" class="ldd-workspace-frame__help-off" @click="lddToggleHelp">{{ $tc('ldd-design.help.off') }}</button>
+        </div>
+
         <div v-if="stripVisible" class="ldd-workspace-frame__notices" role="status">
             <ul>
                 <li v-for="notice in ownNotices" :key="notice.key" :class="'is--' + (notice.level || 'info')">
@@ -320,7 +344,9 @@ export default {
 
         <main class="ldd-workspace-frame__main" :class="{ 'has--side': hasSide() }">
             <div class="ldd-workspace-frame__content">
-            <template v-if="fileTitle !== null">
+            <template v-if="embedded"></template>
+
+            <template v-else-if="fileTitle !== null">
                 <mt-button class="ldd-workspace-frame__back" variant="secondary" @click="$emit('close-file')">
                     <mt-icon name="regular-chevron-left-xs" size="12px" />
                     {{ backLabel || $tc('ldd-design.workspace.back') }}
@@ -390,7 +416,7 @@ export default {
         };
     },
 
-    mixins: [Shopware.Mixin.getByName('ldd-design'), Shopware.Mixin.getByName('ldd-page-title')],
+    mixins: [Shopware.Mixin.getByName('ldd-design'), Shopware.Mixin.getByName('ldd-page-title'), helpMixin],
 
     emits: ['select', 'close-file', 'nav'],
 
@@ -420,6 +446,13 @@ export default {
         home: { type: Boolean, required: false, default: false },
         /** Ordo-Arbeitsplatz der Startseite; null = Gesamt-Startseite der Person */
         homeWorkspace: { type: String, required: false, default: null },
+        /** 4.2: Shopware-Seite als Inhalt (ldd-page-frame): Inhalt füllt die Bühne, Akte nur im Pfad */
+        embedded: { type: Boolean, required: false, default: false },
+        /** 4.2: schlankes Akten-Fenster ohne Leiste */
+        slim: { type: Boolean, required: false, default: false },
+        /** 4.2: Station und Ordo-Arbeitsplatz, aus denen die Seite geöffnet wurde (wenn die Route selbst keine Station ist) */
+        stationId: { type: String, required: false, default: null },
+        stationWs: { type: String, required: false, default: null },
     },
 
     watch: {
@@ -439,14 +472,15 @@ export default {
     },
 
     metaInfo() {
-        return { title: this.title };
+        return { title: this.embedded && this.fileTitle ? this.fileTitle : this.title };
     },
 
     data() {
         const wide = (px) => (window.matchMedia ? window.matchMedia(`(min-width: ${px}px)`).matches : true);
 
         return {
-            inWindow: isWorkspaceWindow(),
+            inWindow: isWorkspaceWindow() || isFileWindow(),
+            fileWindow: isFileWindow(),
             sideOpen: wide(1100),
             railCollapsed: !wide(1000),
             railOpen: false,
@@ -517,6 +551,17 @@ export default {
                     candidates.push({ workspace, station });
                 }
             }));
+            if (!candidates.length && this.stationId) {
+                // Gerahmte Shopware-Seite (4.2): Station aus dem Merker, bevorzugt im gemerkten Arbeitsplatz
+                this.stationNav.workspaces.forEach((workspace) => workspace.stations.forEach((station) => {
+                    if (station.id === this.stationId) {
+                        candidates.push({ workspace, station });
+                    }
+                }));
+                const wsId = this.stationWs;
+
+                return candidates.find((candidate) => candidate.workspace.id === wsId) || candidates[0] || null;
+            }
             if (!candidates.length) {
                 return null;
             }
@@ -585,7 +630,8 @@ export default {
                 const { workspace, station } = this.activeStation;
                 const hasFile = this.fileTitle !== null;
                 parts.push({ text: workspace.name, back: () => this.openStationWorkspace(workspace) });
-                parts.push({ text: station.label, back: hasFile ? () => this.$emit('close-file') : null });
+                const backToStation = this.embedded ? () => this.openStation(workspace, station) : () => this.$emit('close-file');
+                parts.push({ text: station.label, back: hasFile ? backToStation : null });
                 if (hasFile) {
                     parts.push({ text: this.fileTitle });
                 }
@@ -594,7 +640,7 @@ export default {
             }
             const entryText = this.activeEntry?.label || this.areas.find((area) => area.name === this.active)?.label || null;
             const hasFile = this.fileTitle !== null;
-            parts.push({ text: this.title, back: this.active || hasFile ? () => this.$router.push({ name: this.route }) : null });
+            parts.push({ text: this.title, back: this.active || hasFile || this.embedded ? () => this.$router.push({ name: this.route }) : null });
             if (this.active && entryText) {
                 parts.push({ text: entryText, back: hasFile ? () => this.$emit('close-file') : null });
             }
@@ -1088,6 +1134,12 @@ export default {
 
         openWindow() {
             this.userMenuOpen = false;
+            if (this.embedded || this.fileTitle !== null) {
+                // Akte (gerahmte Seite oder eigene Akte des Plugins): schlankes Akten-Fenster, ein Fenster für alle Akten
+                openFileWindow({ name: this.$route.name, params: this.$route.params, query: this.$route.query });
+
+                return;
+            }
             openWorkspaceWindow(this.$route.name || this.route, this.$route.params);
         },
 

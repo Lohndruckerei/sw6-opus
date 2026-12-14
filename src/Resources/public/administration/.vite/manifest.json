@@ -13,8 +13,12 @@
     "file": "assets/format-BG42crvs.js",
     "name": "format"
   },
-  "_job-kinds-CchHeVH4.js": {
-    "file": "assets/job-kinds-CchHeVH4.js",
+  "_help-CEap9YvL.js": {
+    "file": "assets/help-CEap9YvL.js",
+    "name": "help"
+  },
+  "_job-kinds-4GFz6743.js": {
+    "file": "assets/job-kinds-4GFz6743.js",
     "name": "job-kinds",
     "imports": [
       "main.js",
@@ -24,8 +28,8 @@
       "../../../../../docs/contract/fixtures/admin/v014/job-kinds.json"
     ]
   },
-  "_setup-api-AiOGlotc.js": {
-    "file": "assets/setup-api-AiOGlotc.js",
+  "_setup-api-BcIN6xON.js": {
+    "file": "assets/setup-api-BcIN6xON.js",
     "name": "setup-api",
     "imports": [
       "main.js",
@@ -40,7 +44,7 @@
     "name": "stations"
   },
   "ld-admin-design/component/chip/index.js": {
-    "file": "assets/index-BIh1uv9P.js",
+    "file": "assets/index-Cxvk9OAU.js",
     "name": "index",
     "src": "ld-admin-design/component/chip/index.js",
     "isDynamicEntry": true,
@@ -48,23 +52,50 @@
       "main.js"
     ]
   },
+  "ld-admin-design/component/contact/index.js": {
+    "file": "assets/index-CL8EDnQX.js",
+    "name": "index",
+    "src": "ld-admin-design/component/contact/index.js",
+    "isDynamicEntry": true
+  },
   "ld-admin-design/component/design-switch/index.js": {
     "file": "assets/index-BsY6_BCs.js",
     "name": "index",
     "src": "ld-admin-design/component/design-switch/index.js",
     "isDynamicEntry": true
   },
+  "ld-admin-design/component/help-hint/index.js": {
+    "file": "assets/index-Ccm7V8xT.js",
+    "name": "index",
+    "src": "ld-admin-design/component/help-hint/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_help-CEap9YvL.js"
+    ]
+  },
   "ld-admin-design/component/info-card/index.js": {
-    "file": "assets/index-DRFLXMlF.js",
+    "file": "assets/index-B2v95L7Q.js",
     "name": "index",
     "src": "ld-admin-design/component/info-card/index.js",
-    "isDynamicEntry": true
+    "isDynamicEntry": true,
+    "imports": [
+      "_help-CEap9YvL.js"
+    ]
   },
   "ld-admin-design/component/order-path/index.js": {
     "file": "assets/index-rfgMFftl.js",
     "name": "index",
     "src": "ld-admin-design/component/order-path/index.js",
     "isDynamicEntry": true
+  },
+  "ld-admin-design/component/page-frame/index.js": {
+    "file": "assets/index-C-beeU0G.js",
+    "name": "index",
+    "src": "ld-admin-design/component/page-frame/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "main.js"
+    ]
   },
   "ld-admin-design/component/picker/index.js": {
     "file": "assets/index-5igw7VCF.js",
@@ -73,7 +104,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/station-actions/index.js": {
-    "file": "assets/index-CLANulOH.js",
+    "file": "assets/index-C9gMwqBD.js",
     "name": "index",
     "src": "ld-admin-design/component/station-actions/index.js",
     "isDynamicEntry": true,
@@ -82,7 +113,7 @@
     ]
   },
   "ld-admin-design/component/status/index.js": {
-    "file": "assets/index-k1ejYNN2.js",
+    "file": "assets/index-Dv_y0wM9.js",
     "name": "index",
     "src": "ld-admin-design/component/status/index.js",
     "isDynamicEntry": true,
@@ -103,7 +134,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/transport-chip/index.js": {
-    "file": "assets/index-DDpkca3F.js",
+    "file": "assets/index-Cy2CnKkX.js",
     "name": "index",
     "src": "ld-admin-design/component/transport-chip/index.js",
     "isDynamicEntry": true,
@@ -112,7 +143,7 @@
     ]
   },
   "ld-admin-design/component/workplace-jump/index.js": {
-    "file": "assets/index-CXoDXoWW.js",
+    "file": "assets/index-4WHuHaAF.js",
     "name": "index",
     "src": "ld-admin-design/component/workplace-jump/index.js",
     "isDynamicEntry": true,
@@ -121,16 +152,17 @@
     ]
   },
   "ld-admin-design/component/workspace-frame/index.js": {
-    "file": "assets/index-Dr9haLXW.js",
+    "file": "assets/index-Ddse9myM.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-frame/index.js",
     "isDynamicEntry": true,
     "imports": [
+      "_help-CEap9YvL.js",
       "main.js"
     ]
   },
   "ld-admin-design/component/workspace-home/index.js": {
-    "file": "assets/index-Cfk_cZbg.js",
+    "file": "assets/index-CdKiGShZ.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-home/index.js",
     "isDynamicEntry": true,
@@ -148,7 +180,7 @@
     ]
   },
   "main.js": {
-    "file": "assets/ld-opus-CyB_WHGY.js",
+    "file": "assets/ld-opus-Dnaf00Jf.js",
     "name": "ld-opus",
     "src": "main.js",
     "isEntry": true,
@@ -164,9 +196,12 @@
       "ld-admin-design/component/picker/index.js",
       "ld-admin-design/component/workplace-jump/index.js",
       "ld-admin-design/component/workspace-frame/index.js",
+      "ld-admin-design/component/help-hint/index.js",
       "ld-admin-design/component/workspace-home/index.js",
       "ld-admin-design/component/station-actions/index.js",
       "ld-admin-design/component/order-path/index.js",
+      "ld-admin-design/component/page-frame/index.js",
+      "ld-admin-design/component/contact/index.js",
       "module/ld-opus/component/lu-job-card/index.js",
       "module/ld-opus/component/lu-finish-modal/index.js",
       "module/ld-opus/component/lu-problem-modal/index.js",
@@ -236,23 +271,23 @@
     "isDynamicEntry": true
   },
   "module/ld-opus/component/lu-assignment-list/index.js": {
-    "file": "assets/index-DQldKNxy.js",
+    "file": "assets/index-UfyU_3_n.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-assignment-list/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "main.js"
     ]
   },
   "module/ld-opus/component/lu-assignment-modal/index.js": {
-    "file": "assets/index-B5KHR3pb.js",
+    "file": "assets/index-cxPWMesr.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-assignment-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "main.js"
     ]
@@ -264,12 +299,12 @@
     "isDynamicEntry": true
   },
   "module/ld-opus/component/lu-change-log/index.js": {
-    "file": "assets/index-DoU_On4p.js",
+    "file": "assets/index-Cgfm9SuM.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-change-log/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "_format-BG42crvs.js",
       "main.js"
@@ -322,7 +357,7 @@
     ]
   },
   "module/ld-opus/component/lu-job-file/index.js": {
-    "file": "assets/index-ZbHJhNpX.js",
+    "file": "assets/index-CXiSwEG5.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-job-file/index.js",
     "isDynamicEntry": true,
@@ -335,36 +370,36 @@
     ]
   },
   "module/ld-opus/component/lu-job-kind-chip/index.js": {
-    "file": "assets/index-CMdhvXsk.js",
+    "file": "assets/index-DfPDAiyr.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-job-kind-chip/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_job-kinds-CchHeVH4.js",
+      "_job-kinds-4GFz6743.js",
       "_constants-_LMzsqjQ.js",
       "main.js",
       "module/ld-opus/service/opus-api.js"
     ]
   },
   "module/ld-opus/component/lu-job-kind-list/index.js": {
-    "file": "assets/index-Cga9Smkj.js",
+    "file": "assets/index-CquDLwN4.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-job-kind-list/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_job-kinds-CchHeVH4.js",
+      "_job-kinds-4GFz6743.js",
       "module/ld-opus/service/opus-api.js",
       "main.js"
     ]
   },
   "module/ld-opus/component/lu-job-kind-modal/index.js": {
-    "file": "assets/index-Cs_tF1Dd.js",
+    "file": "assets/index-R9aFE9d2.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-job-kind-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_job-kinds-CchHeVH4.js",
-      "_setup-api-AiOGlotc.js",
+      "_job-kinds-4GFz6743.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "_format-BG42crvs.js",
       "_constants-_LMzsqjQ.js",
@@ -372,7 +407,7 @@
     ]
   },
   "module/ld-opus/component/lu-job-search/index.js": {
-    "file": "assets/index-B9F-wuPq.js",
+    "file": "assets/index-Ba0APQn0.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-job-search/index.js",
     "isDynamicEntry": true,
@@ -389,7 +424,7 @@
     "isDynamicEntry": true
   },
   "module/ld-opus/component/lu-metrics/index.js": {
-    "file": "assets/index-aFGVRJbv.js",
+    "file": "assets/index-BpraEJCg.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-metrics/index.js",
     "isDynamicEntry": true,
@@ -405,7 +440,7 @@
     "isDynamicEntry": true
   },
   "module/ld-opus/component/lu-order-link/index.js": {
-    "file": "assets/index-BuBJoxIX.js",
+    "file": "assets/index-CrrlDUik.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-order-link/index.js",
     "isDynamicEntry": true,
@@ -420,7 +455,7 @@
     "isDynamicEntry": true
   },
   "module/ld-opus/component/lu-problem-host/index.js": {
-    "file": "assets/index-VCLOqdfw.js",
+    "file": "assets/index-CHdjJjun.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-problem-host/index.js",
     "isDynamicEntry": true,
@@ -439,23 +474,23 @@
     ]
   },
   "module/ld-opus/component/lu-process-list/index.js": {
-    "file": "assets/index-DMMdmueL.js",
+    "file": "assets/index-CF4Vd9F2.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-process-list/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "main.js"
     ]
   },
   "module/ld-opus/component/lu-process-modal/index.js": {
-    "file": "assets/index-uHX-ZjrX.js",
+    "file": "assets/index-BvPKk8Oc.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-process-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "module/ld-opus/component/lu-checklist-editor/index.js",
       "main.js",
@@ -473,18 +508,18 @@
     ]
   },
   "module/ld-opus/component/lu-replacement-modal/index.js": {
-    "file": "assets/index-DiOJOk7J.js",
+    "file": "assets/index-CSwwJos6.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-replacement-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_job-kinds-CchHeVH4.js",
+      "_job-kinds-4GFz6743.js",
       "main.js",
       "module/ld-opus/service/opus-api.js"
     ]
   },
   "module/ld-opus/component/lu-reroute-modal/index.js": {
-    "file": "assets/index-CineksSM.js",
+    "file": "assets/index-CQ8PbavA.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-reroute-modal/index.js",
     "isDynamicEntry": true,
@@ -494,46 +529,46 @@
     ]
   },
   "module/ld-opus/component/lu-rule-editor/index.js": {
-    "file": "assets/index-LhY_yvWj.js",
+    "file": "assets/index-Cn_wjRar.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-rule-editor/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "_format-BG42crvs.js",
       "main.js"
     ]
   },
   "module/ld-opus/component/lu-rule-list/index.js": {
-    "file": "assets/index-DlIPqA5-.js",
+    "file": "assets/index-DIKi2PAs.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-rule-list/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "main.js"
     ]
   },
   "module/ld-opus/component/lu-setting-type-list/index.js": {
-    "file": "assets/index-85V8jBU0.js",
+    "file": "assets/index-jaefINfi.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-setting-type-list/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "main.js"
     ]
   },
   "module/ld-opus/component/lu-setting-type-modal/index.js": {
-    "file": "assets/index-qnGL-VgJ.js",
+    "file": "assets/index-aWMJPnxZ.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-setting-type-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "_format-BG42crvs.js",
       "main.js"
@@ -546,12 +581,12 @@
     "isDynamicEntry": true
   },
   "module/ld-opus/component/lu-setup/index.js": {
-    "file": "assets/index-DUoIqyRc.js",
+    "file": "assets/index-Dq_wxD72.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-setup/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "main.js",
       "module/ld-opus/service/opus-api.js"
     ]
@@ -591,7 +626,7 @@
     ]
   },
   "module/ld-opus/component/lu-shipping-view/index.js": {
-    "file": "assets/index-CbQUSn3l.js",
+    "file": "assets/index-mqzqmVBg.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-shipping-view/index.js",
     "isDynamicEntry": true,
@@ -604,40 +639,40 @@
     ]
   },
   "module/ld-opus/component/lu-simulator/index.js": {
-    "file": "assets/index-Ds7ZtR_C.js",
+    "file": "assets/index-7j7ZvqX5.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-simulator/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "main.js"
     ]
   },
   "module/ld-opus/component/lu-station-admin/index.js": {
-    "file": "assets/index-CcG6nOfx.js",
+    "file": "assets/index-M8aVFd1h.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-station-admin/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "main.js"
     ]
   },
   "module/ld-opus/component/lu-station-modal/index.js": {
-    "file": "assets/index-CNs90A9O.js",
+    "file": "assets/index-CLcxrCD9.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-station-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "module/ld-opus/service/opus-api.js",
       "main.js"
     ]
   },
   "module/ld-opus/component/lu-station-view/index.js": {
-    "file": "assets/index-BUUiStxH.js",
+    "file": "assets/index-OJVdhyBc.js",
     "name": "index",
     "src": "module/ld-opus/component/lu-station-view/index.js",
     "isDynamicEntry": true,
@@ -650,13 +685,13 @@
     ]
   },
   "module/ld-opus/page/lu-workspace/index.js": {
-    "file": "assets/index-D9RMI42S.js",
+    "file": "assets/index-xTYLd-Li.js",
     "name": "index",
     "src": "module/ld-opus/page/lu-workspace/index.js",
     "isDynamicEntry": true,
     "imports": [
       "module/ld-opus/service/opus-api.js",
-      "_setup-api-AiOGlotc.js",
+      "_setup-api-BcIN6xON.js",
       "_constants-_LMzsqjQ.js",
       "main.js"
     ],
@@ -674,7 +709,7 @@
     ]
   },
   "module/ld-opus/service/opus-api.js": {
-    "file": "assets/opus-api-BbI950HL.js",
+    "file": "assets/opus-api-DLrnYiYS.js",
     "name": "opus-api",
     "src": "module/ld-opus/service/opus-api.js",
     "isDynamicEntry": true,

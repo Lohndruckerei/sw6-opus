@@ -1,4 +1,6 @@
-/* GENERIERT aus ld-admin-design 4.0.0 (cd64e67) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.2.0 (275f882) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+import { helpMixin } from '../../help';
+
 /**
  * Erklärkarte (DESIGN.md 7.9): Info-Banner oben in einem Bereich, schließbar. Seit 3.0: beim ersten Besuch offen,
  * danach eingeklappt als „? Erklärung“; „open“ im localStorage (`ld-opus.info.<name>`) hält sie offen, bis man sie schließt.
@@ -9,11 +11,11 @@ export default {
     template: `
 <div class="ldd-info-card">
     <mt-banner
-        v-if="open"
+        v-if="shown"
         variant="info"
         icon="regular-lightbulb"
         :title="title"
-        closable
+        :closable="!lddHelpMode"
         @close="setOpen(false)"
     >
         <slot />
@@ -29,11 +31,18 @@ export default {
         title: { type: String, required: true },
     },
 
+    mixins: [helpMixin],
+
     data() {
         return { open: true };
     },
 
     computed: {
+        /** Im Hilfemodus immer offen; das gemerkte Einklappen bleibt erhalten. */
+        shown() {
+            return this.open || this.lddHelpMode;
+        },
+
         storageKey() {
             return `ld-opus.info.${this.name}`;
         },
