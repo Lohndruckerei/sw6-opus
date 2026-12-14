@@ -54,5 +54,10 @@
                 <argument type="service" id="service_container"/>
             </call>
         </service>
+
+        <!-- Stationen Stufe 5 (Ordo-Vertrag 1.25, 5.16.4): Kacheln der Startseiten über ordo.home_tiles.collect, eine Abfrage;
+             lose über den Namen, ohne Ordo passiert nichts -->
+        <service id="Lohndruckerei\Opus\Service\Home\HomeTileService" public="true"/>
+        <service id="Lohndruckerei\Opus\Subscriber\HomeTileSubscriber" public="true"/>
     </services>
 </container>

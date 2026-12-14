@@ -1482,6 +1482,17 @@
         },
         "stationType": {
             "label": "Opus-Maschine oder Arbeitsschritt"
+        },
+        "home": {
+            "load": "Auslastung",
+            "loadHint": "Offene Schritte je Maschine: wartet, in Arbeit, angehalten",
+            "stationLoadHint": "Offene Schritte im Verhältnis zur Kapazität",
+            "doneToday": "Heute erledigt",
+            "doneTodayHint": "Heute fertig gemeldete Schritte",
+            "overCapacity": "Über Kapazität",
+            "overCapacityHint": "Maschinen mit mehr offenen Schritten als Kapazität; Zahl = Schritte darüber",
+            "inProgress": "In Arbeit",
+            "waiting": "Wartet"
         }
     },
     "sw-privileges": {

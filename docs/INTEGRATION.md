@@ -60,3 +60,27 @@ Mit Vectura abgestimmt (03.12.2026): Dienstname, eine Sendung je Sendungsgruppe,
 beide Ereignisse. Noch offen für den Opus-Vertrag: Routen und Schemas des Arbeitsplatzes (Versand-Ansicht,
 „Label erzeugen“, „Neues Label“), Grund-Code `label_error`, `code` `shipping` der Station. Umsetzung: Opus Kern
 (Dienst-Aufruf, Protokoll, Grund-Code), Opus Arbeitsplatz (Versand-Ansicht, Route), erst nach Freigabe.
+
+## Opus → Ordo: Startseiten-Kacheln (Stationen Stufe 5, Ordo-Vertrag 1.25 `admin-api.md` 5.16.4)
+
+Nur ergänzend; Opus' eigener Vertrag (`docs/contract/`) ändert sich nicht. Umgesetzt auf `arbeitsplatz/stationen-5`.
+
+| Thema | Regel |
+|---|---|
+| Zuhörer | `HomeTileSubscriber` auf `ordo.home_tiles.collect`, nur der Name, Typ-Hinweis `object`, keine Ordo-Klasse (ohne Ordo passiert nichts). Regeln `Service/Home/HomeTileRules`, Abfrage `Service/Home/HomeTileService` (Dienste in `services/arbeitsplatz.xml`) |
+| Eigene Stationen | Nur Stationen mit `plugin` `opus` und Typ `opus.station`; Maschinen aus `config.opusStationIds`, nur aktive und nur die, die der Benutzer in Opus sieht (Zuordnung Mitarbeiter ↔ Station, wie die Leiste). Ohne eigene Station keine Kachel |
+| Rechte | `getContext()->isAllowed('ld_opus.viewer')`, sonst nichts; jede Kachel trägt zusätzlich `privilege` `ld_opus.viewer` |
+| Rollengruppe | `production`; „heute fällig“ und „angehalten“ zeigt Ordo selbst, Opus doppelt sie nicht |
+| Zählung | Je Maschine wie die Zähler des Arbeitsplatzes: offen = wartet und dran + in Arbeit + angehalten, „heute erledigt“ = heute fertig gemeldet (Zeitzone der Startseite `getTimeZone()`), abgebrochene Jobs nie. **Eine** SQL-Abfrage für alle Kacheln und Stationen |
+| Fehler | ins Log „Opus: Kacheln der Startseite nicht geliefert“; Ordos übrige Kacheln bleiben |
+
+Kacheln (`format` number, wenn nicht anders angegeben; Texte als Snippet-Schlüssel `ld-opus.home.*`, Maschinennamen wie gepflegt):
+
+| `key` | Wert | `state` | Abschnitt | Zeilen / Balken | `to` |
+|---|---|---|---|---|---|
+| `opus.load` „Auslastung“ | offene Schritte aller Maschinen | `warn`, wenn eine Maschine über ihrer Kapazität liegt | `metrics` | 5 vollste Maschinen; Balken je Maschine (Kürzel) | vollste Maschine `ld.opus.workspace {stationId}` |
+| `opus.done_today` „Heute erledigt“ | heute fertig gemeldete Schritte | `ok`, bei 0 `muted` | `metrics` | 5 Maschinen mit den meisten; Balken je Maschine | Opus-Arbeitsplatz |
+| `opus.over_capacity` „Über Kapazität“ | Anzahl Maschinen mit offen > Kapazität | `warn` | `attention`, nur wenn es eine gibt | je Maschine Schritte über der Kapazität | erste dieser Maschinen |
+| `opus.station_load` „Auslastung“ (an der Ordo-Station, `stationId`) | offene Schritte der Maschinen dieser Station; `percent` der Kapazität, wenn alle eine haben | `warn` über Kapazität | Stationskachel | mehrere Maschinen: je Maschine; eine: In Arbeit, Wartet, Heute erledigt | vollste Maschine der Station |
+
+`opus.station_load` kommt nur, wenn an der Station etwas offen ist oder heute erledigt wurde. Test: `tests/Backend/Arbeitsplatz/HomeTilesShopTest.php`.

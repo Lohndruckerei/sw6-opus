@@ -1482,6 +1482,17 @@
         },
         "stationType": {
             "label": "Opus machine or work step"
+        },
+        "home": {
+            "load": "Workload",
+            "loadHint": "Open steps per machine: waiting, in progress, on hold",
+            "stationLoadHint": "Open steps relative to capacity",
+            "doneToday": "Done today",
+            "doneTodayHint": "Steps finished today",
+            "overCapacity": "Over capacity",
+            "overCapacityHint": "Machines with more open steps than capacity; number = steps above",
+            "inProgress": "In progress",
+            "waiting": "Waiting"
         }
     },
     "sw-privileges": {
