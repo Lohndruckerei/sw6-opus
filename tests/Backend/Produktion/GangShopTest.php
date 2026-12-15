@@ -453,7 +453,9 @@ try {
     $check($after[4] === $before[4], 'fremde Sammelformen unverändert');
     $restored = true;
     foreach ($payloads as $id => $payload) {
-        $restored = $restored && $conn->fetchOne('SELECT payload FROM order_line_item WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$id, Defaults::LIVE_VERSION]) === $payload;
+        $now = $conn->fetchOne('SELECT payload FROM order_line_item WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$id, Defaults::LIVE_VERSION]);
+        // kopierte Testbestellungen sind samt Positionen gelöscht (false = nicht mehr da)
+        $restored = $restored && ($now === $payload || ($now === false && ($clonedOrders ?? []) !== []));
     }
     $check($restored, 'Payloads der Bestellpositionen wie vorher', array_keys($payloads));
     echo 'Aufgeräumt, Reste: ' . $left . PHP_EOL;
