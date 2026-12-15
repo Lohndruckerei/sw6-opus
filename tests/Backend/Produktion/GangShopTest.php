@@ -207,7 +207,7 @@ try {
         $clonedOrders = [];
         foreach ([1, 2] as $n) {
             $oid = Uuid::randomHex();
-            $copy('order', ['id' => 'UNHEX(' . $conn->quote($oid) . ')', 'order_number' => $conn->quote('ZG-' . $n . '-' . substr($oid, 0, 6)), 'deep_link_code' => $conn->quote('zg' . $oid), 'primary_order_delivery_id' => 'NULL', 'primary_order_transaction_id' => 'NULL',
+            $copy('order', ['id' => 'UNHEX(' . $conn->quote($oid) . ')', 'order_number' => $conn->quote('ZG-' . $n . '-' . substr($oid, 0, 6)), 'deep_link_code' => $conn->quote('zg' . substr($oid, 0, 30)), 'primary_order_delivery_id' => 'NULL', 'primary_order_transaction_id' => 'NULL',
                 '__where' => 'id = UNHEX(' . $conn->quote($src['id']) . ') AND version_id = UNHEX(' . $conn->quote(Defaults::LIVE_VERSION) . ')']);
             foreach ([1, 2] as $pos) {
                 $copy('order_line_item', ['id' => 'UNHEX(' . $conn->quote(Uuid::randomHex()) . ')', 'order_id' => 'UNHEX(' . $conn->quote($oid) . ')', 'position' => (string) $pos,
