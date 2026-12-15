@@ -157,8 +157,8 @@ try {
     $conn->executeStatement('UPDATE ld_opus_job SET due_at = ? WHERE id = UNHEX(?)', [$todayLocal('yesterday'), $jobs['J3']]); // überfällig
     // J4 ohne Termin → zählt wie an der Maschine; J1 an B ist noch nicht dran
     $gangIds = ['0196000000007000900000000000f401', '0196000000007000900000000000f402'];
-    foreach ([[$gangIds[0], 'SF-HT-1', 'open'], [$gangIds[1], 'SF-HT-2', 'closed']] as [$gid, $num, $status]) {
-        $conn->insert('ld_opus_gang', ['id' => $bin($gid), 'order_id' => $item['order_id'], 'order_version_id' => $item['order_version_id'], 'number' => $num, 'counter' => 1,
+    foreach ([[$gangIds[0], 'SF-HT-1', 'open', 9901], [$gangIds[1], 'SF-HT-2', 'closed', 9902]] as [$gid, $num, $status, $counter]) {
+        $conn->insert('ld_opus_gang', ['id' => $bin($gid), 'order_id' => $item['order_id'], 'order_version_id' => $item['order_version_id'], 'number' => $num, 'counter' => $counter,
             'status' => $status, 'material_label' => 'Folie weiß', 'revision' => 1, 'created_by_type' => 'system', 'created_at' => $now]);
     }
     foreach ([[$gangIds[0], 'J1', 1], [$gangIds[0], 'J3', 2], [$gangIds[1], 'J4', 3]] as [$gid, $job, $i]) {
