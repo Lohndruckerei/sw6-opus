@@ -6,6 +6,7 @@
 // (409 GANG_CHANGED), gang.joint in den Ereignissen, angehaltenes Mitglied (409 GANG_MEMBER_BLOCKED), Ordos forward
 // (ganze Sammelform, nur Ordos Position trägt Ordos eventId), Verpackung je Position, Schließen nach dem letzten Job, Lösen
 // (bei < 2 aufgelöst), Auflösen, automatisches Verlassen beim Abbruch, Laufzettel-Daten und Status für Ordo.
+// Testtag 15.12. (A6): andere Weiterverarbeitung (Prozesse hinter dem RIP) → kein gemeinsamer Vorschlag, Bilden mit Grund abgelehnt.
 // Legt eigene Prozesse, Stationen, eine Regel und vier Jobs auf zwei Bestellungen an (Präfix ZG), setzt die
 // Mensura-Konfiguration nur vorübergehend in die Payloads, löst keine opus.*-Ereignisse im Shop aus (eigener Dispatcher)
 // und räumt alles wieder ab. Eine schon vorhandene Versand-Station wird für die Dauer des Tests zurückgestellt.
@@ -188,8 +189,34 @@ try {
           AND (SELECT COUNT(*) FROM order_line_item oli WHERE oli.order_id = o.id AND oli.version_id = o.version_id AND oli.type = 'product' AND oli.parent_id IS NULL) >= 2
           AND NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.order_id = o.id)
         ORDER BY o.order_number DESC LIMIT 2", [Defaults::LIVE_VERSION]);
+    // Nach dem Neuaufbau (15.12.) gibt es keine Bestellung mit zwei Positionen: dann zwei Testbestellungen kopieren
+    // (direkt per SQL, ohne Ereignisse; Nummer ZG-…, im finally wieder gelöscht).
     if (count($orders) < 2) {
-        throw new RuntimeException('keine zwei Bestellungen mit je zwei Positionen ohne Job im Shop');
+        $copy = function (string $table, array $set) use ($conn): void {
+            $cols = $conn->fetchFirstColumn("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
+                AND EXTRA NOT LIKE '%GENERATED%' AND EXTRA NOT LIKE '%auto_increment%' ORDER BY ORDINAL_POSITION", [$table]);
+            $select = array_map(fn ($c) => array_key_exists($c, $set) ? $set[$c] : '`' . $c . '`', $cols);
+            $conn->executeStatement(sprintf('INSERT INTO `%s` (`%s`) SELECT %s FROM `%s` WHERE %s', $table, implode('`, `', $cols), implode(', ', $select), $table, $set['__where']));
+        };
+        $src = $conn->fetchAssociative("SELECT LOWER(HEX(o.id)) AS id, (SELECT LOWER(HEX(oli.id)) FROM order_line_item oli WHERE oli.order_id = o.id AND oli.version_id = o.version_id
+                AND oli.type = 'product' AND oli.parent_id IS NULL ORDER BY oli.position LIMIT 1) AS item
+            FROM `order` o WHERE o.version_id = UNHEX(?) HAVING item IS NOT NULL ORDER BY o.created_at DESC LIMIT 1", [Defaults::LIVE_VERSION]);
+        if ($src === false) {
+            throw new RuntimeException('keine Bestellung mit Position im Shop');
+        }
+        $clonedOrders = [];
+        foreach ([1, 2] as $n) {
+            $oid = Uuid::randomHex();
+            $copy('order', ['id' => 'UNHEX(' . $conn->quote($oid) . ')', 'order_number' => $conn->quote('ZG-' . $n . '-' . substr($oid, 0, 6)), 'deep_link_code' => $conn->quote('zg' . substr($oid, 0, 30)), 'primary_order_delivery_id' => 'NULL', 'primary_order_transaction_id' => 'NULL',
+                '__where' => 'id = UNHEX(' . $conn->quote($src['id']) . ') AND version_id = UNHEX(' . $conn->quote(Defaults::LIVE_VERSION) . ')']);
+            foreach ([1, 2] as $pos) {
+                $copy('order_line_item', ['id' => 'UNHEX(' . $conn->quote(Uuid::randomHex()) . ')', 'order_id' => 'UNHEX(' . $conn->quote($oid) . ')', 'position' => (string) $pos,
+                    '__where' => 'id = UNHEX(' . $conn->quote($src['item']) . ') AND version_id = UNHEX(' . $conn->quote(Defaults::LIVE_VERSION) . ')']);
+            }
+            $clonedOrders[] = $oid;
+        }
+        $orders = $clonedOrders;
+        echo 'Testbestellungen kopiert: ' . implode(', ', array_map($orderNumberOf = fn ($id) => (string) $conn->fetchOne('SELECT order_number FROM `order` WHERE id = UNHEX(?)', [$id]), $orders)) . PHP_EOL;
     }
     $orderNumber = fn (string $orderId) => (string) $conn->fetchOne('SELECT order_number FROM `order` WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$orderId, Defaults::LIVE_VERSION]);
     // je Position: [Breite, Höhe, Stück, Laminat]
@@ -230,6 +257,21 @@ try {
         'Vorschlag am RIP: Bestellung A mit beiden Positionen, Folie, Laminat matt, 13,2 m²', $sugA);
     $inB = array_merge(...array_map(fn ($s) => array_column($s['jobs'], 'jobId'), array_values(array_filter($cand['suggestions'], fn ($s) => $s['order']['id'] === $orders[1]))));
     $check($inB === [], 'Bestellung B: anderes Laminat → kein Vorschlag', $inB);
+
+    // --- 1b. Testtag 15.12. (A6): gleiche Weiterverarbeitung. A2 läuft vorübergehend ohne Druck weiter (Schritt übersprungen),
+    // A1 mit Druck: kein gemeinsamer Vorschlag, Bilden mit Grund abgelehnt. Danach wieder wie vorher.
+    $finishing = GangReader::finishing($gangReader->loadJobs([$a1], $admin)->get($a1));
+    $check(($finishing['label'] ?? null) === 'ZG Druck → ZG Verpackung', 'Weiterverarbeitung von A1: ZG Druck → ZG Verpackung', $finishing);
+    $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'skipped' WHERE s.job_id = UNHEX(?) AND st.short_name = 'ZGDR'", [$a2]);
+    try {
+        $cand = $gangs->candidates($st['rip'], $admin);
+        $together = array_values(array_filter($cand['suggestions'], fn ($s) => in_array($a1, array_column($s['jobs'], 'jobId'), true) && in_array($a2, array_column($s['jobs'], 'jobId'), true)));
+        $check($together === [], 'andere Weiterverarbeitung → kein gemeinsamer Vorschlag', $together);
+        $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $a2]], $admin));
+        $check(in_array($err["status"] ?? null, [400, 422], true) && str_contains(json_encode($err['meta'] ?? [], JSON_UNESCAPED_UNICODE), 'weiterverarbeitet'), 'andere Weiterverarbeitung → Bilden mit Grund abgelehnt', $err);
+    } finally {
+        $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'waiting' WHERE s.job_id = UNHEX(?) AND st.short_name = 'ZGDR'", [$a2]);
+    }
 
     // --- 2. Regeln beim Bilden
     $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $b1]], $admin));
@@ -381,6 +423,10 @@ try {
     foreach ($orders ?? [] as $orderId) {
         $conn->executeStatement('DELETE FROM ld_opus_gang WHERE order_id = UNHEX(?)', [$orderId]);
     }
+    foreach ($clonedOrders ?? [] as $orderId) {
+        $conn->executeStatement('DELETE FROM order_line_item WHERE order_id = UNHEX(?)', [$orderId]);
+        $conn->executeStatement('DELETE FROM `order` WHERE id = UNHEX(?)', [$orderId]);
+    }
     foreach ($jobs as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_gang_job WHERE job_id = UNHEX(?)', [$id]);
         $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
@@ -407,7 +453,9 @@ try {
     $check($after[4] === $before[4], 'fremde Sammelformen unverändert');
     $restored = true;
     foreach ($payloads as $id => $payload) {
-        $restored = $restored && $conn->fetchOne('SELECT payload FROM order_line_item WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$id, Defaults::LIVE_VERSION]) === $payload;
+        $now = $conn->fetchOne('SELECT payload FROM order_line_item WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$id, Defaults::LIVE_VERSION]);
+        // kopierte Testbestellungen sind samt Positionen gelöscht (false = nicht mehr da)
+        $restored = $restored && ($now === $payload || ($now === false && ($clonedOrders ?? []) !== []));
     }
     $check($restored, 'Payloads der Bestellpositionen wie vorher', array_keys($payloads));
     echo 'Aufgeräumt, Reste: ' . $left . PHP_EOL;

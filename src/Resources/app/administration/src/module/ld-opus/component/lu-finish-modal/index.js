@@ -4,6 +4,9 @@
  * 0.11 (N9): Hat der Schritt eine Prüfliste, steht sie hier zum Abhaken (lu-checklist); bei Pflicht geht „Fertig“ erst,
  * wenn alle Punkte abgehakt sind. „Abweichung“ (je Punkt oder unten) meldet statt „Fertig“ ein Problem
  * (Ereignis deviate mit den Schlüsseln, der Aufrufer öffnet „Problem melden“ mit check_failed).
+ * Testtag 15.12. (A9): Mit quickCheck (Verpackung, Station mit Code shipping) stehen die Sollwerte nur als Übersicht da, ohne
+ * Einzel-Haken; ein Knopf „Alles geprüft – weiter/fertig“ meldet fertig und schickt alle Punkte als geprüft mit (stepFinish.checklist
+ * wie bisher, keine Vertragsänderung). Den Einzelnachweis trägt der Laufzettel. „Abweichung melden“ bleibt der zweite Weg.
  */
 export default {
     template: `
@@ -15,7 +18,8 @@ export default {
             <mt-icon name="regular-check-square" size="16px" /> {{ $tc('ld-opus.checklist.title') }}
             <ldd-chip v-if="checklist.required" color="c1" :label="$tc('ld-opus.checklist.requiredChip')" :title="$tc('ld-opus.checklist.requiredHelp')" />
         </h3>
-        <lu-checklist v-model="checked" :checklist="checklist" :step-id="stepId" :disabled="busy" @deviate="$emit('deviate', $event)" />
+        <lu-checklist v-if="quickCheck" mode="overview" :checklist="checklist" />
+        <lu-checklist v-else v-model="checked" :checklist="checklist" :step-id="stepId" :disabled="busy" @deviate="$emit('deviate', $event)" />
     </section>
 
     <p class="lu-finish__text">
@@ -44,9 +48,16 @@ export default {
             :disabled="busy || loading || blockedByChecklist"
             @click="confirm"
         >
-            {{ nextStation
-                ? $tc('ld-opus.finish.buttonNext', 0, { station: nextStation.name })
-                : $tc('ld-opus.finish.buttonLast') }}
+            <template v-if="quickCheck && checklist">
+                {{ nextStation
+                    ? $tc('ld-opus.finish.allCheckedNext', 0, { station: nextStation.name })
+                    : $tc('ld-opus.finish.allCheckedLast') }}
+            </template>
+            <template v-else>
+                {{ nextStation
+                    ? $tc('ld-opus.finish.buttonNext', 0, { station: nextStation.name })
+                    : $tc('ld-opus.finish.buttonLast') }}
+            </template>
         </mt-button>
     </template>
 </sw-modal>`,
@@ -66,6 +77,8 @@ export default {
         loading: { type: Boolean, default: false },
         stepId: { type: String, default: null },
         error: { type: String, default: null },
+        /** Testtag 15.12. (A9): Prüfliste ohne Einzel-Haken, ein Knopf „Alles geprüft“ (Verpackung) */
+        quickCheck: { type: Boolean, default: false },
     },
 
     data() {
@@ -74,13 +87,14 @@ export default {
 
     computed: {
         blockedByChecklist() {
-            return !!this.checklist?.required && this.checklist.items.some((i) => !this.checked.includes(i.key));
+            return !this.quickCheck && !!this.checklist?.required && this.checklist.items.some((i) => !this.checked.includes(i.key));
         },
     },
 
     methods: {
         confirm() {
-            const checklist = this.checklist ? this.checked.map((key) => ({ key, ok: true })) : null;
+            const keys = this.quickCheck && this.checklist ? this.checklist.items.map((i) => i.key) : this.checked;
+            const checklist = this.checklist ? keys.map((key) => ({ key, ok: true })) : null;
             this.$emit('confirm', this.note.trim() || null, checklist);
         },
     },

@@ -342,6 +342,7 @@ export default {
             :checklist="finishing.checklist || null"
             :step-id="finishing.id"
             :error="modalError"
+            :quick-check="shippingStationIds.includes(finishing.station?.id)"
             @close="finishing = null; modalError = null"
             @confirm="finish"
             @deviate="deviate"
@@ -449,6 +450,8 @@ export default {
         jobId: { type: String, required: true },
         canWork: { type: Boolean, default: false },
         canPlan: { type: Boolean, default: false },
+        /** Testtag 15.12. (A9): Stationen mit Code shipping (Verpackung) – dort Prüfliste ohne Einzel-Haken */
+        shippingStationIds: { type: Array, default: () => [] },
     },
 
     data() {

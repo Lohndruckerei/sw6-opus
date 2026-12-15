@@ -2,6 +2,7 @@
  * 0.11 (N9): eine Zeile der Prüfliste (checkItem). Links Haken (abhaken) bzw. Ergebnis (Akte), dann Prüfpunkt und
  * Sollwert groß, darunter woher der Sollwert stammt. Im Abhaken je Zeile „Abweichung“, im Ergebnis bei Abweichung der
  * Umleit-Vorschlag (rerouteHint).
+ * Testtag 15.12. (A9): mode „overview“ zeigt nur Prüfpunkt, Sollwert und Herkunft, ohne Haken (Verpackung).
  */
 export default {
     template: `
@@ -15,6 +16,7 @@ export default {
         :help-text="item.expectedLabel ? $tc('ld-opus.checklist.checkHelpExpected', 0, { expected: item.expectedLabel }) : $tc('ld-opus.checklist.checkHelp')"
         @update:checked="$emit('toggle', $event)"
     />
+    <span v-else-if="mode === 'overview'" class="lu-check-row__label">{{ item.label }}</span>
     <template v-else>
         <ldd-status :state="resultState" :label="$tc('ld-opus.checklist.results.' + resultKey)" />
         <span class="lu-check-row__label">{{ item.label }}</span>

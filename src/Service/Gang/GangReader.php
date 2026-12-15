@@ -374,6 +374,43 @@ class GangReader
         return ['key' => implode('|', $keys), 'label' => implode(', ', $labels)];
     }
 
+    /**
+     * Testtag 15.12. (A6): Weiterverarbeitung = die Prozesse der offenen Schritte **hinter** dem aktuellen Schritt, in der
+     * Reihenfolge der Route (z. B. „Laminieren → Plotten → Entgittern → Verpackung“). Die Route entsteht aus der Konfiguration
+     * (Schnitt, Konturschnitt, Übertragungspapier …), darum trennt der Vergleich Jobs mit anderer Weiterverarbeitung. Verglichen
+     * werden Prozesse, nicht Maschinen: ob ein Job später an Plotter A oder B geht, spielt für den Bogen keine Rolle.
+     * Ohne Prozess zählt die Station. null nur ohne aktuellen Schritt.
+     *
+     * @return array{key: string, label: string}|null
+     */
+    public static function finishing(OpusJobEntity $job, bool $german = true): ?array
+    {
+        $sorted = StepFlow::sorted($job->getSteps() ?? []);
+        $current = StepFlow::current($sorted);
+        if ($current === null) {
+            return null;
+        }
+        $keys = [];
+        $labels = [];
+        $after = false;
+        foreach ($sorted as $step) {
+            if ($step->getId() === $current->getId()) {
+                $after = true;
+                continue;
+            }
+            if (!$after || \in_array($step->getStatus(), StepStatus::COMPLETED, true)) {
+                continue;
+            }
+            $process = $step->getProcess();
+            $keys[] = $step->getProcessId() !== null ? 'p:' . $step->getProcessId() : 's:' . $step->getStationId();
+            $labels[] = $process !== null
+                ? (!$german && $process->getNameEn() ? $process->getNameEn() : $process->getName())
+                : ($step->getStation()?->getName() ?? '?');
+        }
+
+        return ['key' => implode('>', $keys), 'label' => $labels === [] ? ($german ? 'keine' : 'none') : implode(' → ', $labels)];
+    }
+
     private static function isNone(string $value): bool
     {
         return $value === '' || \in_array($value, ['keine', 'kein', 'ohne', 'none', 'no'], true) || str_starts_with($value, 'kein-') || str_starts_with($value, 'ohne-');

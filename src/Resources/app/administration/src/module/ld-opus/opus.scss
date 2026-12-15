@@ -118,16 +118,56 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         font-size: 13px;
     }
 
+    // Testtag 15.12. (A8): zwei Spalten „Wartet“/„In Arbeit“, mit „Angehalten“ drei; „Heute fertig“ als Streifen darunter
     &__columns {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 16px;
         align-items: start;
 
-        // mit „Angehalten“
-        &--4 {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+        &--3 {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
         }
+    }
+
+    &__done {
+        margin-top: 16px;
+    }
+
+    &__done-list {
+        display: grid;
+        gap: 4px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__done-row {
+        display: grid;
+        grid-template-columns: minmax(90px, auto) minmax(0, 1fr) 56px minmax(0, 160px) minmax(0, 200px);
+        gap: 12px;
+        align-items: baseline;
+        padding: 4px 0;
+        border-bottom: 1px solid $lu-border;
+        font-size: 13px;
+
+        &:last-child {
+            border-bottom: 0;
+        }
+    }
+
+    &__done-job {
+        font-weight: 600;
+    }
+
+    &__done-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__done-time {
+        font-variant-numeric: tabular-nums;
     }
 
     &__column--blocked {
@@ -165,8 +205,13 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     }
 
     @media (max-width: 1000px) {
-        &__columns {
+        &__columns,
+        &__columns--3 {
             grid-template-columns: minmax(0, 1fr);
+        }
+
+        &__done-row {
+            grid-template-columns: minmax(0, 1fr) auto;
         }
 
         &__term,
@@ -2080,6 +2125,13 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
             align-items: center;
             gap: 12px;
         }
+    }
+
+    // Testtag 15.12. (A6): wartende Jobs ohne passenden Partner, mit Grund
+    &__single li {
+        justify-content: space-between;
+        padding: 4px 0;
+        font-size: 13px;
     }
 
     &__error {
