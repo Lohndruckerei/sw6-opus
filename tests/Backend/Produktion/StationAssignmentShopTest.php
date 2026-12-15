@@ -95,6 +95,12 @@ try {
     $res = $reader->withCounts($planner);
     $ids = array_column($res['stations'], 'id');
     $check(in_array($st['A'], $ids, true) && in_array($st['B'], $ids, true) && $res['visibility']['mode'] === 'all' && $res['visibility']['hint'] === null, 'Planer sieht alle Stationen');
+    // 0.22 (U1): nur ansehen (viewer ohne worker) sieht alle Stationen lesend, ohne Hinweis, Warteschlange ohne 403
+    $viewerOnly = $as($userId, ['ld_opus.viewer']);
+    $res = $reader->withCounts($viewerOnly);
+    $ids = array_column($res['stations'], 'id');
+    $check(in_array($st['A'], $ids, true) && in_array($st['B'], $ids, true) && $res['visibility']['mode'] === 'all' && $res['visibility']['hint'] === null, 'Nur ansehen sieht alle Stationen (0.22)', $res['visibility']);
+    $check($c->get(\Lohndruckerei\Opus\Service\StationAccess::class)->visibleStationIds($viewerOnly) === null, 'Nur ansehen: keine Einschränkung der Stationen (0.22)');
 
     // Setzen, Konflikt, Prüfung
     $e = $fails(fn () => $assign->set($userId, [$st['A']], [$st['B']], $planner));

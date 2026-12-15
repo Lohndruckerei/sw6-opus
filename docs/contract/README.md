@@ -371,6 +371,7 @@ Benutzers; nicht „Meine Stationen“ per `user_config`).
 **Wer was sieht – vom Benutzer am 03.12.2026 bestätigt (Fragenkatalog Opus-Entwicklung Nr. 3, Option c), so gebaut:**
 1. Wer `ld_opus.planner` oder `ld_opus.admin` hat, Shopware-Administrator ist oder ohne Admin-Benutzer aufruft
    (Integration, Automatik), sieht **alle** Stationen (`visibility.mode: all`).
+   **Ab 0.22** auch, wer Opus nur ansehen darf (`ld_opus.viewer` ohne `ld_opus.worker`): alle Stationen, nur lesend.
 2. Alle anderen sehen in `GET stations` **nur ihre zugeordneten** Stationen (`mode: assigned`).
 3. **Ohne Zuordnung keine Station**, dafür `visibility.hint` „Noch keiner Station zugeordnet – bitte an den Planer
    wenden.“ (in der Sprache des Benutzers). Die Oberfläche zeigt den Satz als leeren Zustand.
@@ -2276,6 +2277,20 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
 `gang-candidates-rip.json`, `gang-create-request.json`, `gang-created.json`, `gang-finish-request.json`, `gang-after-print.json`,
 `gang-leave-request.json`, `gang-member-blocked.json`, `queue-item-gang.json`, `log-gang-joined.json`,
 `events/v021/step-finished-joint.json`, `status/v021/for-order-gang.json`.
+
+## 0.22 (Entwurf 15.12.2026, Sitzung „Opus Arbeitsplatz“, Auftrag Umgebung: Korrekturen vor Neuaufbau U1)
+
+Befund der Bedienungsprüfung 14.12.: Für Rollen, die Opus nur ansehen dürfen (Chefin, Kundenservice, „Andere ansehen“), waren
+die Opus-Maschinen eine Sackgasse: „Noch keiner Station zugeordnet – bitte an den Planer wenden“, die Warteschlange leer bzw. 403.
+Maßstab KONZEPT-STATIONEN §11.10 und DESIGN 7.12 („Nur ansehen“: alles sehen, Aktionen ausgeblendet).
+
+- `StationAccess::seesAll` gilt zusätzlich für `ld_opus.viewer` **ohne** `ld_opus.worker` → `visibility.mode: all`, alle
+  Stationen in `GET stations`, `POST station/{id}/queue` ohne 403 `OPUS__STATION_NOT_ASSIGNED`, Kacheln und Sammelformen wie bei
+  Planern. `allowedActions` bleibt leer, weil der Controller weiter nach Rechten filtert (ohne `worker` kein Start/Fertig).
+- `GET station-assignments`: `seesAll` je Benutzer genauso (Administrator, Planer/Admin oder nur ansehen).
+- Wer `ld_opus.worker` hat, sieht wie bisher nur seine zugeordneten Stationen (Regel 2–4 unverändert).
+- **Nur erweitert:** keine neue Route, kein neues Feld, kein Fehlercode; Schemas unverändert. Mehr sichtbar wird nur für Benutzer,
+  die nichts ändern dürfen.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

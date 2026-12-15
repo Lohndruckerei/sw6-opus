@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.21.0
+  version: 0.22.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -81,6 +81,8 @@ info:
     **0.21 (Entwurf 14.12.2026 vom Arbeitsplatz, E7):** Sammelformen – Vorschlag `station/{stationId}/gang-candidates`,
     `gang` anlegen, lesen, Jobs hinzufügen, lösen, auflösen, gemeinsam starten und fertig melden; `queueItem.gang`, `job.gang`,
     Fehler `OPUS__GANG_NOT_FOUND`, `OPUS__GANG_CHANGED`, `OPUS__GANG_MEMBER_BLOCKED`. Nur erweitert (README 0.21).
+    **0.22 (Entwurf 15.12.2026, U1):** Wer nur ansehen darf (`ld_opus.viewer` ohne `ld_opus.worker`), sieht alle Stationen
+    lesend (`visibility.mode: all`). Nur erweitert (README 0.22).
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
