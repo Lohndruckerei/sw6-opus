@@ -112,6 +112,12 @@ Material und Laminat (Mensura-Schnappschuss) an der Maschine (meist RIP) zu eine
 je Position lösen; Flächenanteil `share` für die Nachkalkulation, `gang` in Akte, Warteschlange, Stand je Position und allen
 `opus.*`; Ordos `forward` wirkt auf die ganze Sammelform an der Maschine. Nur erweitert.
 
+**0.22 (Entwurf 15.12.2026 vom Arbeitsplatz, U1)**: Wer Opus nur ansehen darf, sieht alle Stationen lesend (Abschnitt 0.22).
+
+**0.23 (Entwurf 15.12.2026 von der Hauptsitzung, S-OP-2 a, Testtag-Befund 15.12.; Ordo-Vertrag 1.35)**: Zuordnung Mitarbeiter ↔
+Station aus den **Ordo-Arbeitsplätzen** über Ordos Lesedienst `ordo.station_access`; die Opus-Tabelle gilt nur noch ohne Ordo
+(oder solange Ordo keine Arbeitsplätze eingerichtet hat). `visibility.source`, `assignmentsResponse.source`. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2291,6 +2297,30 @@ Maßstab KONZEPT-STATIONEN §11.10 und DESIGN 7.12 („Nur ansehen“: alles seh
 - Wer `ld_opus.worker` hat, sieht wie bisher nur seine zugeordneten Stationen (Regel 2–4 unverändert).
 - **Nur erweitert:** keine neue Route, kein neues Feld, kein Fehlercode; Schemas unverändert. Mehr sichtbar wird nur für Benutzer,
   die nichts ändern dürfen.
+
+## 0.23 (Entwurf 15.12.2026, Hauptsitzung): Zuordnung aus den Ordo-Arbeitsplätzen (S-OP-2 a)
+
+Entscheidung des Benutzers S-OP-2 a (Runde 35): „Nur noch die Arbeitsplätze in Ordo zählen. Die Zuordnung in Opus fällt weg,
+solange Ordo da ist, und gilt nur noch ohne Ordo.“ Befund Testtag 15.12.: Nach dem Neuaufbau ist `ld_opus_station_user` leer,
+`test-sp` sah in `#/opus` nur „Noch keiner Station zugeordnet“, obwohl Ordo ihm alle Produktionsstationen gibt.
+
+1. **Quelle.** Hat der Container den Dienst `ordo.station_access` (Ordo-Vertrag 1.35, admin-api.md 5.21; nur `has()`, keine
+   Ordo-Klasse) und meldet `isConfigured()` `true`, kommt die Zuordnung **nur** aus `stationsOfUser($userId)`: Maschinen =
+   `config.opusStationIds` aller Stationen mit `typeKey` `opus.station` (ohne Doppelte, nur aktive Opus-Stationen, Reihenfolge
+   nach `position`, Name). Sonst wie bisher aus `ld_opus_station_user` (Rückfall). Wirft der Dienst wider Erwarten, gilt der Rückfall
+   (Log-Eintrag).
+2. **Sehen und Arbeiten.** Sehen (`GET stations`, Kacheln, Widgets, Sammelformen, `POST station/{id}/queue`) gilt für alle
+   gelieferten Stationen, ob `edit` oder nicht. **Arbeiten** an einer Maschine (`step/{id}/start|finish|block|unblock`, Sammelform
+   bilden, ergänzen, gemeinsam melden) nur an Maschinen aus Stationen mit `edit: true`; sonst 403 `OPUS__STATION_NOT_ASSIGNED` wie
+   bisher. Fachrecht bleibt `ld_opus.worker` (Ordo-Vertrag 1.33: der Chef bekommt es nicht automatisch). Im Rückfall ist jede
+   zugeordnete Maschine auch Arbeitsmaschine (wie bisher).
+3. **Wer alles sieht** (Regel 1, 0.22) bleibt unverändert: Planer, Admin, Shopware-Administrator, Integration, nur ansehen.
+4. **Felder (nur ergänzt):** `visibility.source` `ordo|opus` (woher `assignedStationIds` kommt); Hinweis bei leerer Zuordnung
+   mit Ordo: „Keine Maschine über deine Arbeitsplätze – bitte an die Einrichtung wenden.“ `assignmentsResponse.source` und
+   `assignmentUser.stationIds` aus derselben Quelle. `PUT user/{userId}/stations` bleibt erlaubt, wirkt aber nur im Rückfall; der
+   Reiter **Mitarbeiter** zeigt bei `source: ordo` einen Hinweis „Zuordnung über die Ordo-Arbeitsplätze“ und nur lesend.
+5. **Kein Abgleich in die Opus-Tabelle:** Opus schreibt die Ordo-Zuordnung nicht nach `ld_opus_station_user`; die Tabelle bleibt
+   als Rückfall stehen (von Hand gepflegte Zeilen schaden nicht, zählen aber nicht, solange Ordo eingerichtet ist).
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
