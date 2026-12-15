@@ -291,6 +291,23 @@
                 "select": "Selection",
                 "bool": "On/off"
             }
+        },
+        "urgency": {
+            "days": "{days} WD",
+            "express": "Express {text}",
+            "overdue": "Overdue by {days} d",
+            "today": "Due today",
+            "tomorrow": "Due tomorrow",
+            "inDays": "Due in {days} days",
+            "level": {
+                "red": "Urgent: due today, overdue or 0.5 WD or less",
+                "yellow": "Due soon: tomorrow or 1 WD or less",
+                "none": "Normal deadline"
+            },
+            "light": "Urgent items",
+            "lightRed": "{count} urgent (red)",
+            "lightYellow": "{count} due soon (yellow)",
+            "lightHelp": "Urgent items of your workplace. Click opens the list."
         }
     }
 }

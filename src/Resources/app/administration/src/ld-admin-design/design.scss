@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.6.0 (a7cdc17) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.7.0 (054bc15) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -3152,4 +3152,64 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 
     &__added { display: inline-flex; gap: 4px; align-items: center; color: var(--ldd-ok); font-size: 12px; white-space: nowrap; }
+}
+
+// ---------- Dringlichkeit: Chip und Ampel im Kopf (DESIGN.md 7.35, ab 4.7) ----------
+.ldd-urgency-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: $p-sunken;
+    color: $p-text2;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+    vertical-align: middle;
+
+    &.is--yellow { background: var(--ldd-warn-bg); color: var(--ldd-warn); box-shadow: inset 3px 0 0 var(--ldd-warn-dot); }
+    &.is--red { background: var(--ldd-err-bg); color: var(--ldd-err); box-shadow: inset 3px 0 0 var(--ldd-err-dot); }
+    &.is--pulse { animation: ldd-urgency-pulse 2.4s ease-in-out infinite; }
+}
+
+.ldd-clock__urgency {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border: 1px solid transparent;
+    border-radius: 99px;
+    background: transparent;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible { border-color: $p-border; }
+}
+
+.ldd-clock__light {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 99px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+
+    &.is--red { background: var(--ldd-err-dot); animation: ldd-urgency-pulse 2.4s ease-in-out infinite; }
+    &.is--yellow { background: var(--ldd-warn-dot); color: #3d2600; }
+}
+
+@keyframes ldd-urgency-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .72; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ldd-urgency-chip.is--pulse,
+    .ldd-clock__light.is--red { animation: none; }
 }
