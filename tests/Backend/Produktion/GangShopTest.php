@@ -189,8 +189,34 @@ try {
           AND (SELECT COUNT(*) FROM order_line_item oli WHERE oli.order_id = o.id AND oli.version_id = o.version_id AND oli.type = 'product' AND oli.parent_id IS NULL) >= 2
           AND NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.order_id = o.id)
         ORDER BY o.order_number DESC LIMIT 2", [Defaults::LIVE_VERSION]);
+    // Nach dem Neuaufbau (15.12.) gibt es keine Bestellung mit zwei Positionen: dann zwei Testbestellungen kopieren
+    // (direkt per SQL, ohne Ereignisse; Nummer ZG-…, im finally wieder gelöscht).
     if (count($orders) < 2) {
-        throw new RuntimeException('keine zwei Bestellungen mit je zwei Positionen ohne Job im Shop');
+        $copy = function (string $table, array $set) use ($conn): void {
+            $cols = $conn->fetchFirstColumn("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
+                AND EXTRA NOT LIKE '%GENERATED%' AND EXTRA NOT LIKE '%auto_increment%' ORDER BY ORDINAL_POSITION", [$table]);
+            $select = array_map(fn ($c) => array_key_exists($c, $set) ? $set[$c] : '`' . $c . '`', $cols);
+            $conn->executeStatement(sprintf('INSERT INTO `%s` (`%s`) SELECT %s FROM `%s` WHERE %s', $table, implode('`, `', $cols), implode(', ', $select), $table, $set['__where']));
+        };
+        $src = $conn->fetchAssociative("SELECT LOWER(HEX(o.id)) AS id, (SELECT LOWER(HEX(oli.id)) FROM order_line_item oli WHERE oli.order_id = o.id AND oli.version_id = o.version_id
+                AND oli.type = 'product' AND oli.parent_id IS NULL ORDER BY oli.position LIMIT 1) AS item
+            FROM `order` o WHERE o.version_id = UNHEX(?) HAVING item IS NOT NULL ORDER BY o.created_at DESC LIMIT 1", [Defaults::LIVE_VERSION]);
+        if ($src === false) {
+            throw new RuntimeException('keine Bestellung mit Position im Shop');
+        }
+        $clonedOrders = [];
+        foreach ([1, 2] as $n) {
+            $oid = Uuid::randomHex();
+            $copy('order', ['id' => 'UNHEX(' . $conn->quote($oid) . ')', 'order_number' => $conn->quote('ZG-' . $n . '-' . substr($oid, 0, 6)), 'deep_link_code' => $conn->quote('zg' . $oid), 'primary_order_delivery_id' => 'NULL', 'primary_order_transaction_id' => 'NULL',
+                '__where' => 'id = UNHEX(' . $conn->quote($src['id']) . ') AND version_id = UNHEX(' . $conn->quote(Defaults::LIVE_VERSION) . ')']);
+            foreach ([1, 2] as $pos) {
+                $copy('order_line_item', ['id' => 'UNHEX(' . $conn->quote(Uuid::randomHex()) . ')', 'order_id' => 'UNHEX(' . $conn->quote($oid) . ')', 'position' => (string) $pos,
+                    '__where' => 'id = UNHEX(' . $conn->quote($src['item']) . ') AND version_id = UNHEX(' . $conn->quote(Defaults::LIVE_VERSION) . ')']);
+            }
+            $clonedOrders[] = $oid;
+        }
+        $orders = $clonedOrders;
+        echo 'Testbestellungen kopiert: ' . implode(', ', array_map($orderNumberOf = fn ($id) => (string) $conn->fetchOne('SELECT order_number FROM `order` WHERE id = UNHEX(?)', [$id]), $orders)) . PHP_EOL;
     }
     $orderNumber = fn (string $orderId) => (string) $conn->fetchOne('SELECT order_number FROM `order` WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$orderId, Defaults::LIVE_VERSION]);
     // je Position: [Breite, Höhe, Stück, Laminat]
@@ -396,6 +422,10 @@ try {
     }
     foreach ($orders ?? [] as $orderId) {
         $conn->executeStatement('DELETE FROM ld_opus_gang WHERE order_id = UNHEX(?)', [$orderId]);
+    }
+    foreach ($clonedOrders ?? [] as $orderId) {
+        $conn->executeStatement('DELETE FROM order_line_item WHERE order_id = UNHEX(?)', [$orderId]);
+        $conn->executeStatement('DELETE FROM `order` WHERE id = UNHEX(?)', [$orderId]);
     }
     foreach ($jobs as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_gang_job WHERE job_id = UNHEX(?)', [$id]);
