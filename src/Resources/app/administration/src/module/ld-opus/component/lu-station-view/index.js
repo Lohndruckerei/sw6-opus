@@ -163,7 +163,7 @@ export default {
         <span class="ldd-muted">{{ $tc('ld-opus.bulk.hint') }}</span>
     </div>
 
-    <p v-if="queue && hiddenLater" class="ldd-muted lu-station-view__hidden">
+    <p v-if="queue && hiddenLater && waitingVisible.length" class="ldd-muted lu-station-view__hidden">
         <mt-icon name="regular-info-circle" size="12px" />
         {{ $tc('ld-opus.station.hiddenLater', hiddenLater, { n: hiddenLater }) }}
         <a href="#" @click.prevent="showAll = true">{{ $tc('ld-opus.station.showAll') }}</a>
@@ -207,7 +207,18 @@ export default {
                 @pack-start="packStart"
                 @open="$emit('open-job', $event.job.id)"
             />
-            <p v-if="!column.items.length" class="lu-station-view__none ldd-muted">{{ column.empty }}</p>
+            <!-- U1 (Korrekturen vor Neuaufbau): Blendet der Vorfilter „Heute fällig“ alles in „Wartet“ aus, nennt der leere
+                 Zustand den Filter und bietet „Alle zeigen“ an, statt „Kein Job wartet“ zu behaupten -->
+            <mt-empty-state
+                v-if="column.key === 'waiting' && !column.items.length && filteredOutWaiting"
+                class="lu-station-view__filtered-empty"
+                :headline="$tc('ld-opus.station.dueEmptyTitle')"
+                :description="$tc('ld-opus.station.dueEmptyText', hiddenLater, { n: hiddenLater, filter: $tc('ld-opus.station.dueToday') })"
+                icon="regular-filter"
+                :button-text="$tc('ld-opus.station.showAll')"
+                @button-click="showAll = true"
+            />
+            <p v-else-if="!column.items.length" class="lu-station-view__none ldd-muted">{{ column.empty }}</p>
         </section>
     </div>
 
@@ -383,6 +394,10 @@ export default {
         },
         hiddenLater() {
             return this.waitingAll.length - this.waitingVisible.length;
+        },
+        /** U1: „Wartet“ ist nur wegen des Vorfilters „Heute fällig“ leer (ohne Materialfilter, der eigene Zähler hat). */
+        filteredOutWaiting() {
+            return !this.showAll && this.hiddenLater > 0 && !this.waitingVisible.length && !this.material;
         },
         /**
          * Nachschliff N6a: Sendungen, von denen ein Schritt hier angehalten ist. Alle Schritte einer Sendung stehen in

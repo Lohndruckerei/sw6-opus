@@ -11,7 +11,6 @@
             "logout": "Log out",
             "back": "To machine selection",
             "backTo": "Back to {station}",
-            "pickTitle": "Choose a machine",
             "notFoundTitle": "No job found",
             "notFoundText": "There is no job for {term} in Opus.",
             "notFoundButton": "To the list",
@@ -22,6 +21,7 @@
             "demoTitle": "Test data",
             "demoText": "Production data is not connected yet. You see the sample cases from the contract (docs/contract). “Start” and “Done” work but are not saved – after reloading everything is back as before.",
             "unassignedTitle": "Not assigned to a machine yet",
+            "machinePick": "Choose machine",
             "allStations": "All machines",
             "bottleneck": "Bottleneck",
             "bottleneckHelp": "A process shows “Bottleneck” when one of its machines has overdue or blocked work or more open than its capacity, e.g. 7 open jobs at capacity 5. The number on each tile is everything open: waiting, in progress and blocked.",
@@ -71,7 +71,9 @@
             "dueTodayHelp": "Shows only overdue jobs, jobs due today and jobs without a due date in “Waiting”. Jobs in progress or on hold are always shown.",
             "dueAll": "All",
             "hiddenLater": "{n} job due later is hidden. | {n} jobs due later are hidden.",
-            "showAll": "Show all"
+            "showAll": "Show all",
+            "dueEmptyTitle": "Nothing due here today",
+            "dueEmptyText": "The filter “{filter}” hides {n} job due later. | The filter “{filter}” hides {n} jobs due later."
         },
         "job": {
             "order": "Order {number}",
@@ -1492,13 +1494,10 @@
         "home": {
             "load": "Workload",
             "loadHint": "Open steps per machine: waiting, in progress, on hold",
-            "stationLoadHint": "Open steps relative to capacity",
             "doneToday": "Done today",
             "doneTodayHint": "Steps finished today",
             "overCapacity": "Over capacity",
-            "overCapacityHint": "Machines with more open steps than capacity; number = steps above",
-            "inProgress": "In progress",
-            "waiting": "Waiting"
+            "overCapacityHint": "Machines with more open steps than capacity; number = steps above"
         },
         "gang": {
             "title": "Gang form {number}",
@@ -1581,7 +1580,7 @@
                 "label": "Opus – production",
                 "worker": "Start steps and report them done",
                 "planner": "Plan steps, assign staff",
-                "admin": "Maintain stations and routing rules",
+                "admin": "Maintain machines, work steps and routing rules",
                 "metrics": "View metrics"
             }
         }

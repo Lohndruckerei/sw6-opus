@@ -13,7 +13,7 @@ const stations = [
 const tc = (key, n, values) => `${key}|${n}|${values.station}`;
 
 test('Einträge: Stationen nach Position, Ziel ist die Station, Einrichtung zuletzt', () => {
-    const entries = buildEntries(stations);
+    const entries = buildEntries(stations, { canSetup: true });
     assert.deepEqual(entries.map((e) => e.name), ['a', 'b', SETUP_ENTRY]);
     assert.deepEqual(entries[0], { name: 'a', label: 'Mimaki A', icon: 'regular-cog', to: { name: WORKSPACE_ROUTE, params: { stationId: 'a' } } });
     assert.equal(entries[2].setup, true);
@@ -21,10 +21,16 @@ test('Einträge: Stationen nach Position, Ziel ist die Station, Einrichtung zule
 });
 
 test('Einträge: Kennzahlen nur mit Recht, unter Einrichtung', () => {
-    const entries = buildEntries(stations, { canMetrics: true });
+    const entries = buildEntries(stations, { canMetrics: true, canSetup: true });
     assert.deepEqual(entries.map((e) => e.name), ['a', 'b', METRICS_ENTRY, SETUP_ENTRY]);
     assert.equal(entries[2].setup, true);
-    assert.deepEqual(buildEntries([]).map((e) => e.name), [SETUP_ENTRY]);
+    assert.deepEqual(buildEntries([], { canSetup: true }).map((e) => e.name), [SETUP_ENTRY]);
+});
+
+test('Einträge: ohne Pflege-Recht keine Einrichtung in der Leiste (U1)', () => {
+    assert.deepEqual(buildEntries(stations).map((e) => e.name), ['a', 'b']);
+    assert.deepEqual(buildEntries(stations, { canMetrics: true }).map((e) => e.name), ['a', 'b', METRICS_ENTRY]);
+    assert.deepEqual(buildEntries([]), []);
 });
 
 test('Zähler: offene Schritte je Station, Warnung bei überfällig oder angehalten', () => {

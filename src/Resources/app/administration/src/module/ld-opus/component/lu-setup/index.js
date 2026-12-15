@@ -8,10 +8,7 @@ import setupApi from '../../service/setup-api';
 export default {
     template: `
 <section class="lu-setup">
-    <h1 class="lu-workspace__heading">
-        <span class="ldd-sicon"><mt-icon name="regular-cog" size="18px" /></span>
-        {{ $tc('ld-opus.setup.title') }}
-    </h1>
+    <!-- U1: Überschrift steht im gemeinsamen Kopf des Rahmens (lu-workspace, heading) -->
 
     <mt-banner v-if="isDemo" class="lu-workspace__demo" variant="attention" :title="$tc('ld-opus.workspace.demoTitle')">
         {{ $tc('ld-opus.setup.demoText') }}

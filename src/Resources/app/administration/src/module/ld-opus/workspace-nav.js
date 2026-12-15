@@ -22,8 +22,11 @@ function openOf(counts) {
 /**
  * Einträge: je Station einer (Name = Stations-ID, Beschriftung = Stationsname), danach Kennzahlen (nur mit Recht) und
  * Einrichtung als `setup`. Die Stationsauswahl oben gibt es nicht mehr, die Leiste ersetzt sie.
+ * U1 (Korrekturen vor Neuaufbau): Die Einrichtung steht nur in der Leiste, wer dort etwas pflegen darf (`canSetup`:
+ * ld_opus.admin oder ld_opus.planner). Wer an den Maschinen arbeitet oder nur ansieht, bekommt keinen Eintrag, der zu
+ * grauen Knöpfen führt (KONZEPT-STATIONEN 11.10: nicht erlaubte Knöpfe ausblenden).
  */
-export function buildEntries(stations, { canMetrics = false } = {}) {
+export function buildEntries(stations, { canMetrics = false, canSetup = false } = {}) {
     const entries = sorted(stations).map((station) => ({
         name: station.id,
         label: station.name,
@@ -33,7 +36,9 @@ export function buildEntries(stations, { canMetrics = false } = {}) {
     if (canMetrics) {
         entries.push({ name: METRICS_ENTRY, label: 'ld-opus.metrics.button', icon: 'regular-chart-line', setup: true, to: { name: 'ld.opus.metrics' } });
     }
-    entries.push({ name: SETUP_ENTRY, label: 'ld-opus.setup.button', icon: 'regular-cog', setup: true, to: { name: 'ld.opus.setup', params: { tab: 'stationen' } } });
+    if (canSetup) {
+        entries.push({ name: SETUP_ENTRY, label: 'ld-opus.setup.button', icon: 'regular-cog', setup: true, to: { name: 'ld.opus.setup', params: { tab: 'stationen' } } });
+    }
 
     return entries;
 }

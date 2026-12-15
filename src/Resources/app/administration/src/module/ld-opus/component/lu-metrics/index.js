@@ -21,10 +21,7 @@ function minusDays(day, n) {
 export default {
     template: `
 <div class="lu-metrics">
-    <h1 class="lu-workspace__heading">
-        <span class="ldd-sicon"><mt-icon name="regular-chart-line" size="18px" /></span>
-        {{ $tc('ld-opus.metrics.title') }}
-    </h1>
+    <!-- U1: Überschrift steht im gemeinsamen Kopf des Rahmens (lu-workspace, heading) -->
     <ldd-info-card name="metrics" :title="$tc('ld-opus.metrics.infoTitle')">
         {{ $tc('ld-opus.metrics.infoText') }}
     </ldd-info-card>

@@ -162,7 +162,10 @@ registerWorkspace({
     editPrivilege: 'ld_opus.worker',
     // Admin-Design 3.0 (DESIGN.md 7.18): Leiste mit den Stationen, die der Benutzer sieht; Kennzahlen und Einrichtung unter
     // „Einrichtung“. Einträge, Zähler und Hinweise teilen sich eine Abfrage (navStations); Dienst erst beim Abfragen laden.
-    entries: () => navStations().then((stations) => buildEntries(stations, { canMetrics: Shopware.Service('acl').can('ld_opus.metrics') })),
+    entries: () => navStations().then((stations) => buildEntries(stations, {
+        canMetrics: Shopware.Service('acl').can('ld_opus.metrics'),
+        canSetup: ['ld_opus.admin', 'ld_opus.planner'].some((privilege) => Shopware.Service('acl').can(privilege)),
+    })),
     counts: () => navStations().then(buildCounts),
     notices: () => navStations().then((stations) => buildNotices(stations, (key, n, values) => Shopware.Snippet.tc(key, n, values))),
 });

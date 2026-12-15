@@ -6,6 +6,9 @@ import setupApi from '../../service/setup-api';
 import { LAST_STATION_KEY } from '../../constants';
 import { METRICS_ENTRY, SETUP_ENTRY } from '../../workspace-nav';
 
+/** U1: Name des aktiven Eintrags auf der Übersicht; steht nicht in der Leiste, schaltet aber den Kopf des Rahmens ein. */
+const OVERVIEW_ENTRY = 'overview';
+
 const { Mixin } = Shopware;
 
 /** A3: Seitenleiste „Auftrag“ von Ordo (Ordo-Vertrag 1.20, 5.11); nur über den Namen, kein Import. */
@@ -23,6 +26,11 @@ function hasOrderPanel() {
  * Station, bei mehreren bleibt die Trefferliste offen, ohne Treffer erscheint ein leerer Zustand mit „Zur Liste“.
  * term verschwindet danach aus der Adresse (replace, Zurück springt nicht erneut).
  * Ohne Station: Kachelübersicht je Prozess mit Durchlaufbalken (ldd-tile-board, DESIGN 7.13); ohne Zuordnung (0.5) der Hinweis aus visibility.hint als leerer Zustand. Mit Station: Stationsansicht. Mit Job: Job-Akte.
+ * U1 (Korrekturen vor Neuaufbau): Die Überschrift kommt aus dem gemeinsamen Kopf des Rahmens (`heading`, Slot heading-actions),
+ * nicht mehr aus einem eigenen h1. Kommt man über eine Ordo-Station (?station=…), heißt die Seite wie die Station, nicht wie die
+ * Maschine. Fasst die Ordo-Station mehrere Maschinen zusammen (z. B. „Druck Mimaki A+B“), steht im Stationsbereich unter dem Kopf
+ * die Maschinenwahl mit dem Offenen je Maschine; Wechsel und Akte behalten station/ws in der Adresse, damit die Leiste die
+ * Ordo-Station markiert lässt.
  */
 export default {
     template: `
@@ -32,8 +40,25 @@ export default {
     :title="$tc('ld-opus.workspace.title')"
     icon="regular-printer"
     :active="activeEntry"
+    :heading="heading"
+    :station-id="ordoStationId"
+    :station-ws="ordoStationWs"
     :side-title="$tc('ld-opus.workspace.orderPanel')"
+    @nav="onNav"
 >
+    <template v-if="headingStation" #heading-actions>
+        <ldd-status
+            v-if="headingStation.counts.overdue"
+            state="err"
+            :label="$tc('ld-opus.station.overdueCount', headingStation.counts.overdue, { n: headingStation.counts.overdue })"
+        />
+        <ldd-status
+            v-if="headingStation.counts.blocked"
+            state="err"
+            :label="$tc('ld-opus.station.blockedCount', headingStation.counts.blocked, { n: headingStation.counts.blocked })"
+        />
+    </template>
+
     <!-- Admin-Design 3.0 (DESIGN.md 7.18): Stationen, Kennzahlen und Einrichtung stehen in der linken Leiste
          (registerWorkspace entries), die Kopfleiste trägt nur noch die Suche -->
     <template #search>
@@ -83,20 +108,26 @@ export default {
         </template>
 
         <template v-else-if="activeStation">
-            <h1 class="lu-workspace__heading">
-                <span class="ldd-sicon"><mt-icon :name="activeStation.icon || 'regular-cog'" size="18px" /></span>
-                {{ activeStation.name }}
-                <ldd-status
-                    v-if="activeStation.counts.overdue"
-                    state="err"
-                    :label="$tc('ld-opus.station.overdueCount', activeStation.counts.overdue, { n: activeStation.counts.overdue })"
-                />
-                <ldd-status
-                    v-if="activeStation.counts.blocked"
-                    state="err"
-                    :label="$tc('ld-opus.station.blockedCount', activeStation.counts.blocked, { n: activeStation.counts.blocked })"
-                />
-            </h1>
+            <!-- U1: Stationsbereich – Maschinenwahl, wenn die Ordo-Station mehrere Maschinen zusammenfasst -->
+            <div
+                v-if="machineGroup"
+                class="ldd-filters lu-workspace__machines"
+                role="group"
+                :aria-label="$tc('ld-opus.workspace.machinePick')"
+            >
+                <button
+                    v-for="machine in machineGroup"
+                    :key="machine.id"
+                    type="button"
+                    class="ldd-filter"
+                    :class="{ 'is--active': machine.id === activeStation.id }"
+                    :aria-pressed="machine.id === activeStation.id ? 'true' : 'false'"
+                    @click="selectStation(machine.id, true)"
+                >
+                    <mt-icon :name="machine.icon || 'regular-cog'" size="14px" />
+                    {{ machine.name }} <b>{{ openOf(machine) }}</b>
+                </button>
+            </div>
             <lu-station-view
                 :station="activeStation"
                 :can-work="canWork"
@@ -107,7 +138,6 @@ export default {
         </template>
 
         <template v-else>
-            <h1 class="lu-workspace__heading">{{ $tc('ld-opus.workspace.pickTitle') }}</h1>
             <ldd-info-card name="workspace" :title="$tc('ld-opus.workspace.infoTitle')">
                 {{ $tc('ld-opus.workspace.infoText') }}
             </ldd-info-card>
@@ -169,7 +199,8 @@ export default {
         // notFound (Ü1): Sprung mit term ohne Treffer; gilt nur, solange die Adresse ohne term (path) offen ist
         // fileOrder (A3): Bestellung und Position der offenen Job-Akte für Ordos Seitenleiste
         // firstOpen: zuletzt benutzte Station nur beim ersten Öffnen vorschlagen, nicht beim Klick auf „Opus“ im Pfad
-        return { stations: [], processes: [], visibility: null, isLoading: false, isDemo: false, notFound: null, fileOrder: null, firstOpen: true };
+        // stationNav (U1): Leiste aus den Ordo-Arbeitsplätzen (Ereignis nav des Rahmens), für Name und Maschinen der Ordo-Station
+        return { stations: [], processes: [], visibility: null, isLoading: false, isDemo: false, notFound: null, fileOrder: null, firstOpen: true, stationNav: null };
     },
 
     computed: {
@@ -186,6 +217,55 @@ export default {
         activeStation() {
             return this.stations.find((station) => station.id === this.stationId) || null;
         },
+        /** U1: Ordo-Station, über die der Benutzer gekommen ist (?station=…), sonst null. */
+        ordoStationId() {
+            const id = this.$route.query.station;
+            return typeof id === 'string' && id ? id : null;
+        },
+        ordoStationWs() {
+            const ws = this.$route.query.ws;
+            return typeof ws === 'string' && ws ? ws : null;
+        },
+        /** U1: die Ordo-Station aus der Leiste, nur wenn sie die offene Maschine enthält (Typ opus.station). */
+        ordoStation() {
+            if (!this.ordoStationId || !this.stationNav || !this.activeStation) {
+                return null;
+            }
+            const all = (this.stationNav.workspaces || []).flatMap((workspace) => workspace.stations || []);
+            const station = all.find((candidate) => candidate.id === this.ordoStationId);
+            const ids = (station?.config?.opusStationIds || []).map(String);
+            return station && ids.includes(this.activeStation.id) ? { ...station, machineIds: ids } : null;
+        },
+        /** U1: Maschinen der Ordo-Station, die der Benutzer sieht, in der Reihenfolge der Station; null bei nur einer. */
+        machineGroup() {
+            if (!this.ordoStation) {
+                return null;
+            }
+            const list = this.ordoStation.machineIds
+                .map((id) => this.stations.find((station) => station.id === id))
+                .filter(Boolean);
+            return list.length > 1 ? list : null;
+        },
+        /** U1: Zähler neben der Überschrift (überfällig, angehalten) nur in der Stationsansicht. */
+        headingStation() {
+            return this.activeStation && !this.jobId && !this.orderId && !this.setupTab && !this.metrics && !this.showNotFound ? this.activeStation : null;
+        },
+        /** U1: Überschrift im gemeinsamen Kopf: Kennzahlen, Einrichtung, Station (Ordo-Name vor Maschinenname) oder Übersicht. */
+        heading() {
+            if (this.metrics) {
+                return this.$tc('ld-opus.metrics.title');
+            }
+            if (this.setupTab || this.ruleId) {
+                return this.$tc('ld-opus.setup.title');
+            }
+            if (this.jobId || this.orderId || this.showNotFound) {
+                return null;
+            }
+            if (this.activeStation) {
+                return this.ordoStation?.label || this.ordoStation?.name || this.activeStation.name;
+            }
+            return this.stationId ? null : this.$tc('ld-opus.workspace.allStations');
+        },
         /** Aktiver Eintrag der linken Leiste (Namen wie in workspace-nav.js): Kennzahlen, Einrichtung oder die Station. */
         activeEntry() {
             if (this.metrics) {
@@ -194,7 +274,11 @@ export default {
             if (this.setupTab || this.ruleId) {
                 return SETUP_ENTRY;
             }
-            return this.stationId && this.stationId !== '-' ? this.stationId : null;
+            if (this.stationId && this.stationId !== '-') {
+                return this.stationId;
+            }
+            // U1: Übersicht ohne Leisteneintrag, damit der Rahmen die Überschrift zeigt
+            return this.jobId || this.orderId ? null : OVERVIEW_ENTRY;
         },
         /** Stationen sortiert nach Prozess (Routen-Reihenfolge) und innerhalb nach position. */
         sortedStations() {
@@ -393,8 +477,30 @@ export default {
             this.remember(station.id);
         },
 
+        /** U1: station/ws der Ordo-Station in der Adresse behalten (Leiste markiert sie weiter), sonst nichts. */
+        navQuery() {
+            const query = {};
+            if (this.ordoStationId) {
+                query.station = this.ordoStationId;
+            }
+            if (this.ordoStationWs) {
+                query.ws = this.ordoStationWs;
+            }
+            return query;
+        },
+
+        /** Offenes einer Maschine wie in der Leiste: wartet, in Arbeit, angehalten. */
+        openOf(station) {
+            const c = station.counts || {};
+            return (c.waiting || 0) + (c.inProgress || 0) + (c.blocked || 0);
+        },
+
+        onNav(nav) {
+            this.stationNav = nav || null;
+        },
+
         selectStation(id, replace = false) {
-            const route = { name: 'ld.opus.workspace', params: { stationId: id } };
+            const route = { name: 'ld.opus.workspace', params: { stationId: id }, query: this.navQuery() };
             return replace ? this.$router.replace(route) : this.$router.push(route);
         },
 
@@ -403,7 +509,7 @@ export default {
         },
 
         openJob(jobId, stationId, replace = false) {
-            const route = { name: 'ld.opus.job', params: { stationId: this.stationId || stationId || '-', jobId } };
+            const route = { name: 'ld.opus.job', params: { stationId: this.stationId || stationId || '-', jobId }, query: this.navQuery() };
             return replace ? this.$router.replace(route) : this.$router.push(route);
         },
 
@@ -440,7 +546,7 @@ export default {
          * 0.13: mit groupId (Karte „Versand fertig“) öffnet die Ansicht gleich den Dialog dieser Sendung (?group=…).
          */
         openShipping(orderId, groupId = null) {
-            this.$router.push({ name: 'ld.opus.shipping', params: { stationId: this.stationId || '-', orderId }, query: groupId ? { group: groupId } : {} });
+            this.$router.push({ name: 'ld.opus.shipping', params: { stationId: this.stationId || '-', orderId }, query: { ...this.navQuery(), ...(groupId ? { group: groupId } : {}) } });
         },
 
         /** Einrichtung hat Stationen geändert: Liste hier und linke Leiste neu laden. */
