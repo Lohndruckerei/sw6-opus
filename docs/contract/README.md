@@ -118,6 +118,9 @@ je Position lösen; Flächenanteil `share` für die Nachkalkulation, `gang` in A
 Station aus den **Ordo-Arbeitsplätzen** über Ordos Lesedienst `ordo.station_access`; die Opus-Tabelle gilt nur noch ohne Ordo
 (oder solange Ordo keine Arbeitsplätze eingerichtet hat). `visibility.source`, `assignmentsResponse.source`. Nur erweitert.
 
+**0.24 (Entwurf 15.12.2026 von der Hauptsitzung, Testtag A6)**: Sammelform nur bei gleicher Weiterverarbeitung (Prozesse der
+offenen Folgeschritte); Vorschlag und Prüfung beim Anlegen/Hinzufügen enger, sonst 422 mit Grund. Keine neuen Felder.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2185,7 +2188,7 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
   Freigabe). Nicht an Stationen mit Code `shipping` (Verpackung arbeitet je Position, 0.19).
 - **Vorschlag** `GET station/{stationId}/gang-candidates`: Jobs, deren aktueller Schritt an dieser Maschine **wartet und dran ist**
   (nicht gestartet, nicht angehalten), die nicht abgebrochen und in keiner offenen Sammelform sind. Gruppiert nach
-  **Bestellung + Material + Laminat**; Vorschläge nur ab zwei Jobs. Dazu offene Sammelformen an dieser Maschine, in die
+  **Bestellung + Material + Laminat** (ab 0.24 zusätzlich **+ Weiterverarbeitung**); Vorschläge nur ab zwei Jobs. Dazu offene Sammelformen an dieser Maschine, in die
   einzelne Kandidaten passen (`openGangs[].addableJobIds`).
 - **Material** (abgestimmt mit Mensura 14.12.): verglichen wird Mensuras `material.id` (ändert sich nie), nur ohne id der
   technische Name `material.key`; angezeigt werden `configuration.material` {key, label}. **Laminat/Veredelung** = Werte der
@@ -2199,6 +2202,7 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
   2. **gleiche Bestellung** (Pflicht, keine Ausnahme);
   3. **gleiches Material und gleiches Laminat/Veredelung**. Fehlt der Mensura-Schnappschuss (Material unbekannt), geht es mit
      Warnung (`warnings[]`, z. B. „Material unbekannt bei 10042 - 2 – bitte am Auftrag prüfen“);
+  3a. **ab 0.24 gleiche Weiterverarbeitung** (siehe Abschnitt 0.24);
   4. jeder Job: aktueller Schritt an `stationId`, `waiting` und dran, nicht angehalten, nicht abgebrochen, in keiner offenen
      Sammelform. **Nur freigegebene Daten:** Opus legt Jobs erst nach der Freigabe an (S-OP-1 a); ein Job im Datentausch
      (Halt `exchange`) ist angehalten und damit ausgeschlossen.
@@ -2321,6 +2325,22 @@ solange Ordo da ist, und gilt nur noch ohne Ordo.“ Befund Testtag 15.12.: Nach
    Reiter **Mitarbeiter** zeigt bei `source: ordo` einen Hinweis „Zuordnung über die Ordo-Arbeitsplätze“ und nur lesend.
 5. **Kein Abgleich in die Opus-Tabelle:** Opus schreibt die Ordo-Zuordnung nicht nach `ld_opus_station_user`; die Tabelle bleibt
    als Rückfall stehen (von Hand gepflegte Zeilen schaden nicht, zählen aber nicht, solange Ordo eingerichtet ist).
+
+## 0.24 (Entwurf 15.12.2026, Hauptsitzung; Testtag-Anforderung A6): Sammelform nur bei gleicher Weiterverarbeitung
+
+Benutzer (Testtag 15.12.): „Positionen lassen sich zu einer Sammelform zusammenfassen, aber nur bei gleichem Material, Laminat,
+Weiterverarbeitung usw.; unpassende Jobs werden nicht angeboten bzw. mit Grund abgelehnt.“
+
+1. **Weiterverarbeitung** eines Jobs = die Prozesse (`ld_opus_process`, nicht die einzelnen Maschinen) der noch offenen Schritte
+   **hinter** dem aktuellen Schritt, in der Reihenfolge der Route (`GangReader::finishing`). Zwei Jobs, die danach z. B. beide
+   „Laminieren → Schneiden → Verpackung“ durchlaufen, passen; läuft einer ohne Laminieren weiter, nicht.
+2. **Vorschlag** (`gang-candidates`) gruppiert nach Bestellung + Material + Laminat + Weiterverarbeitung; `openGangs[].addableJobIds`
+   nur bei gleicher Weiterverarbeitung wie die verbliebenen Mitglieder. Wartende Jobs ohne Partner stehen wie bisher in `single`.
+3. **Anlegen und Hinzufügen** mit abweichender Weiterverarbeitung → 422 `OPUS__VALIDATION_FAILED`, `meta.errors` mit Pfad
+   `jobIds/<i>` und Grund („… wird anders weiterverarbeitet (X statt Y) …“).
+4. **Nur enger, nichts Neues:** keine neue Route, kein neues Feld, kein neuer Fehlercode, Schemas unverändert. Bestehende Sammelformen
+   bleiben, wie sie sind. Die Bedingung „gleiche Bestellung“ (0.21 Nr. 2) bleibt; Sammelformen über Bestellungen hinweg wären eine
+   eigene Entscheidung des Benutzers (Nummer `SF[n]_<Best.-Nr.>`, Zähler je Bestellung, Nachkalkulation in Ordo).
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
