@@ -12,7 +12,7 @@ const { Mixin } = Shopware;
 export default {
     template: `
 <section class="lu-assignment-list">
-    <ldd-info-card name="setup-assignments" :title="$tc('ld-opus.setup.assign.infoTitle')">
+    <ldd-info-card v-if="!fromOrdo && !isLoading" name="setup-assignments" :title="$tc('ld-opus.setup.assign.infoTitle')">
         {{ $tc('ld-opus.setup.assign.infoText') }}
     </ldd-info-card>
 
