@@ -187,7 +187,7 @@ class GangService
         }
         $stationId = strtolower((string) $stationId);
         $station = $this->station($stationId, $german);
-        $this->stationAccess->assertStation($stationId, $context, $german);
+        $this->stationAccess->assertStation($stationId, $context, $german, true);
         if ($station->getCode() === StationCode::SHIPPING) {
             throw OpusException::validationFailed([['path' => 'stationId', 'message' => $german
                 ? 'An der Verpackung gibt es keine Sammelform – dort wird je Position gearbeitet.'
@@ -285,7 +285,7 @@ class GangService
                     break;
                 }
             }
-            $this->stationAccess->assertStation((string) $stationId, $context, $german);
+            $this->stationAccess->assertStation((string) $stationId, $context, $german, true);
             $newJobs = new OpusJobCollection(array_filter(array_map(static fn ($id) => $jobs->get($id), $jobIds)));
             $this->validateJobs($jobIds, $newJobs, (string) $stationId, $gang, $warnings, $german);
 
@@ -434,7 +434,7 @@ class GangService
         }
         $stationId = strtolower((string) $stationId);
         $station = $this->station($stationId, $german);
-        $this->stationAccess->assertStation($stationId, $context, $german);
+        $this->stationAccess->assertStation($stationId, $context, $german, true);
         if ($station->getCode() === StationCode::SHIPPING) {
             throw OpusException::validationFailed([['path' => 'stationId', 'message' => $german
                 ? 'An der Verpackung wird je Position gearbeitet, nicht als Sammelform.' : 'Packing works per position, not as a gang form.']], $german);
@@ -785,7 +785,7 @@ class GangService
         $job = $this->reader->loadJobs([$jobId], $context)->get($jobId);
         $current = $job !== null ? StepFlow::current(StepFlow::sorted($job->getSteps() ?? [])) : null;
         if ($current?->getStationId() !== null) {
-            $this->stationAccess->assertStation($current->getStationId(), $context, $german);
+            $this->stationAccess->assertStation($current->getStationId(), $context, $german, true);
         }
     }
 

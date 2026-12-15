@@ -116,15 +116,23 @@ try {
     $log = $assign->log($userId, $planner)['entries'];
     $check(count($log) === 1 && $log[0]['action'] === 'updated' && $log[0]['actor']['name'] === 'Paula Planer' && $log[0]['newValue']['stations'] === ['Zuordnung A'] && $log[0]['oldValue']['stationIds'] === [], 'Protokoll: ein Eintrag mit alt/neu und Planer', $log);
 
-    // Sichtbarkeit mit Zuordnung
+    // Sichtbarkeit mit Zuordnung. 0.23: Ist Ordo eingerichtet (ordo.station_access), zählt die Opus-Tabelle nicht; der Testbenutzer
+    // hat in Ordo keinen Arbeitsplatz → keine Maschine, Hinweis auf die Einrichtung. Sonst Rückfall wie bisher.
+    $ordoOn = $access->usesOrdo();
+    echo 'Quelle der Zuordnung: ' . ($ordoOn ? 'Ordo-Arbeitsplätze' : 'Opus-Tabelle') . PHP_EOL;
     $res = $reader->withCounts($worker);
-    $check(array_column($res['stations'], 'id') === [$st['A']] && $res['visibility']['assignedStationIds'] === [$st['A']] && $res['visibility']['hint'] === null, 'mit Zuordnung: nur Station A', $res['visibility']);
+    $check($ordoOn
+        ? $res['stations'] === [] && $res['visibility']['source'] === 'ordo' && str_contains((string) $res['visibility']['hint'], 'Arbeitsplätze')
+        : array_column($res['stations'], 'id') === [$st['A']] && $res['visibility']['assignedStationIds'] === [$st['A']] && $res['visibility']['hint'] === null,
+        $ordoOn ? 'mit Ordo: Opus-Zuordnung zählt nicht, Hinweis auf die Einrichtung' : 'mit Zuordnung: nur Station A', $res['visibility']);
     $e = $fails(fn () => $access->assertStation($st['B'], $worker, true));
     $check(($e['code'] ?? null) === 'OPUS__STATION_NOT_ASSIGNED' && $e['status'] === 403 && ($e['meta']['stationId'] ?? null) === $st['B'] && str_contains($e['detail'], 'Zuordnung B'), '403 an fremder Station', $e);
-    $check($fails(fn () => $access->assertStation($st['A'], $worker, true)) === null, 'eigene Station erlaubt');
+    $e = $fails(fn () => $access->assertStation($st['A'], $worker, true));
+    $check($ordoOn ? ($e['code'] ?? null) === 'OPUS__STATION_NOT_ASSIGNED' : $e === null, $ordoOn ? 'mit Ordo: auch A gesperrt (nur Opus-Tabelle)' : 'eigene Station erlaubt', $e);
     $e = $fails(fn () => $jobs->queue($st['B'], [], $worker));
     $check(($e['code'] ?? null) === 'OPUS__STATION_NOT_ASSIGNED', 'Liste der fremden Station → 403', $e);
-    $check($fails(fn () => $jobs->queue($st['A'], [], $worker)) === null, 'Liste der eigenen Station lesbar');
+    $e = $fails(fn () => $jobs->queue($st['A'], [], $worker));
+    $check($ordoOn ? ($e['code'] ?? null) === 'OPUS__STATION_NOT_ASSIGNED' : $e === null, $ordoOn ? 'mit Ordo: Liste von A → 403' : 'Liste der eigenen Station lesbar', $e);
 
     // Job mit Schritt an B: Akte lesbar, aber ohne Arbeitsaktionen; Start → 403
     $item = $conn->fetchAssociative("SELECT oli.id, oli.version_id, oli.order_id, oli.order_version_id FROM order_line_item oli WHERE oli.version_id = UNHEX(?) AND oli.type = 'product' LIMIT 1", [\Shopware\Core\Defaults::LIVE_VERSION]);

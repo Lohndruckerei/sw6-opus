@@ -673,6 +673,8 @@
             "assign": {
                 "infoTitle": "Mitarbeiter den Maschinen zuordnen",
                 "infoText": "Hier legt der Planer fest, an welchen Maschinen jemand arbeitet. Jeder sieht im Arbeitsplatz nur seine Maschinen und kann nur dort starten und fertig melden; Planer, Admins und Administratoren sehen alle. Beispiel: Jana arbeitet an Laminieren und Schneiden (Plotter) – dann sieht sie genau diese zwei Reiter. Wer neu ist und noch keine Maschine hat, sieht einen Hinweis, sich an den Planer zu wenden.",
+                "ordoTitle": "Zuordnung über die Ordo-Arbeitsplätze",
+                "ordoText": "Wer an welcher Maschine arbeitet, legt jetzt die Einrichtung in Ordo fest: Arbeitsplätze an Rollen, Stationen mit „Bearbeiten“ oder „Ansehen“. Diese Liste zeigt das Ergebnis nur an. Beispiel: Die Rolle Produktion hat den Arbeitsplatz Druck mit Mimaki A–D zum Bearbeiten – dann arbeitet jeder mit dieser Rolle an diesen Maschinen.",
                 "filterLabel": "Mitarbeiter filtern",
                 "filterAll": "Alle",
                 "filterEmpty": "Keine Mitarbeiter in diesem Filter.",

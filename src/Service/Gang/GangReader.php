@@ -177,7 +177,7 @@ class GangReader
         }
         $members = $this->memberRows($gangId);
         $jobs = $this->loadJobs(array_column($members, 'job_id'), $context);
-        $visible = $this->stationAccess->visibleStationIds($context);
+        $visible = $this->stationAccess->workStationIds($context);
 
         $formatted = [];
         $active = [];

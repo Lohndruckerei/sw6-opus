@@ -673,6 +673,8 @@
             "assign": {
                 "infoTitle": "Assign staff to machines",
                 "infoText": "Here the planner decides at which machines someone works. Everyone sees only their machines in the workspace and can start and finish only there; planners, admins and administrators see all. Example: Jana works at Laminating and Cutting (plotter) – then she sees exactly these two tabs. Someone new without a machine sees a note to contact the planner.",
+                "ordoTitle": "Assigned through the Ordo workspaces",
+                "ordoText": "Who works at which machine is now set in the Ordo setup: workspaces for roles, stations with “Edit” or “View”. This list only shows the result. Example: the role Production has the workspace Print with Mimaki A–D to edit – then everyone with this role works at these machines.",
                 "filterLabel": "Filter staff",
                 "filterAll": "All",
                 "filterEmpty": "No staff in this filter.",

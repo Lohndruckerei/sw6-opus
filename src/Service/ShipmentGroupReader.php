@@ -436,7 +436,7 @@ class ShipmentGroupReader
         }
         $allowed = static fn (string $p): bool => $source->isAllowed($p);
         $station = $this->shippingStationId();
-        $visible = $this->stationAccess->visibleStationIds($context);
+        $visible = $this->stationAccess->workStationIds($context);
         $assigned = $visible === null || ($station !== null && \in_array($station, $visible, true));
 
         return ['worker' => $allowed('ld_opus.worker') && $assigned, 'planner' => $allowed('ld_opus.planner')];
