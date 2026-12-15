@@ -602,7 +602,7 @@ class JobReader
         $current = StepFlow::current($sorted);
 
         // 0.5: an fremden Stationen (Zuordnung) keine Arbeitsaktionen; die Zuordnung ist Datenlage, kein Recht
-        $visible = $this->stationAccess->visibleStationIds($context);
+        $visible = $this->stationAccess->workStationIds($context);
         $german = $this->actorResolver->resolve($context)->german;
         $this->types = $this->settingCatalog->types();
         $this->briefs = $this->stationBriefs();

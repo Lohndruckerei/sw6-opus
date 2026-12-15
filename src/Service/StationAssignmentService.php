@@ -35,6 +35,7 @@ SQL;
         private readonly Connection $connection,
         private readonly ChangeLog $changeLog,
         private readonly ActorResolver $actorResolver,
+        private readonly StationAccess $stationAccess,
     ) {
     }
 
@@ -44,14 +45,16 @@ SQL;
     public function list(Context $context): array
     {
         $users = array_map(fn (array $row) => $this->format($row), $this->connection->fetchAllAssociative(sprintf(self::USER_SQL, '')));
-        $stations = $this->stationsByUser();
+        // 0.23: mit eingerichtetem Ordo kommt die Zuordnung aus den Ordo-Arbeitsplätzen (nur lesend), sonst aus der eigenen Tabelle
+        $ordo = $this->stationAccess->usesOrdo();
+        $stations = $ordo ? [] : $this->stationsByUser();
         foreach ($users as &$user) {
-            $user['stationIds'] = $stations[$user['userId']] ?? [];
+            $user['stationIds'] = $ordo ? $this->stationAccess->assignmentOf($user['userId'])['all'] : ($stations[$user['userId']] ?? []);
         }
         unset($user);
         usort($users, static fn (array $a, array $b) => [$b['active'], mb_strtolower($a['name'])] <=> [$a['active'], mb_strtolower($b['name'])]);
 
-        return ['users' => $users];
+        return ['users' => $users, 'source' => $ordo ? StationAccess::SOURCE_ORDO : StationAccess::SOURCE_OPUS];
     }
 
     /**

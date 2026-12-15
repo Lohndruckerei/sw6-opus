@@ -7,6 +7,7 @@ const { Mixin } = Shopware;
  * Zuordnung Mitarbeiter ↔ Station (Admin-API 0.5): Der Planer ordnet jeden Mitarbeiter fest einer oder mehreren
  * Stationen zu. Liste mit Filterchips (DESIGN.md 7.7), Stationen als Chips, Dialog zum Zuordnen, Protokoll.
  * Nur mit ld_opus.planner (Reiter wird sonst nicht gezeigt; der Server prüft selbst).
+ * 0.23 (S-OP-2 a): Ist Ordo eingerichtet (`source: ordo`), kommt die Zuordnung aus den Ordo-Arbeitsplätzen; dann nur lesend mit Hinweis.
  */
 export default {
     template: `
@@ -14,6 +15,10 @@ export default {
     <ldd-info-card name="setup-assignments" :title="$tc('ld-opus.setup.assign.infoTitle')">
         {{ $tc('ld-opus.setup.assign.infoText') }}
     </ldd-info-card>
+
+    <mt-banner v-if="fromOrdo" variant="info" icon="regular-info-circle" :title="$tc('ld-opus.setup.assign.ordoTitle')">
+        {{ $tc('ld-opus.setup.assign.ordoText') }}
+    </mt-banner>
 
     <div v-if="users.length" class="ldd-filters" role="group" :aria-label="$tc('ld-opus.setup.assign.filterLabel')">
         <button
@@ -42,7 +47,8 @@ export default {
                     <div class="ldd-namecell">
                         <span class="ldd-sicon" :class="{ 'is--off': !user.active }"><mt-icon name="regular-user" size="18px" /></span>
                         <div>
-                            <a href="#" @click.prevent="editing = user">{{ user.name }}</a>
+                            <span v-if="fromOrdo">{{ user.name }}</span>
+                            <a v-else href="#" @click.prevent="editing = user">{{ user.name }}</a>
                             <small>{{ user.username }}</small>
                         </div>
                     </div>
@@ -65,7 +71,7 @@ export default {
                 </td>
                 <td class="lu-setup__actions-col">
                     <sw-context-button>
-                        <sw-context-menu-item @click="editing = user">{{ $tc('ld-opus.setup.assign.edit') }}</sw-context-menu-item>
+                        <sw-context-menu-item v-if="!fromOrdo" @click="editing = user">{{ $tc('ld-opus.setup.assign.edit') }}</sw-context-menu-item>
                         <sw-context-menu-item @click="logFor = user">{{ $tc('ld-opus.setup.history') }}</sw-context-menu-item>
                     </sw-context-button>
                 </td>
@@ -105,10 +111,14 @@ export default {
     mixins: [Mixin.getByName('notification'), Shopware.Mixin.getByName('ldd-design')],
 
     data() {
-        return { users: [], stations: [], isLoading: false, filter: 'all', editing: null, logFor: null };
+        // 0.23: source ordo = Zuordnung kommt aus den Ordo-Arbeitsplätzen, hier nur lesend
+        return { users: [], stations: [], source: 'opus', isLoading: false, filter: 'all', editing: null, logFor: null };
     },
 
     computed: {
+        fromOrdo() {
+            return this.source === 'ordo';
+        },
         filters() {
             return {
                 all: () => true,
@@ -140,8 +150,9 @@ export default {
         async load() {
             this.isLoading = true;
             try {
-                const [{ users }, { stations }] = await Promise.all([setupApi.assignments(), setupApi.stations()]);
+                const [{ users, source }, { stations }] = await Promise.all([setupApi.assignments(), setupApi.stations()]);
                 this.users = users;
+                this.source = source || 'opus';
                 this.stations = stations;
             } catch (error) {
                 this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.errors.load') });
