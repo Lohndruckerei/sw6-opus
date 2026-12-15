@@ -16,10 +16,15 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * - Planer (ld_opus.planner), Admins (ld_opus.admin), Shopware-Administratoren und Aufrufe ohne Admin-Benutzer
  *   (Integration, Automatik) sehen alle Stationen.
  * - Alle anderen sehen nur ihre zugeordneten Stationen; ohne Zuordnung keine, dafür ein Hinweis.
+ * 0.22 (U1, Korrekturen vor Neuaufbau 15.12.2026): Wer Opus nur ansehen darf (ld_opus.viewer ohne ld_opus.worker, z. B. Chefin,
+ * Kundenservice), sieht ebenfalls alle Stationen, nur lesend. Die Zuordnung regelt, wo jemand arbeitet; ohne Arbeitsrecht lief der
+ * Hinweis „Noch keiner Station zugeordnet“ in eine Sackgasse. Schreiben bleibt am Recht ld_opus.worker.
  */
 class StationAccess
 {
     public const SEES_ALL_PRIVILEGES = ['ld_opus.planner', 'ld_opus.admin'];
+    public const VIEWER_PRIVILEGE = 'ld_opus.viewer';
+    public const WORKER_PRIVILEGE = 'ld_opus.worker';
 
     public function __construct(private readonly Connection $connection)
     {
@@ -43,7 +48,8 @@ class StationAccess
             }
         }
 
-        return false;
+        // 0.22: nur ansehen → alle Stationen lesend
+        return $source->isAllowed(self::VIEWER_PRIVILEGE) && !$source->isAllowed(self::WORKER_PRIVILEGE);
     }
 
     /**

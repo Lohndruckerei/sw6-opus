@@ -21,6 +21,7 @@ class StationAssignmentService
     private const USER_SQL = <<<'SQL'
 SELECT LOWER(HEX(u.id)) AS id, u.first_name, u.last_name, u.username, u.active, u.admin,
        MAX(CASE WHEN r.id IS NOT NULL AND JSON_CONTAINS(r.privileges, '"ld_opus.viewer"') THEN 1 ELSE 0 END) AS viewer,
+       MAX(CASE WHEN r.id IS NOT NULL AND JSON_CONTAINS(r.privileges, '"ld_opus.worker"') THEN 1 ELSE 0 END) AS worker,
        MAX(CASE WHEN r.id IS NOT NULL AND (JSON_CONTAINS(r.privileges, '"ld_opus.planner"') OR JSON_CONTAINS(r.privileges, '"ld_opus.admin"')) THEN 1 ELSE 0 END) AS sees_all
 FROM `user` u
 LEFT JOIN acl_user_role ur ON ur.user_id = u.id
@@ -201,7 +202,8 @@ SQL;
             'name' => $name !== '' ? $name : (string) $row['username'],
             'username' => (string) $row['username'],
             'active' => (bool) $row['active'],
-            'seesAll' => (bool) $row['admin'] || (bool) $row['sees_all'],
+            // wie StationAccess::seesAll; 0.22: nur ansehen (viewer ohne worker) sieht alle
+            'seesAll' => (bool) $row['admin'] || (bool) $row['sees_all'] || ((bool) $row['viewer'] && !(bool) ($row['worker'] ?? false)),
             'stationIds' => [],
         ];
     }
