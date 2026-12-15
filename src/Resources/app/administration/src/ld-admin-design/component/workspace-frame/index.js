@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.4.0 (b6ea4ea) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.5.0 (2ec5cc2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
@@ -644,8 +644,13 @@ export default {
             }
             const entryText = this.activeEntry?.label || this.areas.find((area) => area.name === this.active)?.label || null;
             const hasFile = this.fileTitle !== null;
-            parts.push({ text: this.title, back: this.active || hasFile || this.embedded ? () => this.$router.push({ name: this.route }) : null });
-            if (this.active && entryText) {
+            // 4.5: der Rahmentitel (z. B. „Versand-Arbeitsplatz“) steht nicht mehr vor dem Eintrag; er bleibt nur,
+            // wenn sonst nichts zu zeigen ist (Startseite des Arbeitsplatzes ohne Eintrag und ohne Akte).
+            const showEntry = this.active && entryText;
+            if (!showEntry && !hasFile) {
+                parts.push({ text: this.title, back: null });
+            }
+            if (showEntry) {
                 parts.push({ text: entryText, back: hasFile ? () => this.$emit('close-file') : null });
             }
             if (hasFile) {

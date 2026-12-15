@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.4.0 (b6ea4ea) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.5.0 (2ec5cc2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Seitenrahmen für Einrichtungs- und Listenseiten in der Shopware-Administration (ab 4.4, DESIGN.md 7.29, Korrektur AD2).
  * Aus Mensuras `lm-page` (gleich `lv-page`): Smart-Bar mit Titel und Anzahl, Schalter „Markieren“, Aktionen, Suchleiste, Reiter oben.

@@ -1,5 +1,8 @@
 {
     "ldd-design": {
+        "sandbox": {
+            "band": "SANDBOX – nur Test"
+        },
         "states": {
             "ok": "Aktiv",
             "warn": "Prüfen",
