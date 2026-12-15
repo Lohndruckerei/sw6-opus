@@ -25,7 +25,8 @@
       "required": ["users"],
       "additionalProperties": false,
       "properties": {
-        "users": { "type": "array", "items": { "$ref": "#/$defs/assignmentUser" }, "description": "nach Name sortiert; aktive zuerst" }
+        "users": { "type": "array", "items": { "$ref": "#/$defs/assignmentUser" }, "description": "nach Name sortiert; aktive zuerst" },
+        "source": { "enum": ["ordo", "opus"], "description": "0.23: ordo = stationIds kommen aus den Ordo-Arbeitsplätzen, PUT wirkt nur im Rückfall; opus = eigene Zuordnung" }
       }
     },
     "assignmentWrite": {
@@ -47,7 +48,8 @@
       "properties": {
         "mode": { "enum": ["all", "assigned"], "description": "all = Planer, Admin, Shopware-Administrator oder Integration; assigned = nur zugeordnete Stationen" },
         "assignedStationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" }, "description": "eigene Zuordnung (auch bei mode all, z. B. um „Meine Station“ vorzuwählen)" },
-        "hint": { "type": ["string", "null"], "description": "Satz in der Sprache des Benutzers, wenn mode assigned und keine Station zugeordnet ist, sonst null" }
+        "hint": { "type": ["string", "null"], "description": "Satz in der Sprache des Benutzers, wenn mode assigned und keine Station zugeordnet ist, sonst null" },
+        "source": { "enum": ["ordo", "opus"], "description": "0.23: woher assignedStationIds kommt: ordo = Ordo-Arbeitsplätze (ordo.station_access), opus = eigene Zuordnung (Rückfall ohne Ordo)" }
       }
     }
   }
