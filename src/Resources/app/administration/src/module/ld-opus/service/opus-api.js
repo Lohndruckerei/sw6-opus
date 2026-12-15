@@ -7,6 +7,7 @@
  * Aktionen ändern dann nur den Stand im Browser. Sobald die Controller da sind, greift automatisch die echte API.
  */
 import { sharedLoader } from '../workspace-nav';
+import { apiClient, apiError } from '../../../ld-admin-design/api';
 
 // Beispielfälle des Vertrags nur über demo-data.js (wird erst im Testbetrieb nachgeladen), nicht hier importieren.
 
@@ -16,24 +17,20 @@ const TICKET_TIMEOUT_MS = 180000;
 let mode = null; // 'api' | 'demo'
 let demo = null;
 
-/** Shopwares HTTP-Client mit Anmeldung; gemeinsam für opus-api, setup-api und job-kinds. */
-export function http() {
-    return Shopware.Application.getContainer('init').httpClient;
+/**
+ * Welle 5 (Admin-Design 4.4, DESIGN.md 7.26): Header, Sprache und Fehlerform kommen aus der Vorlage (apiClient/apiError).
+ * `client()` liefert die Antwortdaten; die Aufrufe unten bekommen ihn als `h` (Methoden wie axios) und `o` (zusätzliche
+ * axios-Optionen, z. B. params).
+ */
+export { apiError };
+
+export function client() {
+    return apiClient();
 }
 
-export function headers() {
-    return { Authorization: `Bearer ${Shopware.Service('loginService').getToken()}` };
-}
-
-/** Fehler der API in eine einheitliche Form bringen: { status, code, detail, meta }. */
-export function apiError(error) {
-    const first = error?.response?.data?.errors?.[0] || {};
-    return {
-        status: error?.response?.status || error?.status || 0,
-        code: first.code || error?.code || null,
-        detail: first.detail || error?.detail || null,
-        meta: first.meta || error?.meta || {},
-    };
+/** Aktion gibt es in den Testdaten nicht: Fehler wie eine Server-Antwort mit Code DEMO (apiError der Vorlage liest ihn). */
+function demoUnavailable(status) {
+    return { response: { status, data: { errors: [{ code: 'DEMO', detail: '' }] } } };
 }
 
 async function demoData() {
@@ -65,7 +62,7 @@ async function detectMode() {
         return mode;
     }
     try {
-        await http().get(`${BASE}/stations`, { headers: headers() });
+        await client().get(`${BASE}/stations`);
         mode = 'api';
     } catch (error) {
         const { status, code } = apiError(error);
@@ -78,8 +75,7 @@ async function call(demoFn, apiFn) {
     if ((await detectMode()) === 'demo') {
         return demoFn(await demoData());
     }
-    const { data } = await apiFn(http(), { headers: headers() });
-    return data;
+    return apiFn(client(), {});
 }
 
 const api = {
@@ -179,7 +175,7 @@ const api = {
     /** 0.7: Maschine eines wartenden Schritts wählen (ld_opus.planner); die Testdaten kennen noch keine Prozesse. */
     assignStation(stepId, stationId, expectedRevision, reason = null) {
         return call(
-            () => { throw { status: 400, code: 'DEMO', detail: null }; },
+            () => { throw demoUnavailable(400); },
             (h, o) => h.put(`${BASE}/step/${stepId}/station`, { stationId, expectedRevision, reason }, o),
         );
     },
@@ -208,7 +204,7 @@ const api = {
     /** 0.8: Umleiten bzw. Verschieben (stepReroute); Antwort ist die Akte. In den Testdaten nicht möglich. */
     reroute(stepId, { expectedStatus, expectedRevision, toStationId, reasonCode, note = null, followUp = 'recommended' }) {
         return call(
-            () => { throw { status: 400, code: 'DEMO', detail: null }; },
+            () => { throw demoUnavailable(400); },
             (h, o) => h.post(`${BASE}/step/${stepId}/reroute`, { expectedStatus, expectedRevision, toStationId, reasonCode, note, followUp }, o),
         );
     },
@@ -231,7 +227,7 @@ const api = {
      */
     shipmentGroup(groupId, action, body, expectedRevision) {
         return call(
-            () => { throw { status: 400, code: 'DEMO', detail: null }; },
+            () => { throw demoUnavailable(400); },
             (h, o) => h.post(`${BASE}/shipment-group/${groupId}/${action}`, { ...body, expectedRevision }, o),
         );
     },
@@ -247,7 +243,7 @@ const api = {
     /** 0.21: Sammelform lesen; Antwort {gang, warnings}. */
     gang(gangId) {
         return call(
-            () => { throw { status: 404, code: 'DEMO', detail: null }; },
+            () => { throw demoUnavailable(404); },
             (h, o) => h.get(`${BASE}/gang/${gangId}`, o),
         );
     },
@@ -255,7 +251,7 @@ const api = {
     /** 0.21: Sammelform bilden {stationId, jobIds, note}; Antwort {gang, warnings}. */
     gangCreate(body) {
         return call(
-            () => { throw { status: 400, code: 'DEMO', detail: null }; },
+            () => { throw demoUnavailable(400); },
             (h, o) => h.post(`${BASE}/gang`, body, o),
         );
     },
@@ -266,7 +262,7 @@ const api = {
      */
     gangAction(gangId, action, body, expectedRevision) {
         return call(
-            () => { throw { status: 400, code: 'DEMO', detail: null }; },
+            () => { throw demoUnavailable(400); },
             (h, o) => h.post(`${BASE}/gang/${gangId}/${action}`, { ...body, expectedRevision }, o),
         );
     },
@@ -311,7 +307,7 @@ const api = {
         if ((await detectMode()) === 'demo') {
             return false;
         }
-        const { data } = await http().get(`/_action/document/${documentId}/${deepLinkCode}`, { headers: headers(), responseType: 'blob' });
+        const data = await client().get(`/_action/document/${documentId}/${deepLinkCode}`, { headers: { Accept: 'application/pdf' }, responseType: 'blob' });
         const url = window.URL.createObjectURL(data);
         window.open(url, '_blank', 'noopener');
         window.setTimeout(() => window.URL.revokeObjectURL(url), 60000);

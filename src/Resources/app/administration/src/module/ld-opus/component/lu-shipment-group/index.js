@@ -1,5 +1,5 @@
 import { GROUP_DESIGN, carrierColor } from '../../constants';
-import { formatDate, formatTime } from '../../format';
+import { formatDate, formatDateTime } from '../../../../ld-admin-design/format';
 
 /**
  * 0.12 (N6a): Karte einer Sendungsgruppe in der Versand-Ansicht (admin-shipping.schema.json#/$defs/shipmentGroup).
@@ -31,7 +31,7 @@ export default {
             :title="fromLabel ? $tc('ld-opus.shipping.origin.partialHelpFrom', 0, { label: fromLabel }) : $tc('ld-opus.shipping.origin.partialHelp')" />
         <span class="lu-shipment__due" :title="$tc('ld-opus.shipping.dueHelp')">
             <mt-icon name="regular-calendar" size="12px" />
-            {{ group.dueDate ? formatDate(group.dueDate) : $tc('ld-opus.shipping.noDue') }}
+            {{ group.dueDate ? formatDate(group.dueDate, { weekday: true, year: false }) : $tc('ld-opus.shipping.noDue') }}
         </span>
     </header>
 
@@ -82,14 +82,14 @@ export default {
     <p v-if="group.release" class="lu-shipment__release">
         <mt-icon name="regular-forward" size="12px" />
         <span>
-            {{ $tc('ld-opus.shipping.releasedBy', 0, { reason: group.release.reason, name: group.release.by?.name || '–', time: formatTime(group.release.at) }) }}
+            {{ $tc('ld-opus.shipping.releasedBy', 0, { reason: group.release.reason, name: group.release.by?.name || '–', time: formatDateTime(group.release.at, { short: true }) }) }}
         </span>
     </p>
 
     <div v-if="group.status === 'done'" class="lu-shipment__done">
         <p>
             <mt-icon name="regular-checkmark-s" size="12px" />
-            {{ $tc(group.pickup ? 'ld-opus.shipping.donePickupBy' : 'ld-opus.shipping.doneBy', 0, { name: group.finishedBy?.name || '–', time: formatTime(group.finishedAt) }) }}
+            {{ $tc(group.pickup ? 'ld-opus.shipping.donePickupBy' : 'ld-opus.shipping.doneBy', 0, { name: group.finishedBy?.name || '–', time: formatDateTime(group.finishedAt, { short: true }) }) }}
         </p>
         <p v-if="!group.pickup">
             <strong>{{ $tc('ld-opus.shipping.trackingTitle') }}:</strong>
@@ -209,7 +209,7 @@ export default {
 
     methods: {
         formatDate,
-        formatTime,
+        formatDateTime,
         carrierColor,
 
         /** 0.13: „Problem melden“/„Weiter“ je Position (Schritt an der Sammelstation), nur mit Recht Mitarbeiter */

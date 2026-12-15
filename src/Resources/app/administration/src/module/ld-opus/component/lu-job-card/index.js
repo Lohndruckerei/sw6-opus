@@ -1,5 +1,6 @@
 import { URGENCY_DESIGN, permittedActions } from '../../constants';
-import { formatDate, formatTime, printChip, repeatLabel, since } from '../../format';
+import { formatDate, formatDateTime, formatSince } from '../../../../ld-admin-design/format';
+import { printChip, repeatLabel } from '../../format';
 
 /**
  * Karte eines Arbeitsschritts in der Stationsansicht (queueItem aus dem Vertrag). Große Knöpfe (KONZEPT 3, E10):
@@ -13,6 +14,7 @@ import { formatDate, formatTime, printChip, repeatLabel, since } from '../../for
  * „Start“ des einzelnen Schritts, damit es nur einen Weg gibt.
  * 0.14: Chip der Job-Art (ND, REKLA, eigene) neben der Nummer; 0.14.1 Hinweiszeile des Ersatzes (job.replacementSummary)
  * und Warnung, wenn Ordo den Ersatz zurückgenommen hat, der Job aber schon läuft (job.cancelRequested).
+ * Welle 5: Knöpfe über ldd-station-actions compact (Hauptschritt, Problem melden, Umleiten unter „Mehr“).
  * U2: Die Bestellnummer führt zum Auftrag in Ordo (lu-order-link), ohne Ordo zur Shopware-Bestellung.
  */
 export default {
@@ -79,7 +81,7 @@ export default {
         />
         <span class="lu-job-card__due" :title="$tc('ld-opus.job.dueDate')">
             <mt-icon name="regular-calendar" size="12px" />
-            {{ formatDate(job.dueDate) }}
+            {{ formatDate(job.dueDate, { weekday: true, year: false }) }}
         </span>
     </header>
 
@@ -120,13 +122,13 @@ export default {
             <template v-if="item.previousStation"> · {{ $tc('ld-opus.station.from', 0, { station: item.previousStation.name }) }}</template>
         </template>
         <template v-else-if="item.status === 'in_progress'">
-            {{ $tc('ld-opus.station.startedBy', 0, { name: item.startedBy?.name || '–', time: formatTime(item.startedAt) }) }}
+            {{ $tc('ld-opus.station.startedBy', 0, { name: item.startedBy?.name || '–', time: formatDateTime(item.startedAt, { short: true }) }) }}
         </template>
         <template v-else-if="item.status === 'blocked'">
             {{ $tc('ld-opus.station.blockedHint') }}
         </template>
         <template v-else-if="item.status === 'done'">
-            {{ $tc('ld-opus.station.finishedBy', 0, { name: item.finishedBy?.name || '–', time: formatTime(item.finishedAt) }) }}
+            {{ $tc('ld-opus.station.finishedBy', 0, { name: item.finishedBy?.name || '–', time: formatDateTime(item.finishedAt, { short: true }) }) }}
         </template>
         <template v-if="item.status !== 'done'">
             · {{ item.nextStation ? $tc('ld-opus.station.next', 0, { station: item.nextStation.name }) : $tc('ld-opus.station.last') }}
@@ -134,79 +136,21 @@ export default {
         <template v-else-if="job.currentStation"> · {{ $tc('ld-opus.station.nowAt', 0, { station: job.currentStation.name }) }}</template>
     </p>
 
-    <footer v-if="actions.length || openShipping" class="lu-job-card__actions">
+    <!-- Welle 5 (DESIGN.md 7.20/7.30): gemeinsame Aktionsleiste in kompakter Form. Hauptschritt Start bzw. Fertig (an der
+         Sammelstation „Verpacken beginnen“ bzw. „Versand fertig“), daneben Problem melden, Umleiten unter „Mehr“. Was die Rolle
+         nicht darf, fehlt (allowedActions, Recht Mitarbeiter, „Nur ansehen“). „Sendung öffnen“ ist Ansehen und bleibt daneben. -->
+    <footer v-if="cardActions.length || showShippingLink" class="lu-job-card__actions">
+        <ldd-station-actions v-if="cardActions.length" compact :actions="cardActions" :busy="busy" @action="onAction" />
         <mt-button
-            v-if="packStart"
-            variant="primary"
-            size="large"
-            :disabled="busy"
-            :title="$tc('ld-opus.shipping.card.startHelp', collectOpen, { n: collectOpen })"
-            @click="$emit('pack-start', item)"
-        >
-            <mt-icon name="regular-box" size="16px" />
-            {{ $tc('ld-opus.shipping.card.start') }}
-        </mt-button>
-        <mt-button
-            v-if="openShipping"
-            :variant="shippingReady && !packStart ? 'primary' : 'secondary'"
-            :size="shippingReady && !packStart ? 'large' : 'small'"
-            :disabled="busy"
-            @click="$emit('shipping', { item, finish: shippingReady })"
-        >
-            <mt-icon :name="item.collect.pickup && shippingReady ? 'regular-checkmark-s' : 'regular-truck'" :size="shippingReady && !packStart ? '16px' : '14px'" />
-            {{ $tc(shippingReady ? (item.collect.pickup ? 'ld-opus.shipping.card.finishPickup' : 'ld-opus.shipping.card.finish') : 'ld-opus.shipping.card.open') }}
-        </mt-button>
-        <mt-button
-            v-if="actions.includes('start')"
-            variant="primary"
-            size="large"
-            :disabled="busy"
-            @click="$emit('start', item)"
-        >
-            <mt-icon name="regular-play" size="16px" />
-            {{ $tc('ld-opus.actions.start') }}
-        </mt-button>
-        <mt-button
-            v-if="actions.includes('finish')"
-            :variant="actions.includes('start') ? 'secondary' : 'primary'"
-            size="large"
-            :disabled="busy"
-            @click="$emit('finish', item)"
-        >
-            <mt-icon name="regular-checkmark-s" size="16px" />
-            {{ $tc('ld-opus.actions.finish') }}
-        </mt-button>
-        <mt-button
-            v-if="actions.includes('unblock')"
-            variant="primary"
-            size="large"
-            :disabled="busy"
-            @click="$emit('unblock', item)"
-        >
-            <mt-icon name="regular-play" size="16px" />
-            {{ $tc('ld-opus.actions.unblock') }}
-        </mt-button>
-        <mt-button
-            v-if="actions.includes('block')"
-            class="lu-job-card__problem"
+            v-if="showShippingLink"
+            class="lu-job-card__shipping"
             variant="secondary"
             size="small"
             :disabled="busy"
-            @click="$emit('block', item)"
+            @click="$emit('shipping', { item, finish: false })"
         >
-            <mt-icon name="regular-exclamation-triangle" size="14px" />
-            {{ $tc('ld-opus.actions.block') }}
-        </mt-button>
-        <mt-button
-            v-if="actions.includes('reroute')"
-            class="lu-job-card__reroute"
-            variant="secondary"
-            size="small"
-            :disabled="busy"
-            @click="$emit('reroute', item)"
-        >
-            <mt-icon name="regular-shuffle" size="14px" />
-            {{ $tc('ld-opus.actions.reroute') }}
+            <mt-icon name="regular-truck" size="12px" />
+            {{ $tc('ld-opus.shipping.card.open') }}
         </mt-button>
     </footer>
 </article>`,
@@ -303,6 +247,44 @@ export default {
         customerName() {
             return this.job.customer.company || this.job.customer.name;
         },
+        /** Welle 5: Aktionen für ldd-station-actions (Reihenfolge legt die Vorlage fest; Grund fragt Opus im eigenen Dialog). */
+        cardActions() {
+            const list = [];
+            const has = (key) => this.actions.includes(key);
+            if (this.packStart) {
+                list.push({
+                    key: 'pack', label: this.$tc('ld-opus.shipping.card.start'), icon: 'regular-box', main: true,
+                    tooltip: this.$tc('ld-opus.shipping.card.startHelp', this.collectOpen, { n: this.collectOpen }),
+                });
+            } else if (this.shippingReady) {
+                list.push({
+                    key: 'ship', main: true,
+                    label: this.$tc(this.item.collect.pickup ? 'ld-opus.shipping.card.finishPickup' : 'ld-opus.shipping.card.finish'),
+                    icon: this.item.collect.pickup ? 'regular-checkmark-s' : 'regular-truck',
+                });
+            }
+            const hasMain = list.length > 0;
+            if (has('start')) {
+                list.push({ key: 'start', label: this.$tc('ld-opus.actions.start'), icon: 'regular-play', main: !hasMain });
+            }
+            if (has('finish')) {
+                list.push({ key: 'finish', label: this.$tc('ld-opus.actions.finish'), icon: 'regular-checkmark-s', main: !hasMain && !has('start') });
+            }
+            if (has('unblock')) {
+                list.push({ key: 'unblock', label: this.$tc('ld-opus.actions.unblock'), icon: 'regular-play', main: !hasMain });
+            }
+            if (has('block')) {
+                list.push({ key: 'problem', reason: false });
+            }
+            if (has('reroute')) {
+                list.push({ key: 'reroute', reason: false });
+            }
+            return list;
+        },
+        /** „Sendung öffnen“ (nur ansehen), solange die Sendung nicht als Hauptschritt raus kann */
+        showShippingLink() {
+            return this.openShipping && !(this.shippingReady && !this.packStart);
+        },
         actions() {
             // Stationsansicht: nur Aktionen für Mitarbeiter (start, finish, block, unblock, 0.8 reroute); skip/move nur in der Akte
             return permittedActions(this.item.allowedActions, { canWork: this.canWork })
@@ -313,9 +295,18 @@ export default {
 
     methods: {
         formatDate,
-        formatTime,
+        formatDateTime,
         since(value) {
-            return since(value, (...args) => this.$tc(...args));
+            return formatSince(value, this.$tc.bind(this));
+        },
+
+        onAction({ key }) {
+            const events = { start: 'start', finish: 'finish', unblock: 'unblock', problem: 'block', reroute: 'reroute', pack: 'pack-start' };
+            if (key === 'ship') {
+                this.$emit('shipping', { item: this.item, finish: true });
+            } else if (events[key]) {
+                this.$emit(events[key], this.item);
+            }
         },
     },
 };

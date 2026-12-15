@@ -1,4 +1,4 @@
-import { formatTime } from '../../format';
+import { formatDateTime } from '../../../../ld-admin-design/format';
 
 /** Ab so vielen Motiv-Zeilen klappt die Gruppe ein (Mensura erlaubt bis 1.000 Motive). */
 const MOTIF_COLLAPSE = 12;
@@ -30,7 +30,7 @@ export default {
         {{ $tc(checklist.required ? 'ld-opus.checklist.introRequired' : 'ld-opus.checklist.introOptional') }}
     </p>
     <p v-else-if="checklist.checkedAt" class="ldd-muted lu-checklist__intro">
-        {{ $tc('ld-opus.checklist.checkedBy', 0, { name: checklist.checkedBy ? checklist.checkedBy.name : '–', time: formatTime(checklist.checkedAt) }) }}
+        {{ $tc('ld-opus.checklist.checkedBy', 0, { name: checklist.checkedBy ? checklist.checkedBy.name : '–', time: formatDateTime(checklist.checkedAt, { short: true }) }) }}
     </p>
 
     <template v-for="group in groups" :key="group.key">
@@ -124,7 +124,7 @@ export default {
     },
 
     methods: {
-        formatTime,
+        formatDateTime,
 
         /** „Stückzahl Motiv 2 von 3“ → „Stückzahl“ als Kopf der Gruppe (ohne Motivteil). */
         groupLabel() {

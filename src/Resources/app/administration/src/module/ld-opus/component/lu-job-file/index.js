@@ -1,6 +1,7 @@
 import opusApi, { apiError } from '../../service/opus-api';
 import { JOB_DESIGN, STEP_DESIGN, URGENCY_DESIGN, permittedActions } from '../../constants';
-import { formatDate, formatTime, repeatLabel } from '../../format';
+import { formatDate, formatDateTime } from '../../../../ld-admin-design/format';
+import { repeatLabel } from '../../format';
 import { clearChecklistDraft } from '../lu-checklist';
 
 const { Mixin } = Shopware;
@@ -43,7 +44,7 @@ export default {
                 <p class="ldd-header__meta">
                     <lu-order-link :order="job.order" :line-item-id="job.lineItem.id || null" />
                     · {{ customerName }}
-                    · {{ $tc('ld-opus.job.dueDate') }} {{ formatDate(job.dueDate) }}
+                    · {{ $tc('ld-opus.job.dueDate') }} {{ formatDate(job.dueDate, { weekday: true, year: false }) }}
                     <template v-if="job.currentStation"> · {{ $tc('ld-opus.station.nowAt', 0, { station: job.currentStation.name }) }}</template>
                     <span v-if="job.version" :title="$tc('ld-opus.job.versionHelp')"> · {{ $tc('ld-opus.job.version', 0, { n: job.version }) }}</span>
                 </p>
@@ -60,7 +61,7 @@ export default {
                         <template v-if="job.replacement.complaint && job.replacement.complaint.complaintNumber">
                             · {{ $tc('ld-opus.replacement.complaintNumber', 0, { number: job.replacement.complaint.complaintNumber }) }}
                         </template>
-                        · {{ job.replacement.requestedBy?.name || '–' }}, {{ formatTime(job.replacement.requestedAt) }}
+                        · {{ job.replacement.requestedBy?.name || '–' }}, {{ formatDateTime(job.replacement.requestedAt, { short: true }) }}
                     </span>
                 </p>
                 <p v-if="job.offRoute" class="lu-job-file__offroute">
@@ -72,7 +73,7 @@ export default {
                             to: job.offRoute.lastToStationName,
                             reason: job.offRoute.lastReason,
                         }) }}
-                        · {{ job.offRoute.lastBy?.name || '–' }}, {{ formatTime(job.offRoute.lastAt) }}
+                        · {{ job.offRoute.lastBy?.name || '–' }}, {{ formatDateTime(job.offRoute.lastAt, { short: true }) }}
                     </span>
                 </p>
             </div>
@@ -104,7 +105,7 @@ export default {
             :title="$tc('ld-opus.replacement.cancelRequestedTitle')"
         >
             {{ cancelWarning }}
-            <template v-if="job.replacement.cancelRequested.at"> · {{ formatTime(job.replacement.cancelRequested.at) }}</template>
+            <template v-if="job.replacement.cancelRequested.at"> · {{ formatDateTime(job.replacement.cancelRequested.at, { short: true }) }}</template>
             <br>{{ $tc('ld-opus.replacement.cancelRequestedHint') }}
         </mt-banner>
 
@@ -148,15 +149,15 @@ export default {
                                 />
                             </div>
                             <div class="ldd-muted lu-job-file__step-times">
-                                <template v-if="step.startedAt">{{ $tc('ld-opus.station.startedBy', 0, { name: step.startedBy?.name || '–', time: formatTime(step.startedAt) }) }}</template>
-                                <template v-if="step.finishedAt"> · {{ $tc('ld-opus.station.finishedBy', 0, { name: step.finishedBy?.name || '–', time: formatTime(step.finishedAt) }) }}</template>
-                                <template v-if="!step.startedAt && step.waitingSince && ['waiting', 'blocked'].includes(step.status)">{{ $tc('ld-opus.job.readySince', 0, { time: formatTime(step.waitingSince) }) }}</template>
+                                <template v-if="step.startedAt">{{ $tc('ld-opus.station.startedBy', 0, { name: step.startedBy?.name || '–', time: formatDateTime(step.startedAt, { short: true }) }) }}</template>
+                                <template v-if="step.finishedAt"> · {{ $tc('ld-opus.station.finishedBy', 0, { name: step.finishedBy?.name || '–', time: formatDateTime(step.finishedAt, { short: true }) }) }}</template>
+                                <template v-if="!step.startedAt && step.waitingSince && ['waiting', 'blocked'].includes(step.status)">{{ $tc('ld-opus.job.readySince', 0, { time: formatDateTime(step.waitingSince, { short: true }) }) }}</template>
                             </div>
                             <p v-if="step.status === 'blocked'" class="lu-job-file__blocked">
                                 <mt-icon name="regular-ban" size="12px" />
                                 <span>
                                     {{ step.blockReason || $tc('ld-opus.station.blockedNoReason') }}
-                                    <template v-if="step.blockedBy"> · {{ step.blockedBy.name }}, {{ formatTime(step.blockedAt) }}</template>
+                                    <template v-if="step.blockedBy"> · {{ step.blockedBy.name }}, {{ formatDateTime(step.blockedAt, { short: true }) }}</template>
                                     <template v-if="step.blockReasonCode === 'exchange'"><br>{{ $tc('ld-opus.problem.exchangeHint') }}</template>
                                     <template v-if="step.blockReasonCode === 'data_missing'"><br>{{ $tc('ld-opus.problem.dataMissingHint') }}</template>
                                 </span>
@@ -165,7 +166,7 @@ export default {
                                 <mt-icon name="regular-shuffle" size="12px" />
                                 <span>
                                     {{ $tc('ld-opus.reroute.stepRerouted', 0, { station: step.reroute.toStation.name, reason: step.reroute.reason }) }}
-                                    · {{ step.reroute.by?.name || '–' }}, {{ formatTime(step.reroute.at) }}
+                                    · {{ step.reroute.by?.name || '–' }}, {{ formatDateTime(step.reroute.at, { short: true }) }}
                                 </span>
                             </p>
                             <p v-else-if="step.status === 'skipped' && step.skipReason" class="lu-job-file__note">
@@ -250,7 +251,7 @@ export default {
             <div class="lu-job-file__side">
                 <mt-card :title="$tc('ld-opus.ticket.title')" position-identifier="lu-job-file-ticket">
                     <p v-if="job.ticket" class="ldd-muted">
-                        {{ $tc('ld-opus.ticket.last', 0, { number: job.ticket.documentNumber || '–', time: formatTime(job.ticket.createdAt) }) }}
+                        {{ $tc('ld-opus.ticket.last', 0, { number: job.ticket.documentNumber || '–', time: formatDateTime(job.ticket.createdAt, { short: true }) }) }}
                         <template v-if="job.ticket.createdBy"> · {{ job.ticket.createdBy.name }}</template>
                     </p>
                     <p v-else class="ldd-muted">{{ $tc('ld-opus.ticket.none') }}</p>
@@ -275,56 +276,48 @@ export default {
                     </div>
                 </mt-card>
 
-                <mt-card v-if="job.gang" :title="$tc('ld-opus.gang.cardTitle')" position-identifier="lu-job-file-gang">
-                    <lu-gang-card :gang="job.gang" :job-id="job.id" :can-work="rights.canWork" @changed="load" @open-job="openRepeatJob" />
-                </mt-card>
-
-                <mt-card v-if="job.repeatOf" :title="$tc('ld-opus.repeat.title')" position-identifier="lu-job-file-repeat">
-                    <lu-repeat-of :repeat-of="job.repeatOf" @open-job="openRepeatJob" />
-                </mt-card>
-
-                <mt-card :title="$tc('ld-opus.job.configurationTitle')" position-identifier="lu-job-file-config">
-                    <dl class="lu-job-file__facts">
-                        <template v-if="job.lineItem.calculation">
-                            <dt>{{ $tc('ld-opus.job.calculation') }}</dt><dd>{{ job.lineItem.calculation.label }}</dd>
-                        </template>
-                        <template v-if="job.lineItem.material">
-                            <dt>{{ $tc('ld-opus.job.material') }}</dt><dd>{{ job.lineItem.material.label }}</dd>
-                        </template>
-                        <template v-if="job.lineItem.format">
-                            <dt>{{ $tc('ld-opus.job.format') }}</dt><dd class="lu-num-inline">{{ job.lineItem.format.widthMm }} × {{ job.lineItem.format.heightMm }} mm</dd>
-                        </template>
-                        <dt>{{ $tc('ld-opus.job.quantity') }}</dt><dd class="lu-num-inline">{{ job.lineItem.quantity }}</dd>
-                        <template v-if="job.lineItem.motifs">
-                            <dt>{{ $tc('ld-opus.job.motifs') }}</dt><dd class="lu-num-inline">{{ job.lineItem.motifs }}</dd>
-                        </template>
-                        <template v-for="option in job.lineItem.options" :key="option.group">
-                            <dt>{{ option.groupLabel }}</dt><dd>{{ option.valueLabel }}</dd>
-                        </template>
-                        <template v-if="job.lineItem.printLabel">
-                            <dt>{{ $tc('ld-opus.job.print') }}</dt><dd>{{ job.lineItem.printLabel }}</dd>
-                        </template>
-                    </dl>
-                </mt-card>
-
-                <mt-card :title="$tc('ld-opus.job.logTitle')" position-identifier="lu-job-file-log">
-                    <ul class="lu-job-file__log">
-                        <li v-for="(entry, index) in logEntries" :key="index">
-                            <div>
-                                <strong>{{ logLabel(entry) }}</strong>
-                                <template v-if="entry.stationName"> · {{ entry.stationName }}</template>
-                            </div>
-                            <div class="ldd-muted">{{ entry.actor.name }} · {{ formatTime(entry.createdAt) }}</div>
-                            <div v-if="entry.reason" class="lu-job-file__reason">{{ entry.reason }}</div>
-                        </li>
-                    </ul>
-                    <div v-if="logCursor" class="lu-job-file__more">
-                        <mt-button variant="secondary" size="small" :is-loading="logLoading" :disabled="logLoading" @click="loadMoreLog">
-                            {{ $tc('ld-opus.job.logMore', logRemaining, { n: logRemaining }) }}
-                        </mt-button>
-                        <sw-help-text :text="$tc('ld-opus.job.logMoreHelp')" />
-                    </div>
-                </mt-card>
+                <!-- Welle 5 (DESIGN.md 7.31): Zusatzinfos eingeklappt in fester Reihenfolge; offen vorgegeben nur
+                     „Auftrag & Positionen“ (die Daten, nach denen produziert wird) -->
+                <ldd-sections>
+                    <ldd-section kind="order" name="opus-akte" :title="$tc('ld-opus.job.configurationTitle')" :summary="configSummary" default-open>
+                        <dl class="lu-job-file__facts">
+                            <template v-if="job.lineItem.calculation">
+                                <dt>{{ $tc('ld-opus.job.calculation') }}</dt><dd>{{ job.lineItem.calculation.label }}</dd>
+                            </template>
+                            <template v-if="job.lineItem.material">
+                                <dt>{{ $tc('ld-opus.job.material') }}</dt><dd>{{ job.lineItem.material.label }}</dd>
+                            </template>
+                            <template v-if="job.lineItem.format">
+                                <dt>{{ $tc('ld-opus.job.format') }}</dt><dd class="lu-num-inline">{{ job.lineItem.format.widthMm }} × {{ job.lineItem.format.heightMm }} mm</dd>
+                            </template>
+                            <dt>{{ $tc('ld-opus.job.quantity') }}</dt><dd class="lu-num-inline">{{ job.lineItem.quantity }}</dd>
+                            <template v-if="job.lineItem.motifs">
+                                <dt>{{ $tc('ld-opus.job.motifs') }}</dt><dd class="lu-num-inline">{{ job.lineItem.motifs }}</dd>
+                            </template>
+                            <template v-for="option in job.lineItem.options" :key="option.group">
+                                <dt>{{ option.groupLabel }}</dt><dd>{{ option.valueLabel }}</dd>
+                            </template>
+                            <template v-if="job.lineItem.printLabel">
+                                <dt>{{ $tc('ld-opus.job.print') }}</dt><dd>{{ job.lineItem.printLabel }}</dd>
+                            </template>
+                        </dl>
+                    </ldd-section>
+                    <ldd-section v-if="job.gang" name="opus-akte" :title="$tc('ld-opus.gang.cardTitle')" icon="regular-layer-group">
+                        <lu-gang-card :gang="job.gang" :job-id="job.id" :can-work="rights.canWork" @changed="load" @open-job="openRepeatJob" />
+                    </ldd-section>
+                    <ldd-section v-if="job.repeatOf" name="opus-akte" :title="$tc('ld-opus.repeat.title')" icon="regular-repeat">
+                        <lu-repeat-of :repeat-of="job.repeatOf" @open-job="openRepeatJob" />
+                    </ldd-section>
+                    <ldd-section kind="log" name="opus-akte" :count="job.logTotal ?? logEntries.length">
+                        <ldd-timeline :entries="timeline" :limit="5" group-by-day />
+                        <div v-if="logCursor" class="lu-job-file__more">
+                            <mt-button variant="secondary" size="small" :is-loading="logLoading" :disabled="logLoading" @click="loadMoreLog">
+                                {{ $tc('ld-opus.job.logMore', logRemaining, { n: logRemaining }) }}
+                            </mt-button>
+                            <sw-help-text :text="$tc('ld-opus.job.logMoreHelp')" />
+                        </div>
+                    </ldd-section>
+                </ldd-sections>
             </div>
         </div>
     </template>
@@ -483,6 +476,29 @@ export default {
             return this.job.customer.company ? `${this.job.customer.company} (${this.job.customer.name})` : this.job.customer.name;
         },
         /** 0.16: Protokoll der Akte plus nachgeladene Seiten, unten angehängt (neueste zuerst). */
+        /** Welle 5: Protokoll für ldd-timeline (Text = was geschah · Station, Grund als Zitat). */
+        timeline() {
+            return this.logEntries.map((entry, index) => ({
+                key: index,
+                at: entry.createdAt,
+                who: entry.actor?.name || '',
+                text: entry.stationName ? `${this.logLabel(entry)} · ${entry.stationName}` : this.logLabel(entry),
+                reason: entry.reason || null,
+                state: /blocked|cancel/.test(entry.action || '') ? 'warn' : (/finished/.test(entry.action || '') ? 'ok' : 'info'),
+            }));
+        },
+        /** Zugeklappt sichtbar: Material · Format · Menge */
+        configSummary() {
+            const item = this.job?.lineItem;
+            if (!item) {
+                return '';
+            }
+            return [
+                item.material?.label,
+                item.format ? `${item.format.widthMm} × ${item.format.heightMm} mm` : null,
+                `${this.$tc('ld-opus.job.quantity')} ${item.quantity}`,
+            ].filter(Boolean).join(' · ');
+        },
         logEntries() {
             return [...(this.job?.log || []), ...this.olderLog];
         },
@@ -519,7 +535,7 @@ export default {
 
     methods: {
         formatDate,
-        formatTime,
+        formatDateTime,
 
         async load() {
             this.isLoading = true;

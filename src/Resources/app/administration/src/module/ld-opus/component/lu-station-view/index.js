@@ -1,6 +1,6 @@
 import opusApi, { apiError } from '../../service/opus-api';
 import { COLUMNS, REFRESH_MS, isDueSoon, permittedActions } from '../../constants';
-import { formatTime } from '../../format';
+import { formatDateTime } from '../../../../ld-admin-design/format';
 import { clearChecklistDraft } from '../lu-checklist';
 
 /** U4: derselbe Code so kurz nacheinander gilt als doppelt gesendet (ms). */
@@ -36,95 +36,105 @@ const { Mixin } = Shopware;
  * Scan; ist er hier in Arbeit, meldet ihn der nächste Scan fertig (mit Prüfliste öffnet sich der Dialog). An der
  * Sammelstation gelten die Knöpfe der Sendung. Steht der Job woanders, sagt die Meldung, wo. Derselbe Code innerhalb
  * von SCAN_REPEAT_MS zählt nicht noch einmal (Scanner, die doppelt senden).
+ * Welle 5 (Admin-Design 4.4, DESIGN.md 7.30): Filter, Suche/Scan und Sonderfunktionen in ldd-station-bar; „Heute fällig“ ist ein
+ * Filter (zählt in der Leiste, „Zurücksetzen“ zeigt alles); die Erklärung ist eingeklappt; Maschinenwahl als ldd-picker.
  */
 export default {
     template: `
 <section class="lu-station-view">
-    <ldd-info-card name="station" :title="$tc('ld-opus.station.infoTitle')">
+    <!-- Welle 5 (DESIGN.md 7.30, Konzept §11.10): eine Stationsleiste direkt unter der Überschrift. Links Filter (eingeklappt,
+         „Heute fällig“ ist ein Filter wie die anderen) und Suche/Scan, rechts die Sonderfunktionen: Maschinenwahl (ldd-picker,
+         nur wenn die Ordo-Station mehrere Maschinen hat), Sammelform, Charge (alle gefilterten starten/fertig), Neu laden. -->
+    <ldd-station-bar
+        :name="'opus-station'"
+        :active-filters="activeFilters"
+        :filter-summary="filterSummary"
+        :tools="tools"
+        @tool="onTool"
+        @reset-filters="resetFilters"
+    >
+        <template #search>
+            <form v-if="mayWork" class="lu-station-view__scan" @submit.prevent="scan">
+                <mt-text-field
+                    v-model="scanTerm"
+                    :aria-label="$tc('ld-opus.scan.label')"
+                    :placeholder="$tc('ld-opus.scan.placeholder')"
+                    :disabled="scanning"
+                    v-tooltip="$tc('ld-opus.scan.help')"
+                />
+            </form>
+            <mt-text-field
+                v-model="term"
+                class="lu-station-view__term"
+                :aria-label="$tc('ld-opus.station.filterLabel')"
+                :placeholder="$tc('ld-opus.station.filterPlaceholder')"
+                v-tooltip="$tc('ld-opus.station.filterHelp')"
+                @update:model-value="onTermInput"
+            />
+        </template>
+        <template #filters>
+            <div class="ldd-filters" role="group" :aria-label="$tc('ld-opus.station.dueLabel')">
+                <button
+                    type="button"
+                    class="ldd-filter"
+                    :class="{ 'is--active': !showAll }"
+                    :aria-pressed="!showAll ? 'true' : 'false'"
+                    :title="$tc('ld-opus.station.dueTodayHelp')"
+                    @click="showAll = false"
+                >
+                    {{ $tc('ld-opus.station.dueToday') }} <b>{{ dueSoonCount }}</b>
+                </button>
+                <button
+                    type="button"
+                    class="ldd-filter"
+                    :class="{ 'is--active': showAll }"
+                    :aria-pressed="showAll ? 'true' : 'false'"
+                    @click="showAll = true"
+                >
+                    {{ $tc('ld-opus.station.dueAll') }} <b>{{ waitingAll.length }}</b>
+                </button>
+            </div>
+            <div v-if="materials.length > 1" class="ldd-filters" role="group" :aria-label="$tc('ld-opus.station.materialLabel')">
+                <button
+                    type="button"
+                    class="ldd-filter"
+                    :class="{ 'is--active': !material }"
+                    :aria-pressed="!material ? 'true' : 'false'"
+                    @click="material = null"
+                >
+                    {{ $tc('ld-opus.station.materialAll') }} <b>{{ openItems.length }}</b>
+                </button>
+                <button
+                    v-for="entry in materials"
+                    :key="entry.key"
+                    type="button"
+                    class="ldd-filter"
+                    :class="{ 'is--active': material === entry.key }"
+                    :aria-pressed="material === entry.key ? 'true' : 'false'"
+                    @click="material = entry.key"
+                >
+                    {{ entry.label }} <b>{{ entry.count }}</b>
+                </button>
+            </div>
+        </template>
+        <template v-if="machines && machines.length > 1" #tools>
+            <ldd-picker
+                class="lu-station-view__machine"
+                :items="machineItems"
+                :active="station.id"
+                @select="(id) => id && $emit('select-machine', id)"
+            />
+        </template>
+    </ldd-station-bar>
+
+    <ldd-info-card name="station" :title="$tc('ld-opus.station.infoTitle')" start-closed>
         {{ $tc('ld-opus.station.infoText') }}
     </ldd-info-card>
 
-    <div class="lu-station-view__toolbar">
-        <form v-if="mayWork" class="lu-station-view__scan" @submit.prevent="scan">
-            <mt-text-field
-                v-model="scanTerm"
-                :label="$tc('ld-opus.scan.label')"
-                :help-text="$tc('ld-opus.scan.help')"
-                :placeholder="$tc('ld-opus.scan.placeholder')"
-                :disabled="scanning"
-            />
-        </form>
-        <mt-text-field
-            v-model="term"
-            class="lu-station-view__term"
-            :label="$tc('ld-opus.station.filterLabel')"
-            :help-text="$tc('ld-opus.station.filterHelp')"
-            :placeholder="$tc('ld-opus.station.filterPlaceholder')"
-            @update:model-value="onTermInput"
-        />
-        <div v-if="materials.length > 1" class="ldd-filters" role="group" :aria-label="$tc('ld-opus.station.materialLabel')">
-            <button
-                type="button"
-                class="ldd-filter"
-                :class="{ 'is--active': !material }"
-                :aria-pressed="!material ? 'true' : 'false'"
-                @click="material = null"
-            >
-                {{ $tc('ld-opus.station.materialAll') }} <b>{{ openItems.length }}</b>
-            </button>
-            <button
-                v-for="entry in materials"
-                :key="entry.key"
-                type="button"
-                class="ldd-filter"
-                :class="{ 'is--active': material === entry.key }"
-                :aria-pressed="material === entry.key ? 'true' : 'false'"
-                @click="material = entry.key"
-            >
-                {{ entry.label }} <b>{{ entry.count }}</b>
-            </button>
-        </div>
-        <div v-if="queue" class="ldd-filters" role="group" :aria-label="$tc('ld-opus.station.dueLabel')">
-            <button
-                type="button"
-                class="ldd-filter"
-                :class="{ 'is--active': !showAll }"
-                :aria-pressed="!showAll ? 'true' : 'false'"
-                :title="$tc('ld-opus.station.dueTodayHelp')"
-                @click="showAll = false"
-            >
-                {{ $tc('ld-opus.station.dueToday') }} <b>{{ dueSoonCount }}</b>
-            </button>
-            <button
-                type="button"
-                class="ldd-filter"
-                :class="{ 'is--active': showAll }"
-                :aria-pressed="showAll ? 'true' : 'false'"
-                @click="showAll = true"
-            >
-                {{ $tc('ld-opus.station.dueAll') }} <b>{{ waitingAll.length }}</b>
-            </button>
-        </div>
-        <span class="lu-station-view__spacer"></span>
-        <span v-if="queue" class="ldd-muted lu-station-view__stand">
-            {{ $tc('ld-opus.station.upcoming', queue.upcoming, { n: queue.upcoming }) }} ·
-            {{ $tc('ld-opus.station.updated', 0, { time: formatTime(queue.generatedAt) }) }}
-        </span>
-        <mt-button
-            v-if="mayWork && !station.shipping"
-            variant="secondary"
-            size="small"
-            :title="$tc('ld-opus.gang.create.openHelp')"
-            @click="gangCreating = true"
-        >
-            <mt-icon name="regular-layer-group" size="14px" />
-            {{ $tc('ld-opus.gang.create.open') }}
-        </mt-button>
-        <mt-button variant="secondary" size="small" :disabled="isLoading" @click="load">
-            <mt-icon name="regular-sync" size="14px" />
-            {{ $tc('ld-opus.station.reload') }}
-        </mt-button>
-    </div>
+    <p v-if="queue" class="ldd-muted lu-station-view__stand">
+        {{ $tc('ld-opus.station.upcoming', queue.upcoming, { n: queue.upcoming }) }} ·
+        {{ $tc('ld-opus.station.updated', 0, { time: formatDateTime(queue.generatedAt, { short: true }) }) }}
+    </p>
 
     <!-- 0.21: Sammelformen, deren Mitglieder gerade an dieser Maschine stehen -->
     <div v-if="gangs.length" class="lu-station-view__gangs">
@@ -137,30 +147,6 @@ export default {
             @changed="load"
             @open-job="$emit('open-job', $event)"
         />
-    </div>
-
-    <div v-if="mayWork && isFiltered && queue" class="lu-station-view__bulk" role="group" :aria-label="$tc('ld-opus.bulk.label')">
-        <mt-button
-            variant="secondary"
-            size="small"
-            :disabled="!bulkStart.items.length || !!busyStep"
-            :title="$tc('ld-opus.bulk.startHelp')"
-            @click="openBulk('start')"
-        >
-            <mt-icon name="regular-play" size="14px" />
-            {{ $tc('ld-opus.bulk.start', bulkStart.items.length, { n: bulkStart.items.length }) }}
-        </mt-button>
-        <mt-button
-            variant="secondary"
-            size="small"
-            :disabled="!bulkFinish.items.length || !!busyStep"
-            :title="$tc('ld-opus.bulk.finishHelp')"
-            @click="openBulk('finish')"
-        >
-            <mt-icon name="regular-checkmark-s" size="14px" />
-            {{ $tc('ld-opus.bulk.finish', bulkFinish.items.length, { n: bulkFinish.items.length }) }}
-        </mt-button>
-        <span class="ldd-muted">{{ $tc('ld-opus.bulk.hint') }}</span>
     </div>
 
     <p v-if="queue && hiddenLater && waitingVisible.length" class="ldd-muted lu-station-view__hidden">
@@ -310,11 +296,13 @@ export default {
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('lu-edit')],
 
-    emits: ['open-job', 'open-shipping', 'changed'],
+    emits: ['open-job', 'open-shipping', 'changed', 'select-machine'],
 
     props: {
         station: { type: Object, required: true },
         canWork: { type: Boolean, default: false },
+        /** Welle 5: Maschinen der Ordo-Station [{ id, name, icon, open }] für die Maschinenwahl (ldd-picker); null = eine Maschine */
+        machines: { type: Array, default: null },
     },
 
     data() {
@@ -354,6 +342,53 @@ export default {
         /** Rechte und „Nur ansehen“ (lu-edit): ohne Bearbeiten keine Scan-, Sammel- und Kartenaktionen. */
         mayWork() {
             return this.canWork && this.luCanEdit;
+        },
+        /** Welle 5: „Heute fällig“ und Material zählen als Filter der Stationsleiste (Suche nicht). */
+        activeFilters() {
+            return (this.showAll ? 0 : 1) + (this.material ? 1 : 0);
+        },
+        filterSummary() {
+            const parts = [];
+            if (!this.showAll) {
+                parts.push(this.$tc('ld-opus.station.dueToday'));
+            }
+            if (this.material) {
+                const entry = this.materials.find((m) => m.key === this.material);
+                parts.push(`${this.$tc('ld-opus.job.material')}: ${entry ? entry.label : this.material}`);
+            }
+            return parts.join(' · ');
+        },
+        machineItems() {
+            return (this.machines || []).map((machine) => ({
+                name: machine.id, label: machine.name, icon: machine.icon || 'regular-cog', count: machine.open ?? null,
+            }));
+        },
+        /**
+         * Welle 5: Sonderfunktionen rechts (erste zwei als Knöpfe, Rest unter „Werkzeuge“). Charge (alle gefilterten starten/
+         * fertig) nur bei gefilterter Liste, damit niemand aus Versehen die ganze Station startet; Bearbeiten-Werkzeuge mit edit.
+         */
+        tools() {
+            const list = [];
+            if (this.mayWork && this.isFiltered && this.queue) {
+                list.push({
+                    key: 'bulk-start', icon: 'regular-play', edit: true, disabled: !this.bulkStart.items.length || !!this.busyStep,
+                    label: this.$tc('ld-opus.bulk.start', this.bulkStart.items.length, { n: this.bulkStart.items.length }),
+                    tooltip: this.$tc('ld-opus.bulk.startHelp'),
+                });
+                list.push({
+                    key: 'bulk-finish', icon: 'regular-checkmark-s', edit: true, disabled: !this.bulkFinish.items.length || !!this.busyStep,
+                    label: this.$tc('ld-opus.bulk.finish', this.bulkFinish.items.length, { n: this.bulkFinish.items.length }),
+                    tooltip: this.$tc('ld-opus.bulk.finishHelp'),
+                });
+            }
+            if (this.mayWork && !this.station.shipping) {
+                list.push({
+                    key: 'gang', icon: 'regular-layer-group', edit: true,
+                    label: this.$tc('ld-opus.gang.create.open'), tooltip: this.$tc('ld-opus.gang.create.openHelp'),
+                });
+            }
+            list.push({ key: 'reload', icon: 'regular-sync', label: this.$tc('ld-opus.station.reload'), disabled: this.isLoading });
+            return list;
         },
         openItems() {
             return this.queue ? [...this.queue.waiting, ...this.queue.inProgress, ...(this.queue.blocked || [])] : [];
@@ -446,7 +481,24 @@ export default {
     },
 
     methods: {
-        formatTime,
+        formatDateTime,
+
+        onTool(key) {
+            if (key === 'bulk-start') {
+                this.openBulk('start');
+            } else if (key === 'bulk-finish') {
+                this.openBulk('finish');
+            } else if (key === 'gang') {
+                this.gangCreating = true;
+            } else if (key === 'reload') {
+                this.load();
+            }
+        },
+
+        resetFilters() {
+            this.showAll = true;
+            this.material = null;
+        },
 
         onTermInput() {
             window.clearTimeout(this.termTimer);

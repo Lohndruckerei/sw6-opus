@@ -6,7 +6,7 @@
  * mit den Beispielfällen des Vertrags (setup-demo.js) – auch für die Stationen, damit Regeln und Stationen
  * zusammenpassen. Die Stationsansicht ist davon unabhängig (opus-api.js).
  */
-import { apiError, currentActor, headers, http } from './opus-api';
+import { apiError, client, currentActor } from './opus-api';
 // Beispielfälle des Vertrags nur über setup-demo.js (wird erst im Testbetrieb nachgeladen), nicht hier importieren.
 
 const BASE = '/_action/ld-opus';
@@ -136,7 +136,7 @@ async function detectMode() {
         return mode;
     }
     try {
-        await http().get(`${BASE}/routing-rules`, { headers: headers() });
+        await client().get(`${BASE}/routing-rules`);
         mode = 'api';
     } catch (error) {
         const { status, code } = apiError(error);
@@ -149,8 +149,7 @@ async function call(demoFn, apiFn) {
     if ((await detectMode()) === 'demo') {
         return demoFn(await demoData());
     }
-    const { data } = await apiFn(http(), { headers: headers() });
-    return data;
+    return apiFn(client(), {});
 }
 
 /** Felder aus meta.errors nach Pfad, z. B. { shortName: 'Das Kürzel …', 'actions/0/stationId': '…' }. */

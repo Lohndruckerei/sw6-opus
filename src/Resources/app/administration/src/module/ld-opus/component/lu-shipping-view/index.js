@@ -58,10 +58,6 @@ export default {
             </mt-button>
         </header>
 
-        <ldd-info-card name="shipping" :title="$tc('ld-opus.shipping.infoTitle')">
-            {{ $tc('ld-opus.shipping.infoText') }}
-        </ldd-info-card>
-
         <mt-banner v-if="warnings.length" variant="attention" :title="$tc('ld-opus.shipping.warningsTitle')" closable @close="warnings = []">
             <ul class="lu-shipping__warnings">
                 <li v-for="(w, index) in warnings" :key="index">
@@ -92,6 +88,13 @@ export default {
                 @open-job="$emit('open-job', $event)"
             />
         </div>
+
+        <!-- Welle 5 (DESIGN.md 7.30/7.31): langer Erklärtext „Sammelversand“ unten als eingeklappter Hilfe-Abschnitt -->
+        <ldd-sections plain>
+            <ldd-section kind="help" name="opus-versand" :title="$tc('ld-opus.shipping.infoTitle')">
+                <p class="lu-shipping__help">{{ $tc('ld-opus.shipping.infoText') }}</p>
+            </ldd-section>
+        </ldd-sections>
     </template>
 
     <!-- je Dialog ein eigenes div mit v-if (sw-modal hängt sich an body, siehe lu-station-view) -->

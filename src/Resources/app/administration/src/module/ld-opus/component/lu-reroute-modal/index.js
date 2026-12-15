@@ -13,6 +13,8 @@ const KIND_DESIGN = { new_target: 'ok', new_follow_up: 'ok', reused_target: 'ok'
  * 3. Vorschau aus reroute-preview: neue, vorgeschlagene, wiederverwendete und übersprungene Schritte, Maschinenwahl der
  *    Folgeschritte; „Vorschlag übernehmen | keiner“ lädt die Vorschau neu
  * 4. Häkchen „Ich habe die Vorschau geprüft“, erst dann „Umleiten“ (reroute)
+ * Welle 5 (DESIGN.md 7.27): gebaut auf ldd-reason-modal; Ziel, Grund-Code, Vorschau und Häkchen im Slot, der Hinweis ist
+ * das Grund-Feld der Vorlage (Pflicht bei „Sonstiges“).
  * 0.11: Aus einer Abweichung der Prüfliste kommt er mit Vorschlag (presetStationId, presetReason reprint, Hinweis).
  *
  * Lädt die Akte selbst (expectedRevision, Status des Schritts), damit er von der Station (queueItem ohne revision)
@@ -20,11 +22,21 @@ const KIND_DESIGN = { new_target: 'ok', new_follow_up: 'ok', reused_target: 'ok'
  */
 export default {
     template: `
-<sw-modal class="lu-modal" :class="lddDesignClass"
-    class="lu-reroute"
+<ldd-reason-modal
+    class="lu-modal lu-reroute"
     :title="$tc('ld-opus.reroute.title', 0, { number: jobNumber, station: fromName })"
-    variant="large"
-    @modal-close="$emit('close')"
+    size="large"
+    :label="$tc(reasonCode === 'other' ? 'ld-opus.reroute.noteRequired' : 'ld-opus.reroute.note')"
+    :help-text="$tc('ld-opus.reroute.noteHelp')"
+    :placeholder="$tc('ld-opus.reroute.notePlaceholder')"
+    :confirm-label="$tc('ld-opus.reroute.button')"
+    :initial="presetNote || ''"
+    :required="reasonCode === 'other'"
+    :can-confirm="canSubmit"
+    :busy="busy"
+    :error="errors.note || null"
+    @confirm="({ reason }) => submit(reason)"
+    @close="$emit('close')"
 >
     <mt-loader v-if="!job && loading" />
 
@@ -56,15 +68,6 @@ export default {
             :error="fieldError('reasonCode')"
         />
         <p v-if="reasonCode" class="ldd-muted lu-form__hint">{{ $tc('ld-opus.reroute.reasonHints.' + reasonCode) }}</p>
-
-        <mt-textarea
-            v-model="note"
-            :label="$tc(reasonCode === 'other' ? 'ld-opus.reroute.noteRequired' : 'ld-opus.reroute.note')"
-            :help-text="$tc('ld-opus.reroute.noteHelp')"
-            :placeholder="$tc('ld-opus.reroute.notePlaceholder')"
-            :maxlength="1000"
-            :error="fieldError('note')"
-        />
 
         <section v-if="toStationId" class="lu-reroute__preview" :aria-label="$tc('ld-opus.reroute.previewTitle')">
             <h3 class="lu-reroute__preview-title">
@@ -122,18 +125,7 @@ export default {
         />
         <p v-if="error" class="lu-form__error">{{ error }}</p>
     </template>
-
-    <template #modal-footer>
-        <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
-        <mt-button variant="primary" size="small" :disabled="!canSubmit" @click="submit">
-            <mt-icon name="regular-shuffle" size="14px" />
-            {{ $tc('ld-opus.reroute.button') }}
-        </mt-button>
-    </template>
-</sw-modal>`,
-
-    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über lddDesignClass am Dialog
-    mixins: [Shopware.Mixin.getByName('ldd-design')],
+</ldd-reason-modal>`,
 
     emits: ['close', 'done', 'conflict'],
 
@@ -151,7 +143,7 @@ export default {
     data() {
         return {
             job: null, loading: false, targets: [],
-            toStationId: null, reasonCode: this.presetReason, note: this.presetNote || '', followUp: 'recommended',
+            toStationId: null, reasonCode: this.presetReason, followUp: 'recommended',
             plan: null, previewLoading: false, previewError: null,
             confirmed: false, busy: false, error: null, errors: {},
         };
@@ -183,20 +175,15 @@ export default {
         offersFollowUp() {
             return !!this.plan && ['back', 'data_check'].includes(this.plan.case);
         },
-        noteMissing() {
-            return this.reasonCode === 'other' && !this.note.trim();
-        },
+        /** Den Hinweis (Pflicht bei „Sonstiges“) prüft ldd-reason-modal selbst. */
         canSubmit() {
-            return !this.busy && !!this.plan && !this.previewLoading && !!this.reasonCode && !this.noteMissing && this.confirmed;
+            return !!this.plan && !this.previewLoading && !!this.reasonCode && this.confirmed;
         },
     },
 
     watch: {
         reasonCode() {
             this.errors = { ...this.errors, reasonCode: null };
-        },
-        note() {
-            this.errors = { ...this.errors, note: null };
         },
     },
 
@@ -277,12 +264,13 @@ export default {
          * Nach dem Erfolg zuerst den eigenen Zustand zurücksetzen und dann `done` melden: Der Aufrufer entfernt den
          * Dialog sofort; danach darf er nichts mehr an sich ändern (sonst Vue-Fehler insertBefore beim Schließen).
          */
-        async submit() {
-            if (!this.canSubmit) {
+        async submit(note) {
+            if (!this.canSubmit || this.busy) {
                 return;
             }
             this.busy = true;
             this.error = null;
+            this.errors = { ...this.errors, note: null };
             let job = null;
             try {
                 job = await opusApi.reroute(this.stepId, {
@@ -290,7 +278,7 @@ export default {
                     expectedRevision: this.job.revision ?? 0,
                     toStationId: this.toStationId,
                     reasonCode: this.reasonCode,
-                    note: this.note.trim() || null,
+                    note: note || null,
                     followUp: this.offersFollowUp ? this.followUp : 'none',
                 });
             } catch (error) {

@@ -25,8 +25,11 @@ function openOf(counts) {
  * U1 (Korrekturen vor Neuaufbau): Die Einrichtung steht nur in der Leiste, wer dort etwas pflegen darf (`canSetup`:
  * ld_opus.admin oder ld_opus.planner). Wer an den Maschinen arbeitet oder nur ansieht, bekommt keinen Eintrag, der zu
  * grauen Knöpfen führt (KONZEPT-STATIONEN 11.10: nicht erlaubte Knöpfe ausblenden).
+ * Welle 5 (Admin-Design 4.4, DESIGN.md 7.18): Einrichtungs-Einträge tragen ihr Recht (`setupPrivilege`): Kennzahlen
+ * ld_opus.metrics, Einrichtung das vorhandene von ld_opus.admin bzw. ld_opus.planner – so sehen auch Einrichter ohne
+ * Mitarbeiter-Recht die Einträge.
  */
-export function buildEntries(stations, { canMetrics = false, canSetup = false } = {}) {
+export function buildEntries(stations, { canMetrics = false, canSetup = false, setupPrivilege = 'ld_opus.planner' } = {}) {
     const entries = sorted(stations).map((station) => ({
         name: station.id,
         label: station.name,
@@ -34,10 +37,16 @@ export function buildEntries(stations, { canMetrics = false, canSetup = false } 
         to: { name: WORKSPACE_ROUTE, params: { stationId: station.id } },
     }));
     if (canMetrics) {
-        entries.push({ name: METRICS_ENTRY, label: 'ld-opus.metrics.button', icon: 'regular-chart-line', setup: true, to: { name: 'ld.opus.metrics' } });
+        entries.push({
+            name: METRICS_ENTRY, label: 'ld-opus.metrics.button', icon: 'regular-chart-line', setup: true, setupPrivilege: 'ld_opus.metrics',
+            to: { name: 'ld.opus.metrics' },
+        });
     }
     if (canSetup) {
-        entries.push({ name: SETUP_ENTRY, label: 'ld-opus.setup.button', icon: 'regular-cog', setup: true, to: { name: 'ld.opus.setup', params: { tab: 'stationen' } } });
+        entries.push({
+            name: SETUP_ENTRY, label: 'ld-opus.setup.button', icon: 'regular-cog', setup: true, setupPrivilege,
+            to: { name: 'ld.opus.setup', params: { tab: 'stationen' } },
+        });
     }
 
     return entries;

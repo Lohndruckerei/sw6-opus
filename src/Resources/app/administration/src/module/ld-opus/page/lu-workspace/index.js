@@ -31,6 +31,8 @@ function hasOrderPanel() {
  * Maschine. Fasst die Ordo-Station mehrere Maschinen zusammen (z. B. „Druck Mimaki A+B“), steht im Stationsbereich unter dem Kopf
  * die Maschinenwahl mit dem Offenen je Maschine; Wechsel und Akte behalten station/ws in der Adresse, damit die Leiste die
  * Ordo-Station markiert lässt.
+ * Welle 5 (DESIGN.md 7.30): kein eigener Kopf mehr im Stationsbereich; die Maschinenwahl steht als ldd-picker rechts in der
+ * Stationsleiste (lu-station-view), die Überschrift ist der Name der Station.
  */
 export default {
     template: `
@@ -108,29 +110,12 @@ export default {
         </template>
 
         <template v-else-if="activeStation">
-            <!-- U1: Stationsbereich – Maschinenwahl, wenn die Ordo-Station mehrere Maschinen zusammenfasst -->
-            <div
-                v-if="machineGroup"
-                class="ldd-filters lu-workspace__machines"
-                role="group"
-                :aria-label="$tc('ld-opus.workspace.machinePick')"
-            >
-                <button
-                    v-for="machine in machineGroup"
-                    :key="machine.id"
-                    type="button"
-                    class="ldd-filter"
-                    :class="{ 'is--active': machine.id === activeStation.id }"
-                    :aria-pressed="machine.id === activeStation.id ? 'true' : 'false'"
-                    @click="selectStation(machine.id, true)"
-                >
-                    <mt-icon :name="machine.icon || 'regular-cog'" size="14px" />
-                    {{ machine.name }} <b>{{ openOf(machine) }}</b>
-                </button>
-            </div>
+            <!-- Welle 5: Maschinenwahl (Ordo-Station mit mehreren Maschinen) als ldd-picker rechts in der Stationsleiste -->
             <lu-station-view
                 :station="activeStation"
                 :can-work="canWork"
+                :machines="machineChoices"
+                @select-machine="selectStation($event, true)"
                 @open-job="openJob($event, activeStation.id)"
                 @open-shipping="openShipping"
                 @changed="updateStation"
@@ -245,6 +230,12 @@ export default {
                 .map((id) => this.stations.find((station) => station.id === id))
                 .filter(Boolean);
             return list.length > 1 ? list : null;
+        },
+        /** Welle 5: Maschinen für ldd-picker der Stationsleiste (offen je Maschine); null bei nur einer. */
+        machineChoices() {
+            return this.machineGroup
+                ? this.machineGroup.map((machine) => ({ id: machine.id, name: machine.name, icon: machine.icon, open: this.openOf(machine) }))
+                : null;
         },
         /** U1: Zähler neben der Überschrift (überfällig, angehalten) nur in der Stationsansicht. */
         headingStation() {

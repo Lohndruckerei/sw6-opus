@@ -1,4 +1,4 @@
-import opusApi, { apiError, http, headers } from '../../service/opus-api';
+import opusApi, { apiError, client } from '../../service/opus-api';
 import { setProblemHost, clearProblemHost, stepIdOf, workspacesFromActions } from '../../problem-host';
 
 /**
@@ -78,7 +78,7 @@ export default {
                 return [];
             }
             try {
-                const { data } = await http().get(`/_action/ld-ordo/order/${context.ordoOrderId}/actions`, { headers: headers() });
+                const data = await client().get(`/_action/ld-ordo/order/${context.ordoOrderId}/actions`);
                 return workspacesFromActions(data, context.positionId);
             } catch {
                 return [];

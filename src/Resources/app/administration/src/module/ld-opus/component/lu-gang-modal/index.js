@@ -1,4 +1,5 @@
 import opusApi, { apiError } from '../../service/opus-api';
+import { formatNumber } from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 
@@ -151,7 +152,7 @@ export default {
         },
 
         area(value) {
-            return `${Number(value).toLocaleString(this.$i18n?.locale || 'de-DE', { maximumFractionDigits: 2 })} m²`;
+            return formatNumber(value, { unit: 'm²' });
         },
 
         async create(group) {

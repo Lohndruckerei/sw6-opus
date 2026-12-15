@@ -6,7 +6,7 @@
  * Testdaten: Solange GET job-kinds fehlt (404 ohne OPUS-Code), arbeitet die Liste mit dem Beispielfall v014 im Speicher.
  * Der Beispielfall wird erst dann nachgeladen, damit er nicht im Paket jeder Opus-Seite steckt.
  */
-import { apiError, headers, http } from './opus-api';
+import { apiError, client } from './opus-api';
 
 const BASE = '/_action/ld-opus';
 
@@ -99,7 +99,7 @@ const demo = {
 async function call(demoFn, apiFn) {
     if (mode !== 'demo') {
         try {
-            const { data } = await apiFn(http(), { headers: headers() });
+            const data = await apiFn(client(), {});
             mode = 'api';
             return data;
         } catch (error) {

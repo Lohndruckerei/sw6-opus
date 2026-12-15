@@ -28,7 +28,8 @@
             "overCapacity": "über Kapazität {n}",
             "tileMeta": "{active} in Arbeit · {done} fertig",
             "tileOffRoute": "keiner umgeleitet | 1 umgeleitet | {n} umgeleitet",
-            "orderPanel": "Auftrag"
+            "orderPanel": "Auftrag",
+            "setupTitle": "Opus"
         },
         "station": {
             "infoTitle": "Maschinenansicht",
@@ -58,7 +59,7 @@
             "blockedCount": "keiner angehalten | 1 angehalten | {n} angehalten",
             "blockedNoReason": "Angehalten – den Grund zeigt die Akte.",
             "blockedHint": "nicht weiterbearbeiten, bis der Schritt fortgesetzt wird",
-            "waitingSince": "wartet seit {since}",
+            "waitingSince": "wartet, kam {since}",
             "from": "von {station}",
             "next": "danach {station}",
             "last": "letzter Schritt",
@@ -262,11 +263,6 @@
                 "dissolved": "Sammelform aufgelöst",
                 "closed": "Sammelform abgeschlossen"
             }
-        },
-        "time": {
-            "minutes": "{n} Min. | {n} Min. | {n} Min.",
-            "hours": "{n} Std. | {n} Std. | {n} Std.",
-            "days": "{n} Tg. | {n} Tg. | {n} Tg."
         },
         "setup": {
             "button": "Einrichtung",

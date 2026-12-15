@@ -44,8 +44,9 @@ function shiftDates(value, days) {
     return value;
 }
 
+/** Fehler wie eine Server-Antwort (axios), damit apiError der Vorlage ihn liest. */
 function opusError(status, code, detail, meta = {}) {
-    return { status, code, detail, meta };
+    return { status, code, detail, meta, response: { status, data: { errors: [{ status: String(status), code, detail, meta }] } } };
 }
 
 export function createDemo() {
@@ -757,10 +758,10 @@ function firstFreePosition(job) {
 
 function checkRevision(job, expected) {
     if (expected !== job.revision) {
-        throw {
-            status: 409, code: 'OPUS__JOB_CHANGED',
-            detail: `An ${job.jobNumber} hat inzwischen jemand anderes Schritte geändert. Die Akte ist jetzt aktuell – bitte noch einmal ausführen.`,
-            meta: { expectedRevision: expected, currentRevision: job.revision, job: JSON.parse(JSON.stringify(job)) },
-        };
+        throw opusError(
+            409, 'OPUS__JOB_CHANGED',
+            `An ${job.jobNumber} hat inzwischen jemand anderes Schritte geändert. Die Akte ist jetzt aktuell – bitte noch einmal ausführen.`,
+            { expectedRevision: expected, currentRevision: job.revision, job: JSON.parse(JSON.stringify(job)) },
+        );
     }
 }

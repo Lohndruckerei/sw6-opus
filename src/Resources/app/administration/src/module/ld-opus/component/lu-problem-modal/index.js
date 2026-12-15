@@ -9,11 +9,28 @@ import { BLOCK_REASONS } from '../../constants';
  * 0.18 (S-OP-3 c): „Job anhalten“ wählbar (holdJob, Vorgabe an; an einem schon angehaltenen Schritt nur melden) und, wenn
  * Ordo Arbeitsplätze liefert, an wen die Aufgabe geht (workspaceId, leer = Kundenservice). Ordo legt die Aufgabe aus
  * opus.step.problem_reported an.
+ * Welle 5 (DESIGN.md 7.27): gebaut auf ldd-reason-modal; Grund-Code, Prüfpunkte, „Job anhalten“ und Arbeitsplatz im Slot,
+ * der Hinweis ist das Grund-Feld der Vorlage (Pflicht bei „Sonstiges“).
  */
 export default {
     template: `
-<sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.problem.title', 0, { number: jobNumber, station: stationName })" :variant="checklist ? 'default' : 'small'" @modal-close="$emit('close')">
-    <p class="lu-finish__text">{{ $tc('ld-opus.problem.text') }}</p>
+<ldd-reason-modal
+    class="lu-modal"
+    :title="$tc('ld-opus.problem.title', 0, { number: jobNumber, station: stationName })"
+    :text="$tc('ld-opus.problem.text')"
+    :label="$tc(reasonCode === 'other' ? 'ld-opus.problem.noteRequired' : 'ld-opus.problem.note')"
+    :help-text="$tc(reasonCode === 'check_failed' ? 'ld-opus.checklist.noteHelp' : 'ld-opus.problem.noteHelp')"
+    :placeholder="$tc(reasonCode === 'check_failed' ? 'ld-opus.checklist.notePlaceholder' : 'ld-opus.problem.notePlaceholder')"
+    :confirm-label="$tc(holdJob ? 'ld-opus.problem.button' : 'ld-opus.problem.buttonReport')"
+    variant="critical"
+    :size="checklist ? 'default' : 'small'"
+    :required="reasonCode === 'other'"
+    :can-confirm="canSubmit"
+    :busy="busy"
+    :error="error"
+    @confirm="submit"
+    @close="$emit('close')"
+>
     <mt-select
         v-model="reasonCode"
         :label="$tc('ld-opus.problem.reason')"
@@ -38,15 +55,6 @@ export default {
         </p>
     </fieldset>
 
-    <mt-textarea
-        v-model="note"
-        :label="$tc(reasonCode === 'other' ? 'ld-opus.problem.noteRequired' : 'ld-opus.problem.note')"
-        :help-text="$tc(reasonCode === 'check_failed' ? 'ld-opus.checklist.noteHelp' : 'ld-opus.problem.noteHelp')"
-        :placeholder="$tc(reasonCode === 'check_failed' ? 'ld-opus.checklist.notePlaceholder' : 'ld-opus.problem.notePlaceholder')"
-        :error="error ? { detail: error } : null"
-        :maxlength="1000"
-        :required="reasonCode === 'other'"
-    />
     <mt-checkbox
         v-model:checked="holdJob"
         class="lu-problem__hold"
@@ -62,16 +70,7 @@ export default {
         :placeholder="$tc('ld-opus.problem.workspaceDefault')"
         :options="workspaceOptions"
     />
-    <template #modal-footer>
-        <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
-        <mt-button variant="critical" size="small" :disabled="busy || !canSubmit" @click="submit">
-            {{ $tc(holdJob ? 'ld-opus.problem.button' : 'ld-opus.problem.buttonReport') }}
-        </mt-button>
-    </template>
-</sw-modal>`,
-
-    // sw-modal hängt am body, außerhalb von lu-workspace: Design-Tokens über lddDesignClass am Dialog
-    mixins: [Shopware.Mixin.getByName('ldd-design')],
+</ldd-reason-modal>`,
 
     emits: ['close', 'confirm'],
 
@@ -93,7 +92,6 @@ export default {
     data() {
         return {
             reasonCode: this.presetKeys && this.checklist ? 'check_failed' : null,
-            note: '',
             checkKeys: [...(this.presetKeys || [])],
             holdJob: !this.alreadyBlocked,
             workspaceId: null,
@@ -120,14 +118,12 @@ export default {
             });
             return [...seen.values()];
         },
+        /** Grund gewählt; bei check_failed mindestens ein Punkt. Den Hinweis bei „Sonstiges“ prüft ldd-reason-modal (required). */
         canSubmit() {
             if (!this.reasonCode) {
                 return false;
             }
-            if (this.reasonCode === 'check_failed') {
-                return this.checkKeys.length > 0;
-            }
-            return this.reasonCode !== 'other' || this.note.trim() !== '';
+            return this.reasonCode !== 'check_failed' || this.checkKeys.length > 0;
         },
     },
 
@@ -136,11 +132,11 @@ export default {
             this.checkKeys = checked ? [...new Set([...this.checkKeys, key])] : this.checkKeys.filter((k) => k !== key);
         },
 
-        submit() {
+        submit({ reason }) {
             const failed = this.reasonCode === 'check_failed';
             this.$emit('confirm', {
                 reasonCode: this.reasonCode,
-                note: this.note.trim() || null,
+                note: reason || null,
                 checkKeys: failed ? this.checkKeys : null,
                 holdJob: this.holdJob && !this.alreadyBlocked,
                 workspaceId: this.workspaceId || null,

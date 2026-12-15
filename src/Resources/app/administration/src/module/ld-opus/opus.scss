@@ -85,48 +85,27 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
 // ---------- Stationsansicht ----------
 .lu-station-view {
-    &__toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        gap: 12px 16px;
-        margin-bottom: 16px;
-
-        .ldd-filters {
-            margin-bottom: 4px;
-        }
-    }
-
-    &__term {
-        width: 280px;
-        margin-bottom: 0;
-    }
-
-    // U4: Scan-Feld (Laufzettel) vorn in der Werkzeugleiste
+    // Welle 5: Suche und Scan in der Stationsleiste (ldd-station-bar, Slot search), ohne eigene Beschriftung
+    &__term,
     &__scan {
         width: 240px;
 
-        .mt-field, .sw-field {
+        .mt-field, .sw-field, .mt-block-field {
             margin-bottom: 0;
         }
     }
 
-    &__spacer {
-        flex: 1;
+    &__scan {
+        display: inline-block;
+        margin-right: 8px;
     }
 
-    // U3: Sammelaktionen unter der Werkzeugleiste, nur bei gefilterter Liste
-    &__bulk {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px 12px;
-        margin: -4px 0 16px;
-        font-size: 13px;
+    &__term {
+        display: inline-block;
     }
 
     &__stand {
-        margin-bottom: 8px;
+        margin: 8px 0;
         font-size: 13px;
     }
 
@@ -293,21 +272,13 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         }
     }
 
-    // große Knöpfe (KONZEPT 3, E10)
+    // Welle 5: gemeinsame Aktionsleiste (kompakt); „Sendung öffnen“ daneben
     &__actions {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 8px;
         margin-top: 6px;
-
-        .mt-button {
-            flex: 1 1 140px;
-        }
-
-        // „Problem melden“ bewusst kleiner und in eigener Zeile, damit es nicht mit „Fertig“ verwechselt wird
-        .lu-job-card__problem {
-            flex: 1 1 100%;
-        }
     }
 }
 

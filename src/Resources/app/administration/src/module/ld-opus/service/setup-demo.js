@@ -18,8 +18,9 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const ID_CHARS = '0123456789abcdef';
 const newId = () => Array.from({ length: 32 }, () => ID_CHARS[Math.floor(Math.random() * 16)]).join('');
 
+/** Fehler wie eine Server-Antwort (axios), damit apiError der Vorlage ihn liest. */
 function opusError(status, code, detail, meta = {}) {
-    return { status, code, detail, meta };
+    return { status, code, detail, meta, response: { status, data: { errors: [{ status: String(status), code, detail, meta }] } } };
 }
 
 const now = () => new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00');

@@ -1,6 +1,6 @@
 import setupApi, { fieldErrors } from '../../service/setup-api';
 import { apiError } from '../../service/opus-api';
-import { formatTime } from '../../format';
+import { formatDateTime } from '../../../../ld-admin-design/format';
 
 const { Mixin } = Shopware;
 
@@ -33,7 +33,7 @@ export default {
                             :help-text="$tc('ld-opus.setup.rules.helpPriority')" :error="err('priority')" :disabled="!canAdmin" />
                         <mt-switch v-model="form.active" :label="$tc('ld-opus.setup.rules.fieldActive')" :help-text="$tc('ld-opus.setup.rules.helpActive')" :disabled="!canAdmin" />
                     </div>
-                    <p v-if="!isNew && rule.updatedAt" class="ldd-muted">{{ $tc('ld-opus.setup.rules.updatedAt', 0, { time: formatTime(rule.updatedAt) }) }}</p>
+                    <p v-if="!isNew && rule.updatedAt" class="ldd-muted">{{ $tc('ld-opus.setup.rules.updatedAt', 0, { time: formatDateTime(rule.updatedAt, { short: true }) }) }}</p>
                 </mt-card>
 
                 <mt-card :title="$tc('ld-opus.setup.rules.conditionsTitle')" position-identifier="lu-rule-editor-conditions">
@@ -166,7 +166,7 @@ export default {
     },
 
     methods: {
-        formatTime,
+        formatDateTime,
 
         err(field) {
             return this.errors[field] ? { detail: this.errors[field] } : null;
