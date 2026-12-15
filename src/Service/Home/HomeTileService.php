@@ -50,9 +50,6 @@ class HomeTileService
         foreach (HomeTileRules::tiles($machines) as ['tile' => $tile, 'section' => $section]) {
             $event->addTile($tile, null, $section);
         }
-        foreach (HomeTileRules::stationTiles($own, $machines) as ['stationId' => $stationId, 'tile' => $tile]) {
-            $event->addTile($tile, $stationId);
-        }
     }
 
     /**

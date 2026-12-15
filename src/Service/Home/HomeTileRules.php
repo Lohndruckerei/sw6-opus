@@ -14,8 +14,8 @@ namespace Lohndruckerei\Opus\Service\Home;
  * - `opus.done_today` „Heute erledigt“: heute fertig gemeldete Schritte, Zeilen und Balken wie oben
  * - `opus.over_capacity` „Über Kapazität“ (Abschnitt „Braucht Aufmerksamkeit“, nur wenn es eine gibt): offen > Kapazität;
  *   Wert = Anzahl Maschinen, Zeilen = Schritte über der Kapazität je Maschine
- * - je Ordo-Station `opus.station_load` an der Zählerkachel: Auslastung in % der Kapazität (wenn alle Maschinen eine haben),
- *   sonst offene Schritte; Zeilen je Maschine bzw. bei einer Maschine nach Zustand. Nur wenn dort etwas offen oder heute erledigt ist.
+ * U1 (Korrekturen vor Neuaufbau): Die frühere zweite Kachel „Auslastung“ je Ordo-Station (`opus.station_load`) entfällt. Sie
+ * wiederholte an der Station, was `opus.load` schon zeigt (dieselben Maschinen, derselbe Wert); die Station selbst trägt ihren Zähler.
  * Ordo zeigt „heute fällig“ und „angehalten“ selbst; Opus doppelt das nicht. Texte sind Snippet-Schlüssel (die Startseite übersetzt),
  * Maschinennamen bleiben, wie sie sind.
  */
@@ -30,7 +30,6 @@ final class HomeTileRules
     public const TILE_LOAD = 'opus.load';
     public const TILE_DONE = 'opus.done_today';
     public const TILE_OVER = 'opus.over_capacity';
-    public const TILE_STATION = 'opus.station_load';
 
     public const WORKSPACE_ROUTE = 'ld.opus.workspace';
 
@@ -174,53 +173,6 @@ final class HomeTileRules
                 \count($over), 'warn', 'ld-opus.home.overCapacityHint', self::to($over[0]['id']), 15,
                 array_map(static fn (array $m): array => ['label' => $m['name'], 'value' => $m['open'] - $m['capacity'], 'to' => self::to($m['id'])],
                     \array_slice($over, 0, self::MAX_ROWS)))];
-        }
-
-        return $result;
-    }
-
-    /**
-     * Kachel je eigener Ordo-Station (hängt an der Zählerkachel), nur wenn dort etwas offen oder heute erledigt ist.
-     *
-     * @param list<array<string, mixed>>          $ownStations
-     * @param array<string, array<string, mixed>> $machines    machines()
-     *
-     * @return list<array{stationId: string, tile: array<string, mixed>}>
-     */
-    public static function stationTiles(array $ownStations, array $machines): array
-    {
-        $result = [];
-        foreach ($ownStations as $station) {
-            $list = array_values(array_filter(array_map(static fn (string $id) => $machines[$id] ?? null, $station['machines'])));
-            if ($list === []) {
-                continue;
-            }
-            $open = array_sum(array_column($list, 'open'));
-            $done = array_sum(array_column($list, 'doneToday'));
-            if ($open === 0 && $done === 0) {
-                continue;
-            }
-            $capacities = array_column($list, 'capacity');
-            $withCapacity = !\in_array(null, $capacities, true);
-            $over = array_filter($list, static fn (array $m): bool => $m['over']) !== [];
-            $busiest = self::top($list, 'open', 1)[0];
-            if (\count($list) > 1) {
-                $rows = array_map(static fn (array $m): array => ['label' => $m['name'], 'value' => $m['open'], 'to' => self::to($m['id'])], self::top($list, 'open'));
-            } else {
-                $m = $list[0];
-                $rows = array_values(array_filter([
-                    ['label' => 'ld-opus.home.inProgress', 'value' => $m['inProgress']],
-                    ['label' => 'ld-opus.home.waiting', 'value' => $m['waiting']],
-                    ['label' => 'ld-opus.home.doneToday', 'value' => $m['doneToday']],
-                ], static fn (array $r): bool => $r['value'] > 0));
-            }
-            $tile = self::tile(self::TILE_STATION, 'ld-opus.home.load', 'regular-cog',
-                $withCapacity ? round($open / array_sum($capacities) * 100, 1) : $open, $over ? 'warn' : 'ok',
-                $withCapacity ? 'ld-opus.home.stationLoadHint' : 'ld-opus.home.loadHint', self::to($busiest['open'] > 0 ? $busiest['id'] : $list[0]['id']), 10, $rows);
-            if ($withCapacity) {
-                $tile['format'] = 'percent';
-            }
-            $result[] = ['stationId' => (string) $station['id'], 'tile' => $tile];
         }
 
         return $result;

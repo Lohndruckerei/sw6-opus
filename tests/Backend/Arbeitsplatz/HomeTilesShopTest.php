@@ -124,12 +124,9 @@ try {
     $check(($done['tile']['value'] ?? null) === 1 && ($done['tile']['rows'][0]['label'] ?? null) === 'Kachel B', 'Heute erledigt: 1 (B), gestern zählt nicht', $done);
     $over = $byKey($event->tiles, 'opus.over_capacity');
     $check(($over['section'] ?? null) === 'attention' && $over['tile']['value'] === 1 && $over['tile']['rows'][0]['value'] === 2, 'Über Kapazität: A mit 2 Schritten darüber, Abschnitt attention', $over);
-    $s1 = $byKey($event->tiles, 'opus.station_load', 'ordo-s1');
-    $check(($s1['tile']['format'] ?? null) === 'percent' && $s1['tile']['value'] == 300 && $s1['tile']['state'] === 'warn', 'Station s1: 300 % der Kapazität', $s1);
-    $check(array_map(fn ($r) => [$r['label'], $r['value']], $s1['tile']['rows'] ?? []) === [['ld-opus.home.inProgress', 1], ['ld-opus.home.waiting', 2]], 'Station s1: Zeilen nach Zustand', $s1['tile']['rows'] ?? null);
-    $s2 = $byKey($event->tiles, 'opus.station_load', 'ordo-s2');
-    $check(($s2['tile']['format'] ?? null) === 'number' && $s2['tile']['value'] === 1 && $s2['tile']['state'] === 'ok', 'Station s2: 1 offen ohne Kapazität, inaktive Maschine C fehlt', $s2);
-    $check($byKey($event->tiles, 'opus.station_load', 'ordo-s3') === null && \count($event->tiles) === 5, 'keine Kachel an fremder Station, 5 Kacheln gesamt', \count($event->tiles));
+    // U1: keine zweite Kachel „Auslastung“ je Ordo-Station mehr (opus.station_load entfällt, opus.load zeigt dasselbe)
+    $check(array_filter($event->tiles, fn ($t) => ($t['tile']['key'] ?? null) === 'opus.station_load') === [] && \count($event->tiles) === 3, 'Auslastung nur einmal, 3 Kacheln gesamt', \count($event->tiles));
+    $check(\count(array_filter($event->tiles, fn ($t) => ($t['tile']['label'] ?? null) === 'ld-opus.home.load')) === 1, 'genau eine Kachel „Auslastung“');
     $check(\count(array_filter($event->tiles, fn ($t) => !\is_int($t['tile']['value']) && !\is_float($t['tile']['value']))) === 0, 'alle Werte Zahlen');
 
     $event = new FakeHomeTilesEvent($stations, $nobody);

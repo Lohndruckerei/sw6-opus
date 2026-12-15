@@ -81,9 +81,8 @@ Kacheln (`format` number, wenn nicht anders angegeben; Texte als Snippet-Schlüs
 | `opus.load` „Auslastung“ | offene Schritte aller Maschinen | `warn`, wenn eine Maschine über ihrer Kapazität liegt | `metrics` | 5 vollste Maschinen; Balken je Maschine (Kürzel) | vollste Maschine `ld.opus.workspace {stationId}` |
 | `opus.done_today` „Heute erledigt“ | heute fertig gemeldete Schritte | `ok`, bei 0 `muted` | `metrics` | 5 Maschinen mit den meisten; Balken je Maschine | Opus-Arbeitsplatz |
 | `opus.over_capacity` „Über Kapazität“ | Anzahl Maschinen mit offen > Kapazität | `warn` | `attention`, nur wenn es eine gibt | je Maschine Schritte über der Kapazität | erste dieser Maschinen |
-| `opus.station_load` „Auslastung“ (an der Ordo-Station, `stationId`) | offene Schritte der Maschinen dieser Station; `percent` der Kapazität, wenn alle eine haben | `warn` über Kapazität | Stationskachel | mehrere Maschinen: je Maschine; eine: In Arbeit, Wartet, Heute erledigt | vollste Maschine der Station |
 
-`opus.station_load` kommt nur, wenn an der Station etwas offen ist oder heute erledigt wurde. Test: `tests/Backend/Arbeitsplatz/HomeTilesShopTest.php`.
+`opus.station_load` (frühere zweite Kachel „Auslastung“ an der Ordo-Station) entfällt seit U1 (Korrekturen vor Neuaufbau, 15.12.): Sie wiederholte `opus.load`; die Station trägt ihren Zähler selbst. Test: `tests/Backend/Arbeitsplatz/HomeTilesShopTest.php`.
 
 ## Sammelformen (E7, Opus-Vertrag 0.21, Stationen Stufe 6)
 Opus fasst Jobs **derselben Bestellung** mit gleichem Material und Laminat zu einer Sammelform `SF[n]_<Best.-Nr.>` zusammen,

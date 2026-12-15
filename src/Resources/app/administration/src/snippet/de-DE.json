@@ -11,7 +11,6 @@
             "logout": "Abmelden",
             "back": "Zur Maschinenauswahl",
             "backTo": "Zurück zu {station}",
-            "pickTitle": "Maschine wählen",
             "notFoundTitle": "Kein Job gefunden",
             "notFoundText": "Zu {term} gibt es in Opus keinen Job.",
             "notFoundButton": "Zur Liste",
@@ -22,6 +21,7 @@
             "demoTitle": "Testdaten",
             "demoText": "Die Produktionsdaten sind noch nicht angebunden. Du siehst die Beispielfälle aus dem Vertrag (docs/contract). „Start“ und „Fertig“ funktionieren, werden aber nicht gespeichert – nach dem Neuladen ist alles wieder wie vorher.",
             "unassignedTitle": "Noch keiner Maschine zugeordnet",
+            "machinePick": "Maschine wählen",
             "allStations": "Alle Maschinen",
             "bottleneck": "Engpass",
             "bottleneckHelp": "„Engpass“ steht an einem Prozess, wenn eine seiner Maschinen Überfälliges oder Angehaltenes hat oder mehr offen als ihre Kapazität, z. B. 7 offene Jobs bei Kapazität 5. Die Zahl je Kachel ist alles Offene: wartet, in Arbeit und angehalten.",
@@ -71,7 +71,9 @@
             "dueTodayHelp": "Zeigt in „Wartet“ nur Überfälliges, heute Fälliges und Jobs ohne Termin. Was in Arbeit oder angehalten ist, siehst du immer.",
             "dueAll": "Alle",
             "hiddenLater": "{n} später fälliger Job ausgeblendet. | {n} später fällige Jobs ausgeblendet.",
-            "showAll": "Alle anzeigen"
+            "showAll": "Alle zeigen",
+            "dueEmptyTitle": "Heute ist hier nichts fällig",
+            "dueEmptyText": "Der Filter „{filter}“ blendet {n} später fälligen Job aus. | Der Filter „{filter}“ blendet {n} später fällige Jobs aus."
         },
         "job": {
             "order": "Bestellung {number}",
@@ -1492,13 +1494,10 @@
         "home": {
             "load": "Auslastung",
             "loadHint": "Offene Schritte je Maschine: wartet, in Arbeit, angehalten",
-            "stationLoadHint": "Offene Schritte im Verhältnis zur Kapazität",
             "doneToday": "Heute erledigt",
             "doneTodayHint": "Heute fertig gemeldete Schritte",
             "overCapacity": "Über Kapazität",
-            "overCapacityHint": "Maschinen mit mehr offenen Schritten als Kapazität; Zahl = Schritte darüber",
-            "inProgress": "In Arbeit",
-            "waiting": "Wartet"
+            "overCapacityHint": "Maschinen mit mehr offenen Schritten als Kapazität; Zahl = Schritte darüber"
         },
         "gang": {
             "title": "Sammelform {number}",
@@ -1581,7 +1580,7 @@
                 "label": "Opus – Produktion",
                 "worker": "Schritte starten und fertig melden",
                 "planner": "Schritte planen, Mitarbeiter zuordnen",
-                "admin": "Stationen und Routing-Regeln pflegen",
+                "admin": "Maschinen, Arbeitsschritte und Routing-Regeln pflegen",
                 "metrics": "Kennzahlen sehen"
             }
         }
