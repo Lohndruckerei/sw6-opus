@@ -53,6 +53,29 @@ final class FakeHomeTilesEvent
         $this->tiles[] = ['tile' => $tile, 'stationId' => $stationId, 'section' => $section];
     }
 }
+/** Nachbau von Ordos Ereignis ab 1.32 (5.20.6): Modus, wants, Einstellungen, addWidget */
+final class FakeWidgetEvent
+{
+    public array $tiles = [];
+    public array $widgets = [];
+
+    public function __construct(private array $stations, private Context $context, private string $mode, private ?array $requested = null)
+    {
+    }
+
+    public function getStations(): array { return $this->stations; }
+    public function getContext(): Context { return $this->context; }
+    public function getTimeZone(): \DateTimeZone { return new \DateTimeZone('Europe/Berlin'); }
+    public function getMode(): string { return $this->mode; }
+    public function isCatalog(): bool { return $this->mode === 'catalog'; }
+    public function wants(string $plugin, string $key): bool { return $this->mode !== 'catalog' && ($this->requested === null || array_key_exists($plugin . '.' . $key, $this->requested)); }
+    public function getWidgetSettings(string $plugin, string $key): array { return $this->requested[$plugin . '.' . $key] ?? []; }
+    public function addWidget(array $definition): void { $this->widgets[] = $definition; }
+    public function addTile(array $tile, ?string $stationId = null, string $section = 'metrics'): void
+    {
+        $this->tiles[] = ['tile' => $tile, 'stationId' => $stationId, 'section' => $section];
+    }
+}
 $byKey = fn (array $tiles, string $key, ?string $station = null) => array_values(array_filter($tiles, fn ($t) => $t['tile']['key'] === $key && $t['stationId'] === $station))[0] ?? null;
 
 // --- 1. Regeln rein funktional
@@ -129,6 +152,55 @@ try {
     $check(\count(array_filter($event->tiles, fn ($t) => ($t['tile']['label'] ?? null) === 'ld-opus.home.load')) === 1, 'genau eine Kachel „Auslastung“');
     $check(\count(array_filter($event->tiles, fn ($t) => !\is_int($t['tile']['value']) && !\is_float($t['tile']['value']))) === 0, 'alle Werte Zahlen');
 
+    // --- 3. Widgets (Ordo 1.32, 5.20)
+    $todayLocal = fn (string $rel) => (new \DateTimeImmutable($rel, new \DateTimeZone('Europe/Berlin')))->setTime(0, 0)->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.v');
+    $conn->executeStatement('UPDATE ld_opus_job SET due_at = ? WHERE id = UNHEX(?)', [$todayLocal('yesterday'), $jobs['J3']]); // überfällig
+    // J4 ohne Termin → zählt wie an der Maschine; J1 an B ist noch nicht dran
+    $gangIds = ['0196000000007000900000000000f401', '0196000000007000900000000000f402'];
+    foreach ([[$gangIds[0], 'SF-HT-1', 'open'], [$gangIds[1], 'SF-HT-2', 'closed']] as [$gid, $num, $status]) {
+        $conn->insert('ld_opus_gang', ['id' => $bin($gid), 'order_id' => $item['order_id'], 'order_version_id' => $item['order_version_id'], 'number' => $num, 'counter' => 1,
+            'status' => $status, 'material_label' => 'Folie weiß', 'revision' => 1, 'created_by_type' => 'system', 'created_at' => $now]);
+    }
+    foreach ([[$gangIds[0], 'J1', 1], [$gangIds[0], 'J3', 2], [$gangIds[1], 'J4', 3]] as [$gid, $job, $i]) {
+        $conn->insert('ld_opus_gang_job', ['id' => $bin('0196000000007000900000000000f5' . str_pad((string) $i, 2, '0', STR_PAD_LEFT)), 'gang_id' => $bin($gid), 'job_id' => $bin($jobs[$job]),
+            'open_job_id' => $bin($jobs[$job]), 'share' => 0.5, 'joined_at' => $now, 'created_at' => $now]);
+    }
+
+    $event = new FakeWidgetEvent($stations, $admin, 'catalog');
+    $c->get(HomeTileSubscriber::class)->onHomeTiles($event);
+    $defs = array_column($event->widgets, null, 'key');
+    $check(isset($defs['due_today'], $defs['gangs_ready']) && $event->tiles === [], 'Bibliothek: zwei Widgets gemeldet, keine Zahlen', array_keys($defs));
+    $check(($defs['due_today']['standard'] ?? null) === true && $defs['due_today']['size'] === 'M' && $defs['due_today']['settings'] === ['station']
+        && $defs['due_today']['area'] === 'production' && $defs['due_today']['privilege'] === 'ld_opus.viewer', '★ Heute fällig: M, Einstellung Station, Bereich Produktion', $defs['due_today'] ?? null);
+    $check(($defs['gangs_ready']['standard'] ?? null) === true && ($defs['gangs_ready']['to']['name'] ?? null) === 'ld.opus.workspace', '★ Sammelformen bereit mit Ziel Arbeitsplatz', $defs['gangs_ready'] ?? null);
+    $check(!str_contains(json_encode($event->widgets), 'ld-opus.'), 'Texte fertig übersetzt, keine Snippet-Schlüssel');
+
+    $event = new FakeWidgetEvent($stations, $admin, 'widgets', ['opus.due_today' => [], 'opus.gangs_ready' => []]);
+    $c->get(HomeTileSubscriber::class)->onHomeTiles($event);
+    file_put_contents($out . 'home-widgets.json', json_encode($event->tiles, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    $due = $byKey($event->tiles, 'opus.due_today');
+    $check(($due['tile']['value'] ?? null) === 2 && $due['tile']['state'] === 'warn', 'Heute fällig: 2 (J3 überfällig, J4 ohne Termin), warn wegen überfällig', $due);
+    $check(array_map(fn ($r) => [$r['label'], $r['value']], $due['tile']['rows'] ?? []) === [['Kachel A', 2]], 'Zeilen je Maschine', $due['tile']['rows'] ?? null);
+    $check(str_contains((string) ($due['tile']['hint'] ?? ''), '1 überfällig'), 'Hinweis nennt Überfällige', $due['tile']['hint'] ?? null);
+    $check($byKey($event->tiles, 'opus.load') === null, 'nicht angefragte Widgets werden nicht gerechnet');
+    $gang = $byKey($event->tiles, 'opus.gangs_ready');
+    $check(($gang['tile']['value'] ?? null) === 1 && ($gang['tile']['rows'][0]['value'] ?? null) === 2 && str_starts_with($gang['tile']['rows'][0]['label'] ?? '', 'SF-HT-1 · Kachel A')
+        && ($gang['tile']['to']['params']['stationId'] ?? null) === $a, 'Sammelformen: nur offene, an der Maschine des ersten offenen Schritts, 2 Jobs', $gang);
+
+    $conn->executeStatement('UPDATE ld_opus_job SET due_at = ? WHERE id = UNHEX(?)', [$todayLocal('tomorrow'), $jobs['J4']]);
+    $event = new FakeWidgetEvent($stations, $admin, 'widgets', ['opus.due_today' => ['stationId' => 'ordo-s2']]);
+    $c->get(HomeTileSubscriber::class)->onHomeTiles($event);
+    $due = $byKey($event->tiles, 'opus.due_today');
+    $check(($due['tile']['value'] ?? null) === 0 && $due['tile']['state'] === 'muted', 'Einstellung Station: nur Maschinen von ordo-s2 (dort nichts fällig)', $due);
+    $event = new FakeWidgetEvent($stations, $admin, 'widgets', ['opus.due_today' => ['stationId' => 'ordo-s1']]);
+    $c->get(HomeTileSubscriber::class)->onHomeTiles($event);
+    $due = $byKey($event->tiles, 'opus.due_today');
+    $check(($due['tile']['value'] ?? null) === 1, 'Termin morgen zählt nicht (nur J3 an A)', $due);
+
+    $event = new FakeHomeTilesEvent($stations, $admin);
+    $c->get(HomeTileSubscriber::class)->onHomeTiles($event);
+    $check($byKey($event->tiles, 'opus.due_today') === null && $byKey($event->tiles, 'opus.gangs_ready') === null && \count($event->tiles) === 3, 'GET /home (ohne Widgets) unverändert: 3 Kacheln');
+
     $event = new FakeHomeTilesEvent($stations, $nobody);
     $service->collect($event);
     $check($event->tiles === [], 'ohne ld_opus.viewer keine Kacheln');
@@ -145,6 +217,7 @@ try {
 } catch (\Throwable $ex) {
     $check(false, 'Ausnahme: ' . get_class($ex) . ': ' . $ex->getMessage() . ' @ ' . $ex->getFile() . ':' . $ex->getLine());
 } finally {
+    foreach ($gangIds ?? [] as $gid) { $conn->executeStatement('DELETE FROM ld_opus_gang_job WHERE gang_id = UNHEX(?)', [$gid]); $conn->executeStatement('DELETE FROM ld_opus_gang WHERE id = UNHEX(?)', [$gid]); }
     foreach ($jobs as $id) { $conn->executeStatement('DELETE FROM ld_opus_job_step WHERE job_id = UNHEX(?)', [$id]); $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]); }
     foreach ($st as $id) { $conn->executeStatement('DELETE p FROM ld_opus_process p JOIN ld_opus_station s ON s.process_id = p.id WHERE s.id = UNHEX(?) AND (SELECT COUNT(*) FROM ld_opus_station x WHERE x.process_id = p.id) = 1', [$id]); $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$id]); }
     $after = ['stations' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_station'), 'jobs' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job'), 'steps' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job_step')];

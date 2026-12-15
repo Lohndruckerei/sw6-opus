@@ -16,7 +16,10 @@ namespace Lohndruckerei\Opus\Service\Home;
  *   Wert = Anzahl Maschinen, Zeilen = Schritte über der Kapazität je Maschine
  * U1 (Korrekturen vor Neuaufbau): Die frühere zweite Kachel „Auslastung“ je Ordo-Station (`opus.station_load`) entfällt. Sie
  * wiederholte an der Station, was `opus.load` schon zeigt (dieselben Maschinen, derselbe Wert); die Station selbst trägt ihren Zähler.
- * Ordo zeigt „heute fällig“ und „angehalten“ selbst; Opus doppelt das nicht. Texte sind Snippet-Schlüssel (die Startseite übersetzt),
+ * Ordo zeigt auf der Kachel-Startseite (GET /home) „heute fällig“ und „angehalten“ selbst; Opus doppelt das dort nicht.
+ * Ordo 1.32 (5.20): Widgets „Heute fällig je Maschine“ (`opus.due_today`, ★, Einstellung Station) und „Sammelformen bereit“
+ * (`opus.gangs_ready`, ★) nur auf der Widget-Startseite; ihre Texte sind fertig übersetzt (Bibliothek ohne Snippets).
+ * Die Texte der übrigen Kacheln sind Snippet-Schlüssel (die Startseite übersetzt),
  * Maschinennamen bleiben, wie sie sind.
  */
 final class HomeTileRules
@@ -32,6 +35,11 @@ final class HomeTileRules
     public const TILE_OVER = 'opus.over_capacity';
 
     public const WORKSPACE_ROUTE = 'ld.opus.workspace';
+
+    /** Ordo 1.32 (admin-api.md 5.20): ★-Widgets der Produktion; Schlüssel ohne Präfix, Ordo setzt `opus.` davor */
+    public const WIDGET_DUE = 'due_today';
+    public const WIDGET_GANGS = 'gangs_ready';
+    public const AREA = 'production';
 
     private const MAX_ROWS = 5;
     private const MAX_SERIES = 31;
@@ -135,6 +143,9 @@ final class HomeTileRules
                 'blocked' => $blocked,
                 'open' => $open,
                 'doneToday' => (int) ($row['doneToday'] ?? 0),
+                // Widget „Heute fällig“: wartet, dran und Termin heute, überfällig oder ohne Termin (wie der Filter „Heute fällig“ an der Maschine)
+                'dueToday' => (int) ($row['dueToday'] ?? 0),
+                'overdue' => (int) ($row['overdue'] ?? 0),
                 // wie die Stationskachel im Arbeitsplatz: mehr offen als Kapazität
                 'over' => $capacity !== null && $open > $capacity,
             ];
@@ -176,6 +187,74 @@ final class HomeTileRules
         }
 
         return $result;
+    }
+
+    /**
+     * Ordo 1.32 (5.20.2): Definitionen der Opus-Widgets für die Bibliothek; Texte fertig in der Sprache des Benutzers.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function widgetDefinitions(bool $german): array
+    {
+        $t = static fn (string $de, string $en): string => $german ? $de : $en;
+
+        return [
+            ['key' => self::WIDGET_DUE, 'plugin' => self::PLUGIN, 'area' => self::AREA, 'kind' => 'tile',
+                'label' => $t('Heute fällig je Maschine', 'Due today per machine'),
+                'description' => $t('Wartende Jobs, die heute fällig oder überfällig sind oder keinen Termin haben, je Maschine. Wie der Filter „Heute fällig“ an der Maschine; Klick öffnet die Maschine.',
+                    'Waiting jobs due today, overdue or without a due date, per machine. Same as the “Due today” filter at the machine; click opens the machine.'),
+                'size' => 'M', 'sizes' => ['S', 'M'], 'standard' => true, 'settings' => ['station'], 'privilege' => self::PRIVILEGE,
+                'to' => self::to(null), 'order' => 10],
+            ['key' => self::WIDGET_GANGS, 'plugin' => self::PLUGIN, 'area' => self::AREA, 'kind' => 'tile',
+                'label' => $t('Sammelformen bereit', 'Gang forms ready'),
+                'description' => $t('Offene Sammelformen mit der Maschine, an der sie gerade stehen. Klick öffnet die Maschine mit den Sammelformen.',
+                    'Open gang forms with the machine they are currently at. Click opens the machine with its gang forms.'),
+                'size' => 'M', 'sizes' => ['S', 'M'], 'standard' => true, 'settings' => [], 'privilege' => self::PRIVILEGE,
+                'to' => self::to(null), 'order' => 20],
+        ];
+    }
+
+    /**
+     * Ordo 1.32: Daten „Heute fällig je Maschine“. Wert = Summe, Zeilen = Maschinen mit fälligen Jobs (meiste zuerst).
+     *
+     * @param array<string, array<string, mixed>> $machines machines()
+     */
+    public static function dueTile(array $machines, bool $german): array
+    {
+        $due = array_sum(array_column($machines, 'dueToday'));
+        $overdue = array_sum(array_column($machines, 'overdue'));
+        $top = self::top($machines, 'dueToday', 1)[0] ?? null;
+        $hint = $overdue > 0
+            ? ($german ? sprintf('davon %d überfällig', $overdue) : sprintf('%d of them overdue', $overdue))
+            : ($german ? 'wartet und ist dran' : 'waiting and ready');
+
+        return self::tile('opus.' . self::WIDGET_DUE, $german ? 'Heute fällig' : 'Due today', 'regular-calendar', $due,
+            $overdue > 0 ? 'warn' : ($due > 0 ? 'ok' : 'muted'), $hint, self::to($top['id'] ?? null), 10,
+            self::rows(self::top($machines, 'dueToday'), 'dueToday'));
+    }
+
+    /**
+     * Ordo 1.32: Daten „Sammelformen bereit“ aus den offenen Sammelformen; nur die an sichtbaren Maschinen.
+     *
+     * @param list<array<string, mixed>>          $gangs    `id`, `number`, `material`, `stationId`, `members`
+     * @param array<string, array<string, mixed>> $machines machines() (sichtbare Maschinen)
+     */
+    public static function gangTile(array $gangs, array $machines, bool $german): array
+    {
+        $rows = [];
+        foreach ($gangs as $gang) {
+            $station = strtolower((string) ($gang['stationId'] ?? ''));
+            if (!isset($machines[$station])) {
+                continue;
+            }
+            $material = trim((string) ($gang['material'] ?? ''));
+            $rows[] = ['label' => trim((string) ($gang['number'] ?? '')) . ' · ' . $machines[$station]['name'] . ($material !== '' ? ' · ' . $material : ''),
+                'value' => (int) ($gang['members'] ?? 0), 'to' => self::to($station)];
+        }
+
+        return self::tile('opus.' . self::WIDGET_GANGS, $german ? 'Sammelformen bereit' : 'Gang forms ready', 'regular-layer-group', \count($rows),
+            $rows !== [] ? 'ok' : 'muted', $german ? 'Zahl rechts = Jobs in der Sammelform' : 'number on the right = jobs in the gang form',
+            $rows[0]['to'] ?? self::to(null), 20, \array_slice($rows, 0, self::MAX_ROWS));
     }
 
     /** Ziel im Opus-Arbeitsplatz (Admin-Route); ohne Maschine die Startansicht */
