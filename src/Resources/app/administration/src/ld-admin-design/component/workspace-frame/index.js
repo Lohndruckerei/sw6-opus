@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.5.0 (2ec5cc2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.6.0 (a7cdc17) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
@@ -33,6 +33,9 @@ import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, w
  * Slots: default (Inhalt), search (Suchfeld in der Kopfleiste), actions (weitere plugin-eigene Bedienelemente der Kopfleiste),
  * heading-actions (neben der Überschrift), side (Einschub eines anderen Plugins neben der Akte; DESIGN.md 7.17).
  * Beim Wechsel von Eintrag oder Akte springt der Scroll-Bereich nach oben.
+ *
+ * Ab 4.6 (DESIGN.md 7.33): fester Kopf `ldd-workspace-clock` in der Kopfleiste (Datum, KW, Uhrzeit, Datenschluss, Kalender).
+ * Im Stationen-Modus ist die Überschrift der Name der Station (`headingText`), `heading` gilt sonst.
  *
  * Stationen (4.0, DESIGN.md 7.20): Hat Ordo Arbeitsplätze für den Benutzer eingerichtet (registerStationNav), baut die Leiste sich
  * daraus: oben „Startseite“, dann „Mein Arbeitsplatz“ (Bearbeiten) und „Andere ansehen“ (Ansehen) mit den Ordo-Arbeitsplätzen und
@@ -275,6 +278,9 @@ export default {
 
             <slot name="actions" />
 
+            <!-- 4.6 (§11.12): Datum, KW, Uhrzeit und Datenschluss, auf jeder Seite gleich; Klick aufs Datum öffnet den Kalender -->
+            <ldd-workspace-clock />
+
             <span v-if="readOnly" class="ldd-workspace-frame__readonly" v-tooltip="$tc('ldd-design.workspace.readOnlyHelp')">
                 <mt-icon name="regular-eye" size="14px" />
                 {{ $tc('ldd-design.workspace.readOnly') }}
@@ -359,8 +365,8 @@ export default {
             </template>
 
             <template v-else-if="active">
-                <div v-if="heading" class="ldd-workspace-frame__head">
-                    <h1 class="ldd-workspace-frame__heading">{{ heading }}</h1>
+                <div v-if="headingText" class="ldd-workspace-frame__head">
+                    <h1 class="ldd-workspace-frame__heading">{{ headingText }}</h1>
                     <slot name="heading-actions" />
                 </div>
                 <!-- 4.4 (§11.10): Stationsleiste direkt unter dem Kopf, links Filter/Suche, rechts Sonderfunktionen (ldd-station-bar) -->
@@ -370,7 +376,7 @@ export default {
                     v-if="info"
                     :key="route + '.' + active"
                     :name="'workspace-' + active"
-                    :title="heading || title"
+                    :title="headingText || title"
                     start-closed
                 >
                     {{ info }}
@@ -591,6 +597,19 @@ export default {
 
         readOnly() {
             return !this.canEdit;
+        },
+
+        /**
+         * Überschrift (4.6, Befund Welle 5 b): Kommt man über eine Ordo-Station herein, steht dort der Name der Station aus der Leiste,
+         * nicht der Name des Plugin-Bereichs (`heading`), damit Leiste, Pfad und Überschrift dasselbe Wort zeigen.
+         */
+        headingText() {
+            const station = this.activeStation?.station;
+            if (station && !this.embedded) {
+                return station.label || station.name || this.heading;
+            }
+
+            return this.heading;
         },
 
         administrationRoute() {

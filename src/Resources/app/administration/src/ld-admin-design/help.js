@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.5.0 (2ec5cc2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.6.0 (a7cdc17) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Hilfemodus (DESIGN.md 7.21, ab 4.1): „mehr Erklärung“ für neue Mitarbeiter, je Benutzer ein- und ausschaltbar.
  * Ein gemeinsamer Zustand `window.ldAdminHelp` (unabhängig von der Vue-Version, jedes Plugin bringt dieselbe Kopie mit);

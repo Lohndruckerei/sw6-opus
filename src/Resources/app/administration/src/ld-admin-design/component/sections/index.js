@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.5.0 (2ec5cc2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.6.0 (a7cdc17) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Rahmen der Zusatzinfos (ab 4.4, DESIGN.md 7.31): Überschrift „Weitere Angaben“ und die eingeklappten `ldd-section` darunter,
  * immer **unten** in der Akte bzw. am Eintrag. Die Reihenfolge der Abschnitte legt das Plugin im Template fest, nach `SECTION_KINDS`

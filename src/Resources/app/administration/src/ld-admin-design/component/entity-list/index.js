@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.5.0 (2ec5cc2) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.6.0 (a7cdc17) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 const { Criteria } = Shopware.Data;
 
 /**
@@ -21,6 +21,7 @@ const { Criteria } = Shopware.Data;
  * (oder deleteRestricted), info.title, info.text (anderer Ort: `info-snippet`). Allgemeine Texte (Ansehen, Kopieren, keine Treffer …)
  * kommen aus der Vorlage (`ldd-design.entityList.*`).
  * Rechte: `privilege-prefix` + `.creator` / `.editor` / `.deleter` (Shopware-Rollenschema) oder einzeln über `privileges`.
+ * Ab 4.6 (§11.10): „Anlegen“ und „Kopieren“ fehlen ohne Recht ganz (nicht grau); Löschen bleibt gesperrt sichtbar.
  */
 export default {
     template: `
@@ -31,10 +32,9 @@ export default {
 
     <template #actions>
         <slot name="actions" />
+        <!-- 4.6 (Befund Welle 5 a, §11.10): ohne Recht ausgeblendet statt grau gesperrt -->
         <mt-button
-            v-if="createRoute"
-            v-tooltip.bottom="{ message: $tc('sw-privileges.tooltip.warning'), disabled: can('create'), showOnDisabledElements: true }"
-            :disabled="!can('create') || undefined"
+            v-if="createRoute && can('create')"
             variant="primary"
             size="default"
             @click="$router.push({ name: createRoute })"
@@ -106,7 +106,7 @@ export default {
                     {{ can('edit') ? $tc('global.default.edit') : $tc('ldd-design.entityList.view') }}
                 </sw-context-menu-item>
                 <slot name="item-actions" :item="item" />
-                <sw-context-menu-item v-if="cloneable" :disabled="!can('create') || undefined" @click="onDuplicate(item)">
+                <sw-context-menu-item v-if="cloneable && can('create')" @click="onDuplicate(item)">
                     {{ $tc('ldd-design.entityList.duplicate') }}
                 </sw-context-menu-item>
                 <sw-context-menu-divider />
@@ -121,7 +121,7 @@ export default {
         <sw-empty-state v-else :title="text('emptyTitle')" :subline="text('emptySubline')" :icon="icon" :absolute="false">
             <template #actions>
                 <div class="ldd-entity-list__empty-actions">
-                    <mt-button v-if="createRoute" variant="primary" :disabled="!can('create') || undefined" @click="$router.push({ name: createRoute })">
+                    <mt-button v-if="createRoute && can('create')" variant="primary" @click="$router.push({ name: createRoute })">
                         {{ text('buttonAdd') }}
                     </mt-button>
                     <slot name="empty-actions" />

@@ -222,6 +222,75 @@
                 "log": "Protokoll",
                 "help": "Hilfe"
             }
+        },
+        "clock": {
+            "openCalendar": "Kalender öffnen",
+            "calendar": "Kalender",
+            "week": "KW {week}",
+            "weekShort": "KW",
+            "previous": "Voriger Monat",
+            "next": "Nächster Monat",
+            "today": "Heute",
+            "close": "Schließen",
+            "cutoffIn": "Datenschluss in {time}",
+            "cutoffTomorrow": "Datenschluss morgen {time}",
+            "cutoffOn": "Datenschluss {day} {time}",
+            "cutoffHelp": "Bestellungen mit Druckdaten bis {time} Uhr an einem Annahmetag zählen für diesen Tag.",
+            "legendHoliday": "Feiertag / arbeitsfrei",
+            "legendPartial": "teilweise frei",
+            "legendWeekend": "Wochenende",
+            "sourceOrdo": "Feiertage und freie Tage aus Ordo → Einrichtung → Kalender ({region}).",
+            "sourceOrdoPlain": "Feiertage und freie Tage aus Ordo → Einrichtung → Kalender.",
+            "sourceNone": "Ohne Ordo: nur Wochenenden, keine Feiertage."
+        },
+        "widget": {
+            "required": "Pflicht-Widget: bleibt immer oben",
+            "settings": "Einstellungen",
+            "settingsOf": "Einstellungen: {name}",
+            "remove": "Entfernen",
+            "removeOf": "{name} entfernen",
+            "size": "Größe",
+            "sizes": {
+                "s": "S – Zahl",
+                "m": "M – Liste",
+                "l": "L – Diagramm"
+            },
+            "error": "Gerade nicht verfügbar",
+            "empty": "Keine Daten",
+            "moveHelp": "Verschieben: ziehen oder Pfeiltasten",
+            "moved": "Verschoben an Stelle {position} von {total}",
+            "catalogTitle": "Widget hinzufügen",
+            "catalogSearch": "Widgets suchen …",
+            "catalogEmpty": "Kein Widget gefunden.",
+            "areaLabel": "Bereiche",
+            "areaAny": "Alle",
+            "added": "Schon auf der Startseite",
+            "add": "Hinzufügen",
+            "done": "Fertig",
+            "save": "Speichern",
+            "allStations": "Alle Stationen",
+            "area": {
+                "all": "Für alle",
+                "general": "Allgemein",
+                "service": "Kundenservice",
+                "artwork": "Datenprüfung",
+                "production": "Produktion",
+                "logistics": "Logistik",
+                "accounting": "Buchhaltung",
+                "chef": "Chef"
+            },
+            "period": {
+                "today": "Heute",
+                "week": "Diese Woche",
+                "month": "Dieser Monat"
+            },
+            "setting": {
+                "period": "Zeitraum",
+                "station": "Station",
+                "mine": "Nur meine",
+                "select": "Auswahl",
+                "bool": "Ein/aus"
+            }
         }
     }
 }

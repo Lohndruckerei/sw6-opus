@@ -222,6 +222,75 @@
                 "log": "Log",
                 "help": "Help"
             }
+        },
+        "clock": {
+            "openCalendar": "Open calendar",
+            "calendar": "Calendar",
+            "week": "CW {week}",
+            "weekShort": "CW",
+            "previous": "Previous month",
+            "next": "Next month",
+            "today": "Today",
+            "close": "Close",
+            "cutoffIn": "Data cut-off in {time}",
+            "cutoffTomorrow": "Data cut-off tomorrow {time}",
+            "cutoffOn": "Data cut-off {day} {time}",
+            "cutoffHelp": "Orders with print files until {time} on an order day count for that day.",
+            "legendHoliday": "Holiday / closed",
+            "legendPartial": "partly closed",
+            "legendWeekend": "Weekend",
+            "sourceOrdo": "Holidays and closed days from Ordo → Setup → Calendar ({region}).",
+            "sourceOrdoPlain": "Holidays and closed days from Ordo → Setup → Calendar.",
+            "sourceNone": "Without Ordo: weekends only, no holidays."
+        },
+        "widget": {
+            "required": "Required widget: always stays on top",
+            "settings": "Settings",
+            "settingsOf": "Settings: {name}",
+            "remove": "Remove",
+            "removeOf": "Remove {name}",
+            "size": "Size",
+            "sizes": {
+                "s": "S – number",
+                "m": "M – list",
+                "l": "L – chart"
+            },
+            "error": "Currently unavailable",
+            "empty": "No data",
+            "moveHelp": "Move: drag or use arrow keys",
+            "moved": "Moved to position {position} of {total}",
+            "catalogTitle": "Add widget",
+            "catalogSearch": "Search widgets …",
+            "catalogEmpty": "No widget found.",
+            "areaLabel": "Areas",
+            "areaAny": "All",
+            "added": "Already on the home page",
+            "add": "Add",
+            "done": "Done",
+            "save": "Save",
+            "allStations": "All stations",
+            "area": {
+                "all": "For everyone",
+                "general": "General",
+                "service": "Customer service",
+                "artwork": "Prepress",
+                "production": "Production",
+                "logistics": "Logistics",
+                "accounting": "Accounting",
+                "chef": "Management"
+            },
+            "period": {
+                "today": "Today",
+                "week": "This week",
+                "month": "This month"
+            },
+            "setting": {
+                "period": "Period",
+                "station": "Station",
+                "mine": "Only mine",
+                "select": "Selection",
+                "bool": "On/off"
+            }
         }
     }
 }
