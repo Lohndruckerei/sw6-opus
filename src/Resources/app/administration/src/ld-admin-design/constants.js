@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.3.0 (3d8c254) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.4.0 (b6ea4ea) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 export const STATES = ['ok', 'warn', 'err', 'off'];
 
 export const STATUS_ICONS = {
@@ -91,3 +91,25 @@ export const WORKPLACES = [
         target: ({ orderId }) => (orderId ? { name: 'sw.order.detail.general', params: { id: orderId } } : null),
     },
 ];
+
+/**
+ * Zusatzinfos (DESIGN.md 7.31, §11.10): feste Arten in fester Reihenfolge, immer eingeklappt unten in Akte und Eintrag.
+ * Titel: Snippet `ldd-design.section.kinds.<kind>`. Eigene Abschnitte (ohne kind) stehen vor „Protokoll“.
+ */
+export const SECTION_KINDS = [
+    { kind: 'order', icon: 'regular-shopping-bag' },
+    { kind: 'payment', icon: 'regular-money-bill' },
+    { kind: 'shipping', icon: 'regular-truck' },
+    { kind: 'invoice', icon: 'regular-file-text' },
+    { kind: 'notes', icon: 'regular-comment' },
+    { kind: 'log', icon: 'regular-history' },
+    { kind: 'help', icon: 'regular-question-circle' },
+];
+
+/**
+ * Aktionsleiste je Eintrag (DESIGN.md 7.20, ab 4.4 feste Reihenfolge, §11.10): Hauptschritt zuerst, dann die gemeinsamen Knöpfe,
+ * danach Seltenes. Schlüssel, die hier fehlen (Fachaktionen), stehen nach den gemeinsamen Knöpfen.
+ */
+export const ACTION_ORDER = ['back', 'problem', 'followup', 'contact', 'hold', 'resume', 'reroute', 'move', 'skip'];
+/** Seltene Aktionen: in der kompakten Leiste (Listenzeile) im Menü „Mehr“ */
+export const ACTION_RARE = ['hold', 'resume', 'reroute', 'move', 'skip'];

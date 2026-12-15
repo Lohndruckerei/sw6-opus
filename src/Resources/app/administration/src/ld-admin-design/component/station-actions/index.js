@@ -1,24 +1,34 @@
-/* GENERIERT aus ld-admin-design 4.3.0 (3d8c254) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.4.0 (b6ea4ea) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { workspaces } from '../../workspace';
+import { ACTION_ORDER, ACTION_RARE } from '../../constants';
 
 /**
- * Einheitliche Aktionsleiste einer Station (DESIGN.md 7.20, ab 4.0; Knöpfe ab Stufe 2, Konzept 4.5).
- * Regelweg: Weiterleiten (= quittieren), Zurück, Anhalten/Fortsetzen, Problem melden und die **eine** Fachaktion (`specific`).
- * Ausnahmen: Verschieben (`move`) und Überspringen (`skip`), dazu Umleiten (`reroute`). Die Leiste zeigt nur, was der Server erlaubt, und
- * sammelt bei Zurück, Verschieben, Überspringen, Umleiten und Problem melden einen Grund ein (Pflicht, Textfeld).
+ * Einheitliche Aktionsleiste einer Station bzw. eines Eintrags (DESIGN.md 7.20; ab 4.4 feste Reihenfolge, Wiedervorlage, Kontakt und
+ * kompakte Form für Listenzeilen, 7.30, Konzept §11.10).
+ *
+ * **Feste Reihenfolge (ab 4.4):** Hauptschritt (primär) · Zurück · Problem melden · Wiedervorlage · Kontakt (Mail/Anrufen) · Fachaktionen ·
+ * Seltenes (Anhalten/Fortsetzen, Umleiten, Verschieben, Überspringen). Hauptschritt ist die Aktion mit `main: true`, sonst `forward`
+ * (Weiterleiten = quittieren), sonst `specific`. Die Reihenfolge im Array spielt keine Rolle mehr; so steht jeder Knopf an jeder Station
+ * an derselben Stelle.
  *
  *   <template #station-actions>   <!-- Slot des Arbeitsplatz-Rahmens, in der Akte unter der Überschrift -->
- *       <ldd-station-actions :actions="[{ key: 'forward' }, { key: 'back' }, { key: 'specific', label: 'Prüfen', icon: 'regular-checkmark' }]"
- *                            :busy="saving" @action="run" />
- *       <!-- oder vom Stationstyp (registerStationType actions): -->
- *       <ldd-station-actions :station="lddWorkspace.station" :context="{ positionId }" @action="…" />
+ *       <ldd-station-actions :actions="[
+ *           { key: 'specific', label: 'Für Produktion freigeben', main: true },
+ *           { key: 'back' }, { key: 'problem' }, { key: 'followup' },
+ *           { key: 'contact', contact: { email, phone, name, subject } },
+ *       ]" :busy="saving" @action="run" />
  *   </template>
+ *   <!-- in einer Listenzeile: -->
+ *   <ldd-station-actions compact :actions="…" @action="run" />
  *
- * Je Eintrag: `key` (forward, back, move, skip, reroute, hold, resume, problem; Beschriftung und Icon aus der Vorlage; jeder andere
- * Schlüssel oder `specific` = Fachaktion mit `label`/`icon` vom Plugin), `disabled`, `tooltip`, `variant`, `reason: true|false`
- * (Vorgabe siehe STANDARD) und optional `handler(context)` (context = `context`-Prop plus `reason`).
- * Ereignis `@action` mit `{ key, reason }`; danach lädt die Leiste die Zähler neu (`refresh()`). Ausführen tut das Plugin (Event oder handler).
- * Im Modus „Nur ansehen“ (`lddWorkspace.canEdit` false) bleibt die Leiste leer.
+ * Je Eintrag: `key` (forward, back, move, skip, reroute, hold, resume, problem, followup, contact; Beschriftung und Icon aus der Vorlage;
+ * jeder andere Schlüssel oder `specific` = Fachaktion mit `label`/`icon` vom Plugin), `main`, `disabled`, `tooltip`, `variant`,
+ * `reason: true|false` (Vorgabe siehe STANDARD) und optional `handler(context)` (context = `context`-Prop plus `reason`, bei
+ * Wiedervorlage zusätzlich `date`). `contact`: Props für `ldd-contact` (email, phone, name, subject, templates …).
+ * Ereignis `@action` mit `{ key, reason, date? }`; danach lädt die Leiste die Zähler neu (`refresh()`). Ausführen tut das Plugin.
+ * **Grund:** in der Akte als Feld unter der Leiste, in der kompakten Form (oder mit `reason-dialog`) als `ldd-reason-modal`.
+ * **Wiedervorlage:** Dialog mit Datum (tippbar, ab heute) und Text (Pflicht).
+ * Im Modus „Nur ansehen“ (`lddWorkspace.canEdit` false) bleibt die Leiste leer, außer Kontakt (Mail/Anrufen ist kein Bearbeiten).
  */
 const STANDARD = {
     forward: { icon: 'regular-long-arrow-right', variant: 'primary', reason: false },
@@ -29,28 +39,77 @@ const STANDARD = {
     hold: { icon: 'regular-pause', variant: 'secondary', reason: false },
     resume: { icon: 'regular-play', variant: 'secondary', reason: false },
     problem: { icon: 'regular-exclamation-triangle', variant: 'secondary', reason: true },
+    followup: { icon: 'regular-calendar', variant: 'secondary', reason: false },
+    contact: { icon: 'regular-envelope', variant: 'secondary', reason: false },
     specific: { icon: 'regular-checkmark', variant: 'primary', reason: false },
+};
+
+const today = () => {
+    const now = new Date();
+    const pad = (value) => String(value).padStart(2, '0');
+
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
 
 export default {
     template: `
-<div v-if="visible.length || hasSlot()" class="ldd-station-actions" :class="lddDesignClass" role="toolbar" :aria-label="$tc('ldd-design.stationActions.label')">
+<div v-if="ordered.length || hasSlot()" class="ldd-station-actions" :class="[lddDesignClass, { 'is--compact': compact }]" role="toolbar" :aria-label="$tc('ldd-design.stationActions.label')">
     <div class="ldd-station-actions__buttons">
-        <mt-button
-            v-for="action in visible"
-            :key="action.key"
-            size="small"
-            :variant="action.variant"
-            :disabled="isBusy || !!action.disabled"
-            v-tooltip="{ message: action.tooltip || '', disabled: !action.tooltip }"
-            @click="start(action)"
-        >
-            <mt-icon v-if="action.icon" :name="action.icon" size="12px" />
-            {{ action.text }}
-        </mt-button>
+        <template v-for="action in shown" :key="action.key">
+            <ldd-contact
+                v-if="action.key === 'contact'"
+                class="ldd-station-actions__contact"
+                v-bind="action.contact || {}"
+                :compact="compact"
+                @contact="onContact(action, $event)"
+            />
+            <mt-button
+                v-else
+                size="small"
+                :variant="action.isMain ? 'primary' : action.variant"
+                :class="{ 'is--main': action.isMain, 'is--icon': compact && !action.isMain }"
+                :disabled="isBusy || !!action.disabled"
+                :aria-label="compact && !action.isMain ? action.text : null"
+                v-tooltip="{ message: tooltipOf(action), disabled: !tooltipOf(action), showOnDisabledElements: true }"
+                @click="start(action)"
+            >
+                <mt-icon v-if="action.icon" :name="action.icon" size="12px" />
+                <template v-if="!compact || action.isMain">{{ action.text }}</template>
+            </mt-button>
+        </template>
+        <div v-if="rare.length" class="ldd-station-actions__more">
+            <mt-button
+                size="small"
+                variant="secondary"
+                class="is--icon"
+                aria-haspopup="menu"
+                :aria-expanded="moreOpen ? 'true' : 'false'"
+                :aria-label="$tc('ldd-design.stationActions.more')"
+                :disabled="isBusy"
+                v-tooltip="$tc('ldd-design.stationActions.more')"
+                @click="moreOpen = !moreOpen"
+            >
+                <mt-icon name="regular-ellipsis-h" size="12px" />
+            </mt-button>
+            <div v-if="moreOpen" class="ldd-station-actions__menu" role="menu">
+                <button
+                    v-for="action in rare"
+                    :key="action.key"
+                    type="button"
+                    role="menuitem"
+                    class="ldd-station-actions__menu-item"
+                    :disabled="!!action.disabled"
+                    :title="action.tooltip || null"
+                    @click="moreOpen = false; start(action)"
+                >
+                    <mt-icon v-if="action.icon" :name="action.icon" size="12px" />
+                    {{ action.text }}
+                </button>
+            </div>
+        </div>
         <slot />
     </div>
-    <form v-if="pending" class="ldd-station-actions__reason" @submit.prevent="confirm">
+    <form v-if="pending && !useDialog" class="ldd-station-actions__reason" @submit.prevent="confirm">
         <label>
             <span>{{ $tc('ldd-design.stationActions.reasonLabel', 0, { action: pending.text }) }}</span>
             <textarea v-model="reason" rows="2" required></textarea>
@@ -60,6 +119,41 @@ export default {
             <mt-button size="small" variant="secondary" @click="cancel">{{ $tc('ldd-design.stationActions.cancel') }}</mt-button>
         </div>
     </form>
+    <ldd-reason-modal
+        v-if="pending && useDialog"
+        :title="pending.text"
+        :confirm-label="pending.text"
+        :variant="pending.key === 'problem' ? 'critical' : 'primary'"
+        :busy="isBusy"
+        @confirm="({ reason: text }) => { reason = text; confirm(); }"
+        @close="cancel"
+    />
+    <sw-modal
+        v-if="followup"
+        class="ldd-station-actions__followup"
+        :class="lddDesignClass"
+        :title="followup.text"
+        variant="small"
+        @modal-close="followup = null"
+    >
+        <label class="ldd-station-actions__field">
+            <span>{{ $tc('ldd-design.stationActions.followupDate') }}</span>
+            <input v-model="followupDate" type="date" :min="minDate" required />
+        </label>
+        <mt-textarea
+            v-model="followupNote"
+            :label="$tc('ldd-design.stationActions.followupNote')"
+            :help-text="$tc('ldd-design.stationActions.followupHelp')"
+            :maxlength="1000"
+            required
+        />
+        <template #modal-footer>
+            <mt-button size="small" variant="secondary" @click="followup = null">{{ $tc('ldd-design.stationActions.cancel') }}</mt-button>
+            <mt-button size="small" variant="primary" :disabled="isBusy || !followupDate || !followupNote.trim()" @click="confirmFollowup">
+                {{ followup.text }}
+            </mt-button>
+        </template>
+    </sw-modal>
 </div>`,
 
     inject: { lddWorkspace: { default: null } },
@@ -69,17 +163,30 @@ export default {
     emits: ['action'],
 
     props: {
-        /** [{ key, label?, icon?, variant?, disabled?, tooltip?, reason?, handler? }]; nur was der Server erlaubt. Ohne Angabe vom Stationstyp. */
+        /** [{ key, label?, icon?, main?, variant?, disabled?, tooltip?, reason?, handler?, contact? }]; nur was der Server erlaubt. */
         actions: { type: Array, required: false, default: null },
         /** Station (z. B. lddWorkspace.station): ohne `actions` liefert ihr Typ die Aktionen (registerStationType actions) */
         station: { type: Object, required: false, default: null },
         /** an `actions(station, context)` und `handler(context)`, z. B. { positionId } */
         context: { type: Object, required: false, default: () => ({}) },
         busy: { type: Boolean, required: false, default: false },
+        /** 4.4: kompakte Form für Listenzeilen: nur der Hauptschritt mit Text, sonst Icons; Seltenes im Menü „Mehr“; Grund im Dialog */
+        compact: { type: Boolean, required: false, default: false },
+        /** 4.4: Grund immer im Dialog statt im Feld unter der Leiste */
+        reasonDialog: { type: Boolean, required: false, default: false },
     },
 
     data() {
-        return { pending: null, reason: '', loadedActions: [], running: false };
+        return {
+            pending: null,
+            reason: '',
+            loadedActions: [],
+            running: false,
+            moreOpen: false,
+            followup: null,
+            followupDate: '',
+            followupNote: '',
+        };
     },
 
     computed: {
@@ -87,21 +194,66 @@ export default {
             return this.busy || this.running;
         },
 
+        useDialog() {
+            return this.compact || this.reasonDialog;
+        },
+
+        minDate() {
+            return today();
+        },
+
+        readOnly() {
+            return !!this.lddWorkspace && this.lddWorkspace.canEdit === false;
+        },
+
+        /** Alle erlaubten Aktionen in fester Reihenfolge (Hauptschritt, gemeinsame, Fachaktionen, Seltenes). */
+        ordered() {
+            const list = (this.actions || this.loadedActions)
+                .filter((action) => action && action.key)
+                .filter((action) => !this.readOnly || action.key === 'contact');
+            const main = list.find((action) => action.main) || list.find((action) => action.key === 'forward')
+                || list.find((action) => action.key === 'specific');
+            const rank = (action) => {
+                if (action === main) {
+                    return -1;
+                }
+                const index = ACTION_ORDER.indexOf(action.key);
+                if (index === -1) {
+                    // Fachaktionen nach den gemeinsamen Knöpfen (back, problem, followup, contact), vor dem Seltenen
+                    return ACTION_ORDER.indexOf('contact') + 0.5;
+                }
+
+                return index;
+            };
+
+            return list
+                .map((action, position) => ({ action, position }))
+                .sort((a, b) => (rank(a.action) - rank(b.action)) || (a.position - b.position))
+                .map(({ action }) => {
+                    const standard = STANDARD[action.key] && action.key !== 'specific';
+                    const base = STANDARD[action.key] || STANDARD.specific;
+
+                    return {
+                        ...base,
+                        ...action,
+                        isMain: action === main,
+                        variant: action === main ? 'primary' : (action.variant || (standard ? base.variant : 'secondary')),
+                        text: action.label || (standard ? this.$tc(`ldd-design.stationActions.${action.key}`) : action.key),
+                    };
+                });
+        },
+
+        shown() {
+            return this.compact ? this.ordered.filter((action) => !ACTION_RARE.includes(action.key)) : this.ordered;
+        },
+
+        rare() {
+            return this.compact ? this.ordered.filter((action) => ACTION_RARE.includes(action.key)) : [];
+        },
+
+        /** Übergang: `visible` hieß vor 4.4 die Liste der Knöpfe */
         visible() {
-            if (this.lddWorkspace && this.lddWorkspace.canEdit === false) {
-                return [];
-            }
-
-            return (this.actions || this.loadedActions).filter((action) => action && action.key).map((action) => {
-                const standard = STANDARD[action.key] && action.key !== 'specific';
-                const base = STANDARD[action.key] || STANDARD.specific;
-
-                return {
-                    ...base,
-                    ...action,
-                    text: action.label || (standard ? this.$tc(`ldd-design.stationActions.${action.key}`) : action.key),
-                };
-            });
+            return this.ordered;
         },
     },
 
@@ -116,12 +268,25 @@ export default {
 
     created() {
         this.load();
+        document.addEventListener('click', this.onDocumentClick);
+    },
+
+    beforeUnmount() {
+        document.removeEventListener('click', this.onDocumentClick);
     },
 
     methods: {
         // $slots ist nicht reaktiv (Vue 3): Methode statt computed
         hasSlot() {
-            return !!this.$slots.default && !(this.lddWorkspace && this.lddWorkspace.canEdit === false);
+            return !!this.$slots.default && !this.readOnly;
+        },
+
+        tooltipOf(action) {
+            if (action.tooltip) {
+                return action.tooltip;
+            }
+
+            return this.compact && !action.isMain ? action.text : '';
         },
 
         load() {
@@ -131,11 +296,18 @@ export default {
                 return;
             }
             workspaces()?.stationActions?.(this.station, this.context).then((list) => {
-                this.loadedActions = list;
+                this.loadedActions = list || [];
             });
         },
 
         start(action) {
+            if (action.key === 'followup') {
+                this.followup = action;
+                this.followupDate = action.date || '';
+                this.followupNote = '';
+
+                return;
+            }
             if (action.reason) {
                 this.pending = action;
                 this.reason = '';
@@ -155,25 +327,49 @@ export default {
             this.run(action, reason);
         },
 
+        confirmFollowup() {
+            if (!this.followup || !this.followupDate || !this.followupNote.trim()) {
+                return;
+            }
+            const action = this.followup;
+            const date = this.followupDate;
+            const note = this.followupNote.trim();
+            this.followup = null;
+            this.run(action, note, { date });
+        },
+
         cancel() {
             this.pending = null;
             this.reason = '';
         },
 
-        run(action, reason) {
-            this.$emit('action', { key: action.key, reason });
+        onContact(action, event) {
+            this.$emit('action', { key: 'contact', reason: null, contact: event });
+            if (typeof action.handler === 'function') {
+                Promise.resolve().then(() => action.handler({ ...this.context, contact: event })).catch(() => null);
+            }
+        },
+
+        run(action, reason, extra = {}) {
+            this.$emit('action', { key: action.key, reason, ...extra });
             if (typeof action.handler !== 'function') {
                 return;
             }
             this.running = true;
             Promise.resolve()
-                .then(() => action.handler({ ...this.context, reason }))
+                .then(() => action.handler({ ...this.context, reason, ...extra }))
                 .catch(() => null)
                 .finally(() => {
                     this.running = false;
                     workspaces()?.refresh?.();
                     this.load();
                 });
+        },
+
+        onDocumentClick(event) {
+            if (this.moreOpen && this.$el?.querySelector && !this.$el.querySelector('.ldd-station-actions__more')?.contains(event.target)) {
+                this.moreOpen = false;
+            }
         },
     },
 };

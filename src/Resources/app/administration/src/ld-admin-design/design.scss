@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.3.0 (3d8c254) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.4.0 (b6ea4ea) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -2128,5 +2128,503 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         color: $p-text;
         font-size: 13px;
         white-space: pre-wrap;
+    }
+}
+
+// ===== 4.4: Seiten- und Listenrahmen (DESIGN.md 7.29, Korrektur AD2) =====
+.ldd-page__content > .ldd-header,
+.ldd-page__content > .ldd-tabs {
+    margin-left: 24px;
+    margin-right: 24px;
+}
+
+.ldd-page__content > .ldd-header { margin-top: 24px; }
+.ldd-page__content > .ldd-tabs:first-child { margin-top: 16px; }
+
+.ldd-entity-list {
+    > .ldd-info-card,
+    > .ldd-filters {
+        margin-left: 24px;
+        margin-right: 24px;
+    }
+
+    > .ldd-info-card { margin-top: 16px; margin-bottom: 16px; }
+
+    &__empty-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+    }
+}
+
+.ldd-detail-page__panels { min-width: 0; }
+
+.ldd-header__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.ldd-header__chips + .ldd-header__stats,
+.ldd-header__stats + .ldd-header__actions,
+.ldd-header__chips + .ldd-header__actions { margin-left: 0; }
+
+// ===== 4.4: Grund-Dialog (7.27) =====
+.ldd-reason-modal {
+    &__text {
+        margin: 0 0 12px;
+        color: $p-text;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    &__presets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 4px 0 12px;
+    }
+}
+
+// ===== 4.4: Zeitleiste (7.28) =====
+.ldd-timeline {
+    &__list {
+        position: relative;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__day {
+        margin: 12px 0 6px;
+        color: $p-text3;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+
+        &:first-child { margin-top: 0; }
+    }
+
+    &__entry {
+        position: relative;
+        display: flex;
+        gap: 10px;
+        padding: 0 0 12px;
+
+        // senkrechte Linie zwischen den Punkten
+        &::before {
+            content: '';
+            position: absolute;
+            top: 22px;
+            bottom: 0;
+            left: 10px;
+            width: 1px;
+            background: $p-border;
+        }
+
+        &:last-child::before { display: none; }
+    }
+
+    &__dot {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        width: 21px;
+        height: 21px;
+        border: 1px solid $p-border;
+        border-radius: 50%;
+        background: $p-surface;
+        color: $p-text2;
+    }
+
+    &__entry.is--ok &__dot { border-color: var(--ldd-ok-dot); color: var(--ldd-ok); background: var(--ldd-ok-bg); }
+    &__entry.is--warn &__dot { border-color: var(--ldd-warn-dot); color: var(--ldd-warn); background: var(--ldd-warn-bg); }
+    &__entry.is--err &__dot { border-color: var(--ldd-err-dot); color: var(--ldd-err); background: var(--ldd-err-bg); }
+
+    &__body {
+        min-width: 0;
+        padding-top: 1px;
+    }
+
+    &__text {
+        color: $p-text;
+        font-size: 13px;
+        font-weight: 600;
+
+        a { color: var(--ldd-brand-ink); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+    }
+
+    &__reason {
+        margin: 4px 0 0;
+        padding: 4px 8px;
+        border-left: 3px solid $p-border;
+        background: $p-sunken;
+        color: $p-text;
+        font-size: 13px;
+        white-space: pre-wrap;
+    }
+
+    &__detail,
+    &__meta {
+        margin-top: 2px;
+        color: $p-text2;
+        font-size: 12px;
+    }
+
+    &__error {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--ldd-err);
+        font-size: 13px;
+    }
+
+    &__more {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ldd-brand-ink);
+        font-size: 13px;
+        cursor: pointer;
+
+        &:hover { text-decoration: underline; }
+    }
+}
+
+// ===== 4.4: Stationsleiste (7.30, §11.10) =====
+.ldd-station-bar {
+    margin: 0 0 16px;
+    padding: 8px 10px;
+    border: 1px solid $p-border;
+    border-radius: 8px;
+    background: $p-surface;
+
+    &__row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+    }
+
+    &__left,
+    &__right {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    &__left { flex: 1 1 320px; }
+    &__right { justify-content: flex-end; margin-left: auto; }
+
+    &__search {
+        flex: 1 1 220px;
+        max-width: 360px;
+        min-width: 160px;
+    }
+
+    &__filter-toggle,
+    &__tool {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: $p-surface;
+        color: $p-text;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible { border-color: var(--ldd-brand); color: var(--ldd-brand-ink); }
+
+        &:disabled { color: $p-text3; border-style: dashed; cursor: not-allowed; }
+    }
+
+    &__filter-toggle.is--active {
+        border-color: var(--ldd-brand);
+        background: color-mix(in srgb, var(--ldd-brand) 10%, $p-surface);
+        color: var(--ldd-brand-ink);
+    }
+
+    &__tool.is--primary {
+        border-color: var(--ldd-brand);
+        color: var(--ldd-brand-ink);
+    }
+
+    &__count {
+        padding: 0 6px;
+        border-radius: 99px;
+        background: var(--ldd-brand);
+        color: #fff;
+        font-size: 11px;
+        line-height: 18px;
+    }
+
+    &__summary {
+        overflow: hidden;
+        max-width: 320px;
+        color: $p-text2;
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__reset {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ldd-brand-ink);
+        font-size: 12px;
+        cursor: pointer;
+
+        &:hover { text-decoration: underline; }
+    }
+
+    &__panel {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid $p-border;
+
+        > .ldd-filters { margin-bottom: 0; }
+    }
+
+    &__menu-wrap { position: relative; }
+
+    &__menu {
+        position: absolute;
+        z-index: 30;
+        top: calc(100% + 4px);
+        right: 0;
+        display: flex;
+        flex-direction: column;
+        min-width: 220px;
+        padding: 4px;
+        border: 1px solid $p-border;
+        border-radius: 8px;
+        background: $p-surface;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    }
+
+    &__menu-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: $p-text;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible { background: $p-sunken; }
+        &:disabled { color: $p-text3; cursor: not-allowed; }
+    }
+}
+
+// ===== 4.4: Zusatzinfos eingeklappt (7.31, §11.10) =====
+.ldd-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 24px;
+
+    &__heading {
+        margin: 0 0 4px;
+        color: $p-text2;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+}
+
+.ldd-section {
+    border: 1px solid $p-border;
+    border-radius: 8px;
+    background: $p-surface;
+
+    &__head-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-right: 10px;
+    }
+
+    &__head {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        padding: 10px 12px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: $p-text;
+        font-size: 14px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+
+        &:focus-visible { outline: 2px solid var(--ldd-brand); outline-offset: -2px; }
+    }
+
+    &__arrow,
+    &__icon { flex: 0 0 auto; color: $p-text2; }
+
+    &__count {
+        padding: 0 7px;
+        border-radius: 99px;
+        background: $p-sunken;
+        color: $p-text2;
+        font-size: 11px;
+        line-height: 18px;
+    }
+
+    &__summary {
+        overflow: hidden;
+        min-width: 0;
+        margin-left: 8px;
+        color: $p-text2;
+        font-size: 12px;
+        font-weight: 400;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__body {
+        padding: 4px 12px 12px 34px;
+        border-top: 1px solid $p-border;
+    }
+
+    &.is--open > &__head-row { border-bottom: 0; }
+    &.is--warn { border-left: 3px solid var(--ldd-warn-dot); }
+    &.is--err { border-left: 3px solid var(--ldd-err-dot); }
+}
+
+// ===== 4.4: Aktionsleiste – feste Reihenfolge, kompakt, Mehr-Menü, Wiedervorlage (7.20, 7.30) =====
+.ldd-station-actions {
+    &__buttons { align-items: center; }
+
+    &__contact { display: inline-flex; }
+
+    &__more { position: relative; }
+
+    &__menu {
+        position: absolute;
+        z-index: 30;
+        top: calc(100% + 4px);
+        right: 0;
+        display: flex;
+        flex-direction: column;
+        min-width: 200px;
+        padding: 4px;
+        border: 1px solid $p-border;
+        border-radius: 8px;
+        background: $p-surface;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    }
+
+    &__menu-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: $p-text;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible { background: $p-sunken; }
+        &:disabled { color: $p-text3; cursor: not-allowed; }
+    }
+
+    // Listenzeile: ohne Kasten, eine Zeile
+    &.is--compact {
+        flex-direction: row;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+
+    &.is--compact &__buttons { flex-wrap: nowrap; gap: 6px; }
+    &.is--compact .is--icon { min-width: 0; padding-left: 8px; padding-right: 8px; }
+
+    &__field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-bottom: 16px;
+        color: $p-text2;
+        font-size: 12px;
+
+        input {
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid $p-border;
+            border-radius: 6px;
+            background: $p-surface;
+            color: $p-text;
+            font: inherit;
+            font-size: 14px;
+        }
+    }
+}
+
+// ===== 4.4: Sprung in andere Arbeitsplätze als Menü (7.15) =====
+.ldd-workplace-jump {
+    position: relative;
+
+    &__toggle { cursor: pointer; }
+
+    &__menu {
+        position: absolute;
+        z-index: 30;
+        top: calc(100% + 4px);
+        right: 0;
+        display: flex;
+        flex-direction: column;
+        min-width: 200px;
+        padding: 4px;
+        border: 1px solid $p-border;
+        border-radius: 8px;
+        background: $p-surface;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    }
+
+    &__item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        color: $p-text;
+        font-size: 13px;
+        text-decoration: none;
+
+        &:hover,
+        &:focus-visible { background: $p-sunken; color: var(--ldd-brand-ink); }
     }
 }

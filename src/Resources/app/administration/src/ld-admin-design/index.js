@@ -1,6 +1,6 @@
-/* GENERIERT aus ld-admin-design 4.3.0 (3d8c254) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.4.0 (b6ea4ea) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Lohndruckerei Admin-Design 4.2 (Richtung B · Druckbogen) für LdOpus.
+ * Lohndruckerei Admin-Design 4.4 (Richtung B · Druckbogen) für LdOpus.
  *
  * Gemeinsames Präfix `ldd-` für alle Plugins: Der erste geladene Stand richtet Stile, Snippets, Mixins und Bausteine
  * einmal für alle ein (window.ldAdminDesign, Versionsprüfung); jedes Plugin bringt trotzdem seine Kopie mit und
@@ -10,17 +10,23 @@
  * Bausteine: ldd-design-switch (nur „Markieren“), ldd-status, ldd-chip, ldd-transport-chip, ldd-tabs, ldd-info-card,
  * ldd-tile-board, ldd-picker, ldd-workplace-jump, ldd-workspace-frame (mit workspace.js), ab 4.0 ldd-workspace-home und
  * ldd-station-actions, ldd-order-path (Stationen: registerStationType, registerStationNav, workspaceHomeRoutes); ab 4.2 ldd-page-frame
- * (Shopware-Seite im Rahmen, registerFramedPage), ldd-contact (Mail/Anrufen) und Kacheln (registerHomeTile); Klassen siehe design.scss und DESIGN.md.
+ * (Shopware-Seite im Rahmen, registerFramedPage), ldd-contact (Mail/Anrufen) und Kacheln (registerHomeTile); ab 4.3 ldd-token-editor; ab 4.4
+ * ldd-reason-modal, ldd-timeline, ldd-page, ldd-detail-page, ldd-entity-list, ldd-station-bar, ldd-section(s) und die Helfer format.js und api.js;
+ * Klassen siehe design.scss und DESIGN.md.
  */
 import designCss from './design.scss?inline';
 import deDE from './snippet/de-DE.json';
 import enGB from './snippet/en-GB.json';
 import registerMarker from './marker';
+import { installNotifyOnce } from './api';
 
-const VERSION = '4.3.0';
+const VERSION = '4.4.0';
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins, jedes Plugin meldet sich an.
 registerMarker();
+
+// 4.4 (Korrektur AD3): dieselbe Meldung (Art, Titel, Text) innerhalb von 4 s nur einmal einblenden, einmal für alle Plugins (api.js).
+installNotifyOnce();
 
 // Shopwares Hauptmenü fragt den Shop-Namen (core.basicInformation) ab; ohne system_config:read antwortet die API
 // mit 403, und Shopware zeigt „Fehlende Berechtigungen“ – z. B. für Arbeitsplatz-Benutzer nach dem Login.
@@ -138,7 +144,8 @@ if (loaded && !replace) {
         const registry = Shopware.Component.getComponentRegistry?.();
         ['ldd-design-switch', 'ldd-status', 'ldd-chip', 'ldd-transport-chip', 'ldd-tabs', 'ldd-info-card', 'ldd-tile-board',
             'ldd-picker', 'ldd-workplace-jump', 'ldd-workspace-frame', 'ldd-workspace-home', 'ldd-station-actions', 'ldd-order-path', 'ldd-help-hint',
-            'ldd-page-frame', 'ldd-contact'].forEach((name) => registry?.delete(name));
+            'ldd-page-frame', 'ldd-contact', 'ldd-token-editor', 'ldd-reason-modal', 'ldd-timeline', 'ldd-page', 'ldd-detail-page',
+            'ldd-entity-list', 'ldd-station-bar', 'ldd-section', 'ldd-sections'].forEach((name) => registry?.delete(name));
         document.getElementById('ld-admin-design-styles')?.remove();
         console.info(`ld-admin-design: ${loaded.version} (${loaded.plugin}) ersetzt durch ${VERSION} (LdOpus).`);
     }
@@ -202,4 +209,13 @@ if (loaded && !replace) {
     // 4.2: Shopware-Seite im Rahmen (über sw-desktop, DESIGN.md 7.22) und Mail/Anrufen (7.24)
     Shopware.Component.register('ldd-page-frame', () => import('./component/page-frame'));
     Shopware.Component.register('ldd-contact', () => import('./component/contact'));
+    // 4.4 (Korrekturen AD2/AD3, DESIGN.md 7.26–7.31): Grund-Dialog, Zeitleiste, Seiten- und Listenrahmen, Stationsleiste, Zusatzinfos
+    Shopware.Component.register('ldd-reason-modal', () => import('./component/reason-modal'));
+    Shopware.Component.register('ldd-timeline', () => import('./component/timeline'));
+    Shopware.Component.register('ldd-page', () => import('./component/page'));
+    Shopware.Component.register('ldd-detail-page', () => import('./component/detail-page'));
+    Shopware.Component.register('ldd-entity-list', () => import('./component/entity-list'));
+    Shopware.Component.register('ldd-station-bar', () => import('./component/station-bar'));
+    Shopware.Component.register('ldd-section', () => import('./component/section'));
+    Shopware.Component.register('ldd-sections', () => import('./component/sections'));
 }

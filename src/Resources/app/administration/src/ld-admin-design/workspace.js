@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.3.0 (3d8c254) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.4.0 (b6ea4ea) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Vollbild-Arbeitsplätze (DESIGN.md 7.12), gemeinsam für alle Lohndruckerei-Plugins.
  *
@@ -259,7 +259,10 @@ function createRegistry() {
                     const entries = typeof workspace.entries === 'function' ? await workspace.entries() : (workspace.entries || []);
                     const perEntry = typeof workspace.counts === 'function' ? (await workspace.counts()) || {} : {};
                     const total = typeof workspace.count === 'function' ? await workspace.count() : null;
-                    const merged = (entries || []).map((entry) => ({ ...entry, ...(perEntry[entry.name] || {}) }));
+                    // 4.4 (AD3): Einrichtung nur mit Einrichtungsrecht, Einträge mit eigenem `privilege` nur mit diesem Recht
+                    const merged = (entries || [])
+                        .filter((entry) => entry && registry.entryAllowed(workspace, entry))
+                        .map((entry) => ({ ...entry, ...(perEntry[entry.name] || {}) }));
                     const withCount = merged.filter((entry) => entry.count !== undefined && entry.count !== null);
                     const sum = withCount.reduce((acc, entry) => acc + Number(entry.count || 0), 0);
                     const warn = !!(total && total.warn) || merged.some((entry) => entry.warn);
@@ -272,6 +275,27 @@ function createRegistry() {
                 })
                 .catch(() => null)))
                 .then((pairs) => Object.fromEntries(pairs.filter(Boolean)));
+        },
+
+        /**
+         * Darf der Benutzer den Leisteneintrag sehen (4.4, Korrektur AD3)? Eintrag mit `privilege`: nur mit diesem Recht.
+         * Einrichtung (`setup: true`): nur mit `setupPrivilege` des Arbeitsplatzes, sonst mit `editPrivilege` (Nur-Ansehen-Benutzer sehen
+         * keine Einrichtung mehr), sonst wie bisher. Administratoren sehen alles.
+         */
+        entryAllowed(workspace, entry) {
+            if (entry.privilege && !can(entry.privilege)) {
+                return false;
+            }
+            if (!entry.setup) {
+                return true;
+            }
+
+            return can(entry.setupPrivilege || workspace.setupPrivilege || workspace.editPrivilege || null);
+        },
+
+        /** Einrichtung der Stationen (Ordo, registerStationNav) sichtbar? Nur mit `setupPrivilege` der Quelle (4.4). */
+        stationSetupAllowed() {
+            return !!navSource?.setupRoute && can(navSource.setupPrivilege || null);
         },
 
         /**
@@ -826,6 +850,7 @@ export function registerStationType(type) {
  * @param {Function} [source.load]    statt `endpoint`: `() => Promise<dieselbe Antwort>`
  * @param {string} [source.homeRoute] Route der Startseiten (workspaceHomeRoutes); Startziel des Guards im Stationen-Modus
  * @param {string} [source.setupRoute] Route der Einrichtung (Stationen, Arbeitsplätze); steht unter „Einrichtung“
+ * @param {string} [source.setupPrivilege] 4.4: Recht dafür (z. B. 'ld_ordo.station_setup'); ohne Recht kein Eintrag in der Leiste
  * @param {string} [source.homeEndpoint] 4.2: Admin-API-Pfad (GET, `?workspaceId=`) der Startseiten-Kennzahlen (Ordo-Vertrag 1.25):
  *                                    { sections: [{ key, label, tiles: [Kachel] }], stationTiles: { [stationId]: [Kachel] } }
  */
@@ -833,7 +858,7 @@ export function registerStationNav(source) {
     if (!source || (!source.endpoint && typeof source.load !== 'function')) {
         return;
     }
-    ensureRegistry().setNavSource({ homeRoute: null, setupRoute: null, ...source });
+    ensureRegistry().setNavSource({ homeRoute: null, setupRoute: null, setupPrivilege: null, ...source });
 }
 
 /**
@@ -881,6 +906,11 @@ export function workspaceHomeRoutes({ path, name = 'home', privilege = null, com
  *                                          (auch async, z. B. die Opus-Stationen). `label` ist ein Snippet-Schlüssel. Ohne `to` öffnet der
  *                                          Eintrag die Route des Arbeitsplatzes mit `params.area = name`; `setup: true` stellt ihn unter
  *                                          „Einrichtung“ (eingeklappt). Der Arbeitsplatz selbst steht in der Leiste, seine Reiter entfallen.
+ * @param {string} [options.setupPrivilege] 4.4: Recht für die Einrichtungseinträge (`setup: true`) in der Leiste, z. B. 'ld_opus.admin'.
+ *                                          Ohne Angabe gilt `editPrivilege`; wer nur ansehen darf, sieht keine Einrichtung. Ein Eintrag kann
+ *                                          mit `privilege` bzw. `setupPrivilege` ein eigenes Recht verlangen.
+ * @param {string} [options.setupTitle]     4.4: Name des Arbeitsplatzes unter „Einrichtung“ (z. B. 'ld-opus.setup.title' = „Opus“), damit dort
+ *                                          kein Arbeitsplatzname wie „Opus · Produktion“ steht
  * @param {Function} [options.counts]       `() => Promise<{ [entryName]: { count, warn? } }>`: Zähler und Warnton je Eintrag in einer Abfrage
  * @param {Array|Function} [options.notices] Hinweise (3.0): `[{ key, level: 'info'|'warn'|'err', text, to? }]` oder Funktion (auch async).
  *                                          Der Rahmen zeigt sie im Streifen unter der Kopfleiste und in der Glocke; `key` und `text`
@@ -900,6 +930,8 @@ export function registerWorkspace(options) {
         adminRoute: null,
         order: 100,
         entries: [],
+        setupPrivilege: null,
+        setupTitle: null,
         overview: options.privilegePrefix === 'ld_ordo.',
         ...options,
     });

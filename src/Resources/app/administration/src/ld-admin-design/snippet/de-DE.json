@@ -93,7 +93,8 @@
                 "proba": "Proba",
                 "opus": "Opus",
                 "vectura": "Versand"
-            }
+            },
+            "menu": "Öffnen in …"
         },
         "home": {
             "customize": "Kacheln anpassen",
@@ -120,7 +121,13 @@
             "resume": "Fortsetzen",
             "problem": "Problem melden",
             "reasonLabel": "Grund für „{action}“ (Pflicht)",
-            "cancel": "Abbrechen"
+            "cancel": "Abbrechen",
+            "followup": "Wiedervorlage",
+            "contact": "Kontakt",
+            "more": "Mehr",
+            "followupDate": "Wiedervorlage am",
+            "followupNote": "Worum geht es? (Pflicht)",
+            "followupHelp": "Am gewählten Tag erscheint der Eintrag wieder bei dir, z. B. „Kunde ruft wegen Farbe zurück“."
         },
         "orderPath": {
             "label": "Auftragsweg"
@@ -150,6 +157,68 @@
         "tokenEditor": {
             "tokens": "Platzhalter einfügen",
             "preview": "Vorschau"
+        },
+        "format": {
+            "justNow": "gerade eben",
+            "minutesAgo": "vor {n} min",
+            "hoursAgo": "vor {n} h",
+            "daysAgo": "vor {n} Tag | vor {n} Tagen"
+        },
+        "api": {
+            "forbidden": "Keine Berechtigung für diese Aktion. Bitte die Einrichtung (Chef) um das passende Recht bitten.",
+            "offline": "Keine Verbindung zum Server. Netzwerk prüfen und erneut versuchen.",
+            "failed": "Das hat nicht geklappt. Bitte erneut versuchen; bleibt der Fehler, die Einrichtung informieren."
+        },
+        "reasonModal": {
+            "presets": "Häufige Gründe",
+            "help": "Der Grund steht im Protokoll und ist für alle sichtbar, z. B. „Druckdaten ohne Beschnitt“.",
+            "placeholder": "Kurz beschreiben, warum",
+            "cancel": "Abbrechen",
+            "confirm": "Bestätigen",
+            "label": "Grund",
+            "labelRequired": "Grund (Pflicht)"
+        },
+        "timeline": {
+            "empty": "Noch keine Einträge",
+            "showAll": "Alle {count} Einträge anzeigen",
+            "showLess": "Weniger anzeigen"
+        },
+        "entityList": {
+            "filters": "Filter",
+            "view": "Ansehen",
+            "duplicate": "Kopieren",
+            "duplicated": "Kopie angelegt",
+            "duplicateError": "Kopieren hat nicht geklappt.",
+            "deleted": "Gelöscht",
+            "noResultsTitle": "Keine Treffer",
+            "noResultsSubline": "Für „{term}“ wurde nichts gefunden. Suchbegriff ändern oder Filter zurücksetzen.",
+            "emptyFilterTitle": "Nichts in diesem Filter",
+            "emptyFilterSubline": "Wähle „Alle“, um alle Einträge zu sehen.",
+            "placeholderSearch": "Suchen …",
+            "buttonAdd": "Hinzufügen",
+            "emptyTitle": "Noch keine Einträge",
+            "emptySubline": "Lege den ersten Eintrag an.",
+            "deleteError": "Löschen hat nicht geklappt; der Eintrag wird noch verwendet."
+        },
+        "stationBar": {
+            "label": "Stationsleiste",
+            "filters": "Filter",
+            "active": "{count} aktiv | {count} aktiv",
+            "reset": "Zurücksetzen",
+            "tools": "Funktionen der Station",
+            "more": "Werkzeuge"
+        },
+        "section": {
+            "heading": "Weitere Angaben",
+            "kinds": {
+                "order": "Auftrag & Positionen",
+                "payment": "Zahlung",
+                "shipping": "Versand",
+                "invoice": "Rechnung",
+                "notes": "Notizen",
+                "log": "Protokoll",
+                "help": "Hilfe"
+            }
         }
     }
 }

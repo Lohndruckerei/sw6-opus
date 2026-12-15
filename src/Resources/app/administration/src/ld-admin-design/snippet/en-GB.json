@@ -93,7 +93,8 @@
                 "proba": "Proba",
                 "opus": "Opus",
                 "vectura": "Shipping"
-            }
+            },
+            "menu": "Open in …"
         },
         "home": {
             "customize": "Customize tiles",
@@ -120,7 +121,13 @@
             "resume": "Resume",
             "problem": "Report a problem",
             "reasonLabel": "Reason for “{action}” (required)",
-            "cancel": "Cancel"
+            "cancel": "Cancel",
+            "followup": "Follow-up",
+            "contact": "Contact",
+            "more": "More",
+            "followupDate": "Follow up on",
+            "followupNote": "What is it about? (required)",
+            "followupHelp": "The entry comes back to you on the chosen day, e.g. “Customer will call back about colour”."
         },
         "orderPath": {
             "label": "Order path"
@@ -150,6 +157,68 @@
         "tokenEditor": {
             "tokens": "Insert placeholder",
             "preview": "Preview"
+        },
+        "format": {
+            "justNow": "just now",
+            "minutesAgo": "{n} min ago",
+            "hoursAgo": "{n} h ago",
+            "daysAgo": "{n} day ago | {n} days ago"
+        },
+        "api": {
+            "forbidden": "You are not allowed to do this. Ask the administrator for the matching permission.",
+            "offline": "No connection to the server. Check the network and try again.",
+            "failed": "That did not work. Please try again; if the error persists, inform the administrator."
+        },
+        "reasonModal": {
+            "presets": "Common reasons",
+            "help": "The reason is logged and visible to everyone, e.g. “Print files without bleed”.",
+            "placeholder": "Briefly describe why",
+            "cancel": "Cancel",
+            "confirm": "Confirm",
+            "label": "Reason",
+            "labelRequired": "Reason (required)"
+        },
+        "timeline": {
+            "empty": "No entries yet",
+            "showAll": "Show all {count} entries",
+            "showLess": "Show less"
+        },
+        "entityList": {
+            "filters": "Filters",
+            "view": "View",
+            "duplicate": "Duplicate",
+            "duplicated": "Copy created",
+            "duplicateError": "Duplicating failed.",
+            "deleted": "Deleted",
+            "noResultsTitle": "No results",
+            "noResultsSubline": "Nothing found for “{term}”. Change the search term or reset the filter.",
+            "emptyFilterTitle": "Nothing in this filter",
+            "emptyFilterSubline": "Choose “All” to see all entries.",
+            "placeholderSearch": "Search …",
+            "buttonAdd": "Add",
+            "emptyTitle": "No entries yet",
+            "emptySubline": "Create the first entry.",
+            "deleteError": "Deleting failed; the entry is still in use."
+        },
+        "stationBar": {
+            "label": "Station bar",
+            "filters": "Filters",
+            "active": "{count} active | {count} active",
+            "reset": "Reset",
+            "tools": "Station functions",
+            "more": "Tools"
+        },
+        "section": {
+            "heading": "More details",
+            "kinds": {
+                "order": "Order & items",
+                "payment": "Payment",
+                "shipping": "Shipping",
+                "invoice": "Invoice",
+                "notes": "Notes",
+                "log": "Log",
+                "help": "Help"
+            }
         }
     }
 }
