@@ -1,6 +1,7 @@
-/* GENERIERT aus ld-admin-design 4.6.0 (a7cdc17) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.7.0 (054bc15) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { berlinParts, calendarRegion, isoDay, isoWeek, loadCalendar, loadCutoff, serverNow } from '../../clock';
 import { locale } from '../../format';
+import { loadUrgency, onUrgencySources, openUrgency } from '../../urgency';
 
 /**
  * Kopf des Arbeitsplatzes (ab 4.6, DESIGN.md 7.33, KONZEPT-STATIONEN §11.12): steht fest in der Kopfleiste von ldd-workspace-frame,
@@ -13,6 +14,9 @@ import { locale } from '../../format';
  *   danach bzw. an freien Tagen „Datenschluss morgen 11:30“ oder „Datenschluss Mo 11:30“. Ohne Mensura oder bei Fehler entfällt er.
  * - Klick aufs Datum öffnet den Monatskalender (Ordo calendar/days): Feiertage, arbeitsfreie Tage und Betriebsurlaub, KW, heute
  *   markiert, Blättern, Schließen mit Esc oder Klick daneben. Ohne Ordo nur Wochenenden.
+ * - Ampel (ab 4.7, 7.35): „● 2 ● 5“ = dringende (rot) und bald fällige (gelb) Positionen des eigenen Arbeitsplatzes, Zahlen aus den
+ *   Quellen, die Plugins mit registerUrgencySource anmelden (urgency.js); Klick öffnet die gefilterte Liste. Ohne Treffer oder
+ *   Quelle nicht sichtbar.
  * - Schmal (unter 700 px): nur Uhrzeit und Datenschluss.
  */
 const WARN_MS = 60 * 60 * 1000;
@@ -43,6 +47,17 @@ export default {
         <mt-icon name="regular-hourglass" size="14px" />
         <span>{{ cutoffText }}</span>
     </span>
+    <button
+        v-if="urgency.red || urgency.yellow"
+        type="button"
+        class="ldd-clock__urgency"
+        :aria-label="urgencyLabel"
+        :title="urgencyLabel + ' – ' + $tc('ldd-design.urgency.lightHelp')"
+        @click="openUrgencyList"
+    >
+        <span v-if="urgency.red" class="ldd-clock__light is--red" :class="{ 'is--pulse': true }">{{ urgency.red }}</span>
+        <span v-if="urgency.yellow" class="ldd-clock__light is--yellow">{{ urgency.yellow }}</span>
+    </button>
 
     <div v-if="open" class="ldd-clock__pop" role="dialog" :aria-label="$tc('ldd-design.clock.calendar')">
         <div class="ldd-clock__pop-head">
@@ -107,6 +122,9 @@ export default {
             hasOrdo: false,
             tick: null,
             alignTimer: null,
+            urgency: { red: 0, yellow: 0, source: null, sourceLevel: null },
+            urgencyTimer: null,
+            offUrgency: null,
         };
     },
 
@@ -182,6 +200,13 @@ export default {
             return this.cutoff ? this.$t('ldd-design.clock.cutoffHelp', { time: this.cutoff.cutoff }) : '';
         },
 
+        urgencyLabel() {
+            return [
+                this.urgency.red ? this.$t('ldd-design.urgency.lightRed', { count: this.urgency.red }) : null,
+                this.urgency.yellow ? this.$t('ldd-design.urgency.lightYellow', { count: this.urgency.yellow }) : null,
+            ].filter(Boolean).join(', ');
+        },
+
         /** Angezeigter Monat { year, month } */
         shown() {
             return this.month || { year: this.parts.year, month: this.parts.month };
@@ -255,6 +280,10 @@ export default {
     created() {
         this.refreshCutoff();
         this.alignTick();
+        this.refreshUrgency();
+        this.urgencyTimer = window.setInterval(this.refreshUrgency, 120000);
+        window.addEventListener('hashchange', this.refreshUrgency);
+        this.offUrgency = onUrgencySources(this.refreshUrgency);
         document.addEventListener('keydown', this.onKeydown);
         document.addEventListener('click', this.onDocumentClick);
         document.addEventListener('visibilitychange', this.onVisible);
@@ -263,6 +292,9 @@ export default {
     beforeUnmount() {
         window.clearTimeout(this.alignTimer);
         window.clearInterval(this.tick);
+        window.clearInterval(this.urgencyTimer);
+        window.removeEventListener('hashchange', this.refreshUrgency);
+        this.offUrgency?.();
         document.removeEventListener('keydown', this.onKeydown);
         document.removeEventListener('click', this.onDocumentClick);
         document.removeEventListener('visibilitychange', this.onVisible);
@@ -294,6 +326,20 @@ export default {
                 this.now = serverNow();
                 this.alignTick();
                 this.refreshCutoff();
+            }
+        },
+
+        refreshUrgency() {
+            loadUrgency().then((urgency) => {
+                this.urgency = urgency;
+            });
+        },
+
+        /** Klick auf die Ampel: gefilterte Liste der Quelle mit der dringendsten Stufe. */
+        openUrgencyList() {
+            this.open = false;
+            if (this.urgency.source) {
+                openUrgency(this.urgency.source, this.urgency.sourceLevel || 'red');
             }
         },
 

@@ -291,6 +291,23 @@
                 "select": "Auswahl",
                 "bool": "Ein/aus"
             }
+        },
+        "urgency": {
+            "days": "{days} AT",
+            "express": "Express {text}",
+            "overdue": "Überfällig seit {days} Tg.",
+            "today": "Heute fällig",
+            "tomorrow": "Morgen fällig",
+            "inDays": "In {days} Tagen fällig",
+            "level": {
+                "red": "Dringend: heute fällig, überfällig oder höchstens 0,5 AT",
+                "yellow": "Bald fällig: morgen oder höchstens 1 AT",
+                "none": "Normale Frist"
+            },
+            "light": "Dringende Positionen",
+            "lightRed": "{count} dringend (rot)",
+            "lightYellow": "{count} bald fällig (gelb)",
+            "lightHelp": "Dringende Positionen Ihres Arbeitsplatzes. Klick öffnet die Liste."
         }
     }
 }
