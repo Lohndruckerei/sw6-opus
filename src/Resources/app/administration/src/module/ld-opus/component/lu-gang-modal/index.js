@@ -7,6 +7,8 @@ const { Mixin } = Shopware;
  * 0.21 (E7): „Sammelform bilden“ an einer Maschine. Opus schlägt Gruppen vor (gleiche Bestellung, gleiches Material,
  * gleiches Laminat, GET station/{id}/gang-candidates), der Mitarbeiter wählt die Jobs. Passende Jobs lassen sich auch
  * einer offenen Sammelform hinzufügen. Das Anordnen auf dem Bogen macht die RIP-Software.
+ * Testtag 15.12. (A6): Opus gruppiert zusätzlich nach gleicher Weiterverarbeitung (Prozesse hinter dieser Maschine). Jobs, die hier
+ * warten, aber zu keinem anderen passen (candidates.single), stehen mit Grund darunter, statt stillschweigend zu fehlen.
  */
 export default {
     template: `
@@ -73,6 +75,26 @@ export default {
             <mt-button variant="secondary" size="small" :disabled="busy || selectedCount(entry.gang.id) < 1" @click="add(entry)">
                 {{ $tc('ld-opus.gang.create.addButton', selectedCount(entry.gang.id), { n: selectedCount(entry.gang.id), number: entry.gang.number }) }}
             </mt-button>
+        </section>
+
+        <section v-if="candidates.single.length" class="lu-gang-modal__group lu-gang-modal__single">
+            <h3 class="lu-gang-modal__head">
+                <mt-icon name="regular-ban" size="16px" />
+                {{ $tc('ld-opus.gang.create.singleTitle', candidates.single.length, { n: candidates.single.length }) }}
+            </h3>
+            <p class="ldd-muted">{{ $tc('ld-opus.gang.create.singleHelp') }}</p>
+            <ul class="lu-gang-modal__jobs">
+                <li v-for="job in candidates.single" :key="job.jobId">
+                    <span>
+                        <strong>{{ job.jobNumber }}</strong> – {{ job.lineItem.label }}
+                        <span class="ldd-muted">
+                            · {{ $tc('ld-opus.gang.material') }}: {{ job.material ? job.material.label : $tc('ld-opus.gang.unknown') }}
+                            · {{ $tc('ld-opus.gang.laminate') }}: {{ job.laminate ? job.laminate.label : $tc('ld-opus.gang.unknown') }}
+                        </span>
+                    </span>
+                    <span class="ldd-muted">{{ singleReason(job) }}</span>
+                </li>
+            </ul>
         </section>
 
         <mt-textarea
@@ -149,6 +171,18 @@ export default {
 
         selectedCount(key) {
             return (this.selected[key] || []).length;
+        },
+
+        /**
+         * Grund, warum ein wartender Job allein bleibt. Gibt es einen anderen Einzelnen mit gleichem Material und Laminat, trennt
+         * ihn die Bestellung oder die Weiterverarbeitung (beides sagt der Vorschlag nicht einzeln); sonst fehlt ein Partner.
+         */
+        singleReason(job) {
+            const same = (a, b) => (a?.key ?? null) === (b?.key ?? null);
+            const twins = this.candidates.single.filter((other) => other.jobId !== job.jobId && same(other.material, job.material) && same(other.laminate, job.laminate));
+            return twins.length
+                ? this.$tc('ld-opus.gang.create.singleReason.otherOrder', 0, { jobs: twins.map((t) => t.jobNumber).join(', ') })
+                : this.$tc('ld-opus.gang.create.singleReason.noPartner');
         },
 
         area(value) {

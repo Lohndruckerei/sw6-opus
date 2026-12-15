@@ -74,7 +74,10 @@
             "hiddenLater": "{n} job due later is hidden. | {n} jobs due later are hidden.",
             "showAll": "Show all",
             "dueEmptyTitle": "Nothing due here today",
-            "dueEmptyText": "The filter “{filter}” hides {n} job due later. | The filter “{filter}” hides {n} jobs due later."
+            "dueEmptyText": "The filter “{filter}” hides {n} job due later. | The filter “{filter}” hides {n} jobs due later.",
+            "doneSummary": "last {number} at {time}",
+            "doneNext": "on to {station}",
+            "doneLast": "job closed"
         },
         "job": {
             "order": "Order {number}",
@@ -146,7 +149,9 @@
             "noteHelp": "Optional. Shown at the next step and in the log, e.g. “2 m left on the roll, please cut first”.",
             "notePlaceholder": "e.g. edges slightly wavy, cut carefully",
             "buttonNext": "Done, pass on to {station}",
-            "buttonLast": "Done, close job"
+            "buttonLast": "Done, close job",
+            "allCheckedNext": "All checked – pass on to {station}",
+            "allCheckedLast": "All checked – done"
         },
         "bulk": {
             "label": "Bulk actions for the filtered list",
@@ -1231,7 +1236,8 @@
             },
             "checkHelpExpected": "Tick when the goods match “{expected}”. If not, choose “Deviation”.",
             "checkHelp": "Tick when this item is done, e.g. “Delivery note enclosed”. If something is wrong, choose “Deviation”.",
-            "deviateItemHelp": "Tick if this item is wrong, e.g. gloss laminate instead of matt."
+            "deviateItemHelp": "Tick if this item is wrong, e.g. gloss laminate instead of matt.",
+            "introOverview": "Compare the goods with these target values. If everything matches, press “All checked”; the job ticket is the detailed record. If something is wrong, use “Report deviation” – the step is put on hold."
         },
         "shipping": {
             "title": "Shipping · order {number}",
@@ -1549,11 +1555,11 @@
             },
             "create": {
                 "open": "Build gang form",
-                "openHelp": "Rip and print several items of the same order with the same film and laminate together.",
+                "openHelp": "Rip and print several items of the same order with the same film, laminate and finishing together.",
                 "title": "Build gang form at “{station}”",
-                "info": "Opus suggests jobs waiting here that fit together: same order, same material, same laminate. You decide which go on one sheet.",
+                "info": "Opus suggests jobs waiting here that fit together: same order, same material, same laminate and same finishing (the same steps afterwards, e.g. plotting and weeding). You decide which go on one sheet.",
                 "emptyTitle": "Nothing to combine right now",
-                "emptyText": "A gang form needs at least two waiting jobs of the same order with the same film and laminate at this machine.",
+                "emptyText": "A gang form needs at least two waiting jobs of the same order with the same film, laminate and finishing at this machine.",
                 "groupTitle": "Order {order}",
                 "jobHelp": "Tick if this job should go on the sheet.",
                 "button": "Build gang form | Build gang form | Build gang form of {n} jobs",
@@ -1563,7 +1569,13 @@
                 "noteLabel": "Note",
                 "noteHelp": "Written to the log of each job, e.g. “together on one 1300 mm sheet”.",
                 "notePlaceholder": "e.g. together on one sheet",
-                "done": "{number} built ({n} jobs)"
+                "done": "{number} built ({n} jobs)",
+                "singleTitle": "Waiting here, fits no other job | Waiting here, fits no other job (1) | Waiting here, fit no other job ({n})",
+                "singleHelp": "These jobs cannot be combined and run on their own.",
+                "singleReason": {
+                    "otherOrder": "same film and laminate as {jobs}, but a different order or different finishing",
+                    "noPartner": "no other waiting job with the same film and laminate"
+                }
             }
         }
     },

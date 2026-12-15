@@ -6,6 +6,7 @@
 // (409 GANG_CHANGED), gang.joint in den Ereignissen, angehaltenes Mitglied (409 GANG_MEMBER_BLOCKED), Ordos forward
 // (ganze Sammelform, nur Ordos Position trägt Ordos eventId), Verpackung je Position, Schließen nach dem letzten Job, Lösen
 // (bei < 2 aufgelöst), Auflösen, automatisches Verlassen beim Abbruch, Laufzettel-Daten und Status für Ordo.
+// Testtag 15.12. (A6): andere Weiterverarbeitung (Prozesse hinter dem RIP) → kein gemeinsamer Vorschlag, Bilden mit Grund abgelehnt.
 // Legt eigene Prozesse, Stationen, eine Regel und vier Jobs auf zwei Bestellungen an (Präfix ZG), setzt die
 // Mensura-Konfiguration nur vorübergehend in die Payloads, löst keine opus.*-Ereignisse im Shop aus (eigener Dispatcher)
 // und räumt alles wieder ab. Eine schon vorhandene Versand-Station wird für die Dauer des Tests zurückgestellt.
@@ -230,6 +231,21 @@ try {
         'Vorschlag am RIP: Bestellung A mit beiden Positionen, Folie, Laminat matt, 13,2 m²', $sugA);
     $inB = array_merge(...array_map(fn ($s) => array_column($s['jobs'], 'jobId'), array_values(array_filter($cand['suggestions'], fn ($s) => $s['order']['id'] === $orders[1]))));
     $check($inB === [], 'Bestellung B: anderes Laminat → kein Vorschlag', $inB);
+
+    // --- 1b. Testtag 15.12. (A6): gleiche Weiterverarbeitung. A2 läuft vorübergehend ohne Druck weiter (Schritt übersprungen),
+    // A1 mit Druck: kein gemeinsamer Vorschlag, Bilden mit Grund abgelehnt. Danach wieder wie vorher.
+    $finishing = GangReader::finishing($gangReader->loadJobs([$a1], $admin)->get($a1));
+    $check(($finishing['label'] ?? null) === 'ZG Druck → ZG Verpackung', 'Weiterverarbeitung von A1: ZG Druck → ZG Verpackung', $finishing);
+    $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'skipped' WHERE s.job_id = UNHEX(?) AND st.short_name = 'ZGDR'", [$a2]);
+    try {
+        $cand = $gangs->candidates($st['rip'], $admin);
+        $together = array_values(array_filter($cand['suggestions'], fn ($s) => in_array($a1, array_column($s['jobs'], 'jobId'), true) && in_array($a2, array_column($s['jobs'], 'jobId'), true)));
+        $check($together === [], 'andere Weiterverarbeitung → kein gemeinsamer Vorschlag', $together);
+        $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $a2]], $admin));
+        $check(in_array($err["status"] ?? null, [400, 422], true) && str_contains(json_encode($err['meta'] ?? [], JSON_UNESCAPED_UNICODE), 'weiterverarbeitet'), 'andere Weiterverarbeitung → Bilden mit Grund abgelehnt', $err);
+    } finally {
+        $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'waiting' WHERE s.job_id = UNHEX(?) AND st.short_name = 'ZGDR'", [$a2]);
+    }
 
     // --- 2. Regeln beim Bilden
     $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $b1]], $admin));

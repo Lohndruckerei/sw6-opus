@@ -92,8 +92,10 @@ class GangService
             $material = GangReader::material($job);
             $laminate = GangReader::laminate($job);
             $match = GangReader::materialMatch($job);
-            $key = $job->getOrderId() . '|' . ($match ?? '') . '|' . ($laminate['key'] ?? '');
-            $groups[$key] ??= ['orderId' => $job->getOrderId(), 'versionId' => $job->getOrderVersionId(), 'material' => $material, 'match' => $match, 'laminate' => $laminate, 'jobs' => []];
+            // Testtag 15.12. (A6): auch gleiche Weiterverarbeitung (Prozesse hinter diesem Schritt), sonst trennt sich der Bogen gleich wieder
+            $finishing = GangReader::finishing($job, $german);
+            $key = $job->getOrderId() . '|' . ($match ?? '') . '|' . ($laminate['key'] ?? '') . '|' . ($finishing['key'] ?? '');
+            $groups[$key] ??= ['orderId' => $job->getOrderId(), 'versionId' => $job->getOrderVersionId(), 'material' => $material, 'match' => $match, 'laminate' => $laminate, 'finishing' => $finishing['key'] ?? null, 'jobs' => []];
             $groups[$key]['jobs'][] = [
                 'jobId' => $job->getId(),
                 'jobNumber' => $job->getJobNumber(),
@@ -117,8 +119,13 @@ class GangService
         );
         foreach ($gangRows as $g) {
             $addable = [];
+            $gangFinishing = null;
             foreach ($groups as $group) {
                 if ($group['orderId'] !== $g['order_id'] || !self::sameValue($group['match'] ?? null, $g['material_match']) || !self::sameValue($group['laminate']['key'] ?? null, $g['laminate_key'])) {
+                    continue;
+                }
+                $gangFinishing ??= [$this->gangFinishing($g['id'], $stationId, $context, $german)];
+                if (!self::sameValue($group['finishing'], $gangFinishing[0]['key'] ?? null)) {
                     continue;
                 }
                 foreach ($group['jobs'] as $j) {
@@ -286,6 +293,7 @@ class GangService
                 }
             }
             $this->stationAccess->assertStation((string) $stationId, $context, $german, true);
+            $gang['finishing'] = $this->membersFinishing(array_column($members, 'job_id'), $jobs, (string) $stationId, $german);
             $newJobs = new OpusJobCollection(array_filter(array_map(static fn ($id) => $jobs->get($id), $jobIds)));
             $this->validateJobs($jobIds, $newJobs, (string) $stationId, $gang, $warnings, $german);
 
@@ -587,6 +595,7 @@ class GangService
         $orderId = $gang['order_id'] ?? null;
         $material = $gang['material_match'] ?? null;
         $laminate = $gang['laminate_key'] ?? null;
+        $finishing = $gang['finishing'] ?? null;
         foreach ($jobIds as $i => $jobId) {
             $job = $jobs->get($jobId);
             $path = 'jobIds/' . $i;
@@ -635,6 +644,16 @@ class GangService
                 $errors[] = ['path' => $path, 'message' => $german
                     ? \sprintf('%s wartet nicht an dieser Maschine (schon begonnen, angehalten oder woanders).', $n)
                     : \sprintf('%s is not waiting at this machine (started, on hold or elsewhere).', $n)];
+                continue;
+            }
+            // Testtag 15.12. (A6): gleiche Weiterverarbeitung (Prozesse hinter diesem Schritt)
+            $f = GangReader::finishing($job, $german);
+            if ($f !== null && $finishing !== null && $f['key'] !== $finishing['key']) {
+                $errors[] = ['path' => $path, 'message' => $german
+                    ? \sprintf('%s wird anders weiterverarbeitet (%s statt %s). Auf einen Bogen nur Jobs, die danach gleich weiterlaufen.', $n, $f['label'], $finishing['label'])
+                    : \sprintf('%s is finished differently (%s instead of %s). One sheet needs the same finishing afterwards.', $n, $f['label'], $finishing['label'])];
+            } else {
+                $finishing ??= $f;
             }
         }
         if ($errors !== []) {
@@ -642,6 +661,37 @@ class GangService
         }
 
         return [$first];
+    }
+
+    /**
+     * Weiterverarbeitung einer Sammelform: die des ersten aktiven Mitglieds, dessen aktueller Schritt an dieser Maschine
+     * liegt (dort vergleichen die Kandidaten); steht keines hier, null (dann kein Vergleich).
+     *
+     * @param list<string> $memberJobIds
+     *
+     * @return array{key: string, label: string}|null
+     */
+    private function membersFinishing(array $memberJobIds, OpusJobCollection $jobs, string $stationId, bool $german): ?array
+    {
+        foreach ($memberJobIds as $jobId) {
+            $job = $jobs->get($jobId);
+            $current = $job !== null ? StepFlow::current(StepFlow::sorted($job->getSteps() ?? [])) : null;
+            if ($current !== null && $current->getStationId() === strtolower($stationId)) {
+                return GangReader::finishing($job, $german);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{key: string, label: string}|null
+     */
+    private function gangFinishing(string $gangId, string $stationId, Context $context, bool $german): ?array
+    {
+        $ids = array_column(array_filter($this->reader->memberRows($gangId), static fn ($m) => $m['left_at'] === null), 'job_id');
+
+        return $this->membersFinishing($ids, $this->reader->loadJobs($ids, $context), $stationId, $german);
     }
 
     /**

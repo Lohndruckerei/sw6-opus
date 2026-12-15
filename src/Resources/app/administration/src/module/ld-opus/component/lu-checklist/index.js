@@ -21,6 +21,8 @@ export function clearChecklistDraft(stepId) {
  *   damit ein versehentliches Neuladen sie nicht verliert; verbindlich ist das „Fertig“.
  * - mode „result“ (Akte): Ergebnis mit ok/abweichend/offen, wer und wann; bei Abweichung der Umleit-Vorschlag
  *   (Ereignis reroute mit rerouteHint).
+ * - mode „overview“ (Testtag 15.12., A9, Verpackung): nur die Sollwerte als Übersicht, keine Haken; abgeschlossen wird mit
+ *   einem Knopf „Alles geprüft“ im Fertig-Dialog.
  * Sollwert, Herkunft („aus Druck · Mimaki A“) und Motiv kommen fertig vom Server.
  */
 export default {
@@ -28,6 +30,9 @@ export default {
 <div class="lu-checklist" :class="'lu-checklist--' + mode">
     <p v-if="mode === 'check'" class="ldd-muted lu-checklist__intro">
         {{ $tc(checklist.required ? 'ld-opus.checklist.introRequired' : 'ld-opus.checklist.introOptional') }}
+    </p>
+    <p v-else-if="mode === 'overview'" class="ldd-muted lu-checklist__intro">
+        {{ $tc('ld-opus.checklist.introOverview') }}
     </p>
     <p v-else-if="checklist.checkedAt" class="ldd-muted lu-checklist__intro">
         {{ $tc('ld-opus.checklist.checkedBy', 0, { name: checklist.checkedBy ? checklist.checkedBy.name : '–', time: formatDateTime(checklist.checkedAt, { short: true }) }) }}
@@ -78,7 +83,7 @@ export default {
 
     props: {
         checklist: { type: Object, required: true },
-        /** „check“ (abhaken) oder „result“ (Ergebnis in der Akte) */
+        /** „check“ (abhaken), „result“ (Ergebnis in der Akte) oder „overview“ (nur Sollwerte, ohne Haken) */
         mode: { type: String, default: 'check' },
         /** abgehakte Schlüssel (nur mode check) */
         modelValue: { type: Array, default: () => [] },

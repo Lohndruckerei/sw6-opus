@@ -1,7 +1,29 @@
 import opusApi, { apiError } from '../../service/opus-api';
 import { COLUMNS, REFRESH_MS, isDueSoon, permittedActions } from '../../constants';
-import { formatDateTime } from '../../../../ld-admin-design/format';
+import { formatDateTime, formatTime } from '../../../../ld-admin-design/format';
 import { clearChecklistDraft } from '../lu-checklist';
+
+/**
+ * Testtag 15.12. (A4): Filter „Heute fällig“/„Alle“ merkt sich der Browser je Benutzer; ohne gemerkte Wahl öffnet die Station
+ * ungefiltert („Alle“). localStorage kann fehlen oder gesperrt sein (privates Fenster): dann gilt die Vorgabe.
+ */
+const DUE_FILTER_KEY = 'lu.opus.station.dueFilter';
+
+function readShowAll() {
+    try {
+        return window.localStorage.getItem(DUE_FILTER_KEY) !== 'today';
+    } catch {
+        return true;
+    }
+}
+
+function writeShowAll(showAll) {
+    try {
+        window.localStorage.setItem(DUE_FILTER_KEY, showAll ? 'all' : 'today');
+    } catch {
+        // ohne Speicher gilt die Wahl bis zum Neuladen
+    }
+}
 
 /** U4: derselbe Code so kurz nacheinander gilt als doppelt gesendet (ms). */
 const SCAN_REPEAT_MS = 3000;
@@ -38,6 +60,8 @@ const { Mixin } = Shopware;
  * von SCAN_REPEAT_MS zählt nicht noch einmal (Scanner, die doppelt senden).
  * Welle 5 (Admin-Design 4.4, DESIGN.md 7.30): Filter, Suche/Scan und Sonderfunktionen in ldd-station-bar; „Heute fällig“ ist ein
  * Filter (zählt in der Leiste, „Zurücksetzen“ zeigt alles); die Erklärung ist eingeklappt; Maschinenwahl als ldd-picker.
+ * Testtag 15.12.: Filterwahl gemerkt, ohne Wahl ungefiltert (A4); „Heute fertig“ ist keine eigene Spalte mehr, sondern ein
+ * eingeklappter Streifen unter „Wartet“/„In Arbeit“ (ldd-section, offen/zu gemerkt) mit schlichter Liste (A8).
  */
 export default {
     template: `
@@ -208,6 +232,30 @@ export default {
         </section>
     </div>
 
+    <!-- Testtag 15.12. (A8): „Heute fertig“ als eingeklappter, waagerechter Streifen unter den Spalten; aufgeklappt eine schlichte
+         Liste (Job, Uhrzeit, wer, weiter an). Offen/zu merkt ldd-section je Browser. -->
+    <ldd-section
+        v-if="queue && hasAnything && doneItems.length"
+        class="lu-station-view__done"
+        name="opus-station"
+        :title="$tc('ld-opus.station.columns.done')"
+        icon="regular-checkmark-s"
+        :count="doneItems.length"
+        :summary="doneSummary"
+    >
+        <ul class="lu-station-view__done-list">
+            <li v-for="item in doneItems" :key="item.stepId" class="lu-station-view__done-row">
+                <a href="#" class="lu-station-view__done-job" @click.prevent="$emit('open-job', item.job.id)">{{ item.job.jobNumber }}</a>
+                <span class="lu-station-view__done-label">{{ item.job.lineItem.label }}</span>
+                <span class="lu-station-view__done-time">{{ item.finishedAt ? formatTime(item.finishedAt) : '–' }}</span>
+                <span class="ldd-muted">{{ item.finishedBy ? item.finishedBy.name : '–' }}</span>
+                <span class="ldd-muted">
+                    {{ item.nextStation ? $tc('ld-opus.station.doneNext', 0, { station: item.nextStation.name }) : $tc('ld-opus.station.doneLast') }}
+                </span>
+            </li>
+        </ul>
+    </ldd-section>
+
     <!-- sw-modal hängt sein Element an body an. Darum sitzt v-if je Dialog auf einem eigenen div: Vue entfernt beim
          Schließen das div (sw-modal räumt sich selbst weg) und setzt den Platzhalter nicht neben das verschobene
          Element in body – sonst stimmen die Anker nicht mehr (insertBefore-Fehler, doppelte Karten). -->
@@ -222,6 +270,7 @@ export default {
             :loading="checklistLoading"
             :step-id="finishing.stepId"
             :error="modalError"
+            :quick-check="!!station.shipping"
             @close="finishing = null; modalError = null"
             @confirm="finish"
             @deviate="deviate"
@@ -314,8 +363,8 @@ export default {
             gangCreating: false,
             term: '',
             material: null,
-            // B4: Standard „Heute fällig“ (überfällig, heute, ohne Termin); „Alle“ zeigt auch später Fälliges
-            showAll: false,
+            // B4: „Heute fällig“ (überfällig, heute, ohne Termin) bzw. „Alle“; Testtag 15.12. (A4): gemerkt, Vorgabe „Alle“
+            showAll: readShowAll(),
             busyStep: null,
             finishing: null,
             blocking: null,
@@ -406,13 +455,23 @@ export default {
             return [...map.values()];
         },
         columns() {
-            const keep = (items) => (this.material ? items.filter((item) => item.job.lineItem.material?.key === this.material) : items);
-            return COLUMNS.map((column) => ({
+            // Testtag 15.12. (A8): „Heute fertig“ steht als Streifen darunter (doneItems), nicht als Spalte
+            return COLUMNS.filter((column) => column.key !== 'done').map((column) => ({
                 ...column,
                 title: this.$tc(`ld-opus.station.columns.${column.key}`),
                 empty: this.$tc(`ld-opus.station.columnsEmpty.${column.key}`),
-                items: keep(column.key === 'waiting' ? this.waitingVisible : (this.queue?.[column.key] || [])),
+                items: this.keepMaterial(column.key === 'waiting' ? this.waitingVisible : (this.queue?.[column.key] || [])),
             })).filter((column) => !column.hideEmpty || column.items.length);
+        },
+        doneItems() {
+            return this.keepMaterial(this.queue?.done || []);
+        },
+        /** zugeklappt: die letzte Fertigmeldung, z. B. „zuletzt 10061 - 1 um 14:32“ */
+        doneSummary() {
+            const last = this.doneItems[0];
+            return last && last.finishedAt
+                ? this.$tc('ld-opus.station.doneSummary', 0, { number: last.job.jobNumber, time: formatTime(last.finishedAt) })
+                : '';
         },
         /**
          * B4: Der Filter „Heute fällig“ gilt für die Spalte „Wartet“ (die Warteschlange). Was schon in Arbeit oder
@@ -461,8 +520,10 @@ export default {
         'station.id'() {
             this.queue = null;
             this.material = null;
-            this.showAll = false;
             this.load();
+        },
+        showAll(value) {
+            writeShowAll(value);
         },
     },
 
@@ -482,6 +543,11 @@ export default {
 
     methods: {
         formatDateTime,
+        formatTime,
+
+        keepMaterial(items) {
+            return this.material ? items.filter((item) => item.job.lineItem.material?.key === this.material) : items;
+        },
 
         onTool(key) {
             if (key === 'bulk-start') {

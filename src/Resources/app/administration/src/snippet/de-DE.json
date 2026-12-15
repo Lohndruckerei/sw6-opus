@@ -74,7 +74,10 @@
             "hiddenLater": "{n} später fälliger Job ausgeblendet. | {n} später fällige Jobs ausgeblendet.",
             "showAll": "Alle zeigen",
             "dueEmptyTitle": "Heute ist hier nichts fällig",
-            "dueEmptyText": "Der Filter „{filter}“ blendet {n} später fälligen Job aus. | Der Filter „{filter}“ blendet {n} später fällige Jobs aus."
+            "dueEmptyText": "Der Filter „{filter}“ blendet {n} später fälligen Job aus. | Der Filter „{filter}“ blendet {n} später fällige Jobs aus.",
+            "doneSummary": "zuletzt {number} um {time}",
+            "doneNext": "weiter an {station}",
+            "doneLast": "Job abgeschlossen"
         },
         "job": {
             "order": "Bestellung {number}",
@@ -146,7 +149,9 @@
             "noteHelp": "Optional. Steht danach am nächsten Schritt und im Protokoll, z. B. „Rolle 2 m Rest, bitte zuerst schneiden“.",
             "notePlaceholder": "z. B. Kanten leicht gewellt, vorsichtig schneiden",
             "buttonNext": "Fertig, weiter an {station}",
-            "buttonLast": "Fertig, Job abschließen"
+            "buttonLast": "Fertig, Job abschließen",
+            "allCheckedNext": "Alles geprüft – weiter an {station}",
+            "allCheckedLast": "Alles geprüft – fertig"
         },
         "bulk": {
             "label": "Sammelaktionen für die gefilterte Liste",
@@ -1231,7 +1236,8 @@
             },
             "checkHelpExpected": "Haken setzen, wenn die Ware „{expected}“ entspricht. Stimmt es nicht, „Abweichung“ wählen.",
             "checkHelp": "Haken setzen, wenn dieser Punkt erledigt ist, z. B. „Lieferschein beigelegt“. Stimmt etwas nicht, „Abweichung“ wählen.",
-            "deviateItemHelp": "Anhaken, wenn dieser Punkt nicht stimmt, z. B. Laminat glänzend statt matt."
+            "deviateItemHelp": "Anhaken, wenn dieser Punkt nicht stimmt, z. B. Laminat glänzend statt matt.",
+            "introOverview": "Ware mit diesen Sollwerten vergleichen. Stimmt alles, „Alles geprüft“ drücken; den Einzelnachweis trägt der Laufzettel. Stimmt etwas nicht, „Abweichung melden“ – der Schritt wird angehalten."
         },
         "shipping": {
             "title": "Versand · Bestellung {number}",
@@ -1549,11 +1555,11 @@
             },
             "create": {
                 "open": "Sammelform bilden",
-                "openHelp": "Mehrere Positionen derselben Bestellung mit gleicher Folie und gleichem Laminat zusammen rippen und drucken.",
+                "openHelp": "Mehrere Positionen derselben Bestellung mit gleicher Folie, gleichem Laminat und gleicher Weiterverarbeitung zusammen rippen und drucken.",
                 "title": "Sammelform bilden an „{station}“",
-                "info": "Opus schlägt Jobs vor, die hier warten und zusammenpassen: gleiche Bestellung, gleiches Material, gleiches Laminat. Du entscheidest, welche zusammen auf einen Bogen kommen.",
+                "info": "Opus schlägt Jobs vor, die hier warten und zusammenpassen: gleiche Bestellung, gleiches Material, gleiches Laminat und gleiche Weiterverarbeitung (dieselben Schritte danach, z. B. Plotten und Entgittern). Du entscheidest, welche zusammen auf einen Bogen kommen.",
                 "emptyTitle": "Gerade nichts zum Zusammenfassen",
-                "emptyText": "Eine Sammelform braucht mindestens zwei wartende Jobs derselben Bestellung mit gleicher Folie und gleichem Laminat an dieser Maschine.",
+                "emptyText": "Eine Sammelform braucht mindestens zwei wartende Jobs derselben Bestellung mit gleicher Folie, gleichem Laminat und gleicher Weiterverarbeitung an dieser Maschine.",
                 "groupTitle": "Bestellung {order}",
                 "jobHelp": "Haken setzen, wenn dieser Job mit auf den Bogen soll.",
                 "button": "Sammelform bilden | Sammelform bilden | Sammelform aus {n} Jobs bilden",
@@ -1563,7 +1569,13 @@
                 "noteLabel": "Hinweis",
                 "noteHelp": "Steht im Protokoll jedes Jobs, z. B. „zusammen auf einen Bogen 1300 mm“.",
                 "notePlaceholder": "z. B. zusammen auf einen Bogen",
-                "done": "{number} gebildet ({n} Jobs)"
+                "done": "{number} gebildet ({n} Jobs)",
+                "singleTitle": "Wartet hier, passt zu keinem anderen Job | Wartet hier, passt zu keinem anderen Job (1) | Warten hier, passen zu keinem anderen Job ({n})",
+                "singleHelp": "Diese Jobs lassen sich nicht zusammenfassen und laufen einzeln.",
+                "singleReason": {
+                    "otherOrder": "gleiche Folie und gleiches Laminat wie {jobs}, aber andere Bestellung oder andere Weiterverarbeitung",
+                    "noPartner": "kein anderer wartender Job mit gleicher Folie und gleichem Laminat"
+                }
             }
         }
     },
