@@ -28,8 +28,16 @@ export default {
         <section v-for="group in candidates.suggestions" :key="group.key" class="lu-gang-modal__group">
             <h3 class="lu-gang-modal__head">
                 <mt-icon name="regular-layer-group" size="16px" />
-                {{ $tc('ld-opus.gang.create.groupTitle', 0, { order: group.order.orderNumber || '–' }) }}
+                <template v-if="group.orders && group.orders.length > 1">
+                    {{ $tc('ld-opus.gang.create.groupTitleOrders', 0, { orders: orderList(group.orders) }) }}
+                </template>
+                <template v-else>
+                    {{ $tc('ld-opus.gang.create.groupTitle', 0, { order: group.order.orderNumber || '–' }) }}
+                </template>
             </h3>
+            <mt-banner v-if="dueSpread(group.jobs)" variant="attention" class="lu-gang-modal__due">
+                {{ $tc('ld-opus.gang.create.dueSpread', 0, { from: formatDay(dueSpread(group.jobs).from), to: formatDay(dueSpread(group.jobs).to) }) }}
+            </mt-banner>
             <p class="ldd-muted">
                 {{ $tc('ld-opus.gang.material') }}: {{ group.material ? group.material.label : $tc('ld-opus.gang.unknown') }} ·
                 {{ $tc('ld-opus.gang.laminate') }}: {{ group.laminate ? group.laminate.label : $tc('ld-opus.gang.unknown') }}
@@ -43,7 +51,7 @@ export default {
                         :help-text="$tc('ld-opus.gang.create.jobHelp')"
                         @update:checked="toggle(group.key, job.jobId, $event)"
                     />
-                    <span class="ldd-muted">{{ job.lineItem.quantity }} {{ $tc('ld-opus.gang.pieces') }}<template v-if="job.areaSqm !== null"> · {{ area(job.areaSqm) }}</template></span>
+                    <span class="ldd-muted">{{ job.lineItem.quantity }} {{ $tc('ld-opus.gang.pieces') }}<template v-if="job.areaSqm !== null"> · {{ area(job.areaSqm) }}</template><template v-if="job.dueDate"> · {{ $tc('ld-opus.gang.create.due', 0, { date: formatDay(job.dueDate) }) }}</template></span>
                 </li>
             </ul>
             <mt-button
@@ -183,6 +191,33 @@ export default {
             return twins.length
                 ? this.$tc('ld-opus.gang.create.singleReason.otherOrder', 0, { jobs: twins.map((t) => t.jobNumber).join(', ') })
                 : this.$tc('ld-opus.gang.create.singleReason.noPartner');
+        },
+
+        orderList(orders) {
+            return orders.map((o) => o.orderNumber || '–').join(', ');
+        },
+
+        formatDay(day) {
+            const [y, m, d] = String(day).slice(0, 10).split('-');
+            return d && m ? `${d}.${m}.${y}` : day;
+        },
+
+        /** 0.25: Termine einer Gruppe mehr als einen Arbeitstag auseinander → Hinweis (Kern warnt beim Anlegen genauso). */
+        dueSpread(jobs) {
+            const days = (jobs || []).map((j) => j.dueDate).filter(Boolean).map((d) => String(d).slice(0, 10)).sort();
+            if (days.length < 2 || days[0] === days[days.length - 1]) {
+                return null;
+            }
+            let workdays = 0;
+            const cursor = new Date(`${days[0]}T12:00:00`);
+            const end = new Date(`${days[days.length - 1]}T12:00:00`);
+            while (cursor < end) {
+                cursor.setDate(cursor.getDate() + 1);
+                if (cursor.getDay() !== 0 && cursor.getDay() !== 6) {
+                    workdays += 1;
+                }
+            }
+            return workdays > 1 ? { from: days[0], to: days[days.length - 1] } : null;
         },
 
         area(value) {

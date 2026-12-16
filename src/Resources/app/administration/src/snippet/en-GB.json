@@ -1575,8 +1575,12 @@
                 "singleReason": {
                     "otherOrder": "same film and laminate as {jobs}, but a different order or different finishing",
                     "noPartner": "no other waiting job with the same film and laminate"
-                }
-            }
+                },
+                "groupTitleOrders": "Orders {orders}",
+                "dueSpread": "Different due dates ({from} to {to}) – the gang form follows the earliest.",
+                "due": "due {date}"
+            },
+            "withOrders": "with {orders}"
         }
     },
     "sw-privileges": {

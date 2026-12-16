@@ -1575,8 +1575,12 @@
                 "singleReason": {
                     "otherOrder": "gleiche Folie und gleiches Laminat wie {jobs}, aber andere Bestellung oder andere Weiterverarbeitung",
                     "noPartner": "kein anderer wartender Job mit gleicher Folie und gleichem Laminat"
-                }
-            }
+                },
+                "groupTitleOrders": "Bestellungen {orders}",
+                "dueSpread": "Unterschiedliche Termine ({from} bis {to}) – die Sammelform richtet sich nach dem frühesten.",
+                "due": "fällig {date}"
+            },
+            "withOrders": "mit {orders}"
         }
     },
     "sw-privileges": {

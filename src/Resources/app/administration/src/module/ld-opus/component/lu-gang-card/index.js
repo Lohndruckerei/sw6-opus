@@ -16,6 +16,9 @@ export default {
     <div class="lu-gang-card__head">
         <mt-icon name="regular-layer-group" size="16px" />
         <strong>{{ $tc('ld-opus.gang.title', 0, { number: gang.number }) }}</strong>
+        <span v-if="gang.orders && gang.orders.length > 1" class="ldd-muted">
+            {{ $tc('ld-opus.gang.withOrders', 0, { orders: otherOrders }) }}
+        </span>
         <ldd-status :state="statusDesign" :label="$tc('ld-opus.gang.status.' + gang.status)" />
         <span class="ldd-muted">
             {{ $tc('ld-opus.gang.material') }}: {{ gang.material ? gang.material.label : $tc('ld-opus.gang.unknown') }} ·
@@ -155,6 +158,11 @@ export default {
     },
 
     computed: {
+        /** 0.25: weitere Bestellungen neben der Leitbestellung, z. B. „mit 10050, 10061“ */
+        otherOrders() {
+            return (this.gang.orders || []).filter((o) => o.id !== this.gang.order.id).map((o) => o.orderNumber || '–').join(', ');
+        },
+
         statusDesign() {
             return STATUS_DESIGN[this.gang.status] || 'off';
         },
