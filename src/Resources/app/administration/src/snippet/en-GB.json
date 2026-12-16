@@ -435,6 +435,9 @@
                 "ruleTitle": "Rule only: the process is added to a job only when a rule adds it, e.g. laminating.",
                 "fieldShipping": "Collection machine (packing and shipping)",
                 "helpShipping": "Line items of an order with the same due date and delivery address wait for each other here and ship together; “Shipped” is confirmed per shipment. Only one machine, e.g. “Packing”: items are packed there, ticked per line item and the shipment is reported. Can only be switched off without open shipments.",
+                "fieldGangs": "Gang forms at this station",
+                "helpGangs": "Switch on at the RIP and printers: jobs with the same film, laminate and finishing are combined into one gang form there (button “Build gang form”). Off at plotters, weeding or sorting. Switching off only affects new gang forms; open ones carry on.",
+                "helpGangsShipping": "No gang forms are built at the collection machine (shipping). Switch off “Collection machine” first, e.g. if the machine no longer packs and ships.",
                 "shipping": "Collection machine",
                 "shippingTitle": "Collection machine: packing, consolidated shipping and “Shipped” per shipment"
             },

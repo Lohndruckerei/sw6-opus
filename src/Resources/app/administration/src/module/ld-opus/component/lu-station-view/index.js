@@ -430,7 +430,8 @@ export default {
                     tooltip: this.$tc('ld-opus.bulk.finishHelp'),
                 });
             }
-            if (this.mayWork && !this.station.shipping) {
+            // 0.26: nur an Stationen mit Sammelformen (RIP, Drucker), Schalter in der Stations-Einrichtung
+            if (this.mayWork && this.station.gangs) {
                 list.push({
                     key: 'gang', icon: 'regular-layer-group', edit: true,
                     label: this.$tc('ld-opus.gang.create.open'), tooltip: this.$tc('ld-opus.gang.create.openHelp'),
