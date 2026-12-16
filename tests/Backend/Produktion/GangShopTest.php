@@ -286,6 +286,8 @@ try {
         $gangs->dissolve($res['gang']['id'], ['reason' => 'ZG 0.27 geprüft', 'expectedRevision' => $res['gang']['revision']], $admin);
         $conn->executeStatement('DELETE FROM ld_opus_gang_job WHERE gang_id = UNHEX(?)', [$res['gang']['id']]);
         $conn->executeStatement('DELETE FROM ld_opus_gang WHERE id = UNHEX(?)', [$res['gang']['id']]);
+        // auch ihre Protokolleinträge (gang.joined/dissolved): die späteren Prüfungen zählen gang.joined an A1/A2
+        $conn->executeStatement("DELETE FROM ld_opus_log WHERE job_id IN (UNHEX(?), UNHEX(?)) AND action LIKE 'gang.%'", [$a1, $a2]);
     } finally {
         $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'waiting' WHERE s.job_id = UNHEX(?) AND st.short_name = 'ZGDR'", [$a2]);
     }
