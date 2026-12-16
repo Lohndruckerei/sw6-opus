@@ -30,7 +30,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 class StationService
 {
-    private const FIELDS = ['name', 'shortName', 'position', 'color', 'icon', 'active', 'inDefaultRoute', 'capacity', 'dataCheck', 'shipping', 'statusOnStart', 'statusOnFinish', 'processId', 'capabilities', 'defaults', 'presets'];
+    private const FIELDS = ['name', 'shortName', 'position', 'color', 'icon', 'active', 'inDefaultRoute', 'capacity', 'dataCheck', 'shipping', 'gangs', 'statusOnStart', 'statusOnFinish', 'processId', 'capabilities', 'defaults', 'presets'];
 
     /**
      * @param EntityRepository<OpusStationCollection> $ldOpusStationRepository
@@ -56,7 +56,7 @@ class StationService
     public function create(array $data, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'shipping' => false, 'color' => null, 'icon' => null, 'capacity' => null, 'statusOnStart' => null, 'statusOnFinish' => null,
+        $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'shipping' => false, 'gangs' => false, 'color' => null, 'icon' => null, 'capacity' => null, 'statusOnStart' => null, 'statusOnFinish' => null,
             'capabilities' => [], 'defaults' => [], 'presets' => []];
         $errors = $this->validate($data, null, true, $actor->german);
         if ($errors !== []) {
@@ -68,7 +68,7 @@ class StationService
         $values = [
             'name' => trim($data['name']), 'shortName' => trim($data['shortName']), 'position' => $position,
             'color' => $data['color'], 'icon' => $data['icon'], 'active' => (bool) $data['active'],
-            'inDefaultRoute' => (bool) $data['inDefaultRoute'], 'capacity' => $data['capacity'], 'dataCheck' => (bool) $data['dataCheck'], 'shipping' => (bool) $data['shipping'],
+            'inDefaultRoute' => (bool) $data['inDefaultRoute'], 'capacity' => $data['capacity'], 'dataCheck' => (bool) $data['dataCheck'], 'shipping' => (bool) $data['shipping'], 'gangs' => (bool) $data['gangs'],
             'statusOnStart' => StatusMark::normalize($data['statusOnStart']), 'statusOnFinish' => StatusMark::normalize($data['statusOnFinish']),
             'processId' => \is_string($data['processId'] ?? null) ? strtolower($data['processId']) : null,
             'capabilities' => $data['capabilities'], 'defaults' => $data['defaults'], 'presets' => self::presets($data['presets'], []),
@@ -266,7 +266,7 @@ class StationService
         if (\array_key_exists('icon', $data) && $data['icon'] !== null && StationReader::icon(\is_string($data['icon']) ? $data['icon'] : null) === null) {
             $add('icon', 'Icon aus dem Admin-Design, z. B. regular-printer.', 'Icon from the admin design, e.g. regular-printer.');
         }
-        foreach (['active', 'inDefaultRoute', 'dataCheck', 'shipping'] as $flag) {
+        foreach (['active', 'inDefaultRoute', 'dataCheck', 'shipping', 'gangs'] as $flag) {
             if (\array_key_exists($flag, $data) && !\is_bool($data[$flag])) {
                 $add($flag, 'Ja oder nein.', 'Yes or no.');
             }
@@ -306,6 +306,15 @@ class StationService
         ) !== false) {
             $add('shipping', 'Es gibt noch offene Sendungen an „Versand“. Erst versenden oder auflösen, dann abwählen.', 'There are still open shipments at shipping. Ship or dissolve them first.');
         }
+        // 0.26: Sammelformen nie an der Versand-Station (wirksame Werte nach dem Speichern)
+        if (\array_key_exists('gangs', $data) || \array_key_exists('shipping', $data)) {
+            $own = $ownId !== null ? $this->connection->fetchAssociative('SELECT code, gangs FROM ld_opus_station WHERE id = :id', ['id' => Uuid::fromHexToBytes($ownId)]) : false;
+            $gangs = \array_key_exists('gangs', $data) ? $data['gangs'] === true : ($own !== false && (bool) $own['gangs']);
+            $shipping = \array_key_exists('shipping', $data) ? $data['shipping'] === true : ($own !== false && $own['code'] === StationCode::SHIPPING);
+            if ($gangs && $shipping) {
+                $add('gangs', 'An der Versand-Station werden keine Sammelformen gebildet. Bitte „Sammelformen an dieser Station“ abwählen.', 'No gang forms are built at the shipping station. Please switch off “Gang forms at this station”.');
+            }
+        }
 
         return $errors;
     }
@@ -316,7 +325,7 @@ class StationService
     private function current(string $stationId, Actor $actor): array
     {
         $row = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, capacity, status_on_start, status_on_finish,
+            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, gangs, capacity, status_on_start, status_on_finish,
                     LOWER(HEX(process_id)) AS process_id, capabilities, defaults, presets FROM ld_opus_station WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($stationId)],
         ) : false;
@@ -330,6 +339,7 @@ class StationService
             'inDefaultRoute' => (bool) $row['in_default_route'], 'capacity' => $row['capacity'] !== null ? (int) $row['capacity'] : null,
             'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
             'shipping' => $row['code'] === StationCode::SHIPPING,
+            'gangs' => (bool) $row['gangs'],
             'statusOnStart' => StatusMark::normalize($row['status_on_start']), 'statusOnFinish' => StatusMark::normalize($row['status_on_finish']),
             'processId' => $row['process_id'] ?: null,
             'capabilities' => StationReader::jsonMap($row['capabilities']), 'defaults' => StationReader::jsonMap($row['defaults']),

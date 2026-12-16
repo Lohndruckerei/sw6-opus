@@ -21,6 +21,7 @@ class OpusStationEntity extends Entity
     protected ?string $icon = null;
     protected bool $active = true;
     protected bool $inDefaultRoute = true;
+    protected bool $gangs = false;
     protected ?int $capacity = null;
     /** @var array{key: string, label: string}|null */
     protected ?array $statusOnStart = null;
@@ -52,6 +53,8 @@ class OpusStationEntity extends Entity
     public function setActive(bool $active): void { $this->active = $active; }
     public function isInDefaultRoute(): bool { return $this->inDefaultRoute; }
     public function setInDefaultRoute(bool $inDefaultRoute): void { $this->inDefaultRoute = $inDefaultRoute; }
+    public function isGangs(): bool { return $this->gangs; }
+    public function setGangs(bool $gangs): void { $this->gangs = $gangs; }
     public function getCapacity(): ?int { return $this->capacity; }
     public function setCapacity(?int $capacity): void { $this->capacity = $capacity; }
     /** @return array{key: string, label: string}|null */

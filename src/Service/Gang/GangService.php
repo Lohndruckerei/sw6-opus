@@ -74,6 +74,10 @@ class GangService
         $german = $this->actorResolver->resolve($context)->german;
         $station = $this->station($stationId, $german);
         $this->stationAccess->assertStation($stationId, $context, $german);
+        // 0.26: an einer Station ohne Sammelformen keine Vorschläge (leer statt Fehler, ältere Oberflächen scheitern nicht)
+        if (!$station->hasGangs()) {
+            return ['station' => GangReader::stationBrief($station), 'suggestions' => [], 'openGangs' => [], 'single' => []];
+        }
 
         // Jobs, deren erster offener Schritt (nach Position) an dieser Maschine wartet; genau prüft eligible()
         $jobIds = $this->connection->fetchFirstColumn(
@@ -221,6 +225,7 @@ class GangService
                 ? 'An der Verpackung gibt es keine Sammelform – dort wird je Position gearbeitet.'
                 : 'There is no gang form at packing – work is done per position there.']], $german);
         }
+        $this->assertGangs($station, $german);
 
         $warnings = [];
         $gangId = Uuid::randomHex();
@@ -317,6 +322,7 @@ class GangService
                 }
             }
             $this->stationAccess->assertStation((string) $stationId, $context, $german, true);
+            $this->assertGangs($this->station((string) $stationId, $german), $german);
             $gang['finishing'] = $this->membersFinishing(array_column($members, 'job_id'), $jobs, (string) $stationId, $german);
             $newJobs = new OpusJobCollection(array_filter(array_map(static fn ($id) => $jobs->get($id), $jobIds)));
             $this->validateJobs($jobIds, $newJobs, (string) $stationId, $gang, $warnings, $german);
@@ -883,7 +889,7 @@ class GangService
     private function station(string $stationId, bool $german): object
     {
         $row = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, color, icon FROM ld_opus_station WHERE id = :id',
+            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, color, icon, gangs FROM ld_opus_station WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($stationId)],
         ) : false;
         if ($row === false) {
@@ -902,7 +908,21 @@ class GangService
             public function getCode(): ?string { return $this->r['code']; }
             public function getColor(): ?string { return $this->r['color']; }
             public function getIcon(): ?string { return $this->r['icon']; }
+            public function hasGangs(): bool { return (bool) $this->r['gangs']; }
         };
+    }
+
+    /**
+     * 0.26: Sammelformen bilden und erweitern nur an Stationen mit gangs (RIP, Drucker); Start, Fertig, Lösen und
+     * Auflösen bestehender Sammelformen bleiben an jeder Maschine erlaubt.
+     */
+    private function assertGangs(object $station, bool $german): void
+    {
+        if (!$station->hasGangs()) {
+            throw OpusException::validationFailed([['path' => 'stationId', 'message' => $german
+                ? \sprintf('An %s werden keine Sammelformen gebildet – bitte am RIP oder Drucker zusammenfassen.', $station->getName())
+                : \sprintf('No gang forms are built at %s – please combine at the RIP or a printer.', $station->getName())]], $german);
+        }
     }
 
     /**
