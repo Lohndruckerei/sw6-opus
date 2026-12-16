@@ -2398,7 +2398,9 @@ Felder kommen nur hinzu; Fehlercodes, Routen, Ereignisse und Tabellen bleiben.
   Bestellung im Schlüssel), Laufzettel. Tests: `GangShopTest` Abschnitt „über Bestellungen“.
 - Arbeitsplatz: `lu-gang-modal` und Sammelform-Karte zeigen die Bestellungen aus `orders[]`.
 
-Beispielfälle (`fixtures/admin/v025/`) kommen mit der Umsetzung.
+### Beispielfälle (`fixtures/admin/v025/`, nur Beispiele)
+`gang-candidates-orders.json` (Vorschlag über drei Bestellungen, nach Termin sortiert, ohne Termin zuletzt, mit `orders[]`),
+`gang-created-orders.json` (angelegt als `SF_10042+` mit `orders[]` und Termin-Warnung).
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

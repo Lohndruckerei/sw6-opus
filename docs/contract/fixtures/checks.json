@@ -179,5 +179,7 @@
     "admin/v021/queue-item-gang.json": "admin-queue.schema.json#/$defs/queueItem",
     "admin/v021/log-gang-joined.json": "admin-job.schema.json#/$defs/logEntry",
     "events/v021/step-finished-joint.json": "events.schema.json",
-    "status/v021/for-order-gang.json": "job-status.schema.json#/$defs/forOrderResult"
+    "status/v021/for-order-gang.json": "job-status.schema.json#/$defs/forOrderResult",
+    "admin/v025/gang-candidates-orders.json": "admin-gang.schema.json#/$defs/candidates",
+    "admin/v025/gang-created-orders.json": "admin-gang.schema.json#/$defs/gangResponse"
 }

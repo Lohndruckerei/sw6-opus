@@ -22,7 +22,7 @@ final class JobTicketData
             'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie %s (Job %s)', 'print' => 'Druck',
             'repeat_not_found' => '%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag', 'order_setting' => 'aus Bestellung',
             'version' => 'Datenversion',
-            'gang' => 'Sammelform', 'gang_text' => 'Diese Positionen werden zusammen gerippt und gedruckt (gleiche Folie, gleiches Laminat).', 'share' => 'Anteil', 'gang_this' => 'dieser Job',
+            'gang' => 'Sammelform', 'gang_text' => 'Diese Positionen werden zusammen gerippt und gedruckt (gleiche Folie, gleiches Laminat).', 'share' => 'Anteil', 'gang_this' => 'dieser Job', 'gang_orders' => 'Aus mehreren Bestellungen – je Job Bestellung, Kunde und Termin.',
             'attachment' => 'Anlage', 'job_sheet' => 'Auftragsblatt Druckdaten', 'no_job_sheet' => 'kein Auftragsblatt aus Proba',
             'scan' => 'QR-Code = Job-ID (Suche im Arbeitsplatz)', 'printed' => 'gedruckt', 'pieces' => 'Stück',
             'status' => ['waiting' => 'offen', 'in_progress' => 'in Arbeit', 'done' => 'fertig', 'blocked' => 'gesperrt', 'skipped' => 'übersprungen'],
@@ -35,7 +35,7 @@ final class JobTicketData
             'repeat' => 'Previous order', 'repeat_line' => 'As %s (job %s)', 'print' => 'Print',
             'repeat_not_found' => '%s not produced in-house', 'repeat_setting' => 'as previous order', 'order_setting' => 'from order',
             'version' => 'Artwork version',
-            'gang' => 'Gang form', 'gang_text' => 'These items are ripped and printed together (same film, same laminate).', 'share' => 'Share', 'gang_this' => 'this job',
+            'gang' => 'Gang form', 'gang_text' => 'These items are ripped and printed together (same film, same laminate).', 'share' => 'Share', 'gang_this' => 'this job', 'gang_orders' => 'From several orders – order, customer and due date per job.',
             'attachment' => 'Attachment', 'job_sheet' => 'Artwork job sheet', 'no_job_sheet' => 'no job sheet from Proba',
             'scan' => 'QR code = job ID (search in the workplace)', 'printed' => 'printed', 'pieces' => 'pcs',
             'status' => ['waiting' => 'open', 'in_progress' => 'in progress', 'done' => 'done', 'blocked' => 'blocked', 'skipped' => 'skipped'],
@@ -50,10 +50,12 @@ final class JobTicketData
      * @param array<string, mixed>      $job      Akte in Vertragsform (JobReader::format)
      * @param array<string, mixed>|null $jobSheet {documentNumber, documentId} von Probas Auftragsblatt
      * @param array{code: string, label: string, color: string}|null $kind 0.14: Job-Art für den Chip
+     * @param array<string, array{orderNumber: ?string, customer: string, dueAt: ?\DateTimeInterface, express: bool}> $gangOrders
+     *        0.25: je Mitglied der Sammelform Bestellung, Kunde, Termin (GangReader::orderInfoForJobs)
      *
      * @return array<string, mixed>
      */
-    public static function build(array $job, ?array $jobSheet, ?string $qrDataUri, string $locale, \DateTimeInterface $printedAt, ?array $kind = null): array
+    public static function build(array $job, ?array $jobSheet, ?string $qrDataUri, string $locale, \DateTimeInterface $printedAt, ?array $kind = null, array $gangOrders = []): array
     {
         $de = str_starts_with(strtolower($locale), 'de');
         $labels = self::LABELS[$de ? 'de' : 'en'];
@@ -141,7 +143,7 @@ final class JobTicketData
             'configuration' => $configuration,
             'route' => $route,
             // 0.21: Sammelform mit allen aktiven Positionen
-            'gang' => self::gang($job, $de),
+            'gang' => self::gang($job, $de, $gangOrders),
             'jobSheet' => $jobSheet !== null && ($jobSheet['documentNumber'] ?? null) !== null
                 ? ['number' => $jobSheet['documentNumber']]
                 : null,
@@ -151,13 +153,16 @@ final class JobTicketData
 
     /**
      * 0.21: Kasten „Sammelform“ – Nummer und alle aktiven Mitglieder (Jobnummer, Bezeichnung, Menge, Format, Anteil).
+     * 0.25: bei mehreren Bestellungen je Mitglied zusätzlich Bestellung, Kunde und Termin (`order`, sonst null).
      *
-     * @param array<string, mixed> $job
+     * @param array<string, mixed>                                                                          $job
+     * @param array<string, array{orderNumber: ?string, customer: string, dueAt: ?\DateTimeInterface, express: bool}> $orderInfo
      *
      * @return array<string, mixed>|null
      */
-    private static function gang(array $job, bool $de): ?array
+    private static function gang(array $job, bool $de, array $orderInfo = []): ?array
     {
+        $multiple = \count($job['gang']['orders'] ?? []) > 1;
         $gang = $job['gang'] ?? null;
         if (!\is_array($gang) || ($gang['status'] ?? null) !== 'open') {
             return null;
@@ -175,10 +180,28 @@ final class JobTicketData
                 'format' => \is_array($f) ? self::number($f['widthMm']) . ' × ' . self::number($f['heightMm']) . ' mm' : '',
                 'share' => number_format((float) ($m['share'] ?? 0) * 100, 0, $de ? ',' : '.', '') . ' %',
                 'self' => $m['jobId'] === $job['id'],
+                'order' => $multiple && isset($orderInfo[$m['jobId']]) ? self::gangOrder($orderInfo[$m['jobId']]) : null,
             ];
         }
 
-        return ['number' => (string) $gang['number'], 'rows' => $rows];
+        return ['number' => (string) $gang['number'], 'multipleOrders' => $multiple, 'rows' => $rows];
+    }
+
+    /**
+     * @param array{orderNumber: ?string, customer: string, dueAt: ?\DateTimeInterface, express: bool} $info
+     *
+     * @return array{number: string, customer: string, dueDate: ?string, express: bool}
+     */
+    private static function gangOrder(array $info): array
+    {
+        return [
+            'number' => (string) ($info['orderNumber'] ?? ''),
+            'customer' => $info['customer'],
+            'dueDate' => $info['dueAt'] !== null
+                ? \DateTimeImmutable::createFromInterface($info['dueAt'])->setTimezone(new \DateTimeZone('Europe/Berlin'))->format('d.m.Y')
+                : null,
+            'express' => $info['express'],
+        ];
     }
 
     private static function settingValue(mixed $value): string

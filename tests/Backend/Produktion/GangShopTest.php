@@ -7,6 +7,8 @@
 // (ganze Sammelform, nur Ordos Position trägt Ordos eventId), Verpackung je Position, Schließen nach dem letzten Job, Lösen
 // (bei < 2 aufgelöst), Auflösen, automatisches Verlassen beim Abbruch, Laufzettel-Daten und Status für Ordo.
 // Testtag 15.12. (A6): andere Weiterverarbeitung (Prozesse hinter dem RIP) → kein gemeinsamer Vorschlag, Bilden mit Grund abgelehnt.
+// 0.25 „über Bestellungen“: Vorschlag über zwei Bestellungen (nach Termin sortiert, orders[]), Bilden mit Nummer SF_<Leit-Nr>+,
+// Hinzufügen aus einer anderen Bestellung ohne 422, Termin- und Express-Warnung, Laufzettel mit Bestellung/Kunde/Termin je Mitglied.
 // Legt eigene Prozesse, Stationen, eine Regel und vier Jobs auf zwei Bestellungen an (Präfix ZG), setzt die
 // Mensura-Konfiguration nur vorübergehend in die Payloads, löst keine opus.*-Ereignisse im Shop aus (eigener Dispatcher)
 // und räumt alles wieder ab. Eine schon vorhandene Versand-Station wird für die Dauer des Tests zurückgestellt.
@@ -249,14 +251,22 @@ try {
     // Bestellung B: gleiche Folie, eine Position mit anderem Laminat
     [$b1, $b2] = $make($orders[1], [[80, 80, 500, 'matt'], [50, 50, 200, 'glanz']]);
     $numA = $orderNumber($orders[0]);
+    $numB = $orderNumber($orders[1]);
 
-    // --- 1. Vorschläge am RIP
+    // --- 1. Vorschläge am RIP (0.25: über Bestellungen; A1, A2 und B1 passen, B2 hat anderes Laminat)
     $cand = $gangs->candidates($st['rip'], $admin);
-    $sugA = array_values(array_filter($cand['suggestions'], fn ($s) => $s['order']['id'] === $orders[0]))[0] ?? null;
-    $check($sugA !== null && count($sugA['jobs']) === 2 && $sugA['material']['key'] === 'zg-folie' && $sugA['laminate']['key'] === 'laminat:matt' && abs($sugA['areaSqm'] - 13.2) < 0.0001,
-        'Vorschlag am RIP: Bestellung A mit beiden Positionen, Folie, Laminat matt, 13,2 m²', $sugA);
-    $inB = array_merge(...array_map(fn ($s) => array_column($s['jobs'], 'jobId'), array_values(array_filter($cand['suggestions'], fn ($s) => $s['order']['id'] === $orders[1]))));
-    $check($inB === [], 'Bestellung B: anderes Laminat → kein Vorschlag', $inB);
+    $sugA = array_values(array_filter($cand['suggestions'], fn ($s) => in_array($a1, array_column($s['jobs'], 'jobId'), true)))[0] ?? null;
+    $sugIds = array_column($sugA['jobs'] ?? [], 'jobId');
+    sort($sugIds);
+    $want = [$a1, $a2, $b1];
+    sort($want);
+    $check($sugA !== null && $sugIds === $want && $sugA['material']['key'] === 'zg-folie' && $sugA['laminate']['key'] === 'laminat:matt' && abs($sugA['areaSqm'] - 16.4) < 0.0001,
+        'Vorschlag am RIP über beide Bestellungen: A1, A2, B1, Folie, Laminat matt, 16,4 m²', $sugA);
+    $check($sugA !== null && !str_contains($sugA['key'], $orders[0]) && !str_contains($sugA['key'], $orders[1]) && count($sugA['orders'] ?? []) === 2
+        && ($sugA['orders'][0]['id'] ?? null) === $sugA['order']['id'] && array_sum(array_column($sugA['orders'], 'jobCount')) === 3,
+        'Vorschlag: Schlüssel ohne Bestellung, orders[] mit beiden Bestellungen, Leitbestellung zuerst', [$sugA['key'] ?? null, $sugA['orders'] ?? null]);
+    $inB2 = array_values(array_filter($cand['suggestions'], fn ($s) => in_array($b2, array_column($s['jobs'], 'jobId'), true)));
+    $check($inB2 === [], 'B2: anderes Laminat → in keinem Vorschlag', $inB2);
 
     // --- 1b. Testtag 15.12. (A6): gleiche Weiterverarbeitung. A2 läuft vorübergehend ohne Druck weiter (Schritt übersprungen),
     // A1 mit Druck: kein gemeinsamer Vorschlag, Bilden mit Grund abgelehnt. Danach wieder wie vorher.
@@ -274,12 +284,60 @@ try {
     }
 
     // --- 2. Regeln beim Bilden
-    $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $b1]], $admin));
-    $check(($err['status'] ?? null) === 400 || ($err['status'] ?? null) === 422, 'fremde Bestellung → abgelehnt', $err);
     $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1]], $admin));
     $check($err !== null, 'nur ein Job → abgelehnt', $err);
     $err = $fails(fn () => $gangs->create(['stationId' => $st['vers'], 'jobIds' => [$a1, $a2]], $admin));
     $check($err !== null && str_contains(json_encode($err['meta'] ?? [], JSON_UNESCAPED_UNICODE), 'Verpackung'), 'an der Verpackung → abgelehnt', $err);
+
+    // --- 2b. über Bestellungen (0.25): A später fällig und Express, B1 führt
+    $saved = $conn->fetchAllKeyValue('SELECT LOWER(HEX(id)), CONCAT_WS("|", IFNULL(due_at, ""), express) FROM ld_opus_job WHERE id IN (UNHEX(?), UNHEX(?), UNHEX(?))', [$a1, $a2, $b1]);
+    try {
+        $conn->executeStatement("UPDATE ld_opus_job SET due_at = '2026-12-22 11:00:00.000', express = 0 WHERE id = UNHEX(?)", [$b1]);
+        $conn->executeStatement("UPDATE ld_opus_job SET due_at = '2026-12-29 11:00:00.000', express = 1 WHERE id IN (UNHEX(?), UNHEX(?))", [$a1, $a2]);
+        $cand = $gangs->candidates($st['rip'], $admin);
+        $sug = array_values(array_filter($cand['suggestions'], fn ($s) => in_array($b1, array_column($s['jobs'], 'jobId'), true)))[0] ?? null;
+        $check(($sug['jobs'][0]['jobId'] ?? null) === $b1 && ($sug['order']['id'] ?? null) === $orders[1] && ($sug['orders'][0]['id'] ?? null) === $orders[1]
+            && ($sug['orders'][1]['jobCount'] ?? null) === 2,
+            'Vorschlag nach Termin: B1 (22.12.) zuerst, Leitbestellung B, A mit zwei Jobs danach', [array_column($sug['jobs'] ?? [], 'dueDate'), $sug['orders'] ?? null]);
+
+        $res = $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$b1, $a1]], $admin);
+        $gx = $res['gang'];
+        $check($gx['number'] === 'SF_' . $numB . '+' && $gx['order']['id'] === $orders[1], 'Bilden über zwei Bestellungen (früher 422): Nummer SF_' . $numB . '+, Leitbestellung B', [$gx['number'], $gx['order']]);
+        $check(array_column($gx['orders'] ?? [], 'jobCount', 'id') === [$orders[1] => 1, $orders[0] => 1], 'gang.orders[]: B (Leitbestellung) und A mit je einem Job', $gx['orders'] ?? null);
+        $warn = implode(' / ', $res['warnings']);
+        $check(str_contains($warn, 'Unterschiedliche Termine: ' . $numB . ' bis 22.12., ' . $numA . ' bis 29.12.') && str_contains($warn, 'richtet sich nach dem frühesten'),
+            'Termin-Warnung beim Bilden (mehr als ein Arbeitstag auseinander)', $res['warnings']);
+        $check(str_contains($warn, 'Nur ein Teil ist Express: ' . $numA . ' Express'), 'Express-Warnung beim Bilden (nur A ist Express)', $res['warnings']);
+        $shares = array_column($gx['members'], 'share');
+        $check(abs(array_sum($shares) - 1) < 0.00001 && abs($shares[0] - 0.5) < 0.00001, 'Anteile über Bestellungen nach Fläche (3,2 / 3,2 m²)', $shares);
+
+        $res = $gangs->add($gx['id'], ['jobIds' => [$a2], 'expectedRevision' => $gx['revision']], $admin);
+        $gx = $res['gang'];
+        $check($gx['number'] === 'SF_' . $numB . '+' && array_column($gx['orders'] ?? [], 'jobCount', 'id') === [$orders[1] => 1, $orders[0] => 2] && count($res['warnings']) === 2,
+            'Hinzufügen aus der anderen Bestellung (kein 422): Nummer bleibt, orders[] A mit zwei Jobs, Warnungen wieder da', [$gx['number'], $gx['orders'] ?? null, $res['warnings']]);
+        $joined = json_decode((string) ($logs($a2, 'gang.joined')[0]['new_value'] ?? 'null'), true);
+        $check(count($joined['jobNumbers'] ?? []) === 3 && str_contains(implode(',', $joined['jobNumbers'] ?? []), $numB), 'gang.joined nennt die Jobnummern aller Mitglieder (mit Bestellnummer)', $joined);
+
+        $cand = $gangs->candidates($st['rip'], $admin);
+        $og = array_values(array_filter($cand['openGangs'], fn ($o) => $o['gang']['id'] === $gx['id']))[0] ?? null;
+        $check($og !== null && count($og['orders'] ?? []) === 2 && $og['order']['id'] === $orders[1], 'openGangs[]: orders[] mit beiden Bestellungen', $og);
+
+        $ticket = $c->get(\Lohndruckerei\Opus\Document\JobTicketRenderer::class)->data($a1, 'de-DE', $admin);
+        $rows = $ticket['gang']['rows'] ?? [];
+        $rowB = array_values(array_filter($rows, fn ($r) => ($r['order']['number'] ?? null) === $numB))[0] ?? null;
+        $rowA = array_values(array_filter($rows, fn ($r) => ($r['order']['number'] ?? null) === $numA))[0] ?? null;
+        $check(($ticket['gang']['multipleOrders'] ?? false) === true && count($rows) === 3 && ($rowB['order']['dueDate'] ?? null) === '22.12.2026' && ($rowA['order']['express'] ?? null) === true
+            && array_key_exists('customer', $rowA['order'] ?? []),
+            'Laufzettel: je Mitglied Bestellung, Kunde und Termin', $rows);
+
+        $gx = $gangs->dissolve($gx['id'], ['reason' => 'ZG über Bestellungen geprüft', 'expectedRevision' => $gx['revision']], $admin)['gang'];
+        $check($gx['status'] === 'dissolved' && count($gx['orders'] ?? []) === 2, 'aufgelöst; orders[] aus den Mitgliedern bleibt lesbar', $gx['orders'] ?? null);
+    } finally {
+        foreach ($saved as $id => $v) {
+            [$due, $express] = explode('|', $v);
+            $conn->executeStatement('UPDATE ld_opus_job SET due_at = ?, express = ? WHERE id = UNHEX(?)', [$due === '' ? null : $due, (int) $express, $id]);
+        }
+    }
 
     // --- 3. Bilden
     $events = [];
@@ -289,7 +347,7 @@ try {
     $share = array_column($g['members'], 'share', 'jobId');
     $check($g['number'] === 'SF_' . $numA && $g['status'] === 'open' && count($g['members']) === 2, 'Sammelform SF_' . $numA . ' offen mit zwei Positionen', $g);
     $check(abs($share[$a1] - 0.2424) < 0.00001 && abs($share[$a2] - 0.7576) < 0.00001 && abs(array_sum($share) - 1) < 0.00001, 'Anteile nach Fläche 0,2424 / 0,7576, Summe 1', $share);
-    $check(count($logs($a1, 'gang.joined')) === 1 && count($logs($a2, 'gang.joined')) === 1, 'Protokoll gang.joined an beiden Jobs');
+    $check(count($logs($a1, 'gang.joined')) === 2 && count($logs($a2, 'gang.joined')) === 2, 'Protokoll gang.joined an beiden Jobs (zweites nach 2b)');
     $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $a2]], $admin));
     $check($err !== null, 'Job schon in einer offenen Sammelform → kein zweites Bilden', $err);
     $q = $reader->queue($st['rip'], [], $admin);
@@ -376,20 +434,20 @@ try {
 
     // --- 9. Lösen (bei < 2 aufgelöst) und erneutes Bilden mit Zähler (Bestellung B, gleiches Laminat erzwungen)
     $conn->executeStatement("UPDATE ld_opus_job SET configuration = JSON_SET(configuration, '$.options[1].value', 'matt') WHERE id = UNHEX(?)", [$b2]);
+    // Zähler je Leitbestellung, eine Zählung für beide Formen: SF_<B>+ aus 2b zählt mit
     $gB = $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$b1, $b2]], $admin)['gang'];
-    $numB = $orderNumber($orders[1]);
-    $check($gB['number'] === 'SF_' . $numB, 'Sammelform SF_' . $numB, $gB['number']);
+    $check($gB['number'] === 'SF2_' . $numB, 'Sammelform SF2_' . $numB . ' (nach SF_' . $numB . '+)', $gB['number']);
     $err = $fails(fn () => $gangs->leave($gB['id'], ['jobId' => $b1, 'expectedRevision' => $gB['revision']], $admin));
     $check($err !== null, 'Lösen ohne Grund → abgelehnt', $err);
     $gB2 = $gangs->leave($gB['id'], ['jobId' => $b1, 'reason' => 'ZG passt nicht', 'expectedRevision' => $gB['revision']], $admin)['gang'];
     $check($gB2['status'] === 'dissolved' && count($logs($b1, 'gang.left')) === 1 && count($logs($b2, 'gang.dissolved')) === 1, 'eine Position gelöst → nur noch eine übrig → aufgelöst', $gB2['status']);
     $gB3 = $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$b1, $b2]], $admin)['gang'];
-    $check($gB3['number'] === 'SF2_' . $numB, 'zweite Sammelform derselben Bestellung: SF2_' . $numB, $gB3['number']);
+    $check($gB3['number'] === 'SF3_' . $numB, 'nächste Sammelform derselben Bestellung: SF3_' . $numB, $gB3['number']);
 
     $gB3d = $gangs->dissolve($gB3['id'], ['reason' => 'ZG falsch zusammengestellt', 'expectedRevision' => $gB3['revision']], $admin)['gang'];
     $check($gB3d['status'] === 'dissolved' && $gB3d['allowedActions'] === [] && count($logs($b1, 'gang.dissolved')) >= 1, 'von Hand aufgelöst, beide Positionen wieder einzeln', $gB3d['status']);
     $gB3 = $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$b1, $b2]], $admin)['gang'];
-    $check($gB3['number'] === 'SF3_' . $numB, 'dritte Sammelform: SF3_' . $numB, $gB3['number']);
+    $check($gB3['number'] === 'SF4_' . $numB, 'vierte Sammelform: SF4_' . $numB, $gB3['number']);
 
     // --- 10. automatisches Verlassen beim Abbruch eines Jobs
     $events = [];

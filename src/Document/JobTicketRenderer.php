@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Opus\Document;
 
 use Lohndruckerei\Opus\Migration\Migration1796000400OpusJobTicket;
+use Lohndruckerei\Opus\Service\Gang\GangReader;
 use Lohndruckerei\Opus\Service\JobKindService;
 use Lohndruckerei\Opus\Service\JobReader;
 use Shopware\Core\Checkout\Document\Renderer\AbstractDocumentRenderer;
@@ -40,6 +41,7 @@ class JobTicketRenderer extends AbstractDocumentRenderer
         private readonly NumberRangeValueGeneratorInterface $numberRangeValueGenerator,
         private readonly DocumentFileRendererRegistry $fileRendererRegistry,
         private readonly JobKindService $jobKinds,
+        private readonly GangReader $gangReader,
     ) {
     }
 
@@ -127,6 +129,12 @@ class JobTicketRenderer extends AbstractDocumentRenderer
             ];
         }
 
-        return JobTicketData::build($job, $this->sheetFinder->forJob($jobId), QrCode::dataUri($jobId), $locale, new \DateTimeImmutable(), $kind);
+        // 0.25: Sammelform über mehrere Bestellungen – je Mitglied Bestellung, Kunde und Termin
+        $gangOrders = [];
+        if (\count($job['gang']['orders'] ?? []) > 1) {
+            $gangOrders = $this->gangReader->orderInfoForJobs(array_column(array_filter($job['gang']['members'] ?? [], static fn ($m) => ($m['leftAt'] ?? null) === null), 'jobId'));
+        }
+
+        return JobTicketData::build($job, $this->sheetFinder->forJob($jobId), QrCode::dataUri($jobId), $locale, new \DateTimeImmutable(), $kind, $gangOrders);
     }
 }

@@ -219,8 +219,14 @@ class GangReader
         }
 
         $open = $gang['status'] === self::OPEN;
+        // 0.25: Bestellungen der aktiven Mitglieder (Leitbestellung zuerst); ohne aktive Mitglieder die aller Mitglieder
+        $orderJobs = array_column($active, 'job');
+        if ($orderJobs === []) {
+            $orderJobs = array_values(array_filter(array_map(static fn ($m) => $jobs->get($m['job_id']), $members)));
+        }
+        $orders = $this->orders($gang['order_id'], $orderJobs);
 
-        return [
+        $result = [
             'id' => $gang['id'],
             'number' => (string) $gang['number'],
             'status' => (string) $gang['status'],
@@ -237,6 +243,174 @@ class GangReader
             'stations' => $open ? self::stations($active, $visible) : [],
             'allowedActions' => $open ? ['add', 'leave', 'dissolve'] : [],
         ];
+        if ($orders !== []) {
+            $result = \array_slice($result, 0, 5, true) + ['orders' => $orders] + $result;
+        }
+
+        return $result;
+    }
+
+    /**
+     * 0.25: Bestellungen einer Gruppe von Jobs (admin-gang.schema.json#/$defs/gangOrders) – je Bestellung die Zahl der
+     * Jobs, die Leitbestellung zuerst (wenn sie dabei ist), danach nach Bestellnummer.
+     *
+     * @param iterable<OpusJobEntity> $jobs
+     *
+     * @return list<array{id: string, orderNumber: ?string, jobCount: int}>
+     */
+    public function orders(?string $leadOrderId, iterable $jobs): array
+    {
+        $counts = [];
+        foreach ($jobs as $job) {
+            $counts[$job->getOrderId()] = ($counts[$job->getOrderId()] ?? 0) + 1;
+        }
+        $numbers = $this->orderNumbers(array_keys($counts));
+        $result = [];
+        foreach ($counts as $id => $count) {
+            $result[] = ['id' => $id, 'orderNumber' => $numbers[$id] ?? null, 'jobCount' => $count];
+        }
+        usort($result, static function (array $a, array $b) use ($leadOrderId): int {
+            if (($a['id'] === $leadOrderId) !== ($b['id'] === $leadOrderId)) {
+                return $a['id'] === $leadOrderId ? -1 : 1;
+            }
+            if (($a['orderNumber'] === null) !== ($b['orderNumber'] === null)) {
+                return $a['orderNumber'] === null ? 1 : -1;
+            }
+
+            return strnatcmp((string) $a['orderNumber'], (string) $b['orderNumber']) ?: strcmp($a['id'], $b['id']);
+        });
+
+        return $result;
+    }
+
+    /**
+     * 0.25 (Warnung, kein Verbot): Jobs aus mehreren Bestellungen, deren Termine mehr als einen Arbeitstag auseinanderliegen
+     * oder von denen nur ein Teil Express ist. Termin einer Bestellung = frühester Termin ihrer Jobs, Express = einer ihrer
+     * Jobs ist Express. Arbeitstage = Montag bis Freitag (ohne Feiertage).
+     *
+     * @param iterable<OpusJobEntity> $jobs
+     *
+     * @return list<string>
+     */
+    public function dueWarnings(iterable $jobs, bool $german = true): array
+    {
+        $byOrder = [];
+        foreach ($jobs as $job) {
+            $id = $job->getOrderId();
+            $byOrder[$id] ??= ['due' => null, 'express' => false];
+            $due = $job->getDueAt() !== null
+                ? \DateTimeImmutable::createFromInterface($job->getDueAt())->setTimezone(OpusTime::zone())->setTime(0, 0)
+                : null;
+            if ($due !== null && ($byOrder[$id]['due'] === null || $due < $byOrder[$id]['due'])) {
+                $byOrder[$id]['due'] = $due;
+            }
+            $byOrder[$id]['express'] = $byOrder[$id]['express'] || $job->isExpress();
+        }
+        if (\count($byOrder) < 2) {
+            return [];
+        }
+        $numbers = $this->orderNumbers(array_keys($byOrder));
+        $name = static fn (string $id) => $numbers[$id] ?? substr($id, 0, 8);
+        $warnings = [];
+
+        $dated = array_filter($byOrder, static fn ($o) => $o['due'] !== null);
+        uasort($dated, static fn ($a, $b) => $a['due'] <=> $b['due']);
+        if (\count($dated) >= 2 && self::workdaysBetween(reset($dated)['due'], end($dated)['due']) > 1) {
+            $parts = [];
+            foreach ($dated as $id => $o) {
+                $parts[] = $german ? $name($id) . ' bis ' . $o['due']->format('d.m.') : $name($id) . ' by ' . $o['due']->format('d/m');
+            }
+            foreach (array_diff_key($byOrder, $dated) as $id => $o) {
+                $parts[] = $name($id) . ($german ? ' ohne Termin' : ' without due date');
+            }
+            $warnings[] = $german
+                ? 'Unterschiedliche Termine: ' . implode(', ', $parts) . ' – die Sammelform richtet sich nach dem frühesten.'
+                : 'Different due dates: ' . implode(', ', $parts) . ' – the gang form follows the earliest.';
+        }
+
+        $express = array_keys(array_filter($byOrder, static fn ($o) => $o['express']));
+        if ($express !== [] && \count($express) < \count($byOrder)) {
+            $others = array_keys(array_filter($byOrder, static fn ($o) => !$o['express']));
+            $warnings[] = $german
+                ? \sprintf('Nur ein Teil ist Express: %s Express, %s nicht – die Sammelform richtet sich nach dem eiligsten.', implode(', ', array_map($name, $express)), implode(', ', array_map($name, $others)))
+                : \sprintf('Only part is express: %s express, %s not – the gang form follows the most urgent.', implode(', ', array_map($name, $express)), implode(', ', array_map($name, $others)));
+        }
+
+        return $warnings;
+    }
+
+    /**
+     * Arbeitstage (Mo–Fr) nach $from bis einschließlich $to.
+     */
+    private static function workdaysBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): int
+    {
+        $days = 0;
+        for ($d = $from->modify('+1 day'); $d <= $to; $d = $d->modify('+1 day')) {
+            if ((int) $d->format('N') <= 5) {
+                ++$days;
+            }
+        }
+
+        return $days;
+    }
+
+    /**
+     * 0.25 (Laufzettel): je Job Bestellnummer, Kunde und Termin.
+     *
+     * @param list<string> $jobIds
+     *
+     * @return array<string, array{orderId: string, orderNumber: ?string, customer: string, dueAt: ?\DateTimeImmutable, express: bool}>
+     */
+    public function orderInfoForJobs(array $jobIds): array
+    {
+        $jobIds = array_values(array_filter($jobIds, [Uuid::class, 'isValid']));
+        if ($jobIds === []) {
+            return [];
+        }
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(j.id)) AS job_id, LOWER(HEX(j.order_id)) AS order_id, o.order_number, j.due_at, j.express,
+                    oc.first_name, oc.last_name, oc.company
+             FROM ld_opus_job j
+             LEFT JOIN `order` o ON o.id = j.order_id AND o.version_id = j.order_version_id
+             LEFT JOIN order_customer oc ON oc.order_id = o.id AND oc.order_version_id = o.version_id
+             WHERE j.id IN (:ids)',
+            ['ids' => Uuid::fromHexToBytesList($jobIds)],
+            ['ids' => ArrayParameterType::BINARY],
+        );
+        $result = [];
+        foreach ($rows as $row) {
+            $name = trim(((string) $row['first_name']) . ' ' . ((string) $row['last_name']));
+            $company = (string) ($row['company'] ?? '');
+            $result[$row['job_id']] = [
+                'orderId' => $row['order_id'],
+                'orderNumber' => $row['order_number'] !== null ? (string) $row['order_number'] : null,
+                'customer' => $company !== '' ? ($name !== '' ? $company . ' · ' . $name : $company) : $name,
+                'dueAt' => self::utc($row['due_at']),
+                'express' => (bool) $row['express'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param list<string> $orderIds
+     *
+     * @return array<string, string> Bestell-ID → Bestellnummer
+     */
+    private function orderNumbers(array $orderIds): array
+    {
+        $orderIds = array_values(array_filter($orderIds, [Uuid::class, 'isValid']));
+        if ($orderIds === []) {
+            return [];
+        }
+        $rows = $this->connection->fetchAllKeyValue(
+            'SELECT LOWER(HEX(id)), MAX(order_number) FROM `order` WHERE id IN (:ids) GROUP BY id',
+            ['ids' => Uuid::fromHexToBytesList($orderIds)],
+            ['ids' => ArrayParameterType::BINARY],
+        );
+
+        return array_map('strval', array_filter($rows, static fn ($n) => $n !== null));
     }
 
     /**

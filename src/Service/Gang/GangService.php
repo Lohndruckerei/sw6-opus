@@ -30,6 +30,8 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
  * 0.21 (README „Sammelformen“, E7): Sammelform bilden, erweitern, lösen, auflösen, gemeinsam starten und fertig melden.
  * Jeder Job bleibt ein eigener Job: Statuswechsel laufen über StepService (Protokoll und Ereignisse je Job), die
  * Sammelform ist nur die Gruppe. Gemeinsame Aktionen laufen in einer Transaktion; Ereignisse nach dem Commit.
+ * 0.25: Jobs aus mehreren Bestellungen erlaubt (Leitbestellung = Bestellung des ersten Jobs, Nummer SF[n]_<Nr>+),
+ * Termin-Warnung statt Verbot.
  */
 class GangService
 {
@@ -94,8 +96,10 @@ class GangService
             $match = GangReader::materialMatch($job);
             // Testtag 15.12. (A6): auch gleiche Weiterverarbeitung (Prozesse hinter diesem Schritt), sonst trennt sich der Bogen gleich wieder
             $finishing = GangReader::finishing($job, $german);
-            $key = $job->getOrderId() . '|' . ($match ?? '') . '|' . ($laminate['key'] ?? '') . '|' . ($finishing['key'] ?? '');
-            $groups[$key] ??= ['orderId' => $job->getOrderId(), 'versionId' => $job->getOrderVersionId(), 'material' => $material, 'match' => $match, 'laminate' => $laminate, 'finishing' => $finishing['key'] ?? null, 'jobs' => []];
+            // 0.25: über Bestellungen hinweg, Schlüssel Material|Laminat|Weiterverarbeitung
+            $key = ($match ?? '') . '|' . ($laminate['key'] ?? '') . '|' . ($finishing['key'] ?? '');
+            $groups[$key] ??= ['material' => $material, 'match' => $match, 'laminate' => $laminate, 'finishing' => $finishing['key'] ?? null, 'jobs' => [], 'entities' => []];
+            $groups[$key]['entities'][$job->getId()] = $job;
             $groups[$key]['jobs'][] = [
                 'jobId' => $job->getId(),
                 'jobNumber' => $job->getJobNumber(),
@@ -105,8 +109,20 @@ class GangService
                 'laminate' => $laminate,
                 'areaSqm' => GangReader::area($job),
                 'dueDate' => OpusTime::date($job->getDueAt()),
+                '_due' => $job->getDueAt()?->getTimestamp(),
             ];
         }
+        // 0.25: in der Gruppe nach Fälligkeit (ohne Termin zuletzt), dann Jobnummer
+        foreach ($groups as &$group) {
+            usort($group['jobs'], static fn (array $a, array $b) => [$a['_due'] === null, $a['_due'] ?? 0] <=> [$b['_due'] === null, $b['_due'] ?? 0]
+                ?: strnatcmp($a['jobNumber'], $b['jobNumber']));
+            $group['jobs'] = array_map(static function (array $j): array {
+                unset($j['_due']);
+
+                return $j;
+            }, $group['jobs']);
+        }
+        unset($group);
 
         // offene Sammelformen, die an dieser Maschine stehen (oder hier gebildet wurden)
         $openGangs = [];
@@ -121,7 +137,7 @@ class GangService
             $addable = [];
             $gangFinishing = null;
             foreach ($groups as $group) {
-                if ($group['orderId'] !== $g['order_id'] || !self::sameValue($group['match'] ?? null, $g['material_match']) || !self::sameValue($group['laminate']['key'] ?? null, $g['laminate_key'])) {
+                if (!self::sameValue($group['match'] ?? null, $g['material_match']) || !self::sameValue($group['laminate']['key'] ?? null, $g['laminate_key'])) {
                     continue;
                 }
                 $gangFinishing ??= [$this->gangFinishing($g['id'], $stationId, $context, $german)];
@@ -144,6 +160,7 @@ class GangService
                     'jobCount' => 1, 'here' => 0, 'share' => 1.0, 'allowedActions' => [],
                 ],
                 'order' => $formatted['order'],
+                ...(isset($formatted['orders']) ? ['orders' => $formatted['orders']] : []),
                 'material' => $formatted['material'],
                 'laminate' => $formatted['laminate'],
                 'addableJobIds' => $addable,
@@ -158,13 +175,17 @@ class GangService
                 continue;
             }
             $areas = array_column($group['jobs'], 'areaSqm');
+            $jobsOut = \array_slice($group['jobs'], 0, self::MAX_JOBS);
+            // 0.25: Leitbestellung = Bestellung des ersten Jobs der Gruppe
+            $lead = $group['entities'][$jobsOut[0]['jobId']];
             $suggestions[] = [
                 'key' => $key,
-                'order' => ['id' => $group['orderId'], 'orderNumber' => $this->reader->orderNumber($group['orderId'], $group['versionId'])],
+                'order' => ['id' => $lead->getOrderId(), 'orderNumber' => $this->reader->orderNumber($lead->getOrderId(), $lead->getOrderVersionId())],
+                'orders' => $this->reader->orders($lead->getOrderId(), array_map(static fn (array $j) => $group['entities'][$j['jobId']], $jobsOut)),
                 'material' => $group['material'],
                 'laminate' => $group['laminate'],
                 'areaSqm' => \in_array(null, $areas, true) ? null : round(array_sum($areas), 4),
-                'jobs' => \array_slice($group['jobs'], 0, self::MAX_JOBS),
+                'jobs' => $jobsOut,
             ];
         }
 
@@ -216,10 +237,13 @@ class GangService
                 $laminate ??= GangReader::laminate($job);
             }
 
+            // 0.25: Leitbestellung = Bestellung des ersten Jobs; mehrere Bestellungen → SF[n]_<Leit-Nr>+, Zähler je Leitbestellung
             $orderId = $first->getOrderId();
+            $multiple = \count(array_unique(array_map(static fn (OpusJobEntity $j) => $j->getOrderId(), array_values($jobs->getElements())))) > 1;
             $counter = (int) $this->connection->fetchOne('SELECT COALESCE(MAX(counter), 0) + 1 FROM ld_opus_gang WHERE order_id = :o FOR UPDATE', ['o' => Uuid::fromHexToBytes($orderId)]);
             $orderNumber = $this->reader->orderNumber($orderId, $first->getOrderVersionId()) ?? substr($orderId, 0, 8);
-            $number = 'SF' . ($counter > 1 ? (string) $counter : '') . '_' . $orderNumber;
+            $number = 'SF' . ($counter > 1 ? (string) $counter : '') . '_' . $orderNumber . ($multiple ? '+' : '');
+            $warnings = [...$warnings, ...$this->reader->dueWarnings($jobs, $german)];
             $now = OpusTime::now();
             $this->connection->insert('ld_opus_gang', [
                 'id' => Uuid::fromHexToBytes($gangId),
@@ -296,6 +320,8 @@ class GangService
             $gang['finishing'] = $this->membersFinishing(array_column($members, 'job_id'), $jobs, (string) $stationId, $german);
             $newJobs = new OpusJobCollection(array_filter(array_map(static fn ($id) => $jobs->get($id), $jobIds)));
             $this->validateJobs($jobIds, $newJobs, (string) $stationId, $gang, $warnings, $german);
+            // 0.25: Termine über alle aktiven Mitglieder und die neuen Jobs
+            $warnings = [...$warnings, ...$this->reader->dueWarnings($jobs, $german)];
 
             $now = OpusTime::now();
             foreach ($jobIds as $jobId) {
@@ -578,11 +604,11 @@ class GangService
     // ---------------------------------------------------------------- intern
 
     /**
-     * Bedingungen 0.21 §2: Bestellung (Pflicht), Material und Laminat (wenn bekannt), aktueller Schritt an der Maschine
-     * wartend und dran, nicht in einer offenen Sammelform.
+     * Bedingungen 0.21 §2: Material und Laminat (wenn bekannt), 0.24 Weiterverarbeitung, aktueller Schritt an der Maschine
+     * wartend und dran, nicht in einer offenen Sammelform. Die Bedingung „gleiche Bestellung“ entfällt ab 0.25.
      *
      * @param list<string>              $jobIds
-     * @param array<string, mixed>|null $gang   beim Hinzufügen: die Sammelform (Bestellung, Material, Laminat)
+     * @param array<string, mixed>|null $gang   beim Hinzufügen: die Sammelform (Material, Laminat, Weiterverarbeitung)
      * @param list<string>              $warnings
      *
      * @return array{0: OpusJobEntity}
@@ -592,7 +618,6 @@ class GangService
         $errors = [];
         $active = $this->reader->activeForJobs($jobIds);
         $first = null;
-        $orderId = $gang['order_id'] ?? null;
         $material = $gang['material_match'] ?? null;
         $laminate = $gang['laminate_key'] ?? null;
         $finishing = $gang['finishing'] ?? null;
@@ -605,13 +630,6 @@ class GangService
             }
             $first ??= $job;
             $n = $job->getJobNumber();
-            $orderId ??= $job->getOrderId();
-            if ($job->getOrderId() !== $orderId) {
-                $errors[] = ['path' => $path, 'message' => $german
-                    ? \sprintf('%s gehört zu einer anderen Bestellung. Eine Sammelform gibt es nur innerhalb einer Bestellung.', $n)
-                    : \sprintf('%s belongs to another order. A gang form is only possible within one order.', $n)];
-                continue;
-            }
             $m = GangReader::material($job);
             $mm = GangReader::materialMatch($job);
             $l = GangReader::laminate($job);

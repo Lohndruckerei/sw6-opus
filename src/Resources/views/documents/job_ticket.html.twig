@@ -76,12 +76,12 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
         {% block ld_opus_job_ticket_gang %}
             {% if ldOpus.gang %}
                 <h2>{{ l.gang }} {{ ldOpus.gang.number }}</h2>
-                <p>{{ l.gang_text }}</p>
+                <p>{{ l.gang_text }}{% if ldOpus.gang.multipleOrders %} {{ l.gang_orders }}{% endif %}</p>
                 <table class="lo-gang">
                     {% for row in ldOpus.gang.rows %}
                         <tr>
                             <th>{{ row.jobNumber }}{% if row.self %} ({{ l.gang_this }}){% endif %}</th>
-                            <td>{{ row.label }}</td>
+                            <td>{{ row.label }}{% if row.order %}<div class="lo-small">{{ l.order }} {{ row.order.number }}{% if row.order.customer %} · {{ row.order.customer }}{% endif %}{% if row.order.dueDate %} · {{ l.due }} {{ row.order.dueDate }}{% endif %}{% if row.order.express %} · {{ l.express }}{% endif %}</div>{% endif %}</td>
                             <td>{{ row.quantity }} {{ l.pieces }}</td>
                             <td>{{ row.format }}</td>
                             <td>{{ l.share }} {{ row.share }}</td>
