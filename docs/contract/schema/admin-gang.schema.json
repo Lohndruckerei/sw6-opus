@@ -7,7 +7,36 @@
     "gangNumber": {
       "type": "string",
       "pattern": "^SF[0-9]*_\\S+$",
-      "description": "SF[n]_<Best.-Nr.>, z. B. SF_10042, SF2_10042"
+      "description": "SF[n]_<Best.-Nr.>, z. B. SF_10042, SF2_10042; ab 0.25 über mehrere Bestellungen SF[n]_<Leit-Best.-Nr.>+, z. B. SF_10042+"
+    },
+    "gangOrders": {
+      "type": "array",
+      "minItems": 1,
+      "description": "ab 0.25: alle Bestellungen der aktiven Mitglieder bzw. Jobs, Leitbestellung (order) zuerst, dann nach Bestellnummer",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "orderNumber",
+          "jobCount"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "admin-job.schema.json#/$defs/id"
+          },
+          "orderNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jobCount": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
     },
     "gangStatus": {
       "enum": [
@@ -258,6 +287,9 @@
               ]
             }
           }
+        },
+        "orders": {
+          "$ref": "#/$defs/gangOrders"
         },
         "material": {
           "oneOf": [
@@ -534,7 +566,7 @@
             "properties": {
               "key": {
                 "type": "string",
-                "description": "Bestellung|Material|Laminat"
+                "description": "Bestellung|Material|Laminat; ab 0.25 Material|Laminat|Weiterverarbeitung"
               },
               "order": {
                 "type": "object",
@@ -554,6 +586,9 @@
                     ]
                   }
                 }
+              },
+              "orders": {
+                "$ref": "#/$defs/gangOrders"
               },
               "material": {
                 "oneOf": [
@@ -625,6 +660,9 @@
                     ]
                   }
                 }
+              },
+              "orders": {
+                "$ref": "#/$defs/gangOrders"
               },
               "material": {
                 "oneOf": [
