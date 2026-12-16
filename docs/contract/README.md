@@ -121,6 +121,11 @@ Station aus den **Ordo-Arbeitsplätzen** über Ordos Lesedienst `ordo.station_ac
 **0.24 (Entwurf 15.12.2026 von der Hauptsitzung, Testtag A6)**: Sammelform nur bei gleicher Weiterverarbeitung (Prozesse der
 offenen Folgeschritte); Vorschlag und Prüfung beim Anlegen/Hinzufügen enger, sonst 422 mit Grund. Keine neuen Felder.
 
+**0.25 (Entwurf 16.12.2026 von der Hauptsitzung, Entscheidung des Benutzers 16.12., Testtag A6)**: Sammelformen auch **über
+mehrere Bestellungen**. Die Bedingung „gleiche Bestellung“ (0.21 §2 Nr. 2) entfällt; Material, Laminat und Weiterverarbeitung
+bleiben Pflicht. Neu `gang.orders[]`, `suggestions[].orders[]`, `openGangs[].orders[]`; `order` bleibt (Leitbestellung). Nummer
+`SF[n]_<Leit-Best.-Nr.>+` für gemischte Sammelformen. Keine neuen Ereignisse, keine Migration.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2199,7 +2204,7 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
 - **Bedingungen beim Anlegen und Hinzufügen** (`POST gang`, `POST gang/{gangId}/jobs`), sonst 422 `OPUS__VALIDATION_FAILED`
   mit `meta.errors` (Pfad `jobIds/<i>` bzw. `jobIds`):
   1. zwei bis 20 Jobs (Hinzufügen: mindestens einer);
-  2. **gleiche Bestellung** (Pflicht, keine Ausnahme);
+  2. **gleiche Bestellung** (Pflicht, keine Ausnahme; **entfällt ab 0.25**, siehe Abschnitt 0.25);
   3. **gleiches Material und gleiches Laminat/Veredelung**. Fehlt der Mensura-Schnappschuss (Material unbekannt), geht es mit
      Warnung (`warnings[]`, z. B. „Material unbekannt bei 10042 - 2 – bitte am Auftrag prüfen“);
   3a. **ab 0.24 gleiche Weiterverarbeitung** (siehe Abschnitt 0.24);
@@ -2341,6 +2346,59 @@ Weiterverarbeitung usw.; unpassende Jobs werden nicht angeboten bzw. mit Grund a
 4. **Nur enger, nichts Neues:** keine neue Route, kein neues Feld, kein neuer Fehlercode, Schemas unverändert. Bestehende Sammelformen
    bleiben, wie sie sind. Die Bedingung „gleiche Bestellung“ (0.21 Nr. 2) bleibt; Sammelformen über Bestellungen hinweg wären eine
    eigene Entscheidung des Benutzers (Nummer `SF[n]_<Best.-Nr.>`, Zähler je Bestellung, Nachkalkulation in Ordo).
+
+## 0.25 (Entwurf 16.12.2026, Hauptsitzung; Entscheidung des Benutzers 16.12.): Sammelformen über mehrere Bestellungen
+
+Grundlage: Testtag A6 (15.12.): Drei Aufträge B, C, E mit gleicher Folie, gleichem Laminat und gleicher Weiterverarbeitung
+kamen aus drei Bestellungen und ließen sich nach 0.21 nicht zusammenfassen. Der Benutzer hat am 16.12. entschieden:
+**Sammelformen dürfen Jobs aus mehreren Bestellungen enthalten.** Das lockert eine Bedingung, die Partner bisher annehmen
+durften („alle Mitglieder einer Sammelform gehören zu einer Bestellung“); deshalb gibt der Benutzer frei, nicht Umgebung.
+Felder kommen nur hinzu; Fehlercodes, Routen, Ereignisse und Tabellen bleiben.
+
+### 1. Was sich ändert
+- **0.21 §2 Nr. 2 entfällt.** Beim Anlegen und Hinzufügen gelten weiter: zwei bis 20 Jobs, gleiches Material, gleiches
+  Laminat/Veredelung, ab 0.24 gleiche Weiterverarbeitung, Schritt an der Maschine wartend und dran.
+- **Vorschlag** `gang-candidates`: gruppiert nach **Material + Laminat + Weiterverarbeitung** (`key` ohne Bestellung).
+  Innerhalb einer Gruppe stehen die Jobs nach Fälligkeit (`dueAt`, ohne Termin zuletzt), dann Jobnummer. `openGangs[].addableJobIds`
+  nimmt passende Jobs jeder Bestellung auf.
+- **Warnung, kein Verbot** (`warnings[]`, wie 0.21 „Material unbekannt“): liegen die Termine der Bestellungen mehr als einen
+  Arbeitstag auseinander oder ist nur ein Teil Express, z. B. „Unterschiedliche Termine: 10042 bis 18.12., 10050 bis 22.12. –
+  die Sammelform richtet sich nach dem frühesten.“ Gilt beim Anlegen, Hinzufügen und in den Vorschlägen.
+
+### 2. Bestellbezug und Nummer
+- `gang.order` bleibt Pflicht und ist die **Leitbestellung**: die Bestellung des ersten Jobs beim Anlegen (Reihenfolge von
+  `jobIds`). Sie ändert sich nie, auch wenn ihre Jobs die Sammelform später verlassen.
+- Neu `gang.orders[]` {id, orderNumber, jobCount}: alle Bestellungen der **aktiven** Mitglieder, Leitbestellung zuerst (solange
+  sie aktive Mitglieder hat), danach nach Bestellnummer. Ebenso `suggestions[].orders[]` (Leitbestellung = Bestellung des
+  ersten Jobs der Gruppe) und `openGangs[].orders[]`. Partner, die nur `order` lesen, sehen weiter eine gültige Bestellung.
+- **Nummer:** mit einer Bestellung unverändert `SF[n]_<Best.-Nr.>`. Kommen beim **Anlegen** Jobs aus mehreren Bestellungen,
+  `SF[n]_<Leit-Best.-Nr.>+`, z. B. `SF_10042+` („und weitere Bestellungen“); `n` zählt je Leitbestellung wie bisher (eine
+  Zählung für beide Formen). Die Nummer ändert sich danach nie: Wer später eine fremde Bestellung hinzufügt, behält `SF_10042`;
+  die Oberfläche zeigt die Bestellungen aus `orders[]` daneben („SF_10042 · mit 10050, 10061“).
+- Datenbank: `ld_opus_gang.order_id` ist die Leitbestellung; `orders[]` liest Opus aus den Mitgliedern. Keine Migration.
+
+### 3. Lauf, Ereignisse, Protokoll
+- Gemeinsamer Lauf, Verlassen und Auflösen bleiben wie 0.21 §4/§5, jetzt auch über Bestellungen hinweg. Die Sammelaktionen
+  prüfen das Recht und die Maschinenzuordnung wie bisher je Maschine, nicht je Bestellung.
+- **Ordos Weg:** `forward` an einer Position meldet die ganze Sammelform an dieser Maschine fertig, also auch Positionen anderer
+  Bestellungen. Deren `opus.step.finished` tragen `gang.joint` true und `gang.triggeredBy` = lineItemId der Position, an der Ordo
+  gemeldet hat – sie kann zu einer **anderen Bestellung** gehören. Ordo zeigt dann „fertig über Sammelform SF_10042+ (gemeldet an
+  10042 - 1)“ auch in der Akte von 10050.
+- Ereignisse bleiben je Job und tragen weiter die Bestellung des Jobs. `gang` im Ereignis ist unverändert (keine Bestellliste).
+- **Flächenanteil** (0.21 §3) über alle aktiven Mitglieder, egal aus welcher Bestellung. Vorschlag an Ordo für die
+  Nachkalkulation unverändert: Zeiten und Kosten eines gemeinsamen Schritts einmal zählen und nach `share` auf die
+  **Positionen** verteilen – damit auch auf verschiedene Bestellungen.
+- Stand je Position (`JobStatusProvider`) und Protokoll unverändert; `gang.joined` nennt in `jobNumbers` die Jobnummern aller
+  Mitglieder (mit Bestellnummer, z. B. `10050 - 1`).
+- **Laufzettel:** Der Kasten „Sammelform“ zeigt bei mehreren Bestellungen je Mitglied die Bestellung mit Kunde und Termin.
+- Versand bleibt je Bestellung bzw. Position (0.12, 0.19): Eine Sammelform fasst nur den Lauf an den Maschinen zusammen.
+
+### 4. Umsetzung (nach Freigabe)
+- Kern: `GangService` (Bedingung Bestellung entfernen, Nummer, Warnung Termine), `GangReader` (`orders[]`, Vorschläge ohne
+  Bestellung im Schlüssel), Laufzettel. Tests: `GangShopTest` Abschnitt „über Bestellungen“.
+- Arbeitsplatz: `lu-gang-modal` und Sammelform-Karte zeigen die Bestellungen aus `orders[]`.
+
+Beispielfälle (`fixtures/admin/v025/`) kommen mit der Umsetzung.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
