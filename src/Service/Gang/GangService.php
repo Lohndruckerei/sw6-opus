@@ -74,6 +74,10 @@ class GangService
         $german = $this->actorResolver->resolve($context)->german;
         $station = $this->station($stationId, $german);
         $this->stationAccess->assertStation($stationId, $context, $german);
+        // 0.26: an einer Station ohne Sammelformen keine Vorschläge (leer statt Fehler, ältere Oberflächen scheitern nicht)
+        if (!$station->hasGangs()) {
+            return ['station' => GangReader::stationBrief($station), 'suggestions' => [], 'openGangs' => [], 'single' => []];
+        }
 
         // Jobs, deren erster offener Schritt (nach Position) an dieser Maschine wartet; genau prüft eligible()
         $jobIds = $this->connection->fetchFirstColumn(
@@ -97,8 +101,9 @@ class GangService
             // Testtag 15.12. (A6): auch gleiche Weiterverarbeitung (Prozesse hinter diesem Schritt), sonst trennt sich der Bogen gleich wieder
             $finishing = GangReader::finishing($job, $german);
             // 0.25: über Bestellungen hinweg, Schlüssel Material|Laminat|Weiterverarbeitung
-            $key = ($match ?? '') . '|' . ($laminate['key'] ?? '') . '|' . ($finishing['key'] ?? '');
-            $groups[$key] ??= ['material' => $material, 'match' => $match, 'laminate' => $laminate, 'finishing' => $finishing['key'] ?? null, 'jobs' => [], 'entities' => []];
+            // 0.27: Weiterverarbeitung nur noch Hinweis (trennt sich z. B. beim Schneiden), nicht mehr im Schlüssel
+            $key = ($match ?? '') . '|' . ($laminate['key'] ?? '');
+            $groups[$key] ??= ['material' => $material, 'match' => $match, 'laminate' => $laminate, 'jobs' => [], 'entities' => []];
             $groups[$key]['entities'][$job->getId()] = $job;
             $groups[$key]['jobs'][] = [
                 'jobId' => $job->getId(),
@@ -135,13 +140,8 @@ class GangService
         );
         foreach ($gangRows as $g) {
             $addable = [];
-            $gangFinishing = null;
             foreach ($groups as $group) {
                 if (!self::sameValue($group['match'] ?? null, $g['material_match']) || !self::sameValue($group['laminate']['key'] ?? null, $g['laminate_key'])) {
-                    continue;
-                }
-                $gangFinishing ??= [$this->gangFinishing($g['id'], $stationId, $context, $german)];
-                if (!self::sameValue($group['finishing'], $gangFinishing[0]['key'] ?? null)) {
                     continue;
                 }
                 foreach ($group['jobs'] as $j) {
@@ -221,6 +221,7 @@ class GangService
                 ? 'An der Verpackung gibt es keine Sammelform – dort wird je Position gearbeitet.'
                 : 'There is no gang form at packing – work is done per position there.']], $german);
         }
+        $this->assertGangs($station, $german);
 
         $warnings = [];
         $gangId = Uuid::randomHex();
@@ -317,6 +318,7 @@ class GangService
                 }
             }
             $this->stationAccess->assertStation((string) $stationId, $context, $german, true);
+            $this->assertGangs($this->station((string) $stationId, $german), $german);
             $gang['finishing'] = $this->membersFinishing(array_column($members, 'job_id'), $jobs, (string) $stationId, $german);
             $newJobs = new OpusJobCollection(array_filter(array_map(static fn ($id) => $jobs->get($id), $jobIds)));
             $this->validateJobs($jobIds, $newJobs, (string) $stationId, $gang, $warnings, $german);
@@ -664,12 +666,12 @@ class GangService
                     : \sprintf('%s is not waiting at this machine (started, on hold or elsewhere).', $n)];
                 continue;
             }
-            // Testtag 15.12. (A6): gleiche Weiterverarbeitung (Prozesse hinter diesem Schritt)
+            // 0.27 (Benutzer 16.12.): andere Weiterverarbeitung ist erlaubt, nur ein Hinweis – die Sammelform trennt sich danach
             $f = GangReader::finishing($job, $german);
             if ($f !== null && $finishing !== null && $f['key'] !== $finishing['key']) {
-                $errors[] = ['path' => $path, 'message' => $german
-                    ? \sprintf('%s wird anders weiterverarbeitet (%s statt %s). Auf einen Bogen nur Jobs, die danach gleich weiterlaufen.', $n, $f['label'], $finishing['label'])
-                    : \sprintf('%s is finished differently (%s instead of %s). One sheet needs the same finishing afterwards.', $n, $f['label'], $finishing['label'])];
+                $warnings[] = $german
+                    ? \sprintf('%s wird anders weiterverarbeitet (%s statt %s) – die Sammelform trennt sich danach, bitte Laufzettel beachten.', $n, $f['label'], $finishing['label'])
+                    : \sprintf('%s is finished differently (%s instead of %s) – the gang form splits afterwards, please check the job tickets.', $n, $f['label'], $finishing['label']);
             } else {
                 $finishing ??= $f;
             }
@@ -702,15 +704,6 @@ class GangService
         return null;
     }
 
-    /**
-     * @return array{key: string, label: string}|null
-     */
-    private function gangFinishing(string $gangId, string $stationId, Context $context, bool $german): ?array
-    {
-        $ids = array_column(array_filter($this->reader->memberRows($gangId), static fn ($m) => $m['left_at'] === null), 'job_id');
-
-        return $this->membersFinishing($ids, $this->reader->loadJobs($ids, $context), $stationId, $german);
-    }
 
     /**
      * Aktueller Schritt an der Maschine, wartend und dran, Job offen – sonst null.
@@ -883,7 +876,7 @@ class GangService
     private function station(string $stationId, bool $german): object
     {
         $row = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, color, icon FROM ld_opus_station WHERE id = :id',
+            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, color, icon, gangs FROM ld_opus_station WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($stationId)],
         ) : false;
         if ($row === false) {
@@ -902,7 +895,21 @@ class GangService
             public function getCode(): ?string { return $this->r['code']; }
             public function getColor(): ?string { return $this->r['color']; }
             public function getIcon(): ?string { return $this->r['icon']; }
+            public function hasGangs(): bool { return (bool) $this->r['gangs']; }
         };
+    }
+
+    /**
+     * 0.26: Sammelformen bilden und erweitern nur an Stationen mit gangs (RIP, Drucker); Start, Fertig, Lösen und
+     * Auflösen bestehender Sammelformen bleiben an jeder Maschine erlaubt.
+     */
+    private function assertGangs(object $station, bool $german): void
+    {
+        if (!$station->hasGangs()) {
+            throw OpusException::validationFailed([['path' => 'stationId', 'message' => $german
+                ? \sprintf('An %s werden keine Sammelformen gebildet – bitte am RIP oder Drucker zusammenfassen.', $station->getName())
+                : \sprintf('No gang forms are built at %s – please combine at the RIP or a printer.', $station->getName())]], $german);
+        }
     }
 
     /**

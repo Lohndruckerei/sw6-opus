@@ -126,6 +126,14 @@ mehrere Bestellungen**. Die Bedingung „gleiche Bestellung“ (0.21 §2 Nr. 2) 
 bleiben Pflicht. Neu `gang.orders[]`, `suggestions[].orders[]`, `openGangs[].orders[]`; `order` bleibt (Leitbestellung). Nummer
 `SF[n]_<Leit-Best.-Nr.>+` für gemischte Sammelformen. Keine neuen Ereignisse, keine Migration.
 
+**0.26 (Entwurf 16.12.2026 von der Hauptsitzung, Testtag L6, Entscheidung des Benutzers 16.12.)**: Schalter „Sammelformen an
+dieser Station“ (`station.gangs`). Nur dort gibt es „Sammelform bilden“ und Vorschläge; Anlegen/Hinzufügen an anderen Stationen
+→ 422. Vorbelegung per Migration: Stationen von Pflicht-Prozessen außer Versand. Neues Feld, engere Prüfung, keine Ereignisse.
+
+**0.27 (Entwurf 16.12.2026 von der Hauptsitzung, Entscheidung des Benutzers 16.12.)**: Andere Weiterverarbeitung verhindert
+keine Sammelform mehr (0.24 zurückgenommen), sie gibt nur einen Hinweis in `warnings[]`. Vorschläge wieder nach Material +
+Laminat. Keine neuen Felder.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2207,7 +2215,7 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
   2. **gleiche Bestellung** (Pflicht, keine Ausnahme; **entfällt ab 0.25**, siehe Abschnitt 0.25);
   3. **gleiches Material und gleiches Laminat/Veredelung**. Fehlt der Mensura-Schnappschuss (Material unbekannt), geht es mit
      Warnung (`warnings[]`, z. B. „Material unbekannt bei 10042 - 2 – bitte am Auftrag prüfen“);
-  3a. **ab 0.24 gleiche Weiterverarbeitung** (siehe Abschnitt 0.24);
+  3a. **ab 0.24 gleiche Weiterverarbeitung** (siehe Abschnitt 0.24; **ab 0.27 nur noch Hinweis**, siehe Abschnitt 0.27);
   4. jeder Job: aktueller Schritt an `stationId`, `waiting` und dran, nicht angehalten, nicht abgebrochen, in keiner offenen
      Sammelform. **Nur freigegebene Daten:** Opus legt Jobs erst nach der Freigabe an (S-OP-1 a); ein Job im Datentausch
      (Halt `exchange`) ist angehalten und damit ausgeschlossen.
@@ -2401,6 +2409,50 @@ Felder kommen nur hinzu; Fehlercodes, Routen, Ereignisse und Tabellen bleiben.
 ### Beispielfälle (`fixtures/admin/v025/`, nur Beispiele)
 `gang-candidates-orders.json` (Vorschlag über drei Bestellungen, nach Termin sortiert, ohne Termin zuletzt, mit `orders[]`),
 `gang-created-orders.json` (angelegt als `SF_10042+` mit `orders[]` und Termin-Warnung).
+
+## 0.26 (Entwurf 16.12.2026, Hauptsitzung; Testtag L6, Entscheidung des Benutzers 16.12.): Sammelformen je Station
+
+Grundlage: Testtag 16.12. (L6): „Sammelform bilden“ stand an allen Maschinen außer der Verpackung, auch an Plottern,
+Entgittern oder Sortieren, wo das keinen Sinn hat. Gewünscht: nur am RIP und an den Druckern. Opus kennt keine feste Art
+„RIP“ oder „Druck“ (Codes und Prozesse sind frei); der Benutzer hat am 16.12. einen **Schalter je Station** gewählt.
+
+### 1. Feld
+- `station.gangs` (bool, `admin-station.schema.json`): lesen in `station`, setzen beim Anlegen (Vorgabe false) und Ändern.
+  Einrichtung → Stationen: Schalter „Sammelformen an dieser Station“ mit Hilfetext, z. B. „An RIP und Druckern an: dort werden
+  Jobs mit gleicher Folie, gleichem Laminat und gleicher Weiterverarbeitung zu einem Bogen zusammengefasst.“
+- Nie zusammen mit `shipping` (422 `OPUS__VALIDATION_FAILED`, Pfad `gangs`).
+- Datenbank: `ld_opus_station.gangs` TINYINT(1) NOT NULL DEFAULT 0. Migration `1796002500` setzt einmalig `gangs = 1` für
+  aktive Stationen, deren Prozess Modus `required` hat, außer der Station mit Code `shipping` (heute: RIP, Mimaki A–D).
+
+### 2. Wirkung
+- Stationsansicht: Knopf „Sammelform bilden“ nur bei `station.gangs` true (bisher: nicht an `shipping`).
+- `GET station/{id}/gang-candidates` an einer Station ohne `gangs`: `suggestions` und `openGangs` leer (kein Fehler, damit
+  ältere Oberflächen nicht scheitern).
+- `POST gang` und `POST gang/{gangId}/jobs` an einer Station ohne `gangs` → 422 `OPUS__VALIDATION_FAILED`, Pfad `stationId`,
+  „An Plot Summa T160 werden keine Sammelformen gebildet – bitte am RIP oder Drucker zusammenfassen.“
+- **Bestehende Sammelformen laufen weiter:** Gemeinsam starten/fertig melden, Lösen und Auflösen bleiben an jeder Maschine
+  erlaubt, an der Mitglieder stehen (0.21 §4/§5), z. B. Laminieren eines am RIP gebildeten Bogens. Abwählen des Schalters
+  wirkt nur auf neue Sammelformen.
+- Ordo, Ereignisse, Laufzettel: unverändert.
+
+### 3. Umsetzung (nach Freigabe)
+- Kern: Migration, Entity-Feld, `StationService` (lesen/speichern, Prüfung mit `shipping`), `GangService` (Kandidaten leer,
+  Anlegen/Hinzufügen 422), Tests (`GangShopTest`, Stationen-Test).
+- Arbeitsplatz: Schalter in der Stations-Einrichtung, Knopf in `lu-station-view` an `station.gangs`.
+
+## 0.27 (Entwurf 16.12.2026, Hauptsitzung; Entscheidung des Benutzers 16.12.): Weiterverarbeitung nur als Hinweis
+
+Grundlage: Der Benutzer am 16.12.: RIP, Druck und Laminieren laufen oft gemeinsam, beim Schneiden trennt sich die Sammelform
+u. U. wieder (z. B. ein Teil auf der Rolle geschnitten, ein Teil nicht); der Versand ist ohnehin gemeinsam, geteilt oder getrennt
+möglich. Das verlangt Aufmerksamkeit vom Mitarbeiter, Laufzettel werden zusammengeheftet. Die Bedingung aus 0.24 war dafür zu
+streng.
+- **0.24 entfällt als Bedingung.** Vorschläge gruppieren nach **Material + Laminat** (`suggestions[].key` = Material|Laminat),
+  `openGangs[].addableJobIds` ohne Vergleich der Weiterverarbeitung. Anlegen und Hinzufügen werden deswegen nicht mehr abgelehnt.
+- **Hinweis** in `warnings[]` beim Anlegen und Hinzufügen, je abweichendem Job, z. B. „10050 - 1 wird anders weiterverarbeitet
+  (Summa → Verpackung statt Verpackung) – die Sammelform trennt sich danach, bitte Laufzettel beachten.“
+- Das Trennen selbst bleibt wie 0.21 §4: Einzelaktionen sind erlaubt, wer einzeln weitermacht, geht ab dort allein weiter und
+  bleibt Mitglied; am selben Plotter gilt die Sammelaktion wieder.
+- `GangReader::finishing()` bleibt (Hinweistext). Ordo, Ereignisse, Felder: unverändert.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

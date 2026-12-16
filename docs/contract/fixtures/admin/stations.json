@@ -19,7 +19,8 @@
       },
       "inDefaultRoute": true,
       "inUse": true,
-      "dataCheck": true
+      "dataCheck": true,
+      "gangs": false
     },
     {
       "id": "01960000000070008000000000005102",
@@ -40,7 +41,8 @@
       },
       "inDefaultRoute": true,
       "inUse": true,
-      "dataCheck": false
+      "dataCheck": false,
+      "gangs": true
     },
     {
       "id": "01960000000070008000000000005103",
@@ -61,7 +63,8 @@
       },
       "inDefaultRoute": true,
       "inUse": true,
-      "dataCheck": false
+      "dataCheck": false,
+      "gangs": true
     },
     {
       "id": "01960000000070008000000000005104",
@@ -82,7 +85,8 @@
       },
       "inDefaultRoute": false,
       "inUse": true,
-      "dataCheck": false
+      "dataCheck": false,
+      "gangs": false
     },
     {
       "id": "01960000000070008000000000005105",
@@ -103,7 +107,8 @@
       },
       "inDefaultRoute": false,
       "inUse": true,
-      "dataCheck": false
+      "dataCheck": false,
+      "gangs": false
     },
     {
       "id": "01960000000070008000000000005106",
@@ -124,7 +129,8 @@
       },
       "inDefaultRoute": true,
       "inUse": true,
-      "dataCheck": false
+      "dataCheck": false,
+      "gangs": false
     },
     {
       "id": "01960000000070008000000000005107",
@@ -145,7 +151,8 @@
       },
       "inDefaultRoute": true,
       "inUse": true,
-      "dataCheck": false
+      "dataCheck": false,
+      "gangs": false
     },
     {
       "id": "01960000000070008000000000005108",
@@ -166,7 +173,8 @@
       },
       "inDefaultRoute": true,
       "inUse": true,
-      "dataCheck": false
+      "dataCheck": false,
+      "gangs": false
     }
   ]
 }

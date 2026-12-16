@@ -6,9 +6,10 @@
 // (409 GANG_CHANGED), gang.joint in den Ereignissen, angehaltenes Mitglied (409 GANG_MEMBER_BLOCKED), Ordos forward
 // (ganze Sammelform, nur Ordos Position trägt Ordos eventId), Verpackung je Position, Schließen nach dem letzten Job, Lösen
 // (bei < 2 aufgelöst), Auflösen, automatisches Verlassen beim Abbruch, Laufzettel-Daten und Status für Ordo.
-// Testtag 15.12. (A6): andere Weiterverarbeitung (Prozesse hinter dem RIP) → kein gemeinsamer Vorschlag, Bilden mit Grund abgelehnt.
+// Testtag 15.12. (A6), ab 0.27: andere Weiterverarbeitung (Prozesse hinter dem RIP) → gemeinsamer Vorschlag, Bilden mit Hinweis.
 // 0.25 „über Bestellungen“: Vorschlag über zwei Bestellungen (nach Termin sortiert, orders[]), Bilden mit Nummer SF_<Leit-Nr>+,
 // Hinzufügen aus einer anderen Bestellung ohne 422, Termin- und Express-Warnung, Laufzettel mit Bestellung/Kunde/Termin je Mitglied.
+// 0.26 „je Station“: RIP und Druck mit gangs; RIP vorübergehend ohne gangs → Kandidaten leer, Bilden und Hinzufügen 422 (Pfad stationId).
 // Legt eigene Prozesse, Stationen, eine Regel und vier Jobs auf zwei Bestellungen an (Präfix ZG), setzt die
 // Mensura-Konfiguration nur vorübergehend in die Payloads, löst keine opus.*-Ereignisse im Shop aus (eigener Dispatcher)
 // und räumt alles wieder ab. Eine schon vorhandene Versand-Station wird für die Dauer des Tests zurückgestellt.
@@ -179,8 +180,8 @@ try {
     foreach (['rip' => 'ZG RIP', 'druck' => 'ZG Druck', 'vers' => 'ZG Verpackung'] as $k => $name) {
         $pr[$k] = $processes->create(['name' => ['de-DE' => $name, 'en-GB' => $name . ' EN'], 'position' => 9700 + 10 * count($pr), 'mode' => 'rule'], $admin)['id'];
     }
-    $st['rip'] = $stations->create(['name' => 'ZG RIP', 'shortName' => 'ZGRP', 'position' => 9700, 'processId' => $pr['rip']], $admin)['id'];
-    $st['druck'] = $stations->create(['name' => 'ZG Druck', 'shortName' => 'ZGDR', 'position' => 9710, 'processId' => $pr['druck']], $admin)['id'];
+    $st['rip'] = $stations->create(['name' => 'ZG RIP', 'shortName' => 'ZGRP', 'position' => 9700, 'processId' => $pr['rip'], 'gangs' => true], $admin)['id'];
+    $st['druck'] = $stations->create(['name' => 'ZG Druck', 'shortName' => 'ZGDR', 'position' => 9710, 'processId' => $pr['druck'], 'gangs' => true], $admin)['id'];
     $st['vers'] = $stations->create(['name' => 'ZG Verpackung', 'shortName' => 'ZGVS', 'position' => 9720, 'processId' => $pr['vers'], 'shipping' => true], $admin)['id'];
     $ruleService->create(['name' => 'ZG Sammelform', 'description' => 'Test 0.21', 'priority' => 1, 'active' => true,
         'conditions' => ['type' => 'all', 'conditions' => [['type' => 'option', 'group' => 'zg_test', 'operator' => 'in', 'values' => ['ja']]]],
@@ -268,17 +269,25 @@ try {
     $inB2 = array_values(array_filter($cand['suggestions'], fn ($s) => in_array($b2, array_column($s['jobs'], 'jobId'), true)));
     $check($inB2 === [], 'B2: anderes Laminat → in keinem Vorschlag', $inB2);
 
-    // --- 1b. Testtag 15.12. (A6): gleiche Weiterverarbeitung. A2 läuft vorübergehend ohne Druck weiter (Schritt übersprungen),
-    // A1 mit Druck: kein gemeinsamer Vorschlag, Bilden mit Grund abgelehnt. Danach wieder wie vorher.
+    // --- 1b. Testtag 15.12. (A6), ab 0.27 nur Hinweis. A2 läuft vorübergehend ohne Druck weiter (Schritt übersprungen),
+    // A1 mit Druck: trotzdem gemeinsamer Vorschlag, Bilden mit Hinweis; Probe-Sammelform wird wieder entfernt.
     $finishing = GangReader::finishing($gangReader->loadJobs([$a1], $admin)->get($a1));
     $check(($finishing['label'] ?? null) === 'ZG Druck → ZG Verpackung', 'Weiterverarbeitung von A1: ZG Druck → ZG Verpackung', $finishing);
     $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'skipped' WHERE s.job_id = UNHEX(?) AND st.short_name = 'ZGDR'", [$a2]);
     try {
         $cand = $gangs->candidates($st['rip'], $admin);
         $together = array_values(array_filter($cand['suggestions'], fn ($s) => in_array($a1, array_column($s['jobs'], 'jobId'), true) && in_array($a2, array_column($s['jobs'], 'jobId'), true)));
-        $check($together === [], 'andere Weiterverarbeitung → kein gemeinsamer Vorschlag', $together);
-        $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $a2]], $admin));
-        $check(in_array($err["status"] ?? null, [400, 422], true) && str_contains(json_encode($err['meta'] ?? [], JSON_UNESCAPED_UNICODE), 'weiterverarbeitet'), 'andere Weiterverarbeitung → Bilden mit Grund abgelehnt', $err);
+        // 0.27 (Benutzer 16.12.): andere Weiterverarbeitung ist kein Hindernis mehr, nur ein Hinweis beim Bilden
+        $check(count($together) === 1, '0.27: andere Weiterverarbeitung → trotzdem gemeinsamer Vorschlag', $together);
+        $res = $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $a2]], $admin);
+        $hint = array_values(array_filter($res['warnings'] ?? [], fn ($w) => str_contains($w, 'anders weiterverarbeitet')));
+        $check(count($hint) === 1, '0.27: Bilden mit Hinweis „anders weiterverarbeitet“', $res['warnings'] ?? null);
+        // Probe-Sammelform wieder entfernen, damit Nummern und Zähler der folgenden Abschnitte bleiben
+        $gangs->dissolve($res['gang']['id'], ['reason' => 'ZG 0.27 geprüft', 'expectedRevision' => $res['gang']['revision']], $admin);
+        $conn->executeStatement('DELETE FROM ld_opus_gang_job WHERE gang_id = UNHEX(?)', [$res['gang']['id']]);
+        $conn->executeStatement('DELETE FROM ld_opus_gang WHERE id = UNHEX(?)', [$res['gang']['id']]);
+        // auch ihre Protokolleinträge (gang.joined/dissolved): die späteren Prüfungen zählen gang.joined an A1/A2
+        $conn->executeStatement("DELETE FROM ld_opus_log WHERE job_id IN (UNHEX(?), UNHEX(?)) AND action LIKE 'gang.%'", [$a1, $a2]);
     } finally {
         $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'waiting' WHERE s.job_id = UNHEX(?) AND st.short_name = 'ZGDR'", [$a2]);
     }
@@ -288,6 +297,26 @@ try {
     $check($err !== null, 'nur ein Job → abgelehnt', $err);
     $err = $fails(fn () => $gangs->create(['stationId' => $st['vers'], 'jobIds' => [$a1, $a2]], $admin));
     $check($err !== null && str_contains(json_encode($err['meta'] ?? [], JSON_UNESCAPED_UNICODE), 'Verpackung'), 'an der Verpackung → abgelehnt', $err);
+
+    // --- 2a. 0.26: Station ohne Sammelformen
+    // 0.26: Schalter gangs am ZG RIP vorübergehend aus (direkt, ohne Änderungsprotokoll), im finally wieder an
+    $ripGangs = function (bool $on) use ($conn, &$st): void {
+        $conn->executeStatement('UPDATE ld_opus_station SET gangs = ? WHERE id = UNHEX(?)', [(int) $on, $st['rip']]);
+    };
+    $noGangs = fn (?array $err) => ($err['status'] ?? null) === 422 && ($err['code'] ?? null) === 'OPUS__VALIDATION_FAILED'
+        && ($err['meta']['errors'][0]['path'] ?? null) === 'stationId'
+        && str_contains($err['meta']['errors'][0]['message'] ?? '', 'An ZG RIP werden keine Sammelformen gebildet');
+    $ripGangs(false);
+    try {
+        $cand = $gangs->candidates($st['rip'], $admin);
+        $check($cand['suggestions'] === [] && $cand['openGangs'] === [] && ($cand['station']['id'] ?? null) === $st['rip'],
+            '0.26: RIP ohne gangs → Kandidaten leer (kein Fehler)', [count($cand['suggestions']), count($cand['openGangs'])]);
+        $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $a2]], $admin));
+        $check($noGangs($err), '0.26: Bilden an RIP ohne gangs → 422 OPUS__VALIDATION_FAILED, Pfad stationId, Stationsname im Text', $err);
+    } finally {
+        $ripGangs(true);
+    }
+    $check(count($gangs->candidates($st['rip'], $admin)['suggestions']) > 0, '0.26: RIP wieder mit gangs → Vorschläge wieder da');
 
     // --- 2b. über Bestellungen (0.25): A später fällig und Express, B1 führt
     $saved = $conn->fetchAllKeyValue('SELECT LOWER(HEX(id)), CONCAT_WS("|", IFNULL(due_at, ""), express) FROM ld_opus_job WHERE id IN (UNHEX(?), UNHEX(?), UNHEX(?))', [$a1, $a2, $b1]);
@@ -310,6 +339,16 @@ try {
         $check(str_contains($warn, 'Nur ein Teil ist Express: ' . $numA . ' Express'), 'Express-Warnung beim Bilden (nur A ist Express)', $res['warnings']);
         $shares = array_column($gx['members'], 'share');
         $check(abs(array_sum($shares) - 1) < 0.00001 && abs($shares[0] - 0.5) < 0.00001, 'Anteile über Bestellungen nach Fläche (3,2 / 3,2 m²)', $shares);
+
+        // 0.26: Hinzufügen an einer Station ohne gangs → 422, die Sammelform bleibt wie sie ist
+        $ripGangs(false);
+        try {
+            $err = $fails(fn () => $gangs->add($gx['id'], ['jobIds' => [$a2], 'expectedRevision' => $gx['revision']], $admin));
+            $check($noGangs($err), '0.26: Hinzufügen an RIP ohne gangs → 422, Pfad stationId', $err);
+            $check(($gangReader->format($gx['id'], $admin)['revision'] ?? null) === $gx['revision'], '0.26: Sammelform nach abgelehntem Hinzufügen unverändert');
+        } finally {
+            $ripGangs(true);
+        }
 
         $res = $gangs->add($gx['id'], ['jobIds' => [$a2], 'expectedRevision' => $gx['revision']], $admin);
         $gx = $res['gang'];

@@ -26,7 +26,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 class StationReader
 {
     public const COLORS = ['c1', 'c2', 'c3', 'c4'];
-    private const COLUMNS = 'LOWER(HEX(s.id)) AS id, s.name, s.short_name, s.code, s.position, s.color, s.icon, s.active, s.in_default_route, s.capacity, s.status_on_start, s.status_on_finish,
+    private const COLUMNS = 'LOWER(HEX(s.id)) AS id, s.name, s.short_name, s.code, s.position, s.color, s.icon, s.active, s.in_default_route, s.gangs, s.capacity, s.status_on_start, s.status_on_finish,
         LOWER(HEX(s.process_id)) AS process_id, s.capabilities, s.defaults, s.presets, p.mode AS process_mode, LOWER(HEX(p.default_station_id)) AS process_default';
     private const FROM = ' FROM ld_opus_station s LEFT JOIN ld_opus_process p ON p.id = s.process_id';
 
@@ -192,6 +192,7 @@ class StationReader
             'inUse' => $usage['stepCount'] > 0 || $usage['rules'] !== [],
             'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
             'shipping' => $row['code'] === StationCode::SHIPPING, // 0.12
+            'gangs' => (bool) ($row['gangs'] ?? false), // 0.26
             'statusOnStart' => StatusMark::normalize($row['status_on_start'] ?? null),
             'statusOnFinish' => StatusMark::normalize($row['status_on_finish'] ?? null),
             'processId' => $row['process_id'] ?: null,

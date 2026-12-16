@@ -5,6 +5,7 @@
 // alte Regeln mit addStation/replaceStation wie vorher, Job über JobService (Prozess, Maschine, Einstellungen am
 // Schritt), Schritt ohne Maschine (kein Start, Maschine wählen), Ereignisse und JobStatusProvider mit Prozess.
 // Legt eigene Prozesse, Stationen, Einstellungsarten, Regeln und Jobs an (Präfix ZE) und räumt alles wieder ab.
+// 0.26: Schalter gangs lesen (Vorgabe false), speichern, nicht zusammen mit shipping (422, Pfad gangs).
 // Schreibt Antworten nach /tmp/opus-out/v07-*.json, damit sie auf dem Host gegen die Schemas geprüft werden können.
 //
 // Aufruf über .github/scripts/ldtest.sh, auf LD-DEV und nur im Testfenster der Hauptsitzung (schreibt in die Shop-DB):
@@ -130,6 +131,27 @@ try {
     $p = $processes->process($pr['v'], $admin);
     $check($p['mode'] === 'rule' && $vv['inDefaultRoute'] === false, 'inDefaultRoute false → Prozess nur per Regel', [$p['mode'], $vv['inDefaultRoute']]);
     $stations->update($st['v'], ['inDefaultRoute' => true], $admin);
+
+    // --- 0.26: Sammelformen je Station (gangs); im finally wieder aus
+    try {
+        $check(($v['gangs'] ?? null) === false, '0.26: neue Station ohne gangs (Vorgabe false)', $v['gangs'] ?? 'fehlt');
+        $vg = $stations->update($st['v'], ['gangs' => true], $admin);
+        $check(($vg['gangs'] ?? null) === true && ($stationReader->station($st['v'], $admin)['gangs'] ?? null) === true
+            && (int) $conn->fetchOne('SELECT gangs FROM ld_opus_station WHERE id = UNHEX(?)', [$st['v']]) === 1, '0.26: gangs speichern und lesen', $vg['gangs'] ?? null);
+        $listed = array_values(array_filter($stationReader->withCounts($admin, true)['stations'], fn ($x) => $x['id'] === $st['v']))[0] ?? null;
+        $check(($listed['gangs'] ?? null) === true, '0.26: gangs in der Stationsliste', $listed['gangs'] ?? null);
+        $e = $fails(fn () => $stations->update($st['v'], ['gangs' => 'ja'], $admin));
+        $check(in_array('gangs', $paths($e), true), '422: gangs kein Ja/Nein', $e);
+        $e = $fails(fn () => $stations->update($st['v'], ['shipping' => true], $admin));
+        $check(($e['code'] ?? null) === 'OPUS__VALIDATION_FAILED' && in_array('gangs', $paths($e), true), '0.26: shipping an Station mit gangs → 422, Pfad gangs', $e);
+        $e = $fails(fn () => $stations->create(['name' => 'ZE Versand Sammel', 'shortName' => 'ZEVS', 'position' => 98, 'shipping' => true, 'gangs' => true], $admin));
+        $check(($e['code'] ?? null) === 'OPUS__VALIDATION_FAILED' && in_array('gangs', $paths($e), true), '0.26: Anlegen mit gangs und shipping → 422, Pfad gangs', $e);
+        $check((int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_station WHERE short_name = 'ZEVS'") === 0, '0.26: abgelehnte Station nicht angelegt');
+        $vg = $stations->update($st['v'], ['gangs' => false], $admin);
+        $check(($vg['gangs'] ?? null) === false, '0.26: gangs abwählen', $vg['gangs'] ?? null);
+    } finally {
+        $conn->executeStatement('UPDATE ld_opus_station SET gangs = 0 WHERE id = UNHEX(?)', [$st['v']]);
+    }
 
     // --- Einstellungsarten
     $t = $types->create(['key' => 'ze_print_mode', 'name' => ['de-DE' => 'ZE Druckmodus', 'en-GB' => 'ZE print mode'], 'kind' => 'select',

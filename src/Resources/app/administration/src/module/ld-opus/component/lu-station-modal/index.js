@@ -44,6 +44,9 @@ export default {
             :error="err('dataCheck')" :disabled="!canAdmin" />
         <mt-switch v-model="form.shipping" :label="$tc('ld-opus.setup.stations.fieldShipping')" :help-text="$tc('ld-opus.setup.stations.helpShipping')"
             :error="err('shipping')" :disabled="!canAdmin" />
+        <mt-switch v-model="form.gangs" :label="$tc('ld-opus.setup.stations.fieldGangs')"
+            :help-text="$tc(form.shipping ? 'ld-opus.setup.stations.helpGangsShipping' : 'ld-opus.setup.stations.helpGangs')"
+            :error="err('gangs')" :disabled="!canAdmin || form.shipping" />
 
         <fieldset class="lu-station-modal__marks">
             <legend>
@@ -192,6 +195,7 @@ export default {
                 inDefaultRoute: s.inDefaultRoute ?? true,
                 dataCheck: s.dataCheck ?? false,
                 shipping: s.shipping ?? false,
+                gangs: s.gangs ?? false,
                 processId: s.processId || '',
                 startKey: s.statusOnStart?.key || '',
                 startLabel: s.statusOnStart?.label || '',
@@ -268,6 +272,8 @@ export default {
                 active: f.active,
                 dataCheck: f.dataCheck,
                 shipping: f.shipping,
+                // 0.26: nie zusammen mit shipping (sonst 422, Pfad gangs)
+                gangs: f.gangs && !f.shipping,
                 statusOnStart: mark(f.startKey, f.startLabel),
                 statusOnFinish: mark(f.finishKey, f.finishLabel),
             };
@@ -290,7 +296,7 @@ export default {
             const s = this.station;
             const before = {
                 name: s.name, shortName: s.shortName, color: s.color ?? null, icon: s.icon ?? null, capacity: s.capacity ?? null,
-                active: s.active, dataCheck: s.dataCheck ?? false, shipping: s.shipping ?? false, inDefaultRoute: s.inDefaultRoute ?? true,
+                active: s.active, dataCheck: s.dataCheck ?? false, shipping: s.shipping ?? false, gangs: s.gangs ?? false, inDefaultRoute: s.inDefaultRoute ?? true,
                 statusOnStart: s.statusOnStart ?? null, statusOnFinish: s.statusOnFinish ?? null,
                 processId: s.processId, capabilities: s.capabilities || {}, defaults: s.defaults || {},
                 presets: (s.presets || []).map((p) => ({ id: p.id, name: p.name, settings: p.settings || {} })),

@@ -435,6 +435,9 @@
                 "ruleTitle": "Nur per Regel: Der Prozess kommt nur in einen Job, wenn eine Regel ihn hinzufügt, z. B. Laminieren.",
                 "fieldShipping": "Sammelstation (Verpacken und Versand)",
                 "helpShipping": "Hier warten die Positionen einer Bestellung mit gleichem Termin und gleicher Lieferadresse aufeinander und gehen zusammen raus; „Versand fertig“ gibt es je Sendung. Nur eine Maschine, z. B. „Verpackung“: dort wird verpackt, je Position abgehakt und die Sendung gemeldet. Abwählen geht nur ohne offene Sendungen.",
+                "fieldGangs": "Sammelformen an dieser Station",
+                "helpGangs": "An RIP und Druckern an: dort werden Jobs mit gleicher Folie, gleichem Laminat und gleicher Weiterverarbeitung zu einem Bogen zusammengefasst (Knopf „Sammelform bilden“). An Plottern, Entgittern oder Sortieren aus. Abwählen wirkt nur auf neue Sammelformen, offene laufen weiter.",
+                "helpGangsShipping": "An der Sammelstation (Versand) werden keine Sammelformen gebildet. Erst „Sammelstation“ abwählen, z. B. wenn die Maschine nicht mehr verpackt und versendet.",
                 "shipping": "Sammelstation",
                 "shippingTitle": "Sammelstation: Verpacken, Sammelversand und „Versand fertig“ je Sendung"
             },
