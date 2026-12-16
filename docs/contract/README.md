@@ -126,6 +126,10 @@ mehrere Bestellungen**. Die Bedingung „gleiche Bestellung“ (0.21 §2 Nr. 2) 
 bleiben Pflicht. Neu `gang.orders[]`, `suggestions[].orders[]`, `openGangs[].orders[]`; `order` bleibt (Leitbestellung). Nummer
 `SF[n]_<Leit-Best.-Nr.>+` für gemischte Sammelformen. Keine neuen Ereignisse, keine Migration.
 
+**0.26 (Entwurf 16.12.2026 von der Hauptsitzung, Testtag L6, Entscheidung des Benutzers 16.12.)**: Schalter „Sammelformen an
+dieser Station“ (`station.gangs`). Nur dort gibt es „Sammelform bilden“ und Vorschläge; Anlegen/Hinzufügen an anderen Stationen
+→ 422. Vorbelegung per Migration: Stationen von Pflicht-Prozessen außer Versand. Neues Feld, engere Prüfung, keine Ereignisse.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2401,6 +2405,36 @@ Felder kommen nur hinzu; Fehlercodes, Routen, Ereignisse und Tabellen bleiben.
 ### Beispielfälle (`fixtures/admin/v025/`, nur Beispiele)
 `gang-candidates-orders.json` (Vorschlag über drei Bestellungen, nach Termin sortiert, ohne Termin zuletzt, mit `orders[]`),
 `gang-created-orders.json` (angelegt als `SF_10042+` mit `orders[]` und Termin-Warnung).
+
+## 0.26 (Entwurf 16.12.2026, Hauptsitzung; Testtag L6, Entscheidung des Benutzers 16.12.): Sammelformen je Station
+
+Grundlage: Testtag 16.12. (L6): „Sammelform bilden“ stand an allen Maschinen außer der Verpackung, auch an Plottern,
+Entgittern oder Sortieren, wo das keinen Sinn hat. Gewünscht: nur am RIP und an den Druckern. Opus kennt keine feste Art
+„RIP“ oder „Druck“ (Codes und Prozesse sind frei); der Benutzer hat am 16.12. einen **Schalter je Station** gewählt.
+
+### 1. Feld
+- `station.gangs` (bool, `admin-station.schema.json`): lesen in `station`, setzen beim Anlegen (Vorgabe false) und Ändern.
+  Einrichtung → Stationen: Schalter „Sammelformen an dieser Station“ mit Hilfetext, z. B. „An RIP und Druckern an: dort werden
+  Jobs mit gleicher Folie, gleichem Laminat und gleicher Weiterverarbeitung zu einem Bogen zusammengefasst.“
+- Nie zusammen mit `shipping` (422 `OPUS__VALIDATION_FAILED`, Pfad `gangs`).
+- Datenbank: `ld_opus_station.gangs` TINYINT(1) NOT NULL DEFAULT 0. Migration `1796002500` setzt einmalig `gangs = 1` für
+  aktive Stationen, deren Prozess Modus `required` hat, außer der Station mit Code `shipping` (heute: RIP, Mimaki A–D).
+
+### 2. Wirkung
+- Stationsansicht: Knopf „Sammelform bilden“ nur bei `station.gangs` true (bisher: nicht an `shipping`).
+- `GET station/{id}/gang-candidates` an einer Station ohne `gangs`: `suggestions` und `openGangs` leer (kein Fehler, damit
+  ältere Oberflächen nicht scheitern).
+- `POST gang` und `POST gang/{gangId}/jobs` an einer Station ohne `gangs` → 422 `OPUS__VALIDATION_FAILED`, Pfad `stationId`,
+  „An Plot Summa T160 werden keine Sammelformen gebildet – bitte am RIP oder Drucker zusammenfassen.“
+- **Bestehende Sammelformen laufen weiter:** Gemeinsam starten/fertig melden, Lösen und Auflösen bleiben an jeder Maschine
+  erlaubt, an der Mitglieder stehen (0.21 §4/§5), z. B. Laminieren eines am RIP gebildeten Bogens. Abwählen des Schalters
+  wirkt nur auf neue Sammelformen.
+- Ordo, Ereignisse, Laufzettel: unverändert.
+
+### 3. Umsetzung (nach Freigabe)
+- Kern: Migration, Entity-Feld, `StationService` (lesen/speichern, Prüfung mit `shipping`), `GangService` (Kandidaten leer,
+  Anlegen/Hinzufügen 422), Tests (`GangShopTest`, Stationen-Test).
+- Arbeitsplatz: Schalter in der Stations-Einrichtung, Knopf in `lu-station-view` an `station.gangs`.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
