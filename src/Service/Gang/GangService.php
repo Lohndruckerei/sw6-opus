@@ -101,8 +101,9 @@ class GangService
             // Testtag 15.12. (A6): auch gleiche Weiterverarbeitung (Prozesse hinter diesem Schritt), sonst trennt sich der Bogen gleich wieder
             $finishing = GangReader::finishing($job, $german);
             // 0.25: über Bestellungen hinweg, Schlüssel Material|Laminat|Weiterverarbeitung
-            $key = ($match ?? '') . '|' . ($laminate['key'] ?? '') . '|' . ($finishing['key'] ?? '');
-            $groups[$key] ??= ['material' => $material, 'match' => $match, 'laminate' => $laminate, 'finishing' => $finishing['key'] ?? null, 'jobs' => [], 'entities' => []];
+            // 0.27: Weiterverarbeitung nur noch Hinweis (trennt sich z. B. beim Schneiden), nicht mehr im Schlüssel
+            $key = ($match ?? '') . '|' . ($laminate['key'] ?? '');
+            $groups[$key] ??= ['material' => $material, 'match' => $match, 'laminate' => $laminate, 'jobs' => [], 'entities' => []];
             $groups[$key]['entities'][$job->getId()] = $job;
             $groups[$key]['jobs'][] = [
                 'jobId' => $job->getId(),
@@ -139,13 +140,8 @@ class GangService
         );
         foreach ($gangRows as $g) {
             $addable = [];
-            $gangFinishing = null;
             foreach ($groups as $group) {
                 if (!self::sameValue($group['match'] ?? null, $g['material_match']) || !self::sameValue($group['laminate']['key'] ?? null, $g['laminate_key'])) {
-                    continue;
-                }
-                $gangFinishing ??= [$this->gangFinishing($g['id'], $stationId, $context, $german)];
-                if (!self::sameValue($group['finishing'], $gangFinishing[0]['key'] ?? null)) {
                     continue;
                 }
                 foreach ($group['jobs'] as $j) {
@@ -670,12 +666,12 @@ class GangService
                     : \sprintf('%s is not waiting at this machine (started, on hold or elsewhere).', $n)];
                 continue;
             }
-            // Testtag 15.12. (A6): gleiche Weiterverarbeitung (Prozesse hinter diesem Schritt)
+            // 0.27 (Benutzer 16.12.): andere Weiterverarbeitung ist erlaubt, nur ein Hinweis – die Sammelform trennt sich danach
             $f = GangReader::finishing($job, $german);
             if ($f !== null && $finishing !== null && $f['key'] !== $finishing['key']) {
-                $errors[] = ['path' => $path, 'message' => $german
-                    ? \sprintf('%s wird anders weiterverarbeitet (%s statt %s). Auf einen Bogen nur Jobs, die danach gleich weiterlaufen.', $n, $f['label'], $finishing['label'])
-                    : \sprintf('%s is finished differently (%s instead of %s). One sheet needs the same finishing afterwards.', $n, $f['label'], $finishing['label'])];
+                $warnings[] = $german
+                    ? \sprintf('%s wird anders weiterverarbeitet (%s statt %s) – die Sammelform trennt sich danach, bitte Laufzettel beachten.', $n, $f['label'], $finishing['label'])
+                    : \sprintf('%s is finished differently (%s instead of %s) – the gang form splits afterwards, please check the job tickets.', $n, $f['label'], $finishing['label']);
             } else {
                 $finishing ??= $f;
             }
@@ -708,15 +704,6 @@ class GangService
         return null;
     }
 
-    /**
-     * @return array{key: string, label: string}|null
-     */
-    private function gangFinishing(string $gangId, string $stationId, Context $context, bool $german): ?array
-    {
-        $ids = array_column(array_filter($this->reader->memberRows($gangId), static fn ($m) => $m['left_at'] === null), 'job_id');
-
-        return $this->membersFinishing($ids, $this->reader->loadJobs($ids, $context), $stationId, $german);
-    }
 
     /**
      * Aktueller Schritt an der Maschine, wartend und dran, Job offen – sonst null.

@@ -6,7 +6,7 @@
 // (409 GANG_CHANGED), gang.joint in den Ereignissen, angehaltenes Mitglied (409 GANG_MEMBER_BLOCKED), Ordos forward
 // (ganze Sammelform, nur Ordos Position trägt Ordos eventId), Verpackung je Position, Schließen nach dem letzten Job, Lösen
 // (bei < 2 aufgelöst), Auflösen, automatisches Verlassen beim Abbruch, Laufzettel-Daten und Status für Ordo.
-// Testtag 15.12. (A6): andere Weiterverarbeitung (Prozesse hinter dem RIP) → kein gemeinsamer Vorschlag, Bilden mit Grund abgelehnt.
+// Testtag 15.12. (A6), ab 0.27: andere Weiterverarbeitung (Prozesse hinter dem RIP) → gemeinsamer Vorschlag, Bilden mit Hinweis.
 // 0.25 „über Bestellungen“: Vorschlag über zwei Bestellungen (nach Termin sortiert, orders[]), Bilden mit Nummer SF_<Leit-Nr>+,
 // Hinzufügen aus einer anderen Bestellung ohne 422, Termin- und Express-Warnung, Laufzettel mit Bestellung/Kunde/Termin je Mitglied.
 // 0.26 „je Station“: RIP und Druck mit gangs; RIP vorübergehend ohne gangs → Kandidaten leer, Bilden und Hinzufügen 422 (Pfad stationId).
@@ -269,17 +269,23 @@ try {
     $inB2 = array_values(array_filter($cand['suggestions'], fn ($s) => in_array($b2, array_column($s['jobs'], 'jobId'), true)));
     $check($inB2 === [], 'B2: anderes Laminat → in keinem Vorschlag', $inB2);
 
-    // --- 1b. Testtag 15.12. (A6): gleiche Weiterverarbeitung. A2 läuft vorübergehend ohne Druck weiter (Schritt übersprungen),
-    // A1 mit Druck: kein gemeinsamer Vorschlag, Bilden mit Grund abgelehnt. Danach wieder wie vorher.
+    // --- 1b. Testtag 15.12. (A6), ab 0.27 nur Hinweis. A2 läuft vorübergehend ohne Druck weiter (Schritt übersprungen),
+    // A1 mit Druck: trotzdem gemeinsamer Vorschlag, Bilden mit Hinweis; Probe-Sammelform wird wieder entfernt.
     $finishing = GangReader::finishing($gangReader->loadJobs([$a1], $admin)->get($a1));
     $check(($finishing['label'] ?? null) === 'ZG Druck → ZG Verpackung', 'Weiterverarbeitung von A1: ZG Druck → ZG Verpackung', $finishing);
     $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'skipped' WHERE s.job_id = UNHEX(?) AND st.short_name = 'ZGDR'", [$a2]);
     try {
         $cand = $gangs->candidates($st['rip'], $admin);
         $together = array_values(array_filter($cand['suggestions'], fn ($s) => in_array($a1, array_column($s['jobs'], 'jobId'), true) && in_array($a2, array_column($s['jobs'], 'jobId'), true)));
-        $check($together === [], 'andere Weiterverarbeitung → kein gemeinsamer Vorschlag', $together);
-        $err = $fails(fn () => $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $a2]], $admin));
-        $check(in_array($err["status"] ?? null, [400, 422], true) && str_contains(json_encode($err['meta'] ?? [], JSON_UNESCAPED_UNICODE), 'weiterverarbeitet'), 'andere Weiterverarbeitung → Bilden mit Grund abgelehnt', $err);
+        // 0.27 (Benutzer 16.12.): andere Weiterverarbeitung ist kein Hindernis mehr, nur ein Hinweis beim Bilden
+        $check(count($together) === 1, '0.27: andere Weiterverarbeitung → trotzdem gemeinsamer Vorschlag', $together);
+        $res = $gangs->create(['stationId' => $st['rip'], 'jobIds' => [$a1, $a2]], $admin);
+        $hint = array_values(array_filter($res['warnings'] ?? [], fn ($w) => str_contains($w, 'anders weiterverarbeitet')));
+        $check(count($hint) === 1, '0.27: Bilden mit Hinweis „anders weiterverarbeitet“', $res['warnings'] ?? null);
+        // Probe-Sammelform wieder entfernen, damit Nummern und Zähler der folgenden Abschnitte bleiben
+        $gangs->dissolve($res['gang']['id'], ['reason' => 'ZG 0.27 geprüft', 'expectedRevision' => $res['gang']['revision']], $admin);
+        $conn->executeStatement('DELETE FROM ld_opus_gang_job WHERE gang_id = UNHEX(?)', [$res['gang']['id']]);
+        $conn->executeStatement('DELETE FROM ld_opus_gang WHERE id = UNHEX(?)', [$res['gang']['id']]);
     } finally {
         $conn->executeStatement("UPDATE ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id SET s.status = 'waiting' WHERE s.job_id = UNHEX(?) AND st.short_name = 'ZGDR'", [$a2]);
     }

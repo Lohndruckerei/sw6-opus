@@ -130,6 +130,10 @@ bleiben Pflicht. Neu `gang.orders[]`, `suggestions[].orders[]`, `openGangs[].ord
 dieser Station“ (`station.gangs`). Nur dort gibt es „Sammelform bilden“ und Vorschläge; Anlegen/Hinzufügen an anderen Stationen
 → 422. Vorbelegung per Migration: Stationen von Pflicht-Prozessen außer Versand. Neues Feld, engere Prüfung, keine Ereignisse.
 
+**0.27 (Entwurf 16.12.2026 von der Hauptsitzung, Entscheidung des Benutzers 16.12.)**: Andere Weiterverarbeitung verhindert
+keine Sammelform mehr (0.24 zurückgenommen), sie gibt nur einen Hinweis in `warnings[]`. Vorschläge wieder nach Material +
+Laminat. Keine neuen Felder.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2211,7 +2215,7 @@ RIP-Software. Jeder Job bleibt ein eigener Job: eigener Status, eigene Menge, ei
   2. **gleiche Bestellung** (Pflicht, keine Ausnahme; **entfällt ab 0.25**, siehe Abschnitt 0.25);
   3. **gleiches Material und gleiches Laminat/Veredelung**. Fehlt der Mensura-Schnappschuss (Material unbekannt), geht es mit
      Warnung (`warnings[]`, z. B. „Material unbekannt bei 10042 - 2 – bitte am Auftrag prüfen“);
-  3a. **ab 0.24 gleiche Weiterverarbeitung** (siehe Abschnitt 0.24);
+  3a. **ab 0.24 gleiche Weiterverarbeitung** (siehe Abschnitt 0.24; **ab 0.27 nur noch Hinweis**, siehe Abschnitt 0.27);
   4. jeder Job: aktueller Schritt an `stationId`, `waiting` und dran, nicht angehalten, nicht abgebrochen, in keiner offenen
      Sammelform. **Nur freigegebene Daten:** Opus legt Jobs erst nach der Freigabe an (S-OP-1 a); ein Job im Datentausch
      (Halt `exchange`) ist angehalten und damit ausgeschlossen.
@@ -2435,6 +2439,20 @@ Entgittern oder Sortieren, wo das keinen Sinn hat. Gewünscht: nur am RIP und an
 - Kern: Migration, Entity-Feld, `StationService` (lesen/speichern, Prüfung mit `shipping`), `GangService` (Kandidaten leer,
   Anlegen/Hinzufügen 422), Tests (`GangShopTest`, Stationen-Test).
 - Arbeitsplatz: Schalter in der Stations-Einrichtung, Knopf in `lu-station-view` an `station.gangs`.
+
+## 0.27 (Entwurf 16.12.2026, Hauptsitzung; Entscheidung des Benutzers 16.12.): Weiterverarbeitung nur als Hinweis
+
+Grundlage: Der Benutzer am 16.12.: RIP, Druck und Laminieren laufen oft gemeinsam, beim Schneiden trennt sich die Sammelform
+u. U. wieder (z. B. ein Teil auf der Rolle geschnitten, ein Teil nicht); der Versand ist ohnehin gemeinsam, geteilt oder getrennt
+möglich. Das verlangt Aufmerksamkeit vom Mitarbeiter, Laufzettel werden zusammengeheftet. Die Bedingung aus 0.24 war dafür zu
+streng.
+- **0.24 entfällt als Bedingung.** Vorschläge gruppieren nach **Material + Laminat** (`suggestions[].key` = Material|Laminat),
+  `openGangs[].addableJobIds` ohne Vergleich der Weiterverarbeitung. Anlegen und Hinzufügen werden deswegen nicht mehr abgelehnt.
+- **Hinweis** in `warnings[]` beim Anlegen und Hinzufügen, je abweichendem Job, z. B. „10050 - 1 wird anders weiterverarbeitet
+  (Summa → Verpackung statt Verpackung) – die Sammelform trennt sich danach, bitte Laufzettel beachten.“
+- Das Trennen selbst bleibt wie 0.21 §4: Einzelaktionen sind erlaubt, wer einzeln weitermacht, geht ab dort allein weiter und
+  bleibt Mitglied; am selben Plotter gilt die Sammelaktion wieder.
+- `GangReader::finishing()` bleibt (Hinweistext). Ordo, Ereignisse, Felder: unverändert.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
