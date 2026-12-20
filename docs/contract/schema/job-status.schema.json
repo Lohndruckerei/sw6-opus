@@ -2,10 +2,38 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contract.ld-opus.local/schema/job-status.schema.json",
   "title": "0.6: Stand der Produktion je Position (JobStatusProvider, lesend für Ordo und Proba)",
-  "description": "`Lohndruckerei\\Opus\\Service\\JobStatusProvider` (public, Service-ID = Klassenname): forLineItem(string $lineItemId, Context): ?entry · forOrder(string $orderId, Context): list<entry> (nach Position der Bestellung) · forLineItems(list<string> $ids, Context): array<lineItemId, entry>. Je Position zählt der neueste nicht abgebrochene Job, gibt es nur abgebrochene, der neueste davon. 0.14: Ersatz-Jobs (replacement gesetzt: „Ersatz produzieren“, Reklamation) zählen hier nicht – der Stand der Position bleibt der der normalen Produktion; Ersatz-Jobs melden sich nur über die Ereignisse (mit kind). Keine Preise. Felder vor 0.6 (lineItemId, jobId, jobNumber, status, started, currentStation, startedAt) bleiben unverändert.",
+  "description": "`Lohndruckerei\\Opus\\Service\\JobStatusProvider` (public, Service-ID = Klassenname): forLineItem(string $lineItemId, Context): ?entry · forOrder(string $orderId, Context): list<entry> (nach Position der Bestellung) · forLineItems(list<string> $ids, Context): array<lineItemId, entry> · 0.29 (W2) findByCode(string $code, Context): list<entry> – gescannter Laufzettel-Code (QR = Job-ID, Strichcode = Jobnummer) oder getippte Job-/Grundnummer, höchstens 20 Treffer, genaue Jobnummer zuerst. Je Position zählt der neueste nicht abgebrochene Job, gibt es nur abgebrochene, der neueste davon. 0.14: Ersatz-Jobs (replacement gesetzt: „Ersatz produzieren“, Reklamation) zählen hier nicht – der Stand der Position bleibt der der normalen Produktion; Ersatz-Jobs melden sich nur über die Ereignisse (mit kind). Keine Preise. Felder vor 0.6 (lineItemId, jobId, jobNumber, status, started, currentStation, startedAt) bleiben unverändert.",
   "$defs": {
     "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
     "nullableDateTime": { "type": ["string", "null"], "format": "date-time" },
+    "remaining": {
+      "type": "object",
+      "required": ["steps", "workSeconds", "throughSeconds"],
+      "additionalProperties": false,
+      "description": "0.29 (W3, Ampel für den Liefertermin bei Ordo): offene Schritte (waiting, in_progress, blocked) ab dem aktuellen, in Reihenfolge, mit Schätzung aus den eigenen Kennzahlen. Summen = Summe der Schritte.",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["stepId", "processLabel", "station", "status", "workSeconds", "throughSeconds", "basis", "samples"],
+            "additionalProperties": false,
+            "properties": {
+              "stepId": { "$ref": "#/$defs/id" },
+              "processLabel": { "type": "string" },
+              "station": { "oneOf": [{ "$ref": "#/$defs/station" }, { "type": "null" }] },
+              "status": { "enum": ["waiting", "in_progress", "blocked"] },
+              "workSeconds": { "type": "integer", "minimum": 0, "description": "Bearbeitungszeit (Start bis Fertig), Median; bei in_progress abzüglich der schon gelaufenen Zeit, mindestens 0" },
+              "throughSeconds": { "type": "integer", "minimum": 0, "description": "Durchlaufzeit an der Station (dran bis Fertig, mit Warten), Median" },
+              "basis": { "enum": ["station", "process", "default"], "description": "station = Median der Station (mind. 5 Werte in 30 Tagen), process = Median des Prozesses über alle Maschinen, default = Vorgabe (work 1 h, through 4 h)" },
+              "samples": { "type": "integer", "minimum": 0, "description": "Anzahl der Werte, auf denen der Median beruht (0 bei default)" }
+            }
+          }
+        },
+        "workSeconds": { "type": "integer", "minimum": 0 },
+        "throughSeconds": { "type": "integer", "minimum": 0 }
+      }
+    },
     "entry": {
       "type": "object",
       "required": [
@@ -46,7 +74,8 @@
         "finishedAt": { "$ref": "#/$defs/nullableDateTime", "description": "0.6: wann opus.job.finished kam (status done); sonst null" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "0.6: letzte Änderung an Job oder Schritten (jüngster Protokolleintrag), zum Vergleich mit dem eigenen Stand" },
         "offRoute": { "type": "boolean", "description": "0.8: true = mindestens einmal umgeleitet („verlässt den geplanten Weg“); fehlt vor 0.8" },
-        "gang": { "oneOf": [{ "$ref": "admin-gang.schema.json#/$defs/statusGang" }, { "type": "null" }], "description": "0.21: aktive Sammelform der Position; fehlt vor 0.21" }
+        "gang": { "oneOf": [{ "$ref": "admin-gang.schema.json#/$defs/statusGang" }, { "type": "null" }], "description": "0.21: aktive Sammelform der Position; fehlt vor 0.21" },
+        "remaining": { "oneOf": [{ "$ref": "#/$defs/remaining" }, { "type": "null" }], "description": "0.29 (W3): noch offene Arbeitsgänge mit geschätzter Dauer; null, wenn der Job fertig oder abgebrochen ist; fehlt vor 0.29" }
       }
     },
     "station": {
