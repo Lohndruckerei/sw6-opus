@@ -797,7 +797,9 @@ export default {
 
         /** 0.29: Scannereingabe ohne Fokus im Feld (Tasten im Abstand ≤ SCANNER_KEY_MS, Abschluss Enter). */
         scannerKey(event) {
-            if (!this.mayWork || typingTarget(event.target) || event.ctrlKey || event.altKey || event.metaKey) {
+            // das Scanfeld selbst zählt mit: springt der Fokus mitten im Scan dorthin, bleibt der Code ganz
+            const inScanField = !!event.target?.closest?.('.lu-station-view__scan');
+            if (!this.mayWork || (typingTarget(event.target) && !inScanField) || event.ctrlKey || event.altKey || event.metaKey) {
                 return;
             }
             if (this.finishing || this.blocking || this.unblocking || this.rerouting || this.bulk || this.gangCreating) {
