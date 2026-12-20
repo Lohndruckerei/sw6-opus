@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.7.0 (054bc15) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.9.0 (daecbf3) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -860,6 +860,13 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         &.is--warn {
             background: var(--ldd-warn-bg);
             color: var(--ldd-warn);
+        }
+
+        // 4.9 (AD-2): graue Info-Zahl (Erledigtes, Übergabe, Archiv) – zählt nicht als Arbeit
+        &.is--info {
+            background: transparent;
+            color: $p-text3;
+            font-weight: 400;
         }
     }
 
@@ -3212,4 +3219,60 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 @media (prefers-reduced-motion: reduce) {
     .ldd-urgency-chip.is--pulse,
     .ldd-clock__light.is--red { animation: none; }
+}
+
+// ---------- Bestellung in Shopware öffnen (DESIGN.md 7.36, ab 4.8) ----------
+.ldd-shopware-order-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid $p-border;
+    border-radius: 6px;
+    background: $p-surface;
+    color: $p-text;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible { background: $p-sunken; }
+}
+
+// ---------- Leiste: ruhige Stationen eingeklappt (AD-4) und Stationskopf (AD-3), DESIGN.md 7.37, ab 4.9 ----------
+.ldd-workspace-frame__rail-quiet {
+    color: $p-text3;
+    font-size: 12px;
+}
+
+.ldd-station-head {
+    margin-bottom: 12px;
+
+    &__title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px 12px;
+    }
+
+    &__title {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.3;
+    }
+
+    &__count {
+        color: $p-text2;
+        font-size: 16px;
+        font-weight: 600;
+
+        &.is--info { color: $p-text3; font-weight: 400; }
+    }
+
+    &__sub {
+        margin: 2px 0 0;
+        color: $p-text2;
+        font-size: 13px;
+    }
 }

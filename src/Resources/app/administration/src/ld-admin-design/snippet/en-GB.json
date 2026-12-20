@@ -66,7 +66,9 @@
             "toggleEntries": "Expand or collapse entries of {name}",
             "home": "Home",
             "hideEmpty": "Hide empty stations",
-            "stationSetup": "Stations and workplaces"
+            "stationSetup": "Stations and workplaces",
+            "quietMore": "+{count} without work | +{count} without work",
+            "quietLess": "Only stations with work"
         },
         "tileBoard": {
             "flowLabel": "Flow: open entries per group",
@@ -308,6 +310,14 @@
             "lightRed": "{count} urgent (red)",
             "lightYellow": "{count} due soon (yellow)",
             "lightHelp": "Urgent items of your workplace. Click opens the list."
+        },
+        "order": {
+            "shopware": "Order in Shopware",
+            "shopwareHelp": "Opens the Shopware order view in its own tab (managers and accounting only). The workplace stays open."
+        },
+        "stationHead": {
+            "label": "Station header",
+            "help": "Title with count, filters and tools in one row below, the explanation stays collapsed at the bottom."
         }
     }
 }

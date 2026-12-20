@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.7.0 (054bc15) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.9.0 (daecbf3) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
@@ -120,7 +120,7 @@ export default {
 
                         <template v-if="blockOpen(block)">
                             <a
-                                v-for="entry in block.entries"
+                                v-for="entry in visibleEntries(block)"
                                 :key="entry.key"
                                 href="#"
                                 class="ldd-workspace-frame__rail-item ldd-workspace-frame__rail-entry"
@@ -134,9 +134,20 @@ export default {
                                 <b
                                     v-if="entry.count !== undefined && entry.count !== null"
                                     class="ldd-workspace-frame__rail-count"
-                                    :class="{ 'is--warn': entry.warn }"
+                                    :class="{ 'is--warn': entry.warn, 'is--info': entry.info }"
                                 >{{ entry.count }}</b>
                             </a>
+
+                            <button
+                                v-if="quietEntries(block).length"
+                                type="button"
+                                class="ldd-workspace-frame__rail-item ldd-workspace-frame__rail-entry ldd-workspace-frame__rail-quiet"
+                                :aria-expanded="quietOpen(block) ? 'true' : 'false'"
+                                @click="toggleQuiet(block)"
+                            >
+                                <mt-icon :name="quietOpen(block) ? 'regular-chevron-down-xs' : 'regular-chevron-right-xs'" size="12px" />
+                                <span class="ldd-workspace-frame__rail-text">{{ quietOpen(block) ? $tc('ldd-design.workspace.quietLess') : $tc('ldd-design.workspace.quietMore', quietEntries(block).length, { count: quietEntries(block).length }) }}</span>
+                            </button>
 
                             <template v-if="block.setupEntries.length">
                                 <button
@@ -164,7 +175,7 @@ export default {
                                     <b
                                         v-if="entry.count !== undefined && entry.count !== null"
                                         class="ldd-workspace-frame__rail-count"
-                                        :class="{ 'is--warn': entry.warn }"
+                                        :class="{ 'is--warn': entry.warn, 'is--info': entry.info }"
                                     >{{ entry.count }}</b>
                                 </a>
                             </template>
@@ -807,6 +818,37 @@ export default {
             this.setBlockOpen(block.stateKey, !this.blockOpen(block));
         },
 
+        /**
+         * Lange Gruppen einklappen (4.9, AD-4): hat ein Arbeitsplatz ab 6 Stationen (`collapseQuiet`), stehen die ohne Arbeit
+         * (Zahl 0, keine Zahl oder graue Info-Zahl) unter „+N ohne Arbeit“; die aktive Station bleibt immer sichtbar.
+         * Zustand je Benutzer gemerkt (wie die Gruppen).
+         */
+        quietEntries(block) {
+            if (!block.collapseQuiet || this.railCollapsed || block.entries.length < 6) {
+                return [];
+            }
+            const quiet = block.entries.filter((entry) => !entry.active && (entry.info || !Number(entry.count || 0)));
+
+            return quiet.length >= 2 ? quiet : [];
+        },
+
+        quietOpen(block) {
+            return !!this.groupState[`quiet.${block.stateKey}`];
+        },
+
+        toggleQuiet(block) {
+            this.setBlockOpen(`quiet.${block.stateKey}`, !this.quietOpen(block));
+        },
+
+        visibleEntries(block) {
+            const quiet = this.quietEntries(block);
+            if (!quiet.length || this.quietOpen(block)) {
+                return block.entries;
+            }
+
+            return block.entries.filter((entry) => !quiet.includes(entry));
+        },
+
         setBlockOpen(stateKey, open) {
             this.groupState = { ...this.groupState, [stateKey]: open };
             this.writeJson('groups', this.groupState);
@@ -870,11 +912,13 @@ export default {
                         label: station.label,
                         icon: station.icon,
                         count: station.count,
+                        info: !!station.info,
                         warn: station.warn,
                         active: active?.workspace.id === workspace.id && active.station.id === station.id,
                         open: () => this.openStation(workspace, station),
                     })),
                     setupEntries: [],
+                    collapseQuiet: true,
                     open: () => this.openStationWorkspace(workspace),
                 };
             };
@@ -935,7 +979,10 @@ export default {
                 groups.push({ key: 'setup', title: this.$tc('ldd-design.workspace.setup'), items: setupItems, view: false, open: false });
             }
 
-            return { home: source?.homeRoute ? { title: this.$tc('ldd-design.workspace.home'), active: this.home && !this.homeWorkspace } : null, groups };
+            // 4.9 (AD-5): bei genau einem Arbeitsplatz führen „Startseite“ und Arbeitsplatzkopf auf dieselbe Seite: die Startseite oben entfällt
+            const single = this.stationNav.workspaces.length === 1;
+
+            return { home: source?.homeRoute && !single ? { title: this.$tc('ldd-design.workspace.home'), active: this.home && !this.homeWorkspace } : null, groups };
         },
 
         /** Passt die Station zur offenen Seite? Liste: Arbeitsplatz und Eintrag; eigener Typ: Routenname (und area, falls gesetzt). */

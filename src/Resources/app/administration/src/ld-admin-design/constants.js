@@ -1,4 +1,6 @@
-/* GENERIERT aus ld-admin-design 4.7.0 (054bc15) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.9.0 (daecbf3) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+import { orderTarget } from './orders';
+
 export const STATES = ['ok', 'warn', 'err', 'off'];
 
 export const STATUS_ICONS = {
@@ -88,7 +90,7 @@ export const WORKPLACES = [
         prefix: 'lv',
         module: 'ld-vectura',
         icon: 'regular-truck',
-        target: ({ orderId }) => (orderId ? { name: 'sw.order.detail.general', params: { id: orderId } } : null),
+        target: ({ orderId }) => orderTarget({ orderId }),
     },
 ];
 

@@ -66,7 +66,9 @@
             "toggleEntries": "Einträge von {name} ein- oder ausklappen",
             "home": "Startseite",
             "hideEmpty": "Leere Stationen ausblenden",
-            "stationSetup": "Stationen und Arbeitsplätze"
+            "stationSetup": "Stationen und Arbeitsplätze",
+            "quietMore": "+{count} ohne Arbeit | +{count} ohne Arbeit",
+            "quietLess": "Nur Stationen mit Arbeit"
         },
         "tileBoard": {
             "flowLabel": "Durchlauf: offene Einträge je Gruppe",
@@ -308,6 +310,14 @@
             "lightRed": "{count} dringend (rot)",
             "lightYellow": "{count} bald fällig (gelb)",
             "lightHelp": "Dringende Positionen Ihres Arbeitsplatzes. Klick öffnet die Liste."
+        },
+        "order": {
+            "shopware": "Bestellung in Shopware",
+            "shopwareHelp": "Öffnet die Shopware-Bestellansicht in einem eigenen Tab (nur Chef und Buchhaltung). Der Arbeitsplatz bleibt offen."
+        },
+        "stationHead": {
+            "label": "Stationskopf",
+            "help": "Titel mit Zahl, darunter Filter und Werkzeuge in einer Zeile, die Erklärung steht eingeklappt unten."
         }
     }
 }

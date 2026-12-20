@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.7.0 (054bc15) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.9.0 (daecbf3) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Vollbild-Arbeitsplätze (DESIGN.md 7.12), gemeinsam für alle Lohndruckerei-Plugins.
  *
@@ -263,12 +263,15 @@ function createRegistry() {
                     const merged = (entries || [])
                         .filter((entry) => entry && registry.entryAllowed(workspace, entry))
                         .map((entry) => ({ ...entry, ...(perEntry[entry.name] || {}) }));
-                    const withCount = merged.filter((entry) => entry.count !== undefined && entry.count !== null);
+                    // 4.9 (AD-2): Einträge mit `info: true` zeigen eine graue Zahl und zählen nicht als Arbeit (nicht in der Summe, kein Warnton)
+                    const withCount = merged.filter((entry) => entry.count !== undefined && entry.count !== null && !entry.info);
                     const sum = withCount.reduce((acc, entry) => acc + Number(entry.count || 0), 0);
-                    const warn = !!(total && total.warn) || merged.some((entry) => entry.warn);
+                    const warn = !!(total && total.warn) || merged.some((entry) => entry.warn && !entry.info);
 
                     return [workspace.route, {
                         entries: merged,
+                        // 4.9 (AD-1): die rohen Zähler je Eintrag, auch für Einträge, die der Arbeitsplatz selbst nicht in `entries` zeigt
+                        counts: perEntry,
                         count: total && total.count !== undefined && total.count !== null ? total.count : (withCount.length ? sum : null),
                         warn,
                     }];
@@ -447,8 +450,11 @@ function createRegistry() {
                         // Ziel = Route mit params.area, ohne Zähler. Ob die Station gilt, entscheidet der Server (stations/mine).
                         item.label = station.name || entry?.label || resolved.entryName;
                         item.icon = station.icon || entry?.icon || resolved.workspace.icon;
-                        item.count = entry?.count ?? null;
-                        item.warn = !!entry?.warn;
+                        // 4.9 (AD-1): fehlt der Eintrag in `entries`, gilt der rohe Zähler des Arbeitsplatzes (`counts`)
+                        const raw = nav[resolved.workspace.route]?.counts?.[resolved.entryName];
+                        item.count = entry?.count ?? raw?.count ?? null;
+                        item.info = !!(entry?.info ?? raw?.info);
+                        item.warn = !item.info && !!(entry?.warn ?? raw?.warn);
                         if (entry?.to) {
                             item.to = { ...entry.to, query: { ...(entry.to.query || {}), ...resolved.to.query } };
                         }
@@ -477,12 +483,14 @@ function createRegistry() {
                 workspace.stations.forEach((station) => {
                     if (station.resolved.source === 'type' && counts[station.id]) {
                         station.count = counts[station.id].count ?? null;
-                        station.warn = !!counts[station.id].warn;
+                        station.info = !!counts[station.id].info;
+                        station.warn = !station.info && !!counts[station.id].warn;
                     }
                 });
-                const withCount = workspace.stations.filter((station) => station.count !== null && station.count !== undefined);
+                // 4.9 (AD-2): Stationen mit `info: true` (Erledigtes, Übergabe, Archiv) zählen nicht in die Summe des Arbeitsplatzes
+                const withCount = workspace.stations.filter((station) => station.count !== null && station.count !== undefined && !station.info);
                 workspace.count = withCount.length ? withCount.reduce((acc, station) => acc + Number(station.count || 0), 0) : null;
-                workspace.warn = workspace.stations.some((station) => station.warn);
+                workspace.warn = workspace.stations.some((station) => station.warn && !station.info);
             });
 
             const setup = registry.allowed()
@@ -809,7 +817,7 @@ function ensureRegistry() {
  *       key: 'opus.station', plugin: 'LdOpus', label: 'ld-opus.station.type', icon: 'regular-cog', kind: 'flow',
  *       privilege: 'ld_opus.viewer', editPrivilege: 'ld_opus.worker',
  *       list: (station) => ({ name: 'ld.opus.workspace', params: { area: station.config.code } }),   // Ziel der Station
- *       counts: (stations) => Promise<{ [stationId]: { count, warn? } }>,                               // EINE Abfrage für alle
+ *       counts: (stations) => Promise<{ [stationId]: { count, warn?, info? } }>,                               // EINE Abfrage für alle
  *       tiles: (station) => Promise<[{ key, label, value, state?: 'ok'|'warn'|'err', to? }]>,           // Startseite (optional)
  *       actions: (station, context) => Promise<[{ key, label, icon?, variant?, disabled?, handler }]>,   // Aktionsleiste (ab Stufe 2)
  *   });
@@ -820,7 +828,7 @@ function ensureRegistry() {
  * @param {object} type
  * @param {string} type.key                 eindeutiger Schlüssel, z. B. 'opus.station', 'ordo.supplier'
  * @param {Function|object} type.list       `(station) => Route` (Liste/Ansicht der Station) oder feste Route
- * @param {Function} [type.counts]          `(stations) => Promise<{ [stationId]: { count, warn? } }>`, läuft alle 60 s
+ * @param {Function} [type.counts]          `(stations) => Promise<{ [stationId]: { count, warn?, info? } }>`, läuft alle 60 s
  * @param {Function} [type.tiles]           `(station) => Promise<Array>` zusätzliche Kacheln der Startseite
  * @param {Function} [type.actions]         `(station, context) => Promise<Array>` Aktionen der Aktionsleiste
  * @param {string} [type.label]             Snippet-Schlüssel oder Text (Einrichtung)
@@ -911,7 +919,7 @@ export function workspaceHomeRoutes({ path, name = 'home', privilege = null, com
  *                                          mit `privilege` bzw. `setupPrivilege` ein eigenes Recht verlangen.
  * @param {string} [options.setupTitle]     4.4: Name des Arbeitsplatzes unter „Einrichtung“ (z. B. 'ld-opus.setup.title' = „Opus“), damit dort
  *                                          kein Arbeitsplatzname wie „Opus · Produktion“ steht
- * @param {Function} [options.counts]       `() => Promise<{ [entryName]: { count, warn? } }>`: Zähler und Warnton je Eintrag in einer Abfrage
+ * @param {Function} [options.counts]       `() => Promise<{ [entryName]: { count, warn?, info? } }>`: Zähler und Warnton je Eintrag in einer Abfrage
  * @param {Array|Function} [options.notices] Hinweise (3.0): `[{ key, level: 'info'|'warn'|'err', text, to? }]` oder Funktion (auch async).
  *                                          Der Rahmen zeigt sie im Streifen unter der Kopfleiste und in der Glocke; `key` und `text`
  *                                          bestimmen, wann ein ausgeblendeter Streifen wieder erscheint (ändert sich ein Hinweis).
