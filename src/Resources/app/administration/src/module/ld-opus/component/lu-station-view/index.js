@@ -27,8 +27,9 @@ function writeShowAll(showAll) {
 
 /** U4: derselbe Code so kurz nacheinander gilt als doppelt gesendet (ms). */
 const SCAN_REPEAT_MS = 3000;
-// 0.29 (W2): Handscanner tippt wie eine Tastatur, aber schnell; Tasten mit höchstens so viel Abstand gelten als Scan
-const SCANNER_KEY_MS = 60;
+// 0.29 (W2): Handscanner tippt wie eine Tastatur, aber schnell; im Schnitt höchstens so viel Abstand je Taste gilt als Scan
+// (Durchschnitt statt jeder Lücke: ein einzelnes Stocken des Browsers zerreißt den Scan nicht; Menschen tippen ≥ 100 ms)
+const SCANNER_KEY_MS = 50;
 const SCANNER_MIN_LENGTH = 4;
 
 /** Eingabefeld, Textfeld oder bearbeitbarer Bereich: dort tippt der Mensch, der Scanner-Fang bleibt außen vor. */
@@ -540,7 +541,7 @@ export default {
 
     created() {
         this.load();
-        this.scanBuffer = { text: '', at: 0, fast: true };
+        this.scanBuffer = { text: '', at: 0, first: 0 };
         this.onScannerKey = (event) => this.scannerKey(event);
         window.addEventListener('keydown', this.onScannerKey, true);
         this.timer = window.setInterval(() => {
@@ -809,15 +810,13 @@ export default {
             const buffer = this.scanBuffer;
             if (now - buffer.at > 500) {
                 buffer.text = '';
-                buffer.fast = true;
-            } else if (buffer.text && now - buffer.at > SCANNER_KEY_MS) {
-                buffer.fast = false;
             }
             buffer.at = now;
             if (event.key === 'Enter') {
                 const code = buffer.text;
+                const fast = code.length > 1 && (now - buffer.first) / code.length <= SCANNER_KEY_MS;
                 buffer.text = '';
-                if (buffer.fast && code.length >= SCANNER_MIN_LENGTH) {
+                if (fast && code.length >= SCANNER_MIN_LENGTH) {
                     event.preventDefault();
                     this.scanTerm = code;
                     this.scan();
@@ -825,6 +824,9 @@ export default {
                 return;
             }
             if (event.key.length === 1) {
+                if (buffer.text === '') {
+                    buffer.first = now;
+                }
                 buffer.text += event.key;
             }
         },
