@@ -763,7 +763,9 @@ export default {
             }
             const now = Date.now();
             if (this.lastScan && this.lastScan.code === code && now - this.lastScan.at < SCAN_REPEAT_MS) {
+                // 0.29: doppelter Scan schließt nichts doppelt ab, sagt es aber
                 this.scanTerm = '';
+                this.createNotificationInfo({ message: this.$tc('ld-opus.scan.repeat', 0, { code }) });
                 return;
             }
             this.lastScan = { code, at: now };

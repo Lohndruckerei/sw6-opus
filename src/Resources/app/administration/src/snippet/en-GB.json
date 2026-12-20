@@ -190,6 +190,7 @@
             "notAllowed": "{number} cannot be finished at {station} right now.",
             "elsewhere": "{number} is not up at {station}, but: {where}.",
             "several": "Several jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”. | Several jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”. | {n} jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”.",
+            "repeat": "“{code}” was just scanned – nothing finished twice.",
             "none": "No job found for “{code}”."
         },
         "search": {

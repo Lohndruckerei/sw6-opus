@@ -190,6 +190,7 @@
             "notAllowed": "{number} kann an {station} gerade nicht fertig gemeldet werden.",
             "elsewhere": "{number} ist nicht an {station} dran, sondern: {where}.",
             "several": "Mehrere Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“. | Mehrere Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“. | {n} Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“.",
+            "repeat": "„{code}“ wurde eben schon gescannt – nichts doppelt abgeschlossen.",
             "none": "Kein Job zu „{code}“ gefunden."
         },
         "search": {
