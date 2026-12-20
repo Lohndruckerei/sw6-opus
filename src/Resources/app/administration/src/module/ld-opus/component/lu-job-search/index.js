@@ -9,6 +9,8 @@ const { Mixin } = Shopware;
  * Enter sendet, funktioniert damit ohne weitere Einrichtung.
  * 0.14: Die Grundnummer findet alle Jobs der Position (normal, ND, REKLA), mit und ohne Leerzeichen („270001 - 1“,
  * „270001-1“); die Treffer zeigen den Chip der Art, abgebrochene sind gekennzeichnet.
+ * 0.29 (W2): Strichcode auf dem Laufzettel = Jobnummer; ein genau passender Treffer öffnet die Akte, auch wenn die
+ * Grundnummer weitere Jobs findet.
  * Ü1 (DESIGN 7.15): initialTerm kommt aus der Adresse (#/opus?term=10061-1, Sprung aus Ordo, Proba, Versand) und
  * sucht sofort. Ein Treffer öffnet die Akte und ersetzt dabei die Adresse (Zurück springt nicht erneut), sonst meldet
  * „term-handled“ die Zahl der Treffer und den Begriff, damit die Seite term aus der Adresse nimmt; die Trefferliste
@@ -84,8 +86,11 @@ export default {
                 const { items } = await opusApi.search(term);
                 this.hits = items;
                 count = items.length;
-                if (items.length === 1) {
-                    this.open(items[0], fromAddress);
+                // 0.29 (W2): gescannter Strichcode = genaue Jobnummer; passt genau ein Treffer, öffnet er auch bei mehreren
+                const exact = items.filter((hit) => hit.jobNumber === term || String(hit.id).toLowerCase() === term.toLowerCase());
+                if (items.length === 1 || exact.length === 1) {
+                    count = 1;
+                    this.open(items.length === 1 ? items[0] : exact[0], fromAddress);
                 } else if (!items.length && !fromAddress) {
                     this.createNotificationInfo({ message: this.$tc('ld-opus.search.none', 0, { term }) });
                 }

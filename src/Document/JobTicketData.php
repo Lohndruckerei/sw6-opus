@@ -24,7 +24,7 @@ final class JobTicketData
             'version' => 'Datenversion',
             'gang' => 'Sammelform', 'gang_text' => 'Diese Positionen werden zusammen gerippt und gedruckt (gleiche Folie, gleiches Laminat).', 'share' => 'Anteil', 'gang_this' => 'dieser Job', 'gang_orders' => 'Aus mehreren Bestellungen – je Job Bestellung, Kunde und Termin.',
             'attachment' => 'Anlage', 'job_sheet' => 'Auftragsblatt Druckdaten', 'no_job_sheet' => 'kein Auftragsblatt aus Proba',
-            'scan' => 'QR-Code = Job-ID (Suche im Arbeitsplatz)', 'printed' => 'gedruckt', 'pieces' => 'Stück',
+            'scan' => 'QR-Code = Job-ID (Suche im Arbeitsplatz)', 'scanBar' => 'Scannen an der Station = Arbeitsgang fertig', 'printed' => 'gedruckt', 'pieces' => 'Stück',
             'status' => ['waiting' => 'offen', 'in_progress' => 'in Arbeit', 'done' => 'fertig', 'blocked' => 'gesperrt', 'skipped' => 'übersprungen'],
         ],
         'en' => [
@@ -37,7 +37,7 @@ final class JobTicketData
             'version' => 'Artwork version',
             'gang' => 'Gang form', 'gang_text' => 'These items are ripped and printed together (same film, same laminate).', 'share' => 'Share', 'gang_this' => 'this job', 'gang_orders' => 'From several orders – order, customer and due date per job.',
             'attachment' => 'Attachment', 'job_sheet' => 'Artwork job sheet', 'no_job_sheet' => 'no job sheet from Proba',
-            'scan' => 'QR code = job ID (search in the workplace)', 'printed' => 'printed', 'pieces' => 'pcs',
+            'scan' => 'QR code = job ID (search in the workplace)', 'scanBar' => 'Scan at the station = step done', 'printed' => 'printed', 'pieces' => 'pcs',
             'status' => ['waiting' => 'open', 'in_progress' => 'in progress', 'done' => 'done', 'blocked' => 'blocked', 'skipped' => 'skipped'],
         ],
     ];
@@ -127,6 +127,8 @@ final class JobTicketData
             'kind' => $kind,
             'replacementSummary' => \is_array($job['replacement'] ?? null) ? JobReader::replacement($job['replacement'], $job['baseNumber'] ?? null, $de)['summary'] ?? null : null,
             'qr' => $qrDataUri,
+            // 0.29 (W2): Strichcode Code 128 mit der Jobnummer für 1D-Handscanner
+            'barcode' => Code128::dataUri((string) $job['jobNumber']),
             'order' => [
                 'number' => $job['order']['orderNumber'] ?? '',
                 'date' => $date($job['order']['orderDate'] ?? null),

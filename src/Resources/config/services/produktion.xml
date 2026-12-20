@@ -127,6 +127,8 @@
         </service>
 
         <!-- Für Ordo und Proba: Stand je Position (lesend) -->
+        <!-- 0.29 (W3): geschätzte Dauer offener Schritte (Median der Kennzahlen) -->
+        <service id="Lohndruckerei\Opus\Service\StepDurationEstimator"/>
         <service id="Lohndruckerei\Opus\Service\JobStatusProvider" public="true">
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
         </service>
