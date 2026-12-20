@@ -193,7 +193,8 @@ class JobReader
                 $group = $group !== null && $group['stepId'] === $step->getId() ? $group : null;
                 $held = $group !== null && $group['held'];
                 $brief = $briefs[$job->getId()] ??= $this->brief($job, $context, $light['ref']);
-                $item = $this->queueItem($step, $sorted, $index, $isReady && !$held, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted));
+                $item = $this->queueItem($step, $sorted, $index, $isReady && !$held, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted))
+                    + ['settings' => $this->stepSettings($step->getSettings(), $this->actorResolver->resolve($context)->german)]; // 0.28: z. B. Schnittart am Plotter
                 if ($group !== null) {
                     $item['allowedActions'] = self::groupActions(StepFlow::allowedActions($step, $isReady, $job->getStatus()), $group);
                 }

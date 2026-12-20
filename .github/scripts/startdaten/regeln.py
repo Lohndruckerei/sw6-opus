@@ -20,8 +20,11 @@ def from_order(proc, k, source, m=None):  # 0.10 (N11): Einstellung aus der Best
     return a
 # Laminat: Mensura-Schlüssel = Optionen von laminate; nicht abgebildete Werte zeigt der Ablauf als „unmapped“ (Planer ergänzt Optionen)
 LAM_MAP = {'5j-anti-grafiti-laminat-hochglanz-mit-uv': 'anti_graffiti', 'kein-laminat': None, 'uv-lack-1-seitig-glanz': None, 'uv-lack-1-seitig-matt': None, 'uv-lack-2-seitig-glanz': None, 'uv-lack-2-seitig-matt': None}
-VER_MAP = {'keine': None, 'uv-1': None, 'uv-2': None, 'lam-3j-matt': '3j-laminat-matt', 'lam-3j-seidenmatt': '3j-laminat-seidenmatt',
-           'lam-3j-glanz': '3j-laminat-glanz', 'lam-uv-matt': '5-7j-laminat-matt-mit-uv-schutz', 'lam-antigraffiti': 'anti_graffiti'}
+# Mensura 20.12.: Aluverbund mit den Veredelungen des Altshops (uv-1-glanz … lam-2-matt); uv-1/uv-2 bleiben an anderen Platten
+UV_VER = ['uv-1', 'uv-2', 'uv-1-glanz', 'uv-1-matt', 'uv-2-glanz', 'uv-2-matt']
+VER_MAP = {'keine': None, **{k: None for k in UV_VER}, 'lam-3j-matt': '3j-laminat-matt', 'lam-3j-seidenmatt': '3j-laminat-seidenmatt',
+           'lam-3j-glanz': '3j-laminat-glanz', 'lam-uv-matt': '5-7j-laminat-matt-mit-uv-schutz', 'lam-antigraffiti': 'anti_graffiti',
+           'lam-1-glanz': '3j-laminat-glanz', 'lam-2-glanz': '3j-laminat-glanz', 'lam-1-matt': '3j-laminat-matt', 'lam-2-matt': '3j-laminat-matt'}
 S6_ACTIONS = [{'type': 'addProcess', 'processId': P['Laminieren']},
               from_order('Laminieren', 'laminate', {'type': 'option', 'group': 'laminat'}, LAM_MAP),
               from_order('Laminieren', 'laminate', {'type': 'option', 'group': 'veredelung'}, VER_MAP)]
@@ -34,10 +37,10 @@ R = [
  ('S1c Nur Weiß', 'Weiß ohne 4C. Nur Mimaki D.', 50,
   any_(WHITE['S1c ']), [setp('Druck', 'print_mode', 'ws_only')]),
  ('S2 Lack (UV-Lack)', 'UV-Lack geht nur auf Mimaki D, auf jedem Medium.', 30,
-  any_(opt('veredelung', 'uv-1', 'uv-2'), opt('laminat', 'uv-lack-1-seitig-glanz', 'uv-lack-1-seitig-matt', 'uv-lack-2-seitig-glanz', 'uv-lack-2-seitig-matt')),
+  any_(opt('veredelung', *UV_VER), opt('laminat', 'uv-lack-1-seitig-glanz', 'uv-lack-1-seitig-matt', 'uv-lack-2-seitig-glanz', 'uv-lack-2-seitig-matt')),
   [setp('Druck', 'print_mode', '4c_varnish')]),
  ('S6 Laminieren bei Laminat', 'Laminat gewählt (nicht „kein Laminat“, kein UV-Lack) → Prozess Laminieren, Laminat = gewählter Wert der Option laminat bzw. veredelung (Platten).', 20,
-  any_(opt('laminat', *LAM_FOLIE, op='notIn'), opt('veredelung', 'keine', 'uv-1', 'uv-2', op='notIn')), S6_ACTIONS),
+  any_(opt('laminat', *LAM_FOLIE, op='notIn'), opt('veredelung', 'keine', *UV_VER, op='notIn')), S6_ACTIONS),
  ('S7 Anschnitt nach Kontur', 'Option Schnitt = Kontur → Schneiden, Anschnitt nach Kontur. Standard Summa T160; Mimaki CG, C und D können es auch.', 20,
   any_(opt('schnitt', 'kontur')), [{'type': 'addProcess', 'processId': P['Schneiden']}, setp('Schneiden', 'cut_type', 'kiss_cut')]),
  ('S8 Durchschnitt nach Kontur', 'Schnitt = durchschneiden bzw. Platte mit Konturschnitt → Durchschnitt nach Kontur; RIP entscheidet zwischen Plotter und Wild.', 20,
@@ -61,6 +64,15 @@ R = [
  ('S17 Material übernehmen', 'Material der Bestellung an RIP, Druck und Laminieren sichtbar machen (N11). Gilt immer; ohne Material bleibt die Einstellung leer.', 5,
   None, [from_order(p, 'material', {'type': 'material'}) for p in ('RIP', 'Druck', 'Laminieren')]),
 ]
+# Mensura 20.12.: bestehende S2/S6 um die neuen Veredelungs-Schlüssel ergänzen (nur wenn uv-1-glanz noch fehlt)
+for r in api('GET', '/routing-rules').get('rules', []):
+    if (r['name'].startswith('S2 ') or r['name'].startswith('S6 ')) and 'uv-1-glanz' not in json.dumps(r['conditions']):
+        new = next(x for x in R if x[0][:3] == r['name'][:3])
+        body = {'conditions': new[3], 'expectedUpdatedAt': r['updatedAt']}
+        if r['name'].startswith('S6 '):
+            body['actions'] = new[4]
+        api('PATCH', '/routing-rule/' + r['id'], body)
+        print('Regel', r['name'], '+ Veredelungen Aluverbund (Mensura 20.12.)')
 # 0.10: bestehende S6 um die Übernahme des Laminats ergänzen (nur wenn noch nicht vorhanden)
 for r in api('GET', '/routing-rules').get('rules', []):
     if r['name'].startswith('S6 ') and not any(a.get('type') == 'setSettingFromOrder' for a in r['actions']):

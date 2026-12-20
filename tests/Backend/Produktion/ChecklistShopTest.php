@@ -210,6 +210,13 @@ try {
     $queue = $reader->queue($st['pack'], [], $admin);
     $qi = array_values(array_filter($queue['waiting'], fn ($x) => $x['stepId'] === $pack['id']))[0] ?? null;
     $check(($qi['checklist'] ?? null) == ['required' => true, 'count' => 9], 'Listeneintrag: checklist {required, count 9}', $qi['checklist'] ?? $queue['waiting']);
+    // 0.28 (T20-O1): Einstellungen des Schritts am Listeneintrag, gleiche Form wie in der Akte
+    $packSettings = $conn->fetchOne('SELECT settings FROM ld_opus_job_step WHERE id = UNHEX(?)', [$pack['id']]);
+    $conn->executeStatement('UPDATE ld_opus_job_step SET settings = ? WHERE id = UNHEX(?)', [json_encode([['key' => 'zp_schnitt', 'value' => 'kiss_cut', 'origin' => ['type' => 'manual']]]), $pack['id']]);
+    $qi = array_values(array_filter($reader->queue($st['pack'], [], $admin)['waiting'], fn ($x) => $x['stepId'] === $pack['id']))[0] ?? [];
+    $check(($qi['settings'][0]['key'] ?? null) === 'zp_schnitt' && ($qi['settings'][0]['value'] ?? null) === 'kiss_cut'
+        && $qi['settings'] === $stepAt($reader->job($jobId, $admin), 'ZPPACK')['settings'], '0.28: Listeneintrag mit settings wie die Akte', $qi['settings'] ?? null);
+    $conn->executeStatement('UPDATE ld_opus_job_step SET settings = ? WHERE id = UNHEX(?)', [$packSettings, $pack['id']]);
 
     // 4. „Fertig“ mit Pflicht
     $job = $reader->job($jobId, $admin);

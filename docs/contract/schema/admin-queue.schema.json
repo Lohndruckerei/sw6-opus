@@ -53,6 +53,7 @@
         "nextStation": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "wohin er nach „Fertig“ geht; null = letzter Schritt" },
         "allowedActions": { "type": "array", "items": { "$ref": "admin-job.schema.json#/$defs/allowedAction" }, "uniqueItems": true },
         "offRoute": { "type": "boolean", "description": "0.8: Job verlässt den geplanten Weg (Kennzeichen an der Station); fehlt vor 0.8" },
+        "settings": { "type": "array", "items": { "$ref": "admin-setting.schema.json#/$defs/stepSetting" }, "description": "0.28: Einstellungen dieses Schritts (wie job.steps[].settings), z. B. Schnittart am Plotter; fehlt in Antworten vor 0.28" },
         "checklist": {
           "oneOf": [
             { "type": "object", "required": ["required", "count"], "additionalProperties": false, "properties": { "required": { "type": "boolean" }, "count": { "type": "integer", "minimum": 1, "description": "abzuhakende Zeilen (mit Zeilen je Motiv)" } } },

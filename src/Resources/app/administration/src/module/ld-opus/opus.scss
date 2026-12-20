@@ -301,6 +301,18 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         font-size: 13px;
     }
 
+    // 0.28 (T20-O1): Einstellungen dieses Schritts, z. B. Schnittart am Plotter – Wert hervorgehoben
+    &__settings {
+        margin: 2px 0 0;
+        font-size: 13px;
+        color: $lu-text2;
+
+        strong {
+            color: var(--color-text-primary-default, #1c2b3a);
+            font-weight: 600;
+        }
+    }
+
     &__note {
         display: flex;
         gap: 6px;

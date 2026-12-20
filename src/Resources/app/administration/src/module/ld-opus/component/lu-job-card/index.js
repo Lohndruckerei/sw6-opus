@@ -90,6 +90,9 @@ export default {
         {{ customerName }} · <lu-order-link :order="job.order" :line-item-id="job.lineItem.id || null" />
         <template v-if="job.lineItem.material"> · {{ job.lineItem.material.label }}</template>
     </p>
+    <p v-if="cardSettings.length" class="lu-job-card__settings">
+        <template v-for="(s, i) in cardSettings" :key="s.key"><template v-if="i"> · </template>{{ s.label }}: <strong>{{ s.valueLabel || s.value }}</strong></template>
+    </p>
 
     <p v-if="item.status === 'blocked'" class="lu-job-card__blocked">
         <mt-icon name="regular-ban" size="12px" />
@@ -166,6 +169,13 @@ export default {
     },
 
     computed: {
+        /** 0.28 (T20-O1): Einstellungen dieses Schritts, z. B. Schnittart am Plotter; Material nicht doppelt zur Kopfzeile */
+        cardSettings() {
+            const material = this.job.lineItem && this.job.lineItem.material ? this.job.lineItem.material.label : null;
+            return (this.item.settings || []).filter((s) => s.value !== null && s.value !== ''
+                && !(s.key === 'material' && material && (s.valueLabel || s.value) === material));
+        },
+
         /** 0.9: Kennzeichen „wie Best.-Nr. … Pos. …“ (queueItem.repeatOf) */
         /** 0.15: Chip „beidseitig · Weiß partiell“ nur, wenn die Druckangabe Arbeit auslöst; Tooltip mit printLabel */
         printChipLabel() {
