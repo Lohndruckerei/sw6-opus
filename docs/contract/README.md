@@ -134,6 +134,9 @@ dieser Station“ (`station.gangs`). Nur dort gibt es „Sammelform bilden“ un
 keine Sammelform mehr (0.24 zurückgenommen), sie gibt nur einen Hinweis in `warnings[]`. Vorschläge wieder nach Material +
 Laminat. Keine neuen Felder.
 
+**0.28 (Entwurf 20.12.2026 von der Hauptsitzung, Testtag T20-O1)**: Die Karte in der Warteschlange zeigt die Einstellungen
+des Schritts an dieser Maschine (z. B. Schnittart am Plotter): neues Feld `queueItem.settings`. Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2453,6 +2456,17 @@ streng.
 - Das Trennen selbst bleibt wie 0.21 §4: Einzelaktionen sind erlaubt, wer einzeln weitermacht, geht ab dort allein weiter und
   bleibt Mitglied; am selben Plotter gilt die Sammelaktion wieder.
 - `GangReader::finishing()` bleibt (Hinweistext). Ordo, Ereignisse, Felder: unverändert.
+
+## 0.28 (Entwurf 20.12.2026, Hauptsitzung; Testtag T20-O1): Einstellungen auf der Karte
+
+Grundlage: Testtag 20.12. (T20-O1): Die Plotter-Karte zeigte die Schnittart („Anschnitt nach Kontur“) nicht, nur die
+Prüfliste der Verpackung. Für den Plotter ist sie die wichtigste Angabe.
+- Neu `queueItem.settings` (`admin-queue.schema.json`): die Einstellungen **dieses Schritts** in derselben Form wie
+  `job.steps[].settings` (0.7, `admin-setting.schema.json#/$defs/stepSetting`), nach `position` der Einstellungsart; leer, wenn
+  der Schritt keine hat. Gilt für Warteschlange, Versand-Ansicht und Suche, überall wo `queueItem` vorkommt.
+- Die Karte zeigt sie als eine Zeile „Schnittart: Anschnitt nach Kontur · …“. Das Material steht schon in der Kopfzeile (aus der
+  Bestellung) und wird dort nicht wiederholt, wenn der Wert gleich ist.
+- Keine Ereignisse, kein Lesedienst für andere Plugins betroffen.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),
