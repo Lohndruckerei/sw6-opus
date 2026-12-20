@@ -141,6 +141,21 @@ try {
     $check(abs((new DateTimeImmutable($ev[0]['occurredAt']))->getTimestamp() - (new DateTimeImmutable($logAt . ' UTC'))->getTimestamp()) < 1, 'occurredAt = Protokollzeit', [$ev[0]['occurredAt'], $logAt]);
     $s = $provider->forLineItem($item['id'], $admin);
     $check(($s['statusKey'] ?? null) === 'zs_a_started' && $s['blocked'] === null && $s['cancelled'] === null && ($s['currentStation']['id'] ?? null) === $st['A'] && is_string($s['updatedAt']), 'Provider: Stand nach Start', $s);
+    // 0.29 (W3): Restzeit – A läuft, B wartet; Summen = Summe der Schritte; Grundlage station/process/default
+    $r = $s['remaining'] ?? null;
+    $check(is_array($r) && array_column($r['steps'], 'stepId') === [$stepA, $stepB] && array_column($r['steps'], 'status') === ['in_progress', 'waiting']
+        && $r['workSeconds'] === array_sum(array_column($r['steps'], 'workSeconds')) && $r['throughSeconds'] === array_sum(array_column($r['steps'], 'throughSeconds'))
+        && in_array($r['steps'][1]['basis'], ['station', 'process', 'default'], true) && ($r['steps'][1]['station']['id'] ?? null) === $st['B'], '0.29 remaining: offene Schritte mit Dauer', $r);
+    $check(\Lohndruckerei\Opus\Service\StepDurationEstimator::median([5, 1, 3]) === 3 && \Lohndruckerei\Opus\Service\StepDurationEstimator::median([1, 2, 3, 4]) === 2, '0.29 Median');
+    // 0.29 (W2): findByCode – Jobnummer (Strichcode), Job-ID (QR), unbekannter Code
+    $byNumber = $provider->findByCode('ZS-1', $admin);
+    $byId = $provider->findByCode(strtoupper($jobId), $admin);
+    $check(($byNumber[0]['jobId'] ?? null) === $jobId && ($byId[0]['jobId'] ?? null) === $jobId && count($byId) === 1 && array_key_exists('remaining', $byId[0]), '0.29 findByCode: Jobnummer und Job-ID', [$byNumber[0]['jobId'] ?? null, count($byId)]);
+    $check($provider->findByCode('ZS-kein-solcher-Code', $admin) === [] && $provider->findByCode('Z', $admin) === [], '0.29 findByCode: unbekannt und zu kurz leer');
+    // 0.29: Code 128 (B): Start 104, Zeichen, Prüfzeichen (104 + 33·1) % 103 = 34, Stop – 3·6 + 7 Module, Summe 3·11 + 13
+    $mod = \Lohndruckerei\Opus\Document\Code128::modules('A');
+    $check(is_array($mod) && count($mod) === 25 && array_sum($mod) === 46 && implode('', array_slice($mod, 0, 6)) === '211214' && implode('', array_slice($mod, 12, 6)) === '131123'
+        && \Lohndruckerei\Opus\Document\Code128::modules("ä") === null && str_starts_with((string) \Lohndruckerei\Opus\Document\Code128::dataUri('ZS-1'), 'data:image/'), '0.29 Code 128', $mod);
 
     // Problem melden: blocked + problem_reported; Freigeben: customerActionRequired false
     $steps->block($stepA, 'in_progress', 'material_missing', 'Rolle leer', $admin);
@@ -190,6 +205,7 @@ try {
     $check($logRow !== false && str_contains((string) $logRow['reason'], 'in Ordo: tester') && $logRow['actor_type'] === 'integration' && $logRow['actor_name'] === 'Ordo', 'Protokoll job.cancelled mit Ordos Akteur', $logRow);
     $s = $provider->forLineItem($item['id'], $admin);
     $check($s['status'] === 'cancelled' && $s['currentStation'] === null && ($s['cancelled']['cancelReasonCode'] ?? null) === 'target_changed' && is_string($s['cancelled']['cancelledAt']), 'Provider: cancelled', $s);
+    $check(array_key_exists('remaining', $s) && $s['remaining'] === null, '0.29 remaining null bei abgebrochenem Job', $s['remaining'] ?? 'fehlt');
     $dispatcher->dispatch($ordo(['target' => ['lineItemId' => $item['id'], 'internal' => false, 'previousTarget' => 'internal', 'reason' => 'nochmal', 'actor' => 'tester']]), 'ordo.position.target_changed');
     $check($take() === [] && (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_log WHERE job_id = UNHEX(?) AND action = 'job.cancelled'", [$jobId]) === 1, 'zweiter Abbruch: nichts (idempotent)');
     $e = $fails(fn () => $steps->unblock($stepB, 'blocked', null, $admin));

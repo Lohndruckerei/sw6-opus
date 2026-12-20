@@ -183,13 +183,14 @@
         },
         "scan": {
             "label": "Laufzettel scannen",
-            "help": "QR-Code vom Laufzettel scannen oder Jobnummer tippen und Enter, z. B. „10061-1“. Wartet der Job hier, startet er; ist er hier in Arbeit, meldet ihn der nächste Scan fertig. Mit Prüfliste öffnet sich der Fertig-Dialog.",
+            "help": "Laufzettel scannen (QR-Code oder Strichcode) oder Jobnummer tippen und Enter, z. B. „10061-1“. Der Scan meldet den Arbeitsgang hier fertig – auch, wenn der Job noch wartet. Mit Prüfliste öffnet sich der Fertig-Dialog. Der Scanner wirkt auch ohne Klick in dieses Feld.",
             "placeholder": "Scannen oder Jobnummer …",
             "blocked": "{number} ist an {station} angehalten: {reason} Erst in der Karte „Freigeben“.",
             "alreadyDone": "{number} ist an {station} schon fertig.",
-            "notAllowed": "{number} kann an {station} gerade weder gestartet noch fertig gemeldet werden.",
+            "notAllowed": "{number} kann an {station} gerade nicht fertig gemeldet werden.",
             "elsewhere": "{number} ist nicht an {station} dran, sondern: {where}.",
             "several": "Mehrere Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“. | Mehrere Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“. | {n} Jobs passen zu „{code}“. Bitte den QR-Code oder die ganze Jobnummer scannen, z. B. „10061-1“.",
+            "repeat": "„{code}“ wurde eben schon gescannt – nichts doppelt abgeschlossen.",
             "none": "Kein Job zu „{code}“ gefunden."
         },
         "search": {

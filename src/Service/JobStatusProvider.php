@@ -44,6 +44,7 @@ class JobStatusProvider
         private readonly EntityRepository $ldOpusJobRepository,
         private readonly Connection $connection,
         private readonly ?GangReader $gangReader = null,
+        private readonly ?StepDurationEstimator $durationEstimator = null,
     ) {
     }
 
@@ -90,6 +91,49 @@ class JobStatusProvider
     }
 
     /**
+     * 0.29 (W2): gescannter Laufzettel-Code oder getippte Nummer → Einträge je Job (auch Ersatz-Jobs), höchstens 20,
+     * genaue Jobnummer zuerst. Job-ID (QR), Jobnummer (Code 128), Grundnummer (auch ohne Leerzeichen), Bestellnummer.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function findByCode(string $code, Context $context): array
+    {
+        $code = trim(mb_substr($code, 0, 100));
+        if (mb_strlen($code) < 2) {
+            return [];
+        }
+        // Scanner können Großbuchstaben senden; Uuid::isValid kennt nur Kleinbuchstaben
+        if (Uuid::isValid(strtolower($code))) {
+            $ids = [strtolower($code)];
+        } else {
+            $parts = [
+                'SELECT id, 0 AS rk FROM ld_opus_job WHERE job_number = :term',
+                'SELECT j.id, 2 AS rk FROM `order` o JOIN ld_opus_job j ON j.order_id = o.id AND j.order_version_id = o.version_id WHERE o.order_number = :term',
+            ];
+            $params = ['term' => $code];
+            $base = JobNumber::searchBase($code);
+            if ($base !== null) {
+                $parts[] = 'SELECT id, 1 AS rk FROM ld_opus_job WHERE base_number = :base';
+                $params['base'] = JobNumber::base($base['orderNumber'], $base['position']);
+            }
+            $ids = $this->connection->fetchFirstColumn(
+                'SELECT LOWER(HEX(m.id)) FROM (' . implode(' UNION ALL ', $parts) . ') m
+                 JOIN ld_opus_job j ON j.id = m.id
+                 GROUP BY m.id ORDER BY MIN(m.rk), MAX(j.created_at) DESC LIMIT 20',
+                $params,
+            );
+        }
+        if ($ids === []) {
+            return [];
+        }
+        $entries = $this->entries(new EqualsAnyFilter('id', $ids), $context);
+        $order = array_flip($ids);
+        usort($entries, static fn (array $a, array $b) => ($order[$a['jobId']] ?? 99) <=> ($order[$b['jobId']] ?? 99));
+
+        return $entries;
+    }
+
+    /**
      * @return array<string, array<string, mixed>> lineItemId → Eintrag
      */
     private function load(EqualsFilter|EqualsAnyFilter $filter, Context $context): array
@@ -116,12 +160,56 @@ class JobStatusProvider
             }
             $winners[$key] = $job;
         }
-        $updated = $this->lastLog(array_values(array_map(static fn (OpusJobEntity $j) => $j->getId(), $winners)));
+        return $this->complete($winners);
+    }
+
+    /**
+     * 0.29: Einträge je Job (ohne Auswahl je Position), für findByCode.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function entries(EqualsAnyFilter $filter, Context $context): array
+    {
+        $criteria = (new Criteria())->addFilter($filter);
+        $criteria->addAssociation('steps.station');
+        $criteria->addAssociation('steps.process');
+        /** @var OpusJobCollection $jobs */
+        $jobs = $context->scope(Context::SYSTEM_SCOPE, fn (Context $ctx) => $this->ldOpusJobRepository->search($criteria, $ctx)->getEntities());
+
+        return array_values($this->complete($jobs->getElements()));
+    }
+
+    /**
+     * @template K of array-key
+     *
+     * @param array<K, OpusJobEntity> $jobs
+     *
+     * @return array<K, array<string, mixed>>
+     */
+    private function complete(array $jobs): array
+    {
+        $jobIds = array_values(array_map(static fn (OpusJobEntity $j) => $j->getId(), $jobs));
+        $updated = $this->lastLog($jobIds);
         // 0.21: aktive Sammelform je Position
-        $gangs = $this->gangReader?->activeForJobs(array_values(array_map(static fn (OpusJobEntity $j) => $j->getId(), $winners))) ?? [];
+        $gangs = $this->gangReader?->activeForJobs($jobIds) ?? [];
 
         return array_map(fn (OpusJobEntity $job) => $this->entry($job, $updated[$job->getId()] ?? null)
-            + ['gang' => isset($gangs[$job->getId()]) ? ['gangId' => $gangs[$job->getId()]['gangId'], 'number' => $gangs[$job->getId()]['number']] : null], $winners);
+            + ['gang' => isset($gangs[$job->getId()]) ? ['gangId' => $gangs[$job->getId()]['gangId'], 'number' => $gangs[$job->getId()]['number']] : null]
+            + ['remaining' => $this->remaining($job)], $jobs);
+    }
+
+    /**
+     * 0.29 (W3): offene Arbeitsgänge mit geschätzter Dauer; null bei fertigem oder abgebrochenem Job.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function remaining(OpusJobEntity $job): ?array
+    {
+        if ($this->durationEstimator === null || \in_array($job->getStatus(), [JobStatus::DONE, JobStatus::CANCELLED], true)) {
+            return null;
+        }
+
+        return $this->durationEstimator->remaining(StepFlow::sorted($job->getSteps() ?? []));
     }
 
     /**

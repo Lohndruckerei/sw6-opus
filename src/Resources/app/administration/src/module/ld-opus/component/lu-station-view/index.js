@@ -27,6 +27,14 @@ function writeShowAll(showAll) {
 
 /** U4: derselbe Code so kurz nacheinander gilt als doppelt gesendet (ms). */
 const SCAN_REPEAT_MS = 3000;
+// 0.29 (W2): Handscanner tippt wie eine Tastatur, aber schnell; Tasten mit höchstens so viel Abstand gelten als Scan
+const SCANNER_KEY_MS = 60;
+const SCANNER_MIN_LENGTH = 4;
+
+/** Eingabefeld, Textfeld oder bearbeitbarer Bereich: dort tippt der Mensch, der Scanner-Fang bleibt außen vor. */
+function typingTarget(target) {
+    return !!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+}
 
 /** U4: Jobnummer ohne Leerzeichen, groß („10061 - 1“ = „10061-1“), Job-ID ohne Bindestriche, klein. */
 function scanKey(value) {
@@ -58,6 +66,9 @@ const { Mixin } = Shopware;
  * Scan; ist er hier in Arbeit, meldet ihn der nächste Scan fertig (mit Prüfliste öffnet sich der Dialog). An der
  * Sammelstation gelten die Knöpfe der Sendung. Steht der Job woanders, sagt die Meldung, wo. Derselbe Code innerhalb
  * von SCAN_REPEAT_MS zählt nicht noch einmal (Scanner, die doppelt senden).
+ * 0.29 (W2, Benutzer 20.12.): Ein Scan schließt den Arbeitsgang ab – wartet der Job hier und ist dran, wird er gleich fertig
+ * gemeldet (Fertig ohne Start), läuft er hier, ebenso; mit Pflicht-Prüfliste öffnet sich der Fertig-Dialog. Der Scanner
+ * wirkt auch ohne Klick ins Feld (schnelle Tasten + Enter, nicht in Eingabefeldern; ohne offenen Dialog).
  * Welle 5 (Admin-Design 4.4, DESIGN.md 7.30): Filter, Suche/Scan und Sonderfunktionen in ldd-station-bar; „Heute fällig“ ist ein
  * Filter (zählt in der Leiste, „Zurücksetzen“ zeigt alles); die Erklärung ist eingeklappt; Maschinenwahl als ldd-picker.
  * Testtag 15.12.: Filterwahl gemerkt, ohne Wahl ungefiltert (A4); „Heute fertig“ ist keine eigene Spalte mehr, sondern ein
@@ -530,6 +541,9 @@ export default {
 
     created() {
         this.load();
+        this.scanBuffer = { text: '', at: 0, fast: true };
+        this.onScannerKey = (event) => this.scannerKey(event);
+        window.addEventListener('keydown', this.onScannerKey, true);
         this.timer = window.setInterval(() => {
             if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.rerouting && !this.bulk && !this.busyStep && !this.scanning) {
                 this.load();
@@ -538,6 +552,7 @@ export default {
     },
 
     beforeUnmount() {
+        window.removeEventListener('keydown', this.onScannerKey, true);
         window.clearInterval(this.timer);
         window.clearTimeout(this.termTimer);
     },
@@ -748,7 +763,9 @@ export default {
             }
             const now = Date.now();
             if (this.lastScan && this.lastScan.code === code && now - this.lastScan.at < SCAN_REPEAT_MS) {
+                // 0.29: doppelter Scan schließt nichts doppelt ab, sagt es aber
                 this.scanTerm = '';
+                this.createNotificationInfo({ message: this.$tc('ld-opus.scan.repeat', 0, { code }) });
                 return;
             }
             this.lastScan = { code, at: now };
@@ -772,6 +789,38 @@ export default {
             }
         },
 
+        /** 0.29: Scannereingabe ohne Fokus im Feld (Tasten im Abstand ≤ SCANNER_KEY_MS, Abschluss Enter). */
+        scannerKey(event) {
+            if (!this.mayWork || typingTarget(event.target) || event.ctrlKey || event.altKey || event.metaKey) {
+                return;
+            }
+            if (this.finishing || this.blocking || this.unblocking || this.rerouting || this.bulk || this.gangCreating) {
+                return;
+            }
+            const now = Date.now();
+            const buffer = this.scanBuffer;
+            if (now - buffer.at > 500) {
+                buffer.text = '';
+                buffer.fast = true;
+            } else if (buffer.text && now - buffer.at > SCANNER_KEY_MS) {
+                buffer.fast = false;
+            }
+            buffer.at = now;
+            if (event.key === 'Enter') {
+                const code = buffer.text;
+                buffer.text = '';
+                if (buffer.fast && code.length >= SCANNER_MIN_LENGTH) {
+                    event.preventDefault();
+                    this.scanTerm = code;
+                    this.scan();
+                }
+                return;
+            }
+            if (event.key.length === 1) {
+                buffer.text += event.key;
+            }
+        },
+
         async scanAction(item) {
             const number = item.job.jobNumber;
             const station = this.station.name;
@@ -787,9 +836,10 @@ export default {
                 }
                 return;
             }
-            if (item.status === 'waiting' && actions.includes('start')) {
+            // 0.29: Scan schließt ab, auch aus „Wartet“ (Fertig ohne Start); nur Start erlaubt → Start
+            if (item.status === 'waiting' && !actions.includes('finish') && actions.includes('start')) {
                 await this.start(item);
-            } else if (item.status === 'in_progress' && actions.includes('finish')) {
+            } else if (['waiting', 'in_progress'].includes(item.status) && actions.includes('finish')) {
                 if (item.checklist) {
                     this.askFinish(item);
                 } else {

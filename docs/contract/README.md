@@ -137,6 +137,10 @@ Laminat. Keine neuen Felder.
 **0.28 (Entwurf 20.12.2026 von der Hauptsitzung, Testtag T20-O1)**: Die Karte in der Warteschlange zeigt die Einstellungen
 des Schritts an dieser Maschine (z. B. Schnittart am Plotter): neues Feld `queueItem.settings`. Nur erweitert.
 
+**0.29 (Entwurf 20.12.2026 von der Hauptsitzung, W2/W3, Entscheidung des Benutzers 20.12.)**: Laufzettel zusätzlich mit
+Strichcode (Code 128, Jobnummer); Scannen an der Station schließt den Arbeitsgang ab; `JobStatusProvider::findByCode` für Ordos
+Suche (W1); `entry.remaining` mit offenen Arbeitsgängen und geschätzter Dauer für Ordos Termin-Ampel (W3). Nur erweitert.
+
 Ungültige Bodies (falscher Typ, zu langer Text) lehnt der Controller mit Shopwares Standardfehler 400
 `FRAMEWORK__INVALID_REQUEST_PARAMETER` ab; fachliche Prüfungen beim Speichern kommen als 422
 `OPUS__VALIDATION_FAILED` mit `meta.errors` (Pfad + Satz je Feld).
@@ -2467,6 +2471,57 @@ Prüfliste der Verpackung. Für den Plotter ist sie die wichtigste Angabe.
 - Die Karte zeigt sie als eine Zeile „Schnittart: Anschnitt nach Kontur · …“. Das Material steht schon in der Kopfzeile (aus der
   Bestellung) und wird dort nicht wiederholt, wenn der Wert gleich ist.
 - Keine Ereignisse, kein Lesedienst für andere Plugins betroffen.
+
+## 0.29 (Entwurf 20.12.2026, Hauptsitzung; W2 und W3, Entscheidung des Benutzers 20.12.): Scannen und Restzeit
+
+Grundlage: `fragenkatalog/VORSCHLAEGE-SHOP-ARBEITSPLATZ.md`, W2 (Opus führt: Laufzettel mit Barcode/QR, Scannen öffnet die
+Akte bzw. schließt an der Station den Arbeitsgang ab; Handscanner tippt wie eine Tastatur) und W3 (Ordo führt: Ampel für den
+Liefertermin; Opus liefert die noch fehlenden Arbeitsgänge und ihre Dauer). Proba setzt den Code auf das Auftragsblatt, Ordos
+Suche (W1) nimmt ihn an. **Nur erweitert.**
+
+### 1. Codes auf dem Laufzettel (W2)
+- **QR-Code** wie bisher (U4): Inhalt = Job-ID (32 Hex-Zeichen).
+- **Neu: Strichcode Code 128** darunter, Inhalt = Jobnummer genau wie gedruckt (z. B. `ND2_270001 - 1`), für 1D-Handscanner,
+  die keinen QR lesen. Opus erzeugt ihn selbst als SVG (keine neue Bibliothek); Klartext darunter.
+- Beide Codes enden beim Scanner mit Enter; Opus wertet beide gleich aus.
+
+### 2. Scannen in Opus
+- **An einer Station** (Feld „Laufzettel scannen“ und neu: Scannereingabe ohne Fokus, erkannt an schnellem Tippen + Enter):
+  Scan = **Arbeitsgang abschließen**. Wartet der Job hier und ist dran → fertig melden (Start und Fertig in einem, wie
+  `finish` aus `waiting`, 0.1). Läuft er hier → fertig. Pflicht-Prüfliste (0.11) → der Dialog „Fertig“ öffnet sich.
+  Sammelform: jeder Laufzettel schließt seinen Job ab; „Alle fertig“ bleibt der Knopf der Sammelform-Karte. Steht der Job woanders
+  oder ist er angehalten → Meldung wie bisher (U4), nichts wird geändert. **Änderung zu U4:** bisher startete der erste Scan
+  nur; jetzt schließt er ab (Benutzer 20.12.).
+- **Außerhalb einer Station** (Suchfeld „Job suchen“ in Opus): ein Treffer bzw. genau eine passende Jobnummer → Akte öffnet
+  sich direkt (wie Ü1).
+
+### 3. Lesedienst für Ordos Suche (W1)
+- `JobStatusProvider::findByCode(string $code, Context): list<entry>`: Job-ID, Jobnummer (genau), Grundnummer („270001 - 1“,
+  auch ohne Leerzeichen) oder Bestellnummer; höchstens 20 Einträge. **Reihenfolge (Ordo 20.12.):** 1. Job-ID (QR, dann nur
+  dieser eine Eintrag), 2. genaue Jobnummer (Strichcode), 3. Grundnummer, 4. Bestellnummer; innerhalb einer Stufe der neueste
+  Job zuerst. Ein eindeutiger Scan steht damit immer vorn; Ersatz-Jobs zählen hier **mit**
+  (ein gescannter ND-Laufzettel soll seinen Job finden). Ordo öffnet damit seine Akte der Position bzw. springt zu Opus
+  (Sprung wie Ü1). Leere Liste = kein Opus-Code.
+
+### 4. Restzeit je Position (W3)
+- `entry.remaining` (`job-status.schema.json#/$defs/remaining`), in `forLineItem`, `forOrder`, `forLineItems`, `findByCode`:
+  offene Schritte ab dem aktuellen in Reihenfolge mit `workSeconds` (Bearbeitung) und `throughSeconds` (Durchlauf an der
+  Station mit Warten), Summen dazu. `null` bei fertigem oder abgebrochenem Job.
+- Schätzung aus Opus' eigenen Kennzahlen (wie `admin-metrics`): Median der letzten 30 Tage **an der Station** (mindestens 5
+  Werte), sonst **des Prozesses** über alle Maschinen, sonst Vorgabe (1 h Bearbeitung, 4 h Durchlauf). `basis` und `samples`
+  sagen, worauf die Zahl beruht. Läuft ein Schritt schon, zählt bei `workSeconds` nur der Rest (mindestens 0).
+- **Zeitbasis (Ordo 20.12.):** Opus kennt keine Arbeitszeiten oder Schichten. `throughSeconds` ist **Kalenderzeit** (dran bis
+  fertig, mit Nächten und Wochenenden, wie in den Kennzahlen); der Median enthält damit die üblichen Nächte und Wochenenden
+  schon. Ordo zieht davon **keine** Wochenenden mehr ab, sondern rechnet „fertig ≈ jetzt + throughSeconds“ und rundet dann
+  auf den nächsten Arbeitstag seines Kalenders. `workSeconds` ist reine Bearbeitungszeit (Start bis Fertig) und nur Info.
+  Bekommt Opus später Arbeitszeiten je Station, kommt ein eigenes Feld dazu; die Bedeutung von `throughSeconds` bleibt.
+- Opus rechnet **keine** Arbeitstage und keine Ampel: Kalender, Feiertage und Grenzen grün/gelb/rot macht Ordo (W3). Die
+  Kennzahlen werden je Anfrage höchstens einmal gelesen und kurz zwischengespeichert (Kosten: eine Abfrage je Aufruf).
+
+### 5. Umsetzung (nach Freigabe)
+- Kern: `Code128` (SVG), Laufzettel-Vorlage, `JobStatusProvider::findByCode` und `remaining` (Schätzung aus
+  `MetricsReader` o. Ä.), Shop-Tests.
+- Arbeitsplatz: Scan schließt ab, Scannereingabe ohne Fokus an der Station, ein Treffer in „Job suchen“ öffnet die Akte.
 
 ## Abgestimmte Punkte (0.1)
 Alle von der Produktion bestätigt; dazu ergänzt: `actor.type` = `integration` (z. B. „Ordo“ bei `job.created`),

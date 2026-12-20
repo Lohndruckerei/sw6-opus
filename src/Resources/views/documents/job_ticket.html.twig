@@ -25,6 +25,7 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
         .lo-ticket .lo-replacement { font-size: 9.5pt; font-weight: bold; margin: 1mm 0; }
         .lo-ticket .lo-express { font-size: 14pt; font-weight: bold; border: 0.6mm solid #000; padding: 1mm 3mm; display: inline-block; }
         .lo-ticket .lo-qr img { width: 32mm; height: 32mm; }
+        .lo-ticket .lo-barcode img { height: 11mm; max-width: 100%; }
         .lo-ticket .lo-small { font-size: 7.5pt; color: #444; }
         .lo-ticket .lo-check { font-size: 8.5pt; margin-top: 0.6mm; }
         .lo-ticket .lo-route td.lo-box { width: 8mm; text-align: center; font-size: 12pt; }
@@ -42,6 +43,11 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
                         {% if ldOpus.express %}<div class="lo-express">{{ l.express }}</div>{% endif %}
                         {% if ldOpus.replacementSummary %}<div class="lo-replacement">{{ ldOpus.replacementSummary }}</div>{% endif %}
                         <div>{{ l.due }}: <strong>{{ ldOpus.dueDate ?: '–' }}</strong> · {{ l.priority }} {{ ldOpus.priority }}</div>
+                        {# 0.29 (W2): Strichcode der Jobnummer für 1D-Handscanner #}
+                        {% if ldOpus.barcode %}
+                            <div class="lo-barcode"><img src="{{ ldOpus.barcode }}" alt="{{ ldOpus.jobNumber }}"></div>
+                            <div class="lo-small">{{ l.scanBar }}</div>
+                        {% endif %}
                     </td>
                     <td class="lo-qr" style="text-align: right; width: 36mm;">
                         {% if ldOpus.qr %}

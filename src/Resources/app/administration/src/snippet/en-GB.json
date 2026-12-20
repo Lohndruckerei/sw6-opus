@@ -183,13 +183,14 @@
         },
         "scan": {
             "label": "Scan job ticket",
-            "help": "Scan the QR code on the job ticket or type the job number and press Enter, e.g. “10061-1”. If the job is waiting here, it starts; if it is in progress here, the next scan finishes it. With a checklist the finish dialog opens.",
+            "help": "Scan the job ticket (QR code or barcode) or type the job number and press Enter, e.g. “10061-1”. The scan finishes the step here – even if the job is still waiting. With a checklist the finish dialog opens. The scanner works without clicking into this field.",
             "placeholder": "Scan or job number …",
             "blocked": "{number} is on hold at {station}: {reason} Use “Release” on the card first.",
             "alreadyDone": "{number} is already done at {station}.",
-            "notAllowed": "{number} can neither be started nor finished at {station} right now.",
+            "notAllowed": "{number} cannot be finished at {station} right now.",
             "elsewhere": "{number} is not up at {station}, but: {where}.",
             "several": "Several jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”. | Several jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”. | {n} jobs match “{code}”. Please scan the QR code or the full job number, e.g. “10061-1”.",
+            "repeat": "“{code}” was just scanned – nothing finished twice.",
             "none": "No job found for “{code}”."
         },
         "search": {
