@@ -24,7 +24,7 @@
               "station": { "oneOf": [{ "$ref": "#/$defs/station" }, { "type": "null" }] },
               "status": { "enum": ["waiting", "in_progress", "blocked"] },
               "workSeconds": { "type": "integer", "minimum": 0, "description": "Bearbeitungszeit (Start bis Fertig), Median; bei in_progress abzüglich der schon gelaufenen Zeit, mindestens 0" },
-              "throughSeconds": { "type": "integer", "minimum": 0, "description": "Durchlaufzeit an der Station (dran bis Fertig, mit Warten), Median" },
+              "throughSeconds": { "type": "integer", "minimum": 0, "description": "Durchlaufzeit an der Station (dran bis Fertig, mit Warten), Median; Kalenderzeit mit Nächten und Wochenenden (keine Arbeitszeit-Sekunden)" },
               "basis": { "enum": ["station", "process", "default"], "description": "station = Median der Station (mind. 5 Werte in 30 Tagen), process = Median des Prozesses über alle Maschinen, default = Vorgabe (work 1 h, through 4 h)" },
               "samples": { "type": "integer", "minimum": 0, "description": "Anzahl der Werte, auf denen der Median beruht (0 bei default)" }
             }
