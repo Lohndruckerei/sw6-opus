@@ -94,7 +94,6 @@ export default {
                     v-model="scanTerm"
                     :aria-label="$tc('ld-opus.scan.label')"
                     :placeholder="$tc('ld-opus.scan.placeholder')"
-                    :disabled="scanning"
                     v-tooltip="$tc('ld-opus.scan.help')"
                 />
             </form>
