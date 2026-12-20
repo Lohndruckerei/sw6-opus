@@ -2,6 +2,7 @@ import './acl';
 // „Nur ansehen“ (Admin-Design 2.3.0): luCanEdit für Komponenten im Arbeitsplatz-Rahmen
 import './mixin/lu-edit';
 import { registerStationType, registerWorkspace } from '../../ld-admin-design/workspace';
+import { mainMenuEntry } from '../../ld-admin-design/mainmenu';
 import { buildCounts, buildEntries, buildNotices, stationTypeCounts } from './workspace-nav';
 import { openProblem, stepIdOf } from './problem-host';
 
@@ -79,7 +80,7 @@ const COLOR = '#0B6E79';
  *   /opus/kennzahlen              Kennzahlen (Admin-API 0.4)
  */
 Shopware.Module.register('ld-opus', {
-    type: 'core',
+    type: 'plugin',
     name: 'ld-opus',
     title: 'ld-opus.general.mainMenuItem',
     description: 'ld-opus.general.description',
@@ -132,17 +133,9 @@ Shopware.Module.register('ld-opus', {
         },
     },
 
-    navigation: [
-        {
-            id: 'ld-opus',
-            label: 'ld-opus.general.mainMenuItem',
-            color: COLOR,
-            icon: 'regular-printer',
-            path: 'ld.opus.workspace',
-            privilege: 'ld_opus.viewer',
-            position: 16,
-        },
-    ],
+    // DESIGN.md 7.44 (Admin-Design 4.14): Eintrag „Opus“ unter dem gemeinsamen Hauptpunkt „Lohndruckerei“, öffnet die
+    // Einrichtung; den Arbeitsplatz öffnet der gemeinsame Unterpunkt „Arbeitsplatz“ der Vorlage
+    navigation: [mainMenuEntry({ path: 'ld.opus.setup', privilege: 'ld_opus.viewer', icon: 'regular-printer', color: COLOR })],
 });
 
 // Gemeinsamer Workspace-Guard und Umschalter (DESIGN.md 7.12): Mitarbeiter mit ausschließlich Arbeitsplatz-Rechten
