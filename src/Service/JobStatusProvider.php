@@ -102,7 +102,8 @@ class JobStatusProvider
         if (mb_strlen($code) < 2) {
             return [];
         }
-        if (Uuid::isValid($code)) {
+        // Scanner können Großbuchstaben senden; Uuid::isValid kennt nur Kleinbuchstaben
+        if (Uuid::isValid(strtolower($code))) {
             $ids = [strtolower($code)];
         } else {
             $parts = [
