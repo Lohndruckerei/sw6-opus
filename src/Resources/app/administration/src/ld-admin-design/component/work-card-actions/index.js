@@ -1,0 +1,95 @@
+/* GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/**
+ * Fuß einer Arbeitskarte (ab 4.12, 7.41): rechts unten Menü „⋯“ (Nebenaktionen) und daneben der Hauptknopf `ldd-next-step`.
+ * Nur intern von `ldd-work-card` benutzt; Reihenfolge der Nebenaktionen wie in `ldd-station-actions` (7.20).
+ */
+export default {
+    template: `
+<div v-if="actions.length || nextStep" class="ldd-work-card-actions">
+    <div v-if="actions.length" class="ldd-work-card-actions__more">
+        <mt-button
+            size="small"
+            variant="secondary"
+            class="is--icon"
+            aria-haspopup="menu"
+            :aria-expanded="open ? 'true' : 'false'"
+            :aria-label="$tc('ldd-design.stationActions.more')"
+            :disabled="busy"
+            v-tooltip="$tc('ldd-design.stationActions.more')"
+            @click.stop="open = !open"
+        >
+            <mt-icon name="regular-ellipsis-h" size="12px" />
+        </mt-button>
+        <div v-if="open" class="ldd-work-card-actions__menu" role="menu">
+            <button
+                v-for="item in items"
+                :key="item.key"
+                type="button"
+                role="menuitem"
+                class="ldd-work-card-actions__item"
+                :disabled="!!item.disabled"
+                :title="item.tooltip || null"
+                @click.stop="pick(item)"
+            >{{ item.text }}</button>
+        </div>
+    </div>
+    <ldd-next-step
+        v-if="nextStep"
+        v-bind="nextStep"
+        compact
+        :busy="busy"
+        @next="$emit('next', $event)"
+        @substep="$emit('substep', $event)"
+    />
+</div>`,
+
+    emits: ['action', 'next', 'substep'],
+
+    props: {
+        actions: { type: Array, default: () => [] },
+        nextStep: { type: Object, default: null },
+        busy: { type: Boolean, default: false },
+    },
+
+    data() {
+        return { open: false };
+    },
+
+    computed: {
+        items() {
+            const order = ['back', 'problem', 'followup', 'reroute', 'move', 'skip', 'hold', 'resume'];
+            const rank = (item) => {
+                const index = order.indexOf(item.key);
+
+                return index === -1 ? order.length : index;
+            };
+
+            return this.actions
+                .map((item, position) => ({ item, position }))
+                .sort((a, b) => (rank(a.item) - rank(b.item)) || (a.position - b.position))
+                .map(({ item }) => ({
+                    ...item,
+                    text: item.label || (order.includes(item.key) ? this.$tc(`ldd-design.stationActions.${item.key}`) : item.key),
+                }));
+        },
+    },
+
+    created() {
+        document.addEventListener('click', this.close);
+    },
+
+    beforeUnmount() {
+        document.removeEventListener('click', this.close);
+    },
+
+    methods: {
+        close() {
+            this.open = false;
+        },
+
+        pick(item) {
+            this.open = false;
+            this.$emit('action', item.key);
+        },
+    },
+};

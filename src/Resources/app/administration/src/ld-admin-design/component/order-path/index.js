@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.9.0 (daecbf3) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Auftragsweg (DESIGN.md 7.20, ab 4.0): Leiste der Stationen einer Position, z. B. Annahme ✓ → Prüfen ✓ → RIP ● → Mimaki D → Verpacken → Versand.
  * Reine Anzeige; den Weg stellt das Plugin zusammen (Ordo), die Leiste zeichnet ihn.

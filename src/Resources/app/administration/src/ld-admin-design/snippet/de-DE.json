@@ -318,6 +318,41 @@
         "stationHead": {
             "label": "Stationskopf",
             "help": "Titel mit Zahl, darunter Filter und Werkzeuge in einer Zeile, die Erklärung steht eingeklappt unten."
+        },
+        "nextStep": {
+            "to": "Weiter an {station}",
+            "short": "Weiter",
+            "finish": "Abschließen",
+            "note": "Notiz",
+            "checks": "Vor dem Weitergeben prüfen",
+            "target": "Wohin?",
+            "default": "(Regelweg)",
+            "firstDo": "Erst „{step}“ ausführen",
+            "failed": "Das hat nicht geklappt.",
+            "outbound": "Das geht an {recipient}. Bitte kurz prüfen, bevor du bestätigst.",
+            "after": "Danach geht es an {station}."
+        },
+        "workCard": {
+            "select": "{number} auswählen"
+        },
+        "workList": {
+            "selectAll": "Alle auswählen",
+            "selected": "{count} gewählt",
+            "clear": "Auswahl aufheben",
+            "nextAll": "Weiter an {station} ({count})",
+            "emptyTitle": "Nichts zu tun",
+            "emptyText": "An dieser Station liegt gerade nichts an.",
+            "shown": "{shown} von {total}",
+            "more": "Mehr laden",
+            "prev": "Zurück",
+            "next": "Weiter"
+        },
+        "dateField": {
+            "clear": "Datum entfernen"
+        },
+        "mainMenu": {
+            "title": "Lohndruckerei",
+            "workspace": "Arbeitsplatz"
         }
     }
 }

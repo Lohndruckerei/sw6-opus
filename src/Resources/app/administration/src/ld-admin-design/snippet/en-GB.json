@@ -318,6 +318,41 @@
         "stationHead": {
             "label": "Station header",
             "help": "Title with count, filters and tools in one row below, the explanation stays collapsed at the bottom."
+        },
+        "nextStep": {
+            "to": "Continue to {station}",
+            "short": "Continue",
+            "finish": "Complete",
+            "note": "Note",
+            "checks": "Check before passing on",
+            "target": "Where to?",
+            "default": "(standard route)",
+            "firstDo": "Do “{step}” first",
+            "failed": "That did not work.",
+            "outbound": "This goes to {recipient}. Please check briefly before you confirm.",
+            "after": "Afterwards it goes to {station}."
+        },
+        "workCard": {
+            "select": "Select {number}"
+        },
+        "workList": {
+            "selectAll": "Select all",
+            "selected": "{count} selected",
+            "clear": "Clear selection",
+            "nextAll": "Continue to {station} ({count})",
+            "emptyTitle": "Nothing to do",
+            "emptyText": "Nothing is waiting at this station right now.",
+            "shown": "{shown} of {total}",
+            "more": "Load more",
+            "prev": "Back",
+            "next": "Next"
+        },
+        "dateField": {
+            "clear": "Clear date"
+        },
+        "mainMenu": {
+            "title": "Lohndruckerei",
+            "workspace": "Workspace"
         }
     }
 }

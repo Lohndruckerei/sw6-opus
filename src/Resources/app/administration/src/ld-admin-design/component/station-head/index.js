@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.9.0 (daecbf3) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Stationskopf (ab 4.9, DESIGN.md 7.37, Testtag A3 / L3): ein Seitenkopf für alle Stationsseiten, damit sie überall gleich aufgebaut sind.
  *
@@ -7,6 +7,9 @@
  *       <template #search>…</template>
  *       <template #filters>…</template>
  *   </ldd-station-head>
+ *
+ * Ab 4.12 für die Akte (7.41): Slot `meta` (Kunde, Datum, Betrag …), `notice` (Warnung unter dem Titel, z. B. „Rechnungskauf gesperrt“, mit Link) und
+ * `chips` (rechts: Arbeitsplatz-Sprung, Zahlstatus). Im Kopf der Akte gelten frühester Termin und Sammelstatus; Status je Position stehen in den Positionszeilen.
  *
  * Aufbau von oben nach unten: **Titel mit Zahl** (`count`, `count-info` für eine graue Info-Zahl), optional eine Zeile `subtitle`,
  * darunter die **Stationsleiste** (`ldd-station-bar`: Filter und Suche links, Werkzeuge rechts), zuunterst die **Erklärkarte**
@@ -24,8 +27,11 @@ export default {
             :class="{ 'is--info': countInfo }"
         >{{ count }}</span>
         <slot name="title-extra" />
+        <span v-if="$slots.chips" class="ldd-station-head__chips"><slot name="chips" /></span>
     </div>
     <p v-if="subtitle" class="ldd-station-head__sub">{{ subtitle }}</p>
+    <p v-if="$slots.meta" class="ldd-station-head__meta"><slot name="meta" /></p>
+    <div v-if="$slots.notice" class="ldd-station-head__notice" role="status"><slot name="notice" /></div>
 
     <ldd-station-bar
         v-if="$slots.filters || $slots.search || tools.length"

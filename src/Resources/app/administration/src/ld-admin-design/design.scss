@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.9.0 (daecbf3) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -3275,4 +3275,198 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         color: $p-text2;
         font-size: 13px;
     }
+}
+
+// Weiter-Knopf (4.10, DESIGN.md 7.38)
+.ldd-next-step {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+
+    &__checks,
+    &__targets {
+        margin: 0 0 12px;
+        padding: 8px 12px;
+        border: 1px solid var(--ldd-border, #d1d9e0);
+        border-radius: 6px;
+
+        legend {
+            padding: 0 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+    }
+
+    &__check,
+    &__target {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 3px 0;
+        cursor: pointer;
+
+        em {
+            color: var(--ldd-text-muted, #52667a);
+            font-style: normal;
+        }
+    }
+}
+
+// Station-Kopf in der Akte (4.12)
+.ldd-station-head {
+    &__chips { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+    &__meta { margin: 2px 0 0; color: $p-text2; font-size: 13px; }
+    &__notice {
+        margin-top: 6px;
+        padding: 6px 10px;
+        border: 1px solid $p-border;
+        border-left: 3px solid var(--ldd-critical, #de294c);
+        border-radius: 4px;
+        font-size: 13px;
+    }
+}
+
+// Arbeitskarte und Kartenliste (4.12, DESIGN.md 7.41)
+.ldd-work-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid $p-border;
+    border-radius: 8px;
+    background: var(--ldd-surface, #fff);
+
+    &.is--clickable { cursor: pointer; &:hover { border-color: var(--ldd-focus, #189eff); } }
+    &.is--selected { background: var(--ldd-surface-selected, #eef6ff); }
+    &:focus-visible { outline: 2px solid var(--ldd-focus, #189eff); outline-offset: 1px; }
+
+    &__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+    &__title { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 15px; font-weight: 700; }
+    &__customer { color: $p-text2; font-size: 13px; font-weight: 400; }
+    &__meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+    &__content { display: flex; gap: 8px; font-size: 13px; }
+    &__quantity { font-weight: 600; }
+    &__extra { padding-top: 6px; border-top: 1px dashed $p-border; }
+    &__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid $p-border; &.is--inline { padding: 0; border: 0; margin-left: 8px; } }
+    &__positions { margin: 0; padding: 0; list-style: none; }
+    &__position { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; border-top: 1px solid $p-border; &:first-child { border-top: 0; } &.is--selected { background: var(--ldd-surface-selected, #eef6ff); } }
+    &__position-label { flex: 1 1 160px; min-width: 0; }
+    &__position-action { margin-left: auto; }
+
+    &.is--dense {
+        padding: 6px 10px;
+        gap: 2px;
+        .ldd-work-card__title { font-size: 14px; }
+        .ldd-work-card__content { font-size: 12px; }
+    }
+}
+
+.ldd-work-card-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+
+    &__more { position: relative; }
+    &__menu {
+        position: absolute;
+        right: 0;
+        bottom: 100%;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        min-width: 160px;
+        padding: 4px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: var(--ldd-surface, #fff);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    }
+    &__item { padding: 6px 10px; border: 0; background: transparent; text-align: left; cursor: pointer; &:hover:not(:disabled) { background: var(--ldd-surface-selected, #eef6ff); } &:disabled { opacity: 0.5; cursor: default; } }
+}
+
+.ldd-work-list {
+    &__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; padding: 6px 10px; border: 1px solid $p-border; border-radius: 6px; &.is--active { background: var(--ldd-surface-selected, #eef6ff); } }
+    &__all { display: inline-flex; align-items: center; gap: 6px; }
+    &__spacer { flex: 1; }
+    &__clear { border: 0; background: transparent; color: var(--ldd-focus, #189eff); cursor: pointer; text-decoration: underline; }
+    &__items { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    &__pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+    &__pages { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+    &__shown { color: $p-text2; font-size: 12px; }
+}
+
+// Datumsfeld (4.11, DESIGN.md 7.39)
+.ldd-date-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    &__label {
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    &__control {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    &__input {
+        width: 100%;
+        min-height: 36px;
+        padding: 6px 10px;
+        border: 1px solid var(--ldd-border, #d1d9e0);
+        border-radius: 6px;
+        background: var(--ldd-surface, #fff);
+        color: inherit;
+        font: inherit;
+
+        &:focus-visible {
+            outline: 2px solid var(--ldd-focus, #189eff);
+            outline-offset: 1px;
+        }
+
+        &:disabled {
+            opacity: 0.6;
+        }
+    }
+
+    &__clear {
+        position: absolute;
+        right: 36px;
+        padding: 4px;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+    }
+
+    &__hint {
+        margin: 0;
+        font-size: 12px;
+        color: var(--ldd-text-muted, #52667a);
+
+        &.is--error {
+            color: var(--ldd-critical, #de294c);
+        }
+    }
+
+    &.has--error &__input {
+        border-color: var(--ldd-critical, #de294c);
+    }
+}
+
+.ldd-next-step__outbound {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border: 1px solid $p-border;
+    border-left: 3px solid var(--ldd-warning, #ff9800);
+    border-radius: 4px;
+    font-size: 13px;
 }
