@@ -2497,7 +2497,9 @@ Suche (W1) nimmt ihn an. **Nur erweitert.**
 
 ### 3. Lesedienst für Ordos Suche (W1)
 - `JobStatusProvider::findByCode(string $code, Context): list<entry>`: Job-ID, Jobnummer (genau), Grundnummer („270001 - 1“,
-  auch ohne Leerzeichen) oder Bestellnummer; höchstens 20 Einträge, genaue Jobnummer zuerst; Ersatz-Jobs zählen hier **mit**
+  auch ohne Leerzeichen) oder Bestellnummer; höchstens 20 Einträge. **Reihenfolge (Ordo 20.12.):** 1. Job-ID (QR, dann nur
+  dieser eine Eintrag), 2. genaue Jobnummer (Strichcode), 3. Grundnummer, 4. Bestellnummer; innerhalb einer Stufe der neueste
+  Job zuerst. Ein eindeutiger Scan steht damit immer vorn; Ersatz-Jobs zählen hier **mit**
   (ein gescannter ND-Laufzettel soll seinen Job finden). Ordo öffnet damit seine Akte der Position bzw. springt zu Opus
   (Sprung wie Ü1). Leere Liste = kein Opus-Code.
 
@@ -2508,6 +2510,11 @@ Suche (W1) nimmt ihn an. **Nur erweitert.**
 - Schätzung aus Opus' eigenen Kennzahlen (wie `admin-metrics`): Median der letzten 30 Tage **an der Station** (mindestens 5
   Werte), sonst **des Prozesses** über alle Maschinen, sonst Vorgabe (1 h Bearbeitung, 4 h Durchlauf). `basis` und `samples`
   sagen, worauf die Zahl beruht. Läuft ein Schritt schon, zählt bei `workSeconds` nur der Rest (mindestens 0).
+- **Zeitbasis (Ordo 20.12.):** Opus kennt keine Arbeitszeiten oder Schichten. `throughSeconds` ist **Kalenderzeit** (dran bis
+  fertig, mit Nächten und Wochenenden, wie in den Kennzahlen); der Median enthält damit die üblichen Nächte und Wochenenden
+  schon. Ordo zieht davon **keine** Wochenenden mehr ab, sondern rechnet „fertig ≈ jetzt + throughSeconds“ und rundet dann
+  auf den nächsten Arbeitstag seines Kalenders. `workSeconds` ist reine Bearbeitungszeit (Start bis Fertig) und nur Info.
+  Bekommt Opus später Arbeitszeiten je Station, kommt ein eigenes Feld dazu; die Bedeutung von `throughSeconds` bleibt.
 - Opus rechnet **keine** Arbeitstage und keine Ampel: Kalender, Feiertage und Grenzen grün/gelb/rot macht Ordo (W3). Die
   Kennzahlen werden je Anfrage höchstens einmal gelesen und kurz zwischengespeichert (Kosten: eine Abfrage je Aufruf).
 
