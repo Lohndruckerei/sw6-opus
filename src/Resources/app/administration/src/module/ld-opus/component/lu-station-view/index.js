@@ -758,14 +758,21 @@ export default {
         /** U4: Code aus dem Scan-Feld – Start, Fertig oder Meldung, wo der Job steht. */
         async scan() {
             const code = this.scanTerm.trim();
-            if (code.length < 2 || this.scanning) {
+            if (code.length < 2) {
                 return;
             }
             const now = Date.now();
+            // anderer Code, während ein Scan noch läuft: verwerfen (derselbe Code meldet sich unten als doppelt)
+            if (this.scanning && !(this.lastScan && this.lastScan.code === code)) {
+                return;
+            }
             if (this.lastScan && this.lastScan.code === code && now - this.lastScan.at < SCAN_REPEAT_MS) {
                 // 0.29: doppelter Scan schließt nichts doppelt ab, sagt es aber
                 this.scanTerm = '';
                 this.createNotificationInfo({ message: this.$tc('ld-opus.scan.repeat', 0, { code }) });
+                return;
+            }
+            if (this.scanning) {
                 return;
             }
             this.lastScan = { code, at: now };
