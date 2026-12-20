@@ -2488,11 +2488,12 @@ Suche (W1) nimmt ihn an. **Nur erweitert.**
 ### 2. Scannen in Opus
 - **An einer Station** (Feld „Laufzettel scannen“ und neu: Scannereingabe ohne Fokus, erkannt an schnellem Tippen + Enter):
   Scan = **Arbeitsgang abschließen**. Wartet der Job hier und ist dran → fertig melden (Start und Fertig in einem, wie
-  `finish` aus `waiting`, 0.1; Protokoll-Grund „per Scan“). Läuft er hier → fertig. Pflicht-Prüfliste (0.11) → der Dialog
-  „Fertig“ öffnet sich (A9-Übersicht, ein Klick). Sammelform an dieser Maschine → „Alle fertig“-Dialog. Steht der Job woanders
+  `finish` aus `waiting`, 0.1). Läuft er hier → fertig. Pflicht-Prüfliste (0.11) → der Dialog „Fertig“ öffnet sich.
+  Sammelform: jeder Laufzettel schließt seinen Job ab; „Alle fertig“ bleibt der Knopf der Sammelform-Karte. Steht der Job woanders
   oder ist er angehalten → Meldung wie bisher (U4), nichts wird geändert. **Änderung zu U4:** bisher startete der erste Scan
   nur; jetzt schließt er ab (Benutzer 20.12.).
-- **Außerhalb einer Station** (Suchfeld „Job suchen“ in Opus): ein Treffer → Akte öffnet sich direkt (wie Ü1).
+- **Außerhalb einer Station** (Suchfeld „Job suchen“ in Opus): ein Treffer bzw. genau eine passende Jobnummer → Akte öffnet
+  sich direkt (wie Ü1).
 
 ### 3. Lesedienst für Ordos Suche (W1)
 - `JobStatusProvider::findByCode(string $code, Context): list<entry>`: Job-ID, Jobnummer (genau), Grundnummer („270001 - 1“,
