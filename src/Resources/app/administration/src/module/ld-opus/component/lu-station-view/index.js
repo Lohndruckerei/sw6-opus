@@ -218,7 +218,7 @@ export default {
                 :item="item"
                 :can-work="mayWork"
                 :shipping-held="!!item.collect && heldGroups.has(item.collect.groupId)"
-                :busy="busyStep === item.stepId"
+                :busy="busyStep === item.stepId || doneSteps.some((d) => d.id === item.stepId)"
                 @start="start"
                 @finish="askFinish"
                 @block="openBlock"
@@ -378,6 +378,9 @@ export default {
             showAll: readShowAll(),
             busyStep: null,
             finishing: null,
+            // Gesamttest 21.12. (2610057): eben abgeschlossene Schritte, bis eine danach gestartete Ladung sie nicht mehr zeigt –
+            // sonst steht „Fertig“ noch Sekunden auf der Karte und ein zweiter Klick öffnet den Dialog erneut
+            doneSteps: [],
             blocking: null,
             unblocking: null,
             rerouting: null,
@@ -589,9 +592,12 @@ export default {
 
         async load() {
             this.isLoading = true;
+            const startedAt = Date.now();
             try {
                 const request = this.term.trim() ? { term: this.term.trim() } : {};
                 this.queue = await opusApi.queue(this.station.id, request);
+                // nur Sperren behalten, die nach dem Start dieser Ladung entstanden sind (ältere Ladung = alter Stand)
+                this.doneSteps = this.doneSteps.filter((d) => d.at >= startedAt);
                 this.$emit('changed', this.queue.station);
                 await this.loadGangs();
             } catch (error) {
@@ -647,6 +653,7 @@ export default {
                         await opusApi.start(item.stepId, item.status);
                     } else {
                         await opusApi.finish(item.stepId, item.status, note, null);
+                        this.doneSteps.push({ id: item.stepId, at: Date.now() });
                         clearChecklistDraft(item.stepId);
                     }
                     done += 1;
@@ -715,6 +722,9 @@ export default {
         },
 
         askFinish(item) {
+            if (this.doneSteps.some((d) => d.id === item.stepId)) {
+                return;
+            }
             this.modalError = null;
             this.finishing = item;
             this.loadChecklist(item);
@@ -894,6 +904,7 @@ export default {
             this.busyStep = item.stepId;
             try {
                 await opusApi.finish(item.stepId, item.status, note, checklist);
+                this.doneSteps.push({ id: item.stepId, at: Date.now() });
                 clearChecklistDraft(item.stepId);
                 this.createNotificationSuccess({
                     message: item.nextStation
