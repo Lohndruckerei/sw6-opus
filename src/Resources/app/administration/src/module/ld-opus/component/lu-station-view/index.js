@@ -190,16 +190,9 @@ export default {
         <a href="#" @click.prevent="showAll = true">{{ $tc('ld-opus.station.showAll') }}</a>
     </p>
 
-    <mt-empty-state
-        v-if="queue && !hasAnything"
-        :headline="$tc('ld-opus.station.emptyTitle', 0, { station: station.name })"
-        :description="$tc('ld-opus.station.emptyText')"
-        icon="regular-checkmark-s"
-        :button-text="$tc('ld-opus.station.reload')"
-        @button-click="load"
-    />
-
-    <div v-else class="lu-station-view__columns" :class="'lu-station-view__columns--' + columns.length">
+    <!-- Volltest 2 (A-30): immer dieselben Spalten, auch wenn nichts offen ist; der leere Zustand steht je Spalte
+         („Kein Job wartet.“), statt einer eigenen Seite „Nichts zu tun“ mit zweitem „Neu laden“ -->
+    <div class="lu-station-view__columns" :class="'lu-station-view__columns--' + columns.length">
         <section
             v-for="column in columns"
             :key="column.key"
@@ -447,8 +440,12 @@ export default {
             // 0.26: nur an Stationen mit Sammelformen (RIP, Drucker), Schalter in der Stations-Einrichtung
             if (this.mayWork && this.station.gangs) {
                 list.push({
+                    // Volltest 2 (A-30): erst ab zwei wartenden Jobs (oder einer offenen Sammelform zum Ergänzen) aktiv
                     key: 'gang', icon: 'regular-layer-group', edit: true,
-                    label: this.$tc('ld-opus.gang.create.open'), tooltip: this.$tc('ld-opus.gang.create.openHelp'),
+                    disabled: (this.queue?.waiting || []).length < 2 && !this.gangs.length,
+                    label: this.$tc('ld-opus.gang.create.open'),
+                    tooltip: (this.queue?.waiting || []).length < 2 && !this.gangs.length
+                        ? this.$tc('ld-opus.gang.create.openDisabledHelp') : this.$tc('ld-opus.gang.create.openHelp'),
                 });
             }
             list.push({ key: 'reload', icon: 'regular-sync', label: this.$tc('ld-opus.station.reload'), disabled: this.isLoading });

@@ -1582,7 +1582,8 @@
                 },
                 "groupTitleOrders": "Bestellungen {orders}",
                 "dueSpread": "Unterschiedliche Termine ({from} bis {to}) – die Sammelform richtet sich nach dem frühesten.",
-                "due": "fällig {date}"
+                "due": "fällig {date}",
+                "openDisabledHelp": "Eine Sammelform braucht mindestens zwei wartende Jobs an dieser Maschine."
             },
             "withOrders": "mit {orders}"
         }

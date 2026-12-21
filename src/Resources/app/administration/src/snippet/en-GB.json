@@ -1582,7 +1582,8 @@
                 },
                 "groupTitleOrders": "Orders {orders}",
                 "dueSpread": "Different due dates ({from} to {to}) – the gang form follows the earliest.",
-                "due": "due {date}"
+                "due": "due {date}",
+                "openDisabledHelp": "A gang form needs at least two jobs waiting at this machine."
             },
             "withOrders": "with {orders}"
         }
