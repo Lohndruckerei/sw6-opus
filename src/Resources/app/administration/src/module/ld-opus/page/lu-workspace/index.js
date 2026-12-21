@@ -122,6 +122,21 @@ export default {
             />
         </template>
 
+        <!-- Volltest 2 (A-31): Station in der Adresse, Liste noch nicht da → laden, nicht die Übersicht mit Hilfetext oder
+             „Noch keine Maschine“ zeigen (auf der ausgelasteten VM dauert das mehrere Sekunden) -->
+        <mt-loader v-else-if="stationId && !stationsLoaded" size="32px" />
+
+        <!-- A-31: Station in der Adresse, aber nicht unter den sichtbaren – sagen, was fehlt -->
+        <mt-empty-state
+            v-else-if="stationId && stationId !== '-'"
+            class="lu-workspace__not-assigned"
+            :headline="$tc('ld-opus.workspace.stationHiddenTitle')"
+            :description="$tc('ld-opus.workspace.stationHiddenText')"
+            icon="regular-user"
+            :button-text="$tc('ld-opus.workspace.allStations')"
+            @button-click="toPicker"
+        />
+
         <template v-else>
             <ldd-info-card name="workspace" :title="$tc('ld-opus.workspace.infoTitle')">
                 {{ $tc('ld-opus.workspace.infoText') }}
@@ -136,7 +151,7 @@ export default {
             </template>
 
             <mt-empty-state
-                v-else-if="!isLoading && visibility && visibility.hint"
+                v-else-if="stationsLoaded && visibility && visibility.hint"
                 class="lu-workspace__unassigned"
                 :headline="$tc('ld-opus.workspace.unassignedTitle')"
                 :description="visibility.hint"
@@ -144,7 +159,7 @@ export default {
             />
 
             <mt-empty-state
-                v-else-if="!isLoading"
+                v-else-if="stationsLoaded"
                 :headline="$tc('ld-opus.workspace.noStationsTitle')"
                 :description="$tc('ld-opus.workspace.noStationsText')"
                 icon="regular-cog"
@@ -185,7 +200,7 @@ export default {
         // fileOrder (A3): Bestellung und Position der offenen Job-Akte für Ordos Seitenleiste
         // firstOpen: zuletzt benutzte Station nur beim ersten Öffnen vorschlagen, nicht beim Klick auf „Opus“ im Pfad
         // stationNav (U1): Leiste aus den Ordo-Arbeitsplätzen (Ereignis nav des Rahmens), für Name und Maschinen der Ordo-Station
-        return { stations: [], processes: [], visibility: null, isLoading: false, isDemo: false, notFound: null, fileOrder: null, firstOpen: true, stationNav: null };
+        return { stations: [], processes: [], visibility: null, isLoading: false, stationsLoaded: false, isDemo: false, notFound: null, fileOrder: null, firstOpen: true, stationNav: null };
     },
 
     computed: {
@@ -395,6 +410,7 @@ export default {
                 this.stations = stations;
                 this.processes = processes;
                 this.visibility = visibility || null;
+                this.stationsLoaded = true;
                 if (this.firstOpen && !this.stationId && !this.jobId && !this.orderId && !this.setupTab && !this.metrics) {
                     this.openLastStation();
                 }

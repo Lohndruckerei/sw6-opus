@@ -29,7 +29,9 @@
             "tileMeta": "{active} in progress · {done} done",
             "tileOffRoute": "none rerouted | 1 rerouted | {n} rerouted",
             "orderPanel": "Order",
-            "setupTitle": "Opus"
+            "setupTitle": "Opus",
+            "stationHiddenTitle": "This machine is not assigned to you",
+            "stationHiddenText": "You only see the machines of your workspace. If you need this one, ask production management; they assign machines to workspaces in Ordo."
         },
         "station": {
             "infoTitle": "Machine view",

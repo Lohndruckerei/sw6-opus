@@ -29,7 +29,9 @@
             "tileMeta": "{active} in Arbeit · {done} fertig",
             "tileOffRoute": "keiner umgeleitet | 1 umgeleitet | {n} umgeleitet",
             "orderPanel": "Auftrag",
-            "setupTitle": "Opus"
+            "setupTitle": "Opus",
+            "stationHiddenTitle": "Diese Maschine ist dir nicht zugeordnet",
+            "stationHiddenText": "Du siehst nur die Maschinen deines Arbeitsplatzes. Fehlt dir diese, frag die Produktionsleitung; sie ordnet die Maschinen in Ordo dem Arbeitsplatz zu."
         },
         "station": {
             "infoTitle": "Maschinenansicht",
