@@ -156,6 +156,14 @@ if not pack.get('checklist'):
         {'key': 'cut_type', 'type': 'setting', 'settingKey': 'cut_type', 'emptyLabel': tr('kein Schnitt (auf Rolle)', 'no cut (on roll)')},
     ]})
     print('Prüfliste Verpacken')
+# G-8 (Gesamttest 21.12.): „entgittert“ aus der Bestellung (Optionsgruppe entgittern) in der Prüfliste, nur wenn gewählt
+for p in api('GET', '/processes?inactive=1')['processes']:
+    items = p.get('checklist') or []
+    if p['name']['de-DE'] in ('Verpacken', 'Verpackung') and items and not any(i.get('key') == 'entgittern' for i in items):
+        api('PATCH', '/process/' + p['id'], {'checklist': items + [
+            {'key': 'entgittern', 'type': 'option', 'group': 'entgittern', 'hideIfEmpty': True},
+        ]})
+        print('Prüfliste', p['name']['de-DE'], '+ Entgittern')
 # 0.12 (N6a): „Versand“ ist die Versand-Station (Sammelversand), nur wenn noch keine gesetzt ist
 stations = {s['shortName']: s for s in api('GET', '/stations?inactive=1')['stations']}
 if 'VERS' in stations and not any(s.get('shipping') for s in stations.values()):

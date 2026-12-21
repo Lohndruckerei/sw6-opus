@@ -178,7 +178,7 @@ try {
     $keys = array_column($pack['checklist']['items'] ?? [], 'key');
     $check($keys === ['quantity.1', 'quantity.2', 'quantity.3', 'material', 'laminat', 'lam', 'cut2', 'faltung', 'sauber'], 'Punkte: je Motiv eine Zeile, cut entfällt (hideIfEmpty)', $keys);
     $q2 = $item($pack, 'quantity.2');
-    $check($q2 !== null && $q2['itemKey'] === 'quantity' && $q2['label'] === 'Stückzahl Motiv 2 von 3' && $q2['expected'] === 5 && $q2['expectedLabel'] === '5 Stk'
+    $check($q2 !== null && $q2['itemKey'] === 'quantity' && $q2['label'] === 'Stückzahl Motiv 2 von 3 (500 × 300 mm)' && $q2['expected'] === 5 && $q2['expectedLabel'] === '5 Stk'
         && $q2['motif'] == ['number' => 2, 'of' => 3, 'name' => null] && $q2['source'] === null && $q2['ok'] === null, 'Stückzahl je Motiv (perMotif 5)', $q2);
     $check(($q2['rerouteHint']['processId'] ?? null) === $pr['druck'] && $q2['rerouteHint']['processLabel'] === 'ZP Druck' && ($q2['rerouteHint']['station']['shortName'] ?? null) === 'ZPDR2',
         'Umleit-Vorschlag Druck mit Standardstation ZPDR2', $q2['rerouteHint'] ?? null);
@@ -237,7 +237,7 @@ try {
     $job = $steps->block($pack['id'], 'waiting', 'check_failed', 'Glänzend statt matt', $admin, ['lam', 'quantity.2']);
     $pack = $stepAt($job, 'ZPPACK');
     $check($pack['status'] === 'blocked' && $pack['blockReasonCode'] === 'check_failed'
-        && $pack['blockReason'] === 'Prüfung: ZP Laminat – erwartet B glänzend; Stückzahl Motiv 2 von 3 – erwartet 5 Stk – Glänzend statt matt', 'angehalten, Grundtext mit Sollwerten und Hinweis', $pack['blockReason']);
+        && $pack['blockReason'] === 'Prüfung: ZP Laminat – erwartet B glänzend; Stückzahl Motiv 2 von 3 (500 × 300 mm) – erwartet 5 Stk – Glänzend statt matt', 'angehalten, Grundtext mit Sollwerten und Hinweis', $pack['blockReason']);
     $check($item($pack, 'lam')['ok'] === false && $item($pack, 'quantity.2')['ok'] === false && $item($pack, 'material')['ok'] === null, 'abweichende Punkte ok false, übrige null');
     $bl = array_values(array_filter($job['log'], fn ($x) => $x['action'] === 'step.blocked'))[0] ?? null;
     $check(($bl['newValue']['checkKeys'] ?? null) === ['lam', 'quantity.2'] && ($bl['newValue']['checklist'][0]['ok'] ?? null) === false && $bl['reason'] === 'Glänzend statt matt', 'Protokoll step.blocked mit checkKeys und Punkten', $bl);
@@ -257,7 +257,7 @@ try {
     $check($pack['status'] === 'done' && count(array_filter($pack['checklist']['items'], fn ($i) => $i['ok'] === true)) === 9, 'fertig, alle 9 Punkte ok true', $pack['checklist']);
     $check(($pack['checklist']['checkedBy']['type'] ?? null) === 'user' && $pack['checklist']['checkedAt'] !== null, 'checkedAt und checkedBy', $pack['checklist']['checkedBy'] ?? null);
     $fl = array_values(array_filter($job['log'], fn ($x) => $x['action'] === 'step.finished' && $x['stepId'] === $pack['id']))[0] ?? null;
-    $check(count($fl['newValue']['checklist'] ?? []) === 9 && $fl['newValue']['checklist'][0] == ['key' => 'quantity.1', 'label' => 'Stückzahl Motiv 1 von 3', 'expectedLabel' => '5 Stk', 'ok' => true], 'Protokoll step.finished mit checklist', $fl['newValue'] ?? null);
+    $check(count($fl['newValue']['checklist'] ?? []) === 9 && $fl['newValue']['checklist'][0] == ['key' => 'quantity.1', 'label' => 'Stückzahl Motiv 1 von 3 (500 × 300 mm)', 'expectedLabel' => '5 Stk', 'ok' => true], 'Protokoll step.finished mit checklist', $fl['newValue'] ?? null);
     $processes->update($pr['pack'], ['checklist' => [['key' => 'neu', 'type' => 'text', 'label' => ['de-DE' => 'Neu']]]], $admin);
     $resolver->reset();
     $after = $stepAt($reader->job($jobId, $admin), 'ZPPACK');
@@ -273,7 +273,7 @@ try {
     // 9. Laufzettel
     $ticket = JobTicketData::build($job, null, null, 'de-DE', new \DateTimeImmutable());
     $line = array_values(array_filter($ticket['route'], fn ($x) => $x['shortName'] === 'ZPPACK'))[0]['checks'] ?? [];
-    $check(count($line) === 9 && $line[1] == ['label' => 'Stückzahl Motiv 2 von 3', 'expected' => '5 Stk', 'ok' => true], 'Laufzettel: Kästchen je Punkt mit Sollwert', $line[1] ?? $line);
+    $check(count($line) === 9 && $line[1] == ['label' => 'Stückzahl Motiv 2 von 3 (500 × 300 mm)', 'expected' => '5 Stk', 'ok' => true], 'Laufzettel: Kästchen je Punkt mit Sollwert', $line[1] ?? $line);
     $check((array_values(array_filter($ticket['route'], fn ($x) => $x['shortName'] === 'ZPLAM'))[0]['checks'] ?? null) === [], 'Laufzettel: Schritt ohne Prüfliste ohne Kästchen');
 } catch (\Throwable $e) {
     $check(false, 'Abbruch: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());

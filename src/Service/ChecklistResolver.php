@@ -113,6 +113,11 @@ class ChecklistResolver
                 $quantity = max(1, (int) ($job->getQuantity() ?? 1));
                 $motifs = isset($config['motifs']) ? (int) $config['motifs'] : 1;
                 $label = $own ?? ($german ? 'Stückzahl' : 'Quantity');
+                // G-8 (Gesamttest 21.12.): Format der Position an der Stückzahl, damit beim Verpacken auch die Größe geprüft wird
+                $format = self::formatLabel($config, $german);
+                $suffix = $format !== null ? ' (' . $format . ')' : '';
+                $plain = $label;
+                $label .= $suffix;
                 if ($motifs < 2) {
                     return [$base + ['label' => $label, 'expected' => $quantity, 'expectedLabel' => $quantity . ' ' . $pieces, 'rerouteHint' => $hint]];
                 }
@@ -122,7 +127,7 @@ class ChecklistResolver
                 for ($n = 1; $n <= $motifs; ++$n) {
                     $rows[] = [
                         'key' => $def['key'] . '.' . $n,
-                        'label' => $german ? \sprintf('%s Motiv %d von %d', $label, $n, $motifs) : \sprintf('%s design %d of %d', $label, $n, $motifs),
+                        'label' => $german ? \sprintf('%s Motiv %d von %d', $plain, $n, $motifs) . $suffix : \sprintf('%s design %d of %d', $plain, $n, $motifs) . $suffix,
                         'expected' => $even ? $perMotif : null,
                         'expectedLabel' => $even ? $perMotif . ' ' . $pieces : ($german
                             ? \sprintf('Teilmenge – gesamt %d Stk, freie Aufteilung', $quantity)
@@ -197,6 +202,25 @@ class ChecklistResolver
             default: // text
                 return [$base + ['label' => $own ?? '', 'expected' => null, 'expectedLabel' => '', 'rerouteHint' => $hint]];
         }
+    }
+
+    /**
+     * Format der Position aus dem Schnappschuss („600 × 400 mm“), null ohne Format.
+     *
+     * @param array<string, mixed> $config
+     */
+    private static function formatLabel(array $config, bool $german): ?string
+    {
+        $w = $config['format']['widthMm'] ?? null;
+        $h = $config['format']['heightMm'] ?? null;
+        if (!is_numeric($w) || !is_numeric($h) || (float) $w <= 0 || (float) $h <= 0) {
+            return null;
+        }
+        $n = static fn (mixed $v): string => (float) $v === floor((float) $v)
+            ? (string) (int) $v
+            : rtrim(rtrim(number_format((float) $v, 1, $german ? ',' : '.', ''), '0'), ',.');
+
+        return $n($w) . ' × ' . $n($h) . ' mm';
     }
 
     /**
