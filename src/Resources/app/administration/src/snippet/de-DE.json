@@ -1621,5 +1621,17 @@
             "problemReported": "Problem gemeldet",
             "rerouted": "umgeleitet"
         }
+    },
+    "global": {
+        "entities": {
+            "ld_opus_job": "Job | Jobs",
+            "ld_opus_job_file": "Job-Datei | Job-Dateien",
+            "ld_opus_job_step": "Arbeitsschritt | Arbeitsschritte",
+            "ld_opus_log": "Opus-Protokolleintrag | Opus-Protokolleinträge",
+            "ld_opus_process": "Prozess | Prozesse",
+            "ld_opus_routing_rule": "Routing-Regel | Routing-Regeln",
+            "ld_opus_setting_type": "Einstellungsart | Einstellungsarten",
+            "ld_opus_station": "Maschine | Maschinen"
+        }
     }
 }
