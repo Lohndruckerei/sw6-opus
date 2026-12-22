@@ -1,4 +1,5 @@
 # Shop-Test eines Commits im Opus-Hauptordner auf LD-DEV (nur im Testfenster der Hauptsitzung). Erwartet REF (Commit) und TESTS (Namen der Testdateien in /tmp/kern-tests/).
+# Optional TESTDB: Name einer Testdatenbank im Container (Kopie aus einem Dump), dann eigener Cache; ohne TESTDB die Shop-Datenbank.
 set -e
 ROOT=~/projekte/sw6-entwicklung-lohndruckerei
 SW=$ROOT/docker/sw
@@ -17,7 +18,7 @@ back() {
   OTHER=$(git status --porcelain | cut -c4-)
   [ -n "$OTHER" ] && { echo "Weitere offene Dateien, nicht angefasst, Wechsel auf main abgebrochen:"; echo "$OTHER"; return; }
   git checkout -q main && $SW bin/console cache:clear -q
-  docker exec -u root shopware bash -c 'rm -rf /tmp/opus-*.php /tmp/opus-out' || true
+  docker exec -u root shopware bash -c 'rm -rf /tmp/opus-*.php /tmp/opus-out /tmp/opus-testcache' || true
   rm -rf /tmp/kern-tests
   echo "--- zurück: $(git branch --show-current), $(git status --porcelain | wc -l) offene Dateien, $(git log --oneline -1), $(date +%T)"
 }
@@ -30,7 +31,14 @@ set +e
 RC=0
 for t in $TESTS; do
   docker cp /tmp/kern-tests/$t.php shopware:/tmp/opus-$t.php
-  echo "=== $t"; timeout 300 docker exec shopware php /tmp/opus-$t.php; RC=$(( RC + $? ))
+  echo "=== $t"
+  if [ -n "$TESTDB" ]; then
+    # eigene Datenbank und eigener Cache: Shop-Daten bleiben unberührt (z. B. TESTDB=opus_test nach einer Bereinigung)
+    timeout 600 docker exec -e TESTDB="$TESTDB" shopware bash -c 'cd /var/www/html && export DATABASE_URL="$(grep "^DATABASE_URL=" .env | tail -1 | cut -d= -f2- | tr -d "\"" | sed "s#/shopware#/$TESTDB#")" APP_CACHE_DIR=/tmp/opus-testcache; case "$DATABASE_URL" in */"$TESTDB"*) ;; *) echo "Testdatenbank nicht gesetzt"; exit 9;; esac; php "/tmp/opus-$0.php"' "$t"
+  else
+    timeout 300 docker exec shopware php /tmp/opus-$t.php
+  fi
+  RC=$(( RC + $? ))
 done
 for f in $(docker exec shopware bash -c 'ls /tmp/opus-out 2>/dev/null'); do echo "@@OUT $f"; docker exec shopware cat /tmp/opus-out/$f; echo; echo "@@END"; done
 echo "--- Log $LOGF seit Teststart (Fehler/Deprecations):"
