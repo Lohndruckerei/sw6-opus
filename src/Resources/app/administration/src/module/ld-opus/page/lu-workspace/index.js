@@ -83,8 +83,8 @@ export default {
 
         <ldd-view-note
             v-else-if="setupTab && !canViewSetup"
-            :who="$tc('ld-opus.setup.viewNoteWho')"
-            :action="$tc('ld-opus.setup.viewNoteAction')"
+            :subject="$tc('ld-opus.setup.title')"
+            :who="$tc('ld-opus.setup.viewNoteRight')"
         />
 
         <lu-setup v-else-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="onStationsChanged" />

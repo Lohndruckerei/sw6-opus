@@ -1,8 +1,8 @@
 import setupApi from '../../service/setup-api';
 
 /**
- * Einrichtung (Admin-API 0.2, KONZEPT 2): Stationen, 0.7 Prozesse und Einstellungsarten, 0.14 Job-Arten, Routing-Regeln, Simulator. Lesen mit ld_opus.viewer, Ändern mit
- * ld_opus.admin – ohne Recht sind die Knöpfe deaktiviert und sagen, warum (DESIGN.md Grundsatz 7). Welcher
+ * Einrichtung (Admin-API 0.2, KONZEPT 2): Stationen, 0.7 Prozesse und Einstellungsarten, 0.14 Job-Arten, Routing-Regeln, Simulator. Lesen mit ld_opus.setup_view oder ld_opus.viewer, Ändern mit
+ * ld_opus.admin – ohne Recht sind die Knöpfe deaktiviert und sagen, warum (DESIGN.md Grundsatz 7), oben steht die Hinweiszeile „nur ansehen“. Welcher
  * Mitarbeiter an welcher Maschine arbeitet, steht in den Ordo-Arbeitsplätzen (0.30).
  */
 export default {
@@ -13,6 +13,9 @@ export default {
     <mt-banner v-if="isDemo" class="lu-workspace__demo" variant="attention" :title="$tc('ld-opus.workspace.demoTitle')">
         {{ $tc('ld-opus.setup.demoText') }}
     </mt-banner>
+
+    <!-- DESIGN.md 7.46 Punkt 4: ansehen ohne Pflege-Recht; der Probelauf ändert nichts und steht allen offen -->
+    <ldd-view-note v-if="!canAdmin && tab !== 'simulator'" :who="$tc('ld-opus.setup.viewNoteWho')" />
 
     <ldd-tabs
         class="lu-setup__tabs"

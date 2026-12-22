@@ -284,7 +284,7 @@
                 "jobKinds": "Work order kinds"
             },
             "viewNoteWho": "the administration",
-            "viewNoteAction": "view and change the production setup",
+            "viewNoteRight": "View setup",
             "noPermission": "No permission: machines and rules are maintained by users with the right “Opus – maintain machines and production route rules”.",
             "columnActions": "Actions",
             "active": "Active",

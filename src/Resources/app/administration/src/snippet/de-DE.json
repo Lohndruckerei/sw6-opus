@@ -284,7 +284,7 @@
                 "jobKinds": "Arbeitsauftrags-Arten"
             },
             "viewNoteWho": "die Administration",
-            "viewNoteAction": "die Einrichtung der Produktion ansehen und ändern",
+            "viewNoteRight": "„Einrichtung ansehen“",
             "noPermission": "Keine Berechtigung: Maschinen und Regeln pflegt, wer das Recht „Opus – Maschinen und Regeln für den Weg pflegen“ hat.",
             "columnActions": "Aktionen",
             "active": "Aktiv",
