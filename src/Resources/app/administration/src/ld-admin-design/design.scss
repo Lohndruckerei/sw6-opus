@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.18.0 (4c24da4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -2882,6 +2882,21 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 }
 
 // ---------- Widgets der Startseite: Raster, Rahmen, Katalog (DESIGN.md 7.34, ab 4.6) ----------
+.ldd-widget-groups {
+    &__block + &__block {
+        margin-top: 24px;
+    }
+
+    &__title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 8px;
+        font-size: 16px;
+        font-weight: 600;
+    }
+}
+
 .ldd-widget-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -3552,4 +3567,10 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         font: inherit;
         cursor: pointer;
     }
+}
+
+// 7.45: Info-Zahlen grau, nur „zu tun“ fällt auf
+.ldd-workspace-home__tile.is--info .ldd-workspace-home__tile-value {
+    color: var(--color-text-secondary-default, #6b7280);
+    font-weight: 400;
 }

@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.18.0 (4c24da4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
@@ -136,6 +136,7 @@ export default {
                                     class="ldd-workspace-frame__rail-count"
                                     :class="{ 'is--warn': entry.warn, 'is--info': entry.info }"
                                 >{{ entry.count }}</b>
+                                <b v-else-if="entry.unknown" class="ldd-workspace-frame__rail-count is--info">–</b>
                             </a>
 
                             <button
@@ -177,6 +178,7 @@ export default {
                                         class="ldd-workspace-frame__rail-count"
                                         :class="{ 'is--warn': entry.warn, 'is--info': entry.info }"
                                     >{{ entry.count }}</b>
+                                    <b v-else-if="entry.unknown" class="ldd-workspace-frame__rail-count is--info">–</b>
                                 </a>
                             </template>
                         </template>
@@ -920,6 +922,7 @@ export default {
                         icon: station.icon,
                         count: station.count,
                         info: !!station.info,
+                        unknown: !!station.unknown,
                         warn: station.warn,
                         active: active?.workspace.id === workspace.id && active.station.id === station.id,
                         open: () => this.openStation(workspace, station),
@@ -986,10 +989,8 @@ export default {
                 groups.push({ key: 'setup', title: this.$tc('ldd-design.workspace.setup'), items: setupItems, view: false, open: false });
             }
 
-            // 4.9 (AD-5): bei genau einem Arbeitsplatz führen „Startseite“ und Arbeitsplatzkopf auf dieselbe Seite: die Startseite oben entfällt
-            const single = this.stationNav.workspaces.length === 1;
-
-            return { home: source?.homeRoute && !single ? { title: this.$tc('ldd-design.workspace.home'), active: this.home && !this.homeWorkspace } : null, groups };
+            // 4.16: „Mein Tag“ steht immer oben, auch bei nur einem Arbeitsplatz (dessen Kopf führt zur Stationen-Übersicht)
+            return { home: source?.homeRoute ? { title: this.$tc('ldd-design.workspace.home'), active: this.home && !this.homeWorkspace } : null, groups };
         },
 
         /** Passt die Station zur offenen Seite? Liste: Arbeitsplatz und Eintrag; eigener Typ: Routenname (und area, falls gesetzt). */
