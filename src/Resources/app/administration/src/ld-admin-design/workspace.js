@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.18.0 (4c24da4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Vollbild-Arbeitsplätze (DESIGN.md 7.12), gemeinsam für alle Lohndruckerei-Plugins.
  *
@@ -473,23 +473,50 @@ function createRegistry() {
                 }).filter(Boolean),
             }));
 
-            // Eine Zählabfrage je angemeldetem Typ, für alle seine Stationen zugleich
+            // Zahlen vom Server (7.45): eine Anfrage für alle Stationen. Nur wo kein Plugin antwortet (`source: none`),
+            // gelten die Zähler aus dem Browser.
+            const ids = [...new Set(built.flatMap((workspace) => workspace.stations.map((station) => station.id)))];
+            const server = await registry.loadServerCounts(ids);
+            const answered = (id) => !!server[id] && server[id].source !== 'none';
+
+            // Eine Zählabfrage je angemeldetem Typ, für alle noch offenen Stationen zugleich
             const counts = {};
-            await Promise.all([...byType.entries()].map(([key, stations]) => Promise.resolve()
-                .then(() => (typeof types.get(key).counts === 'function' ? types.get(key).counts(stations) : null))
-                .then((result) => Object.assign(counts, result || {}))
-                .catch(() => null)));
+            await Promise.all([...byType.entries()].map(([key, stations]) => {
+                const open = stations.filter((station) => !answered(station.id));
+                if (!open.length || typeof types.get(key).counts !== 'function') {
+                    return null;
+                }
+
+                return Promise.resolve()
+                    .then(() => types.get(key).counts(open))
+                    .then((result) => Object.assign(counts, result || {}))
+                    .catch(() => null);
+            }));
             built.forEach((workspace) => {
                 workspace.stations.forEach((station) => {
+                    // Ansehen (7.46): alles ist Info, nichts warnt
+                    const viewOnly = workspace.mode === 'view' || station.canEdit === false;
+                    if (answered(station.id)) {
+                        applyServerCount(station, server[station.id], viewOnly);
+
+                        return;
+                    }
                     if (station.resolved.source === 'type' && counts[station.id]) {
                         station.count = counts[station.id].count ?? null;
                         station.info = !!counts[station.id].info;
                         station.warn = !station.info && !!counts[station.id].warn;
                     }
+                    if (viewOnly) {
+                        station.info = true;
+                        station.warn = false;
+                    }
                 });
                 // 4.9 (AD-2): Stationen mit `info: true` (Erledigtes, Übergabe, Archiv) zählen nicht in die Summe des Arbeitsplatzes
                 const withCount = workspace.stations.filter((station) => station.count !== null && station.count !== undefined && !station.info);
-                workspace.count = withCount.length ? withCount.reduce((acc, station) => acc + Number(station.count || 0), 0) : null;
+                const sum = withCount.reduce((acc, station) => acc + Number(station.count || 0), 0);
+                // Unbekannt ist nie 0 (7.47): Fehlt eine Zahl und ist sonst nichts zu tun, gibt es keine Summe
+                const unknown = workspace.stations.some((station) => station.unknown);
+                workspace.count = withCount.length && !(unknown && sum === 0) ? sum : null;
                 workspace.warn = workspace.stations.some((station) => station.warn && !station.info);
             });
 
@@ -498,6 +525,22 @@ function createRegistry() {
                 .filter((group) => group.entries.length);
 
             return { workspaces: built, setup };
+        },
+
+        /**
+         * Zählvertrag (4.18, DESIGN.md 7.45, Ordo admin-api.md 5.27): eine Anfrage für alle Stationen an `countsEndpoint`.
+         * → { [stationId]: { todo, info, warn, count, source: 'server'|'none' } }; ohne Endpunkt oder bei Fehler {}.
+         */
+        loadServerCounts(stationIds) {
+            if (!navSource?.countsEndpoint || !stationIds.length) {
+                return Promise.resolve({});
+            }
+            const httpClient = Shopware.Application.getContainer('init').httpClient;
+            const token = Shopware.Service('loginService')?.getToken?.();
+
+            return httpClient.post(navSource.countsEndpoint, { stationIds }, { headers: { Authorization: `Bearer ${token}` } })
+                .then((response) => (response.data && typeof response.data === 'object' ? response.data : {}))
+                .catch(() => ({}));
         },
 
         /** Kacheln der angemeldeten Typen für die Startseite: { [stationId]: [{ key, label, value, state?, to? }] }. */
@@ -846,6 +889,27 @@ export function registerStationType(type) {
 }
 
 /**
+ * Server-Antwort (5.27) auf die Anzeige abbilden: „zu tun“ hervorgehoben; ist nichts zu tun, steht die Info-Zahl grau;
+ * `todo: null` = unbekannt (Strich, nie 0).
+ */
+function applyServerCount(station, answer, viewOnly) {
+    const known = answer.todo !== null && answer.todo !== undefined;
+    const todo = Number(answer.todo || 0);
+    const info = Number(answer.info || 0);
+    station.unknown = !known && !(viewOnly && info > 0);
+    if (viewOnly) {
+        station.count = station.unknown ? null : todo + info;
+        station.info = true;
+        station.warn = false;
+
+        return;
+    }
+    station.info = todo === 0 && info > 0;
+    station.count = known ? (station.info ? info : todo) : null;
+    station.warn = known && todo > 0 && Number(answer.warn || 0) > 0;
+}
+
+/**
  * Quelle der Ordo-Arbeitsplätze anmelden (4.0, nur Ordo). Liefert sie für den Benutzer Arbeitsplätze, baut der Rahmen die Leiste
  * daraus; sonst bleibt alles wie 3.0. Die Antwort wird 5 min gemerkt (`window.ldAdminWorkspaces.reloadStations()` nach dem Speichern).
  *
@@ -859,6 +923,8 @@ export function registerStationType(type) {
  * @param {string} [source.homeRoute] Route der Startseiten (workspaceHomeRoutes); Startziel des Guards im Stationen-Modus
  * @param {string} [source.setupRoute] Route der Einrichtung (Stationen, Arbeitsplätze); steht unter „Einrichtung“
  * @param {string} [source.setupPrivilege] 4.4: Recht dafür (z. B. 'ld_ordo.station_setup'); ohne Recht kein Eintrag in der Leiste
+ * @param {string} [source.countsEndpoint] 4.18: Admin-API-Pfad (POST `{ stationIds }`) des Zählvertrags (7.45, Ordo 5.27): eine Anfrage
+ *                                    für alle Stationen; `counts(stations)` eines Typs nur noch für Stationen mit `source: 'none'`
  * @param {string} [source.homeEndpoint] 4.2: Admin-API-Pfad (GET, `?workspaceId=`) der Startseiten-Kennzahlen (Ordo-Vertrag 1.25):
  *                                    { sections: [{ key, label, tiles: [Kachel] }], stationTiles: { [stationId]: [Kachel] } }
  */

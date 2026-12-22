@@ -1,9 +1,10 @@
-/* GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.18.0 (4c24da4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { workspaces } from '../../workspace';
 
 /**
  * Startseiten (4.0, DESIGN.md 7.20, A1 c; Kacheln 4.2, DESIGN.md 7.23): Gesamt-Startseite der Person und je Ordo-Arbeitsplatz eine, im
- * Arbeitsplatz-Rahmen. Route über `workspaceHomeRoutes()` (Ordo); Prop `workspaceId` = Ordo-Arbeitsplatz, null = Gesamt.
+ * Arbeitsplatz-Rahmen. Route über `workspaceHomeRoutes()` (Ordo); ohne `workspaceId` „Mein Tag“ (eine Startseite je Person, umstellbar),
+ * mit `workspaceId` die schlichte Übersicht der Stationen dieses Arbeitsplatzes.
  *
  * Kacheln: Zählerkachel je Station (Zahl, Warnton, Klick öffnet die Station), die `tiles` angemeldeter Stationstypen und ab 4.2 die
  * Kacheln der Plugins (`registerHomeTile`: Kennzahl, kurze Liste, eigene Komponente). Gesamt-Startseite: Abschnitt „Überblick“ mit den
@@ -33,7 +34,7 @@ export default {
     <div class="ldd-workspace-home" :class="[lddDesignClass, { 'is--editing': editing }]">
         <div class="ldd-workspace-frame__head">
             <h1 class="ldd-workspace-frame__heading">{{ pageTitle }}</h1>
-            <mt-button v-if="sections.length" variant="secondary" size="small" :disabled="saving" @click="toggleEdit">
+            <mt-button v-if="!workspaceId && sections.length" variant="secondary" size="small" :disabled="saving" @click="toggleEdit">
                 <mt-icon :name="editing ? 'regular-checkmark-xs' : 'regular-pencil-s'" size="12px" />
                 {{ editing ? $tc('ldd-design.home.done') : $tc('ldd-design.home.customize') }}
             </mt-button>
@@ -41,6 +42,8 @@ export default {
                 {{ $tc('ldd-design.home.reset') }}
             </mt-button>
         </div>
+
+        <ldd-view-note v-if="workspace && workspace.mode === 'view'" :station="workspace.name" />
 
         <p v-if="editing" class="ldd-workspace-home__hint">{{ $tc('ldd-design.home.customizeHelp') }}</p>
 
@@ -101,7 +104,7 @@ export default {
                             v-if="item.station"
                             href="#"
                             class="ldd-workspace-home__tile"
-                            :class="{ 'is--warn': item.station.warn, 'is--empty': item.station.count === 0 }"
+                            :class="{ 'is--warn': item.station.warn, 'is--info': item.station.info, 'is--empty': item.station.count === 0 }"
                             @click.prevent="openStation(section, item.station)"
                         >
                             <span class="ldd-workspace-home__tile-head" :title="item.label">
@@ -212,28 +215,25 @@ export default {
         },
 
         pageTitle() {
-            // „Mein Tag“ für die eigene Startseite (7.40); nur ein fremder, nur angesehener Arbeitsplatz heißt wie er selbst.
-            return this.workspace?.mode === 'view' ? this.workspace.name : this.$tc('ldd-design.workspace.home');
+            // Eine Startseite je Person („Mein Tag“, 7.20); mit `workspaceId` nur die Übersicht dieses Arbeitsplatzes.
+            return this.workspace ? this.workspace.name : this.$tc('ldd-design.workspace.home');
         },
 
         custom() {
             return !!this.config;
         },
 
-        /** Plugin-Kacheln dieser Startseite (registerHomeTile), nach Recht und Stationstypen gefiltert. */
+        /** Plugin-Kacheln (registerHomeTile), nach Recht gefiltert; nur auf „Mein Tag“. */
         pluginTiles() {
-            if (!this.registry?.availableHomeTiles || !this.nav) {
+            if (this.workspaceId || !this.registry?.availableHomeTiles || !this.nav) {
                 return [];
             }
-            if (!this.workspaceId) {
-                return this.registry.availableHomeTiles(null);
-            }
-            const types = (this.workspace?.stations || []).map((station) => station.typeKey);
 
-            return this.registry.availableHomeTiles(types);
+            return this.registry.availableHomeTiles(null);
         },
 
-        /** Abschnitte: Gesamt = „Überblick“ (Plugin-Kacheln) + je Arbeitsplatz (Bearbeiten zuerst, jede Station nur einmal). */
+        /** Abschnitte: „Mein Tag“ = „Überblick“ (Plugin-Kacheln) + je Arbeitsplatz (Bearbeiten zuerst, jede Station nur einmal);
+         *  Arbeitsplatz-Übersicht = nur seine Stationen. */
         sections() {
             const list = this.nav?.workspaces || [];
             const tiles = this.pluginTiles.map((tile) => ({ id: TILE_PREFIX + tile.key, tile, label: this.text(tile.label) }));
@@ -251,7 +251,7 @@ export default {
                 .filter((section) => section.items.length);
             const stationItems = (stations) => stations.map((station) => ({ id: station.id, station, label: station.label }));
             if (this.workspaceId) {
-                return this.workspace ? [...server, { ...this.workspace, items: [...stationItems(this.workspace.stations), ...tiles] }] : [];
+                return this.workspace ? [{ ...this.workspace, items: stationItems(this.workspace.stations) }] : [];
             }
             const seen = new Set();
             const sorted = [...list.filter((item) => item.mode !== 'view'), ...list.filter((item) => item.mode === 'view')];
@@ -318,6 +318,10 @@ export default {
         },
 
         isShown(item) {
+            // Die Arbeitsplatz-Übersicht ist nicht umstellbar: immer alle Stationen
+            if (this.workspaceId) {
+                return true;
+            }
             const config = this.config;
             if (!config) {
                 return this.defaultShown.has(item.id);
@@ -410,7 +414,7 @@ export default {
             this.configFor = key;
             this.config = null;
             const service = Shopware.Service('userConfigService');
-            if (!service) {
+            if (!service || this.workspaceId) {
                 return;
             }
             Promise.resolve(service.search([key]))
@@ -487,7 +491,7 @@ export default {
 
         // Kennzahlen vom Server (Ordo homeEndpoint, 4.2): eine Anfrage je Startseite, höchstens einmal je Minute
         loadServerHome() {
-            if (!this.registry?.loadHome || !this.source?.homeEndpoint) {
+            if (this.workspaceId || !this.registry?.loadHome || !this.source?.homeEndpoint) {
                 return;
             }
             const key = this.configKey;
