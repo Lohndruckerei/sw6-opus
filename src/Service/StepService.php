@@ -323,7 +323,7 @@ class StepService
         $this->lockedJob($jobId, $actor, $context, function (OpusJobEntity $job, array $sorted) use ($stationId, $position, $note, $expectedRevision, $actor, $context, &$events): void {
             $this->assertRevision($job, $expectedRevision, $actor, $context);
             if ($job->getStatus() === JobStatus::DONE) {
-                throw OpusException::validationFailed([['path' => 'position', 'message' => $actor->german ? 'Der Arbeitsauftrag ist schon fertig, es lassen sich keine Schritte mehr hinzufügen.' : 'The job is already finished; no more steps can be added.']], $actor->german);
+                throw OpusException::validationFailed([['path' => 'position', 'message' => $actor->german ? 'Der Arbeitsauftrag ist schon fertig, es lassen sich keine Schritte mehr hinzufügen.' : 'The work order is already finished; no more steps can be added.']], $actor->german);
             }
             $station = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
                 'SELECT LOWER(HEX(id)) AS id, name, active, LOWER(HEX(process_id)) AS process_id FROM ld_opus_station WHERE id = :id',
@@ -397,7 +397,7 @@ class StepService
             if ($station === false || !(bool) $station['active'] || ($processId !== null && $station['process_id'] !== $processId)) {
                 throw OpusException::validationFailed([['path' => 'stationId', 'message' => $actor->german
                     ? 'Bitte eine aktive Station dieses Arbeitsgangs wählen.'
-                    : 'Please choose an active station of this process.']], $actor->german);
+                    : 'Please choose an active station of this operation.']], $actor->german);
             }
             $old = $step->getStationId();
             if ($old === $station['id']) {
@@ -537,7 +537,7 @@ class StepService
             $errors[] = ['path' => 'reasonCode', 'message' => $german ? 'Grund wählen: neu drucken, Daten fehlerhaft, andere Maschine, Fehler beim Verpacken oder Sonstiges.' : 'Choose a reason: reprint, data error, other machine, packing error or other.'];
         }
         if ($reasonCode === RerouteReason::OTHER && $note === null) {
-            $errors[] = ['path' => 'note', 'message' => $german ? 'Bei „Sonstiges“ bitte kurz beschreiben, warum umgeleitet wird.' : 'For “other”, please describe briefly why the job is rerouted.'];
+            $errors[] = ['path' => 'note', 'message' => $german ? 'Bei „Sonstiges“ bitte kurz beschreiben, warum umgeleitet wird.' : 'For “other”, please describe briefly why the work order is rerouted.'];
         }
         if ($note !== null && mb_strlen($note) > self::NOTE_LENGTH) {
             $errors[] = ['path' => 'note', 'message' => $german ? 'Hinweis: höchstens 1000 Zeichen.' : 'Note: at most 1000 characters.'];
@@ -759,7 +759,7 @@ class StepService
 
             return ['path' => 'toStationId', 'message' => $german
                 ? 'Der Arbeitsauftrag ist schon an ' . $name . ' – bitte eine andere Station wählen.'
-                : 'The job is already at ' . $name . ' – please choose another station.'];
+                : 'The work order is already at ' . $name . ' – please choose another station.'];
         }
 
         return null;
@@ -1464,7 +1464,7 @@ class StepService
         foreach (array_values($ticks ?? []) as $i => $tick) {
             $key = \is_array($tick) ? ($tick['key'] ?? null) : null;
             if (!\is_string($key) || !isset($known[$key])) {
-                $errors[] = ['path' => 'checklist/' . $i . '/key', 'message' => $actor->german ? 'Unbekannter Punkt der Prüfliste – bitte die Akte neu laden.' : 'Unknown checklist item – please reload the job.'];
+                $errors[] = ['path' => 'checklist/' . $i . '/key', 'message' => $actor->german ? 'Unbekannter Punkt der Prüfliste – bitte die Akte neu laden.' : 'Unknown checklist item – please reload the work order.'];
             } elseif (($tick['ok'] ?? null) !== true) {
                 $errors[] = ['path' => 'checklist/' . $i . '/ok', 'message' => $actor->german ? 'Nur abgehakte Punkte schicken; eine Abweichung über „Problem melden“.' : 'Only send ticked items; report a deviation via “Report problem”.'];
             } else {
@@ -1513,7 +1513,7 @@ class StepService
         $items = [];
         foreach ($keys as $i => $key) {
             if (!isset($known[$key])) {
-                $errors[] = ['path' => 'checkKeys/' . $i, 'message' => $german ? 'Unbekannter Punkt der Prüfliste – bitte die Akte neu laden.' : 'Unknown checklist item – please reload the job.'];
+                $errors[] = ['path' => 'checkKeys/' . $i, 'message' => $german ? 'Unbekannter Punkt der Prüfliste – bitte die Akte neu laden.' : 'Unknown checklist item – please reload the work order.'];
                 continue;
             }
             $items[] = $known[$key];

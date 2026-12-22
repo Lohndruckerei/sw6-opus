@@ -808,7 +808,7 @@ class RoutingEngine
         $base['reason'] = $reason;
         $german = $ctx['german'];
         $stationName = static fn (?string $sid) => $sid !== null && isset($ctx['stations'][$sid]) ? (string) $ctx['stations'][$sid]['name'] : ($german ? 'unbekannte Station' : 'unknown station');
-        $processName = static fn (?string $pid) => $pid !== null && isset($ctx['processes'][$pid]) ? self::processLabel($ctx['processes'][$pid], $german) : ($german ? 'unbekannter Arbeitsgang' : 'unknown process');
+        $processName = static fn (?string $pid) => $pid !== null && isset($ctx['processes'][$pid]) ? self::processLabel($ctx['processes'][$pid], $german) : ($german ? 'unbekannter Arbeitsgang' : 'unknown operation');
         $setting = $base['setting'];
         $labelKey = \is_array($setting) ? (string) $setting['key'] : (\is_string($base['settingKey'] ?? null) ? $base['settingKey'] : null);
         $type = $labelKey !== null ? ($ctx['types'][$labelKey] ?? null) : null;
@@ -825,8 +825,8 @@ class RoutingEngine
             $orderText = \sprintf($german ? 'Option „%s“ = %s' : 'option “%s” = %s', self::groupName((string) $orderValue['group'], $ctx), $orderText);
         }
         $base['info'] = match ($reason) {
-            'unknown_process' => $german ? 'Den Arbeitsgang gibt es nicht.' : 'The process does not exist.',
-            'process_inactive' => $german ? \sprintf('Der Arbeitsgang %s ist inaktiv.', $processName($base['processId'])) : \sprintf('The process %s is inactive.', $processName($base['processId'])),
+            'unknown_process' => $german ? 'Den Arbeitsgang gibt es nicht.' : 'The operation does not exist.',
+            'process_inactive' => $german ? \sprintf('Der Arbeitsgang %s ist inaktiv.', $processName($base['processId'])) : \sprintf('The operation %s is inactive.', $processName($base['processId'])),
             'process_not_in_route' => $german ? \sprintf('%s ist nicht in der Route.', $processName($base['processId'])) : \sprintf('%s is not in the route.', $processName($base['processId'])),
             'unknown_setting' => $german ? \sprintf('Die Einstellungsart „%s“ gibt es nicht.', $setting['key'] ?? '') : \sprintf('The setting type “%s” does not exist.', $setting['key'] ?? ''),
             'invalid_value' => $german ? \sprintf('Der Wert passt nicht zu „%s“.', $settingLabel) : \sprintf('The value does not fit “%s”.', $settingLabel),

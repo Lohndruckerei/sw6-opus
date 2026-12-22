@@ -684,7 +684,7 @@ class JobService
             ],
             'reason' => match (true) {
                 $repeatOf['found'] && $actor->german => 'Einstellungen wie ' . $reference . ' (Arbeitsauftrag ' . $repeatOf['jobNumber'] . ')',
-                $repeatOf['found'] => 'Settings as in ' . $reference . ' (job ' . $repeatOf['jobNumber'] . ')',
+                $repeatOf['found'] => 'Settings as in ' . $reference . ' (work order ' . $repeatOf['jobNumber'] . ')',
                 $actor->german => 'Vorauftrag ' . $reference . ' nicht intern gefertigt – normales Routing',
                 default => 'Previous ' . $reference . ' not produced in-house – normal routing',
             },

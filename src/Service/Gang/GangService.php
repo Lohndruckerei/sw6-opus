@@ -304,7 +304,7 @@ class GangService
             $members = array_values(array_filter($this->reader->memberRows($gangId), static fn ($m) => $m['left_at'] === null));
             if (\count($members) + \count($jobIds) > self::MAX_JOBS) {
                 throw OpusException::validationFailed([['path' => 'jobIds', 'message' => $german
-                    ? \sprintf('Höchstens %d Arbeitsaufträge je Sammelform.', self::MAX_JOBS) : \sprintf('At most %d jobs per gang form.', self::MAX_JOBS)]], $german);
+                    ? \sprintf('Höchstens %d Arbeitsaufträge je Sammelform.', self::MAX_JOBS) : \sprintf('At most %d work orders per gang form.', self::MAX_JOBS)]], $german);
             }
             $this->lockJobs($jobIds);
             $jobs = $this->reader->loadJobs([...$jobIds, ...array_column($members, 'job_id')], $context);
@@ -355,7 +355,7 @@ class GangService
         $errors = [];
         $jobId = $body['jobId'] ?? null;
         if (!\is_string($jobId) || !Uuid::isValid($jobId)) {
-            $errors[] = ['path' => 'jobId', 'message' => $german ? 'Arbeitsauftrag der Sammelform wählen.' : 'Choose a job of the gang form.'];
+            $errors[] = ['path' => 'jobId', 'message' => $german ? 'Arbeitsauftrag der Sammelform wählen.' : 'Choose a work order of the gang form.'];
         }
         $reason = self::text($body['reason'] ?? null, 'reason', true, $errors, $german);
         $expected = self::revision($body, $errors, $german);
@@ -368,7 +368,7 @@ class GangService
             $this->assertMemberStation($jobId, $context, $german);
             if (!$this->removeMember($gang, $jobId, (string) $reason, $actor, $context)) {
                 throw OpusException::validationFailed([['path' => 'jobId', 'message' => $german
-                    ? 'Dieser Arbeitsauftrag ist nicht (mehr) in der Sammelform.' : 'This job is no longer in the gang form.']], $german);
+                    ? 'Dieser Arbeitsauftrag ist nicht (mehr) in der Sammelform.' : 'This work order is no longer in the gang form.']], $german);
             }
         });
 
@@ -627,7 +627,7 @@ class GangService
             $job = $jobs->get($jobId);
             $path = 'jobIds/' . $i;
             if ($job === null) {
-                $errors[] = ['path' => $path, 'message' => $german ? 'Arbeitsauftrag nicht gefunden.' : 'Job not found.'];
+                $errors[] = ['path' => $path, 'message' => $german ? 'Arbeitsauftrag nicht gefunden.' : 'Work order not found.'];
                 continue;
             }
             $first ??= $job;
@@ -747,7 +747,7 @@ class GangService
         if (\count($remaining) < 2) {
             $this->finishGang($gang, GangReader::DISSOLVED, 'gang.dissolved', $actor->german
                 ? \sprintf('Nur noch ein Arbeitsauftrag übrig (%s verlassen)', $job?->getJobNumber() ?? '')
-                : \sprintf('Only one job left (%s left)', $job?->getJobNumber() ?? ''), $actor, $now->modify('+1 millisecond'));
+                : \sprintf('Only one work order left (%s left)', $job?->getJobNumber() ?? ''), $actor, $now->modify('+1 millisecond'));
         } else {
             $this->recomputeShares($gang['id'], $this->reader->loadJobs(array_column($remaining, 'job_id'), $context));
             $this->bump($gang['id']);
@@ -947,7 +947,7 @@ class GangService
             || \count(array_unique(array_map('strtolower', $raw))) !== \count($raw)) {
             $errors[] = ['path' => 'jobIds', 'message' => $german
                 ? \sprintf('%d bis %d verschiedene Arbeitsaufträge wählen.', $min, self::MAX_JOBS)
-                : \sprintf('Choose %d to %d different jobs.', $min, self::MAX_JOBS)];
+                : \sprintf('Choose %d to %d different work orders.', $min, self::MAX_JOBS)];
 
             return [];
         }
