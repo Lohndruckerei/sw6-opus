@@ -270,7 +270,7 @@ try {
         fn ($row) => in_array($row['label'] ?? null, ['Vorauftrag', 'Previous order'], true),
     ))[0]['value'] ?? null;
     $check($ticket('de-DE') === 'Wie ' . $items[0]['order_number'] . ' - ' . $items[0]['position'] . ' (Arbeitsauftrag ZR-1)', 'Laufzettel: Zeile Vorauftrag (de, 0.15)', $ticket('de-DE'));
-    $check($ticket('en-GB') === 'As ' . $items[0]['order_number'] . ' - ' . $items[0]['position'] . ' (job ZR-1)', 'Laufzettel: Zeile Vorauftrag (en, 0.15)', $ticket('en-GB'));
+    $check($ticket('en-GB') === 'As ' . $items[0]['order_number'] . ' - ' . $items[0]['position'] . ' (work order ZR-1)', 'Laufzettel: Zeile Vorauftrag (en, 0.15)', $ticket('en-GB'));
     $check(($job['repeatOf']['reference'] ?? null) === $items[0]['order_number'] . ' - ' . $items[0]['position'], 'Akte: repeatOf.reference (0.15)', $job['repeatOf']['reference'] ?? null);
 } catch (\Throwable $e) {
     $check(false, 'Abbruch: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
