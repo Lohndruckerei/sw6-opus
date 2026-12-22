@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.18.0 (4c24da4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.0 (b60098d) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
@@ -740,7 +740,9 @@ export default {
         if (this.registry?.last() !== this.route) {
             this.setWorkspaceOpen(this.route, true);
         }
-        this.registry?.remember(this.route);
+        if (this.own) {
+            this.registry.remember(this.route);
+        }
         this.reload();
         this.timer = window.setInterval(() => this.reload(), 60000);
         this.off = this.registry?.onRefresh?.(() => this.reload()) ?? null;
@@ -941,52 +943,37 @@ export default {
             if (others.length) {
                 groups.push({ key: 'others', title: this.$tc('ldd-design.workspace.others'), items: others.map(block), view: true, open: false });
             }
-            const setupItems = this.stationNav.setup.map(({ workspace, entries }) => {
-                const item = (entry) => {
-                    const label = entry.label && /^[a-z0-9-]+(\.[A-Za-z0-9_-]+)+$/.test(entry.label) ? this.$tc(entry.label) : entry.label;
-
-                    return {
-                        ...entry,
-                        label,
-                        key: entry.name,
-                        active: this.isActive(workspace, entry),
-                        open: () => this.openEntry(workspace, entry),
-                    };
-                };
-                const list = entries.map(item);
+            // Einrichtung (4.19, 7.48): eine Gruppe mit allen Plugins, je Plugin ein Eintrag; Unter-Einträge (`setup: true`) nur, wenn sie
+            // woanders hinführen als der Eintrag selbst (nichts steht zweimal)
+            const item = (workspace, entry) => ({
+                ...entry,
+                label: entry.label && /^[a-z0-9-]+(\.[A-Za-z0-9_-]+)+$/.test(entry.label) ? this.$tc(entry.label) : entry.label,
+                key: entry.name,
+                active: this.isActive(workspace, entry),
+                open: () => this.openEntry(workspace, entry),
+            });
+            const setupItems = (this.registry?.setupPages?.() || []).map((page) => {
+                const list = this.stationNav.setup
+                    .filter((group) => group.workspace.plugin === page.plugin)
+                    .flatMap((group) => group.entries.filter((entry) => entry.to?.name !== page.route).map((entry) => item(group.workspace, entry)));
+                const self = this.registry.inSetup(page.plugin, this.$route?.name);
 
                 return {
-                    key: `setup:${workspace.route}`,
-                    stateKey: `setup.${workspace.route}`,
-                    title: this.$tc(workspace.setupTitle || workspace.title),
-                    icon: workspace.icon,
+                    key: `setup:${page.plugin}`,
+                    stateKey: `setup.${page.plugin}`,
+                    title: this.$tc(page.label),
+                    icon: page.icon || 'regular-cog',
                     count: null,
                     warn: false,
-                    active: list.some((entry) => entry.active),
-                    current: false,
+                    active: self || list.some((entry) => entry.active),
+                    current: self && !list.some((entry) => entry.active),
                     entries: list,
                     setupEntries: [],
-                    open: () => this.openEntry(workspace, entries[0]),
+                    open: () => this.go({ name: page.route }),
                 };
             });
-            const source = this.registry?.navSource?.();
-            if (source?.setupRoute && (this.registry?.stationSetupAllowed?.() ?? true)) {
-                setupItems.unshift({
-                    key: 'setup:stations',
-                    stateKey: 'setup.stations',
-                    title: this.$tc('ldd-design.workspace.stationSetup'),
-                    icon: 'regular-cog',
-                    count: null,
-                    warn: false,
-                    active: this.$route?.name === source.setupRoute,
-                    current: this.$route?.name === source.setupRoute,
-                    entries: [],
-                    setupEntries: [],
-                    open: () => this.go({ name: source.setupRoute }),
-                });
-            }
             if (setupItems.length) {
-                groups.push({ key: 'setup', title: this.$tc('ldd-design.workspace.setup'), items: setupItems, view: false, open: false });
+                groups.push({ key: 'setup', title: this.$tc('ldd-design.workspace.setup'), items: setupItems, view: false, open: setupItems.some((entry) => entry.active) });
             }
 
             // 4.16: „Mein Tag“ steht immer oben, auch bei nur einem Arbeitsplatz (dessen Kopf führt zur Stationen-Übersicht)

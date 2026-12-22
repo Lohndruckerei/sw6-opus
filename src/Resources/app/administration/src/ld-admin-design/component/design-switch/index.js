@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.18.0 (4c24da4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.0 (b60098d) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Früher Schalter „Design A | B | C“; seit der Entscheidung für B nur noch der Knopf „Markieren“:
  * Plugin-Markierung (Testmodus) für alle Lohndruckerei-Plugins, siehe marker.js (auch Alt+Umschalt+M).
