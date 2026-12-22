@@ -82,7 +82,7 @@ class ArtworkExchangeService
         $current = StepFlow::current(StepFlow::sorted($job->getSteps() ?? []));
         if ($current === null) {
             $this->log($job->getId(), 'exchange.requested', null, ['versionNumber' => $versionNumber, 'source' => $artwork['source'] ?? null],
-                trim('Job ist fertig, kein Schritt anzuhalten. ' . ($note ?? '')), $actor, $context);
+                trim('Arbeitsauftrag ist fertig, kein Schritt anzuhalten. ' . ($note ?? '')), $actor, $context);
 
             return $job->getId();
         }

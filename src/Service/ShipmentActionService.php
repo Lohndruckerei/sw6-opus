@@ -254,7 +254,7 @@ class ShipmentActionService
         $errors = [];
         if (!\is_array($jobIds) || !array_is_list($jobIds) || $jobIds === [] || \count($jobIds) > 100 || \count(array_unique($jobIds)) !== \count($jobIds)
             || array_filter($jobIds, static fn ($id) => !\is_string($id) || !Uuid::isValid($id)) !== []) {
-            $errors[] = ['path' => 'jobIds', 'message' => $german ? 'Mindestens einen Job der Sendung wählen.' : 'Choose at least one job of the shipment.'];
+            $errors[] = ['path' => 'jobIds', 'message' => $german ? 'Mindestens einen Arbeitsauftrag der Sendung wählen.' : 'Choose at least one job of the shipment.'];
         }
         $to = $body['toGroupId'] ?? null;
         if ($to !== null && (!\is_string($to) || !Uuid::isValid($to))) {
@@ -274,11 +274,11 @@ class ShipmentActionService
             $errors = [];
             foreach ($jobIds as $i => $jobId) {
                 if (!isset($members[$jobId])) {
-                    $errors[] = ['path' => 'jobIds/' . $i, 'message' => $german ? 'Dieser Job gehört nicht (mehr) zu dieser Sendung.' : 'This job does not belong to this shipment (any more).'];
+                    $errors[] = ['path' => 'jobIds/' . $i, 'message' => $german ? 'Dieser Arbeitsauftrag gehört nicht (mehr) zu dieser Sendung.' : 'This job does not belong to this shipment (any more).'];
                 }
             }
             if ($to === $group['id']) {
-                $errors[] = ['path' => 'toGroupId', 'message' => $german ? 'Die Jobs sind schon in dieser Sendung.' : 'The jobs are already in this shipment.'];
+                $errors[] = ['path' => 'toGroupId', 'message' => $german ? 'Die Arbeitsaufträge sind schon in dieser Sendung.' : 'The jobs are already in this shipment.'];
             }
             if ($errors !== []) {
                 throw OpusException::validationFailed($errors, $german);
@@ -352,7 +352,7 @@ class ShipmentActionService
             $arrived = array_values(array_filter($group['members'], static fn (array $m) => $m['jobStatus'] !== JobStatus::CANCELLED && $m['arrived']));
             if ($arrived === []) {
                 throw OpusException::shipmentGroupIncomplete($group['id'], $german
-                    ? \sprintf('In %s ist noch kein Job an „Versand“ angekommen – es gibt nichts freizugeben.', $group['label'])
+                    ? \sprintf('In %s ist noch kein Arbeitsauftrag an „Versand“ angekommen – es gibt nichts freizugeben.', $group['label'])
                     : \sprintf('No job of %s has arrived at shipping yet – there is nothing to release.', $group['label']), $this->view($group['orderId'], $context), $german);
             }
             $now = OpusTime::now();
@@ -612,7 +612,7 @@ class ShipmentActionService
         $quantities = [];
         $raw = $body['quantities'] ?? [];
         if (!\is_array($raw) || !array_is_list($raw) || \count($raw) > 100) {
-            $errors[] = ['path' => 'quantities', 'message' => $german ? 'Mengen als Liste je Job (höchstens 100).' : 'Quantities as a list per job (at most 100).'];
+            $errors[] = ['path' => 'quantities', 'message' => $german ? 'Mengen als Liste je Arbeitsauftrag (höchstens 100).' : 'Quantities as a list per job (at most 100).'];
             $raw = [];
         }
         $seen = [];
@@ -620,7 +620,7 @@ class ShipmentActionService
             $jobId = \is_array($entry) ? ($entry['jobId'] ?? null) : null;
             $quantity = \is_array($entry) ? ($entry['quantity'] ?? null) : null;
             if (!\is_string($jobId) || !Uuid::isValid($jobId) || isset($seen[strtolower($jobId)])) {
-                $errors[] = ['path' => 'quantities/' . $i . '/jobId', 'message' => $german ? 'Job der Sendung wählen (je Job einmal).' : 'Choose a job of the shipment (once per job).'];
+                $errors[] = ['path' => 'quantities/' . $i . '/jobId', 'message' => $german ? 'Arbeitsauftrag der Sendung wählen (je Arbeitsauftrag einmal).' : 'Choose a job of the shipment (once per job).'];
                 continue;
             }
             if (!\is_int($quantity) || $quantity < 1) {
@@ -678,7 +678,7 @@ class ShipmentActionService
         foreach ($quantities as $q) {
             $m = $active[$q['jobId']] ?? null;
             if ($m === null) {
-                $errors[] = ['path' => 'quantities/' . $q['index'] . '/jobId', 'message' => $german ? 'Dieser Job gehört nicht (mehr) zu dieser Sendung.' : 'This job does not belong to this shipment (any more).'];
+                $errors[] = ['path' => 'quantities/' . $q['index'] . '/jobId', 'message' => $german ? 'Dieser Arbeitsauftrag gehört nicht (mehr) zu dieser Sendung.' : 'This job does not belong to this shipment (any more).'];
             } elseif ($q['quantity'] > $m['groupQuantity']) {
                 $errors[] = ['path' => 'quantities/' . $q['index'] . '/quantity', 'message' => $german
                     ? \sprintf('Höchstens %d Stück – so viele sind in dieser Sendung.', $m['groupQuantity'])
@@ -836,7 +836,7 @@ class ShipmentActionService
             $parts = array_map(static fn (array $m) => $m['jobNumber'] . ($m['currentStation'] !== null ? ($german ? ' (gerade an ' : ' (currently at ') . $m['currentStation']['name'] . ')' : ''), $missing);
             // 0.17: Druckpositionen ohne Job
             foreach ($group['pending'] ?? [] as $p) {
-                $parts[] = $p['positionNumber'] . ($german ? ' (noch kein Job)' : ' (no job yet)');
+                $parts[] = $p['positionNumber'] . ($german ? ' (noch kein Arbeitsauftrag)' : ' (no job yet)');
             }
             throw OpusException::shipmentGroupIncomplete($group['id'], $german
                 ? \sprintf('Für %s fehlt noch %s. Bitte warten oder – als Planer – „Trotzdem freigeben“.', $group['label'], implode(', ', $parts))

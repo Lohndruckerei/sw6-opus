@@ -1,11 +1,11 @@
 {
     "ld-opus": {
         "general": {
-            "mainMenuItem": "Opus",
+            "mainMenuItem": "Production",
             "description": "In-house production: machines, jobs, job tickets"
         },
         "workspace": {
-            "title": "Opus · Production",
+            "title": "Production",
             "stationsLabel": "Machines and work steps",
             "toAdministration": "To administration",
             "logout": "Log out",
@@ -29,7 +29,7 @@
             "tileMeta": "{active} in progress · {done} done",
             "tileOffRoute": "none rerouted | 1 rerouted | {n} rerouted",
             "orderPanel": "Order",
-            "setupTitle": "Opus",
+            "setupTitle": "Production",
             "stationHiddenTitle": "This machine is not assigned to you",
             "stationHiddenText": "You only see the machines of your workspace. If you need this one, ask production management; they assign machines to workspaces in Ordo."
         },
@@ -101,7 +101,7 @@
             "originManual": "manual",
             "origin": {
                 "route": "from the standard route",
-                "rule": "added by a routing rule",
+                "rule": "added by a route rule",
                 "manual": "added manually",
                 "reroute": "created when rerouting"
             },
@@ -278,14 +278,16 @@
             "demoText": "Production's maintenance routes are not connected yet. You see the sample cases from the contract (Admin API 0.2). Changes only last until reload.",
             "tabs": {
                 "stations": "Machines and work steps",
-                "rules": "Routing rules",
-                "simulator": "Simulator",
+                "rules": "Route through production",
+                "simulator": "Test run",
                 "assignments": "Staff",
                 "processes": "Processes",
                 "settingTypes": "Setting types",
                 "jobKinds": "Job kinds"
             },
-            "noPermission": "No permission: machines and rules are maintained by users with the right “Opus – maintain machines and routing rules”.",
+            "viewNoteWho": "the administration",
+            "viewNoteAction": "view and change the production setup",
+            "noPermission": "No permission: machines and rules are maintained by users with the right “Opus – maintain machines and route rules”.",
             "columnActions": "Actions",
             "active": "Active",
             "inactive": "Inactive",
@@ -373,7 +375,7 @@
                 "helpDefaultRoute": "On: every new job passes the machine, e.g. printing. Off: only if a rule adds it, e.g. laminating.",
                 "fieldDataCheck": "Artwork check machine",
                 "helpDataCheck": "Proba completes this step automatically on handover. At most one machine.",
-                "deactivateHint": "After saving, new jobs no longer get this machine. Rules naming it are skipped during routing.",
+                "deactivateHint": "After saving, new jobs no longer get this machine. Rules naming it are skipped when the route is chosen.",
                 "colorNone": "none",
                 "colors": {
                     "c1": "Cyan (c1)",
@@ -445,8 +447,8 @@
                 "shippingTitle": "Collection machine: packing, consolidated shipping and “Shipped” per shipment"
             },
             "rules": {
-                "infoTitle": "Routing rules",
-                "infoText": "Rules change the standard route based on the configuration, e.g. “laminate is not none → add laminating”. They run by priority (higher first) and only affect new jobs. Use the simulator to check beforehand what happens.",
+                "infoTitle": "Route through production",
+                "infoText": "Rules change the standard route based on the configuration, e.g. “laminate is not none → add laminating”. They run by priority (higher first) and only affect new jobs. Use the test run to check beforehand what happens.",
                 "create": "Add rule",
                 "createButton": "Add rule",
                 "columnPriority": "Priority",
@@ -601,7 +603,7 @@
                     "to": "Setting value",
                     "toHelp": "What the step should show, e.g. 5-7Y laminate matt with UV protection.",
                     "ignore": "ignore",
-                    "ignoreHelp": "Deliberately do not take the value, e.g. “no laminate”. The simulator then shows “ignored”.",
+                    "ignoreHelp": "Deliberately do not take the value, e.g. “no laminate”. The test run then shows “ignored”.",
                     "ignoredText": "is not taken",
                     "add": "Add mapping",
                     "remove": "Remove mapping",
@@ -621,7 +623,7 @@
                 }
             },
             "sim": {
-                "infoTitle": "Simulator",
+                "infoTitle": "Test run",
                 "infoText": "Shows which machines a configuration passes and what each rule does. With a job number you also see the job's saved route. Nothing is changed.",
                 "testTitle": "Test rule",
                 "inputTitle": "Configuration",
@@ -743,7 +745,7 @@
                 "deleted": "“{name}” deleted.",
                 "saved": "“{name}” saved.",
                 "fieldName": "Name",
-                "helpName": "Name of the process in job file, simulator and rules, e.g. “Laminating”.",
+                "helpName": "Name of the process in job file, test run and rules, e.g. “Laminating”.",
                 "fieldNameEn": "Name (English)",
                 "helpNameEn": "For users with an English interface, e.g. “Laminating”; empty = German name.",
                 "fieldMode": "Type",
@@ -757,7 +759,7 @@
                 "onlyNewJobs": "Changes apply to new jobs only; running jobs keep their route.",
                 "warnDeactivate": "After saving, no new job gets this process. Rules that add it will have no effect.",
                 "warnRequired": "After saving, the process is in every new route, even without a rule.",
-                "warnRule": "After saving, the process is only added to new routes by the rule action “Add process”. Check in the simulator that a rule adds it.",
+                "warnRule": "After saving, the process is only added to new routes by the rule action “Add process”. Check in the test run that a rule adds it.",
                 "warnNoDefault": "Without a default machine, Opus takes the first matching machine by order when several fit.",
                 "warnNoActive": "No machine of this process is active: new jobs get a step without machine here (“please choose in RIP”)."
             },
@@ -1127,11 +1129,11 @@
             "likeUnknown": "like an earlier order",
             "chipHelp": "The customer ordered \"like an earlier order\". Opus takes over the colour settings and, where possible, the same machine.",
             "chipHelpJob": "Like the earlier order (job {number}): colour settings and, where possible, the same machine taken over.",
-            "chipHelpNotFound": "Like an earlier order that was not produced in-house – normal routing.",
+            "chipHelpNotFound": "Like an earlier order that was not produced in-house – normal route.",
             "sourceReorder": "Reorder",
             "sourceReorderHelp": "The customer reordered the earlier order from their account.",
             "openJob": "Open file of previous job {number}",
-            "notFound": "Previous order not produced in-house – normal routing.",
+            "notFound": "Previous order not produced in-house – normal route.",
             "settingsTitle": "Settings",
             "machinesTitle": "Machine",
             "filesTitle": "Print files of the previous order",
@@ -1499,6 +1501,7 @@
             "blocked": "{station}: 1 job on hold | {station}: {n} jobs on hold"
         },
         "stationType": {
+            "metrics": "Production figures",
             "label": "Opus machine or work step"
         },
         "home": {
@@ -1601,7 +1604,7 @@
                 "label": "Opus – production",
                 "worker": "Start steps and report them done",
                 "planner": "Plan steps, assign staff",
-                "admin": "Maintain machines, work steps and routing rules",
+                "admin": "Maintain machines, work steps and route rules",
                 "metrics": "View metrics"
             }
         }
@@ -1632,7 +1635,7 @@
             "ld_opus_job_step": "Work step | Work steps",
             "ld_opus_log": "Opus log entry | Opus log entries",
             "ld_opus_process": "Process | Processes",
-            "ld_opus_routing_rule": "Routing rule | Routing rules",
+            "ld_opus_routing_rule": "Route rule | Route rules",
             "ld_opus_setting_type": "Setting type | Setting types",
             "ld_opus_station": "Machine | Machines"
         }

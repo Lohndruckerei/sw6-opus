@@ -167,7 +167,7 @@ try {
         $actions->finish($gid, ['trackingCodes' => [], 'notifyCustomer' => false, 'expectedRevision' => $g['revision']], $admin);
         $check(false, '„Versand fertig“ müsste 409 geben');
     } catch (OpusException $e) {
-        $check($e->getErrorCode() === 'OPUS__SHIPMENT_GROUP_INCOMPLETE' && str_contains($e->getMessage(), $printNumber . ' (noch kein Job)'), '„Versand fertig“ → 409 INCOMPLETE, nennt ' . $printNumber, $e->getMessage());
+        $check($e->getErrorCode() === 'OPUS__SHIPMENT_GROUP_INCOMPLETE' && str_contains($e->getMessage(), $printNumber . ' (noch kein Arbeitsauftrag)'), '„Versand fertig“ → 409 INCOMPLETE, nennt ' . $printNumber, $e->getMessage());
     }
 
     // --- 2. idempotent: erneut bewerten ändert nichts

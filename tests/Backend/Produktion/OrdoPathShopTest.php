@@ -161,6 +161,18 @@ try {
     $reason = $conn->fetchOne("SELECT reason FROM ld_opus_log WHERE job_id = UNHEX(?) AND action = 'job.created'", [$jobId]);
     $check(is_string($reason) && str_contains($reason, 'Wareneingang in Ordo: Weiterverarbeitung (Ware von Comdatek)'), 'Protokoll job.created mit Grund', $reason);
 
+    // --- F10: Stationstypen opus.station und opus.metrics
+    $types = new class {
+        public array $types = [];
+        public array $offers = [];
+        public function addType(array $t): void { $this->types[$t['key']] = $t; }
+        public function addOffer(array $o): void { $this->offers[$o['key']] = $o; }
+    };
+    (new ReflectionClass(Lohndruckerei\Opus\Subscriber\OrdoPathSubscriber::class))->newInstanceWithoutConstructor()->onStationTypes($types);
+    $check(isset($types->types['opus.station']) && ($types->types['opus.metrics']['kind'] ?? null) === 'overview'
+        && $types->types['opus.metrics']['privileges'] === ['view' => ['ld_opus.metrics'], 'edit' => ['ld_opus.metrics']]
+        && ($types->offers['opus.metrics']['typeKey'] ?? null) === 'opus.metrics', 'Stationstyp opus.metrics mit Vorschlag', $types->types['opus.metrics'] ?? null);
+
     // --- 2. collect
     $added = $collect($lineItem);
     $check(array_column($added, 'section') === ['production', 'production', 'production', 'shipping'] && array_unique(array_column($added, 'plugin')) === ['opus'], 'collect: 3× production, Verpackung unter shipping', array_column($added, 'section'));

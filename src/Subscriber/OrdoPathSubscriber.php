@@ -16,7 +16,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * - ordo.position_path.collect (Priorität 10, vor Vectura): Schritte des Opus-Jobs
  * - ordo.position_path.execute: forward, back, move, skip an Opus-Schritten
  * - ordo.position.goods_received: Job zum Wareneingang
- * - ordo.station_types.collect (Priorität 0, vor Ordos Übergang −100): Typ `opus.station`
+ * - ordo.station_types.collect (Priorität 0, vor Ordos Übergang −100): Typen `opus.station` und `opus.metrics` (Kennzahlen)
  *
  * Fehler beim Sammeln und beim Wareneingang dürfen Ordo nie abbrechen (Shopware-Log); execute meldet sie über fail().
  */
@@ -25,6 +25,7 @@ class OrdoPathSubscriber implements EventSubscriberInterface
     public const COLLECT = 'ordo.position_path.collect';
     public const EXECUTE = 'ordo.position_path.execute';
     public const GOODS_RECEIVED = 'ordo.position.goods_received';
+    public const METRICS_TYPE = 'opus.metrics';
     public const STATION_TYPES = 'ordo.station_types.collect';
 
     public function __construct(
@@ -96,5 +97,18 @@ class OrdoPathSubscriber implements EventSubscriberInterface
             'privileges' => ['view' => ['ld_opus.viewer'], 'edit' => ['ld_opus.worker']],
             'orderStates' => ['released', 'in_production', 'ready_to_ship'],
         ]);
+        // F10 (Benutzer 22.12.2026): Kennzahlen als Station im Chef-Arbeitsplatz, neben Ordos „Statistik“
+        $event->addType([
+            'key' => self::METRICS_TYPE,
+            'plugin' => OrdoPathService::PLUGIN,
+            'kind' => 'overview',
+            'label' => ['de-DE' => 'Produktionskennzahlen', 'en-GB' => 'Production figures'],
+            'icon' => 'regular-chart-line',
+            'configSchema' => [],
+            'privileges' => ['view' => ['ld_opus.metrics'], 'edit' => ['ld_opus.metrics']],
+        ]);
+        if (method_exists($event, 'addOffer')) {
+            $event->addOffer(['key' => self::METRICS_TYPE, 'typeKey' => self::METRICS_TYPE, 'name' => 'Produktionskennzahlen', 'config' => []]);
+        }
     }
 }

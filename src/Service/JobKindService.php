@@ -123,7 +123,7 @@ class JobKindService
             if (!\is_bool($body['active'])) {
                 $errors[] = ['path' => 'active', 'message' => $actor->german ? 'Aktiv: ja oder nein.' : 'Active: yes or no.'];
             } elseif ($code === JobNumber::REKLA && $body['active'] === false) {
-                $errors[] = ['path' => 'active', 'message' => $actor->german ? 'REKLA bleibt aktiv: Ordo legt Reklamations-Jobs damit an.' : 'REKLA stays active: Ordo creates complaint jobs with it.'];
+                $errors[] = ['path' => 'active', 'message' => $actor->german ? 'REKLA bleibt aktiv: Ordo legt Reklamations-Arbeitsaufträge damit an.' : 'REKLA stays active: Ordo creates complaint jobs with it.'];
             } else {
                 $after['active'] = $body['active'];
             }
@@ -242,7 +242,7 @@ class JobKindService
     {
         foreach (array_diff(array_keys($body), $known) as $key) {
             $errors[] = ['path' => (string) $key, 'message' => $german
-                ? ($key === 'code' ? 'Das Kürzel lässt sich nicht ändern (steht schon in Jobnummern).' : 'Unbekanntes Feld.')
+                ? ($key === 'code' ? 'Das Kürzel lässt sich nicht ändern (steht schon in Arbeitsauftragsnummern).' : 'Unbekanntes Feld.')
                 : ($key === 'code' ? 'The code cannot be changed (it is already part of job numbers).' : 'Unknown field.')];
         }
     }

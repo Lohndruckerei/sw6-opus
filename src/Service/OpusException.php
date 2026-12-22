@@ -97,7 +97,7 @@ class OpusException extends HttpException
             self::GANG_MEMBER_BLOCKED,
             $german ? 'Mitglied angehalten' : 'Member on hold',
             $german
-                ? \sprintf('%s ist an „%s“ angehalten. Erst den Halt lösen oder den Job aus der Sammelform lösen.', $list, $stationName)
+                ? \sprintf('%s ist an „%s“ angehalten. Erst den Halt lösen oder den Arbeitsauftrag aus der Sammelform lösen.', $list, $stationName)
                 : \sprintf('%s is on hold at “%s”. Release the hold first or remove the job from the gang form.', $list, $stationName),
             ['jobIds' => $jobIds, 'gang' => $gang],
         );
@@ -108,8 +108,8 @@ class OpusException extends HttpException
         return new self(
             Response::HTTP_NOT_FOUND,
             self::JOB_KIND_NOT_FOUND,
-            $german ? 'Job-Art nicht gefunden' : 'Job kind not found',
-            $german ? \sprintf('Die Job-Art %s gibt es nicht (mehr). Bitte die Liste neu laden.', $code) : \sprintf('The job kind %s does not exist (any more). Please reload the list.', $code),
+            $german ? 'Arbeitsauftrags-Art nicht gefunden' : 'Job kind not found',
+            $german ? \sprintf('Die Arbeitsauftrags-Art %s gibt es nicht (mehr). Bitte die Liste neu laden.', $code) : \sprintf('The job kind %s does not exist (any more). Please reload the list.', $code),
             ['code' => $code],
         );
     }
@@ -122,14 +122,14 @@ class OpusException extends HttpException
         $detail = match (true) {
             $system && $german => \sprintf('„%s“ ist vorbelegt und kann nicht gelöscht werden. Name und Farbe lassen sich ändern.', $name),
             $system => \sprintf('“%s” is predefined and cannot be deleted. Name and colour can be changed.', $name),
-            $german => \sprintf('„%s“ steht an %d Jobs und kann nicht gelöscht werden. Stattdessen deaktivieren.', $name, $jobCount),
+            $german => \sprintf('„%s“ steht an %d Arbeitsaufträgen und kann nicht gelöscht werden. Stattdessen deaktivieren.', $name, $jobCount),
             default => \sprintf('“%s” is used by %d jobs and cannot be deleted. Please deactivate it instead.', $name, $jobCount),
         };
 
         return new self(
             Response::HTTP_CONFLICT,
             self::JOB_KIND_IN_USE,
-            $german ? 'Job-Art wird benutzt' : 'Job kind in use',
+            $german ? 'Arbeitsauftrags-Art wird benutzt' : 'Job kind in use',
             $detail,
             ['code' => $code, 'jobCount' => $jobCount],
         );
@@ -142,7 +142,7 @@ class OpusException extends HttpException
             self::REPLACEMENT_NOT_ALLOWED,
             $german ? 'Ersatz nicht möglich' : 'Replacement not possible',
             $german
-                ? \sprintf('%s ist abgebrochen. Ersatz geht nur von einem laufenden oder fertigen Job – bitte den Job der Position wählen.', $jobNumber)
+                ? \sprintf('%s ist abgebrochen. Ersatz geht nur von einem laufenden oder fertigen Arbeitsauftrag – bitte den Arbeitsauftrag der Position wählen.', $jobNumber)
                 : \sprintf('%s has been cancelled. A replacement can only be made from a running or finished job – please choose the job of the line item.', $jobNumber),
             ['jobId' => $jobId],
         );
@@ -339,7 +339,7 @@ class OpusException extends HttpException
         return new self(
             Response::HTTP_CONFLICT,
             self::JOB_CHANGED,
-            $german ? 'Job wurde inzwischen geändert' : 'Job was changed in the meantime',
+            $german ? 'Arbeitsauftrag wurde inzwischen geändert' : 'Job was changed in the meantime',
             $german
                 ? \sprintf('An %s hat inzwischen jemand anderes Schritte geändert%s. Die Akte ist jetzt aktuell – bitte die Änderung prüfen und noch einmal ausführen.', $jobNumber, $who)
                 : \sprintf('Someone else changed steps of %s in the meantime%s. The job file is now up to date – please check and try again.', $jobNumber, $who),
@@ -454,7 +454,7 @@ class OpusException extends HttpException
         }
         $sentence = ucfirst(implode($german ? ', und ' : ', and ', $parts)) . '.';
         $hint = $german
-            ? ' Statt zu löschen bitte deaktivieren – dann bekommen neue Jobs diese Station nicht mehr.'
+            ? ' Statt zu löschen bitte deaktivieren – dann bekommen neue Arbeitsaufträge diese Station nicht mehr.'
             : ' Please deactivate it instead of deleting – new jobs will then no longer get this station.';
 
         return new self(
@@ -512,9 +512,9 @@ class OpusException extends HttpException
         return new self(
             Response::HTTP_NOT_FOUND,
             self::JOB_NOT_FOUND,
-            $german ? 'Job nicht gefunden' : 'Job not found',
+            $german ? 'Arbeitsauftrag nicht gefunden' : 'Job not found',
             $german
-                ? 'Diesen Job gibt es nicht (mehr). Bitte nach der Auftragsnummer suchen.'
+                ? 'Diesen Arbeitsauftrag gibt es nicht (mehr). Bitte nach der Bestellnummer suchen.'
                 : 'This job does not exist (any more). Please search by order number.',
         );
     }
@@ -527,9 +527,9 @@ class OpusException extends HttpException
         return new self(
             Response::HTTP_CONFLICT,
             self::JOB_CANCELLED,
-            $german ? 'Job abgebrochen' : 'Job cancelled',
+            $german ? 'Arbeitsauftrag abgebrochen' : 'Job cancelled',
             $german
-                ? \sprintf('Job %s ist abgebrochen. Schritte lassen sich nicht mehr ändern – bitte beim Kundenservice nachfragen.', $jobNumber)
+                ? \sprintf('Arbeitsauftrag %s ist abgebrochen. Schritte lassen sich nicht mehr ändern – bitte beim Kundenservice nachfragen.', $jobNumber)
                 : \sprintf('Job %s has been cancelled. Its steps can no longer be changed – please ask customer service.', $jobNumber),
             ['stepId' => $stepId, 'currentStatus' => $currentStatus, 'job' => $job],
         );
@@ -630,8 +630,8 @@ class OpusException extends HttpException
         return new self(
             Response::HTTP_NOT_FOUND,
             self::PROCESS_NOT_FOUND,
-            $german ? 'Prozess nicht gefunden' : 'Process not found',
-            $german ? 'Diesen Prozess gibt es nicht (mehr). Bitte die Liste neu laden.' : 'This process does not exist (any more). Please reload the list.',
+            $german ? 'Arbeitsgang nicht gefunden' : 'Process not found',
+            $german ? 'Diesen Arbeitsgang gibt es nicht (mehr). Bitte die Liste neu laden.' : 'This process does not exist (any more). Please reload the list.',
             ['processId' => $processId],
         );
     }
@@ -660,8 +660,8 @@ class OpusException extends HttpException
         return new self(
             Response::HTTP_CONFLICT,
             self::PROCESS_IN_USE,
-            $german ? 'Prozess wird noch gebraucht' : 'Process is still in use',
-            self::usageSentence($german ? \sprintf('Zum Prozess „%s“', $name) : \sprintf('The process “%s”', $name), $stationCount, $stepCount, $rules, $german)
+            $german ? 'Arbeitsgang wird noch gebraucht' : 'Process is still in use',
+            self::usageSentence($german ? \sprintf('Zum Arbeitsgang „%s“', $name) : \sprintf('The process “%s”', $name), $stationCount, $stepCount, $rules, $german)
                 . ($german ? ' Statt zu löschen bitte deaktivieren – dann kommt er in neue Routen nicht mehr.' : ' Please deactivate it instead of deleting – it will then no longer be added to new routes.'),
             ['processId' => $processId, 'stationCount' => $stationCount, 'stepCount' => $stepCount, 'rules' => $rules],
         );

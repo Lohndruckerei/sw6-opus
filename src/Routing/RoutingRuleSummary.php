@@ -122,7 +122,7 @@ final class RoutingRuleSummary
 
             return SettingCatalog::label($settingTypes[$key] ?? null, $key, $german) . ' = ' . $what;
         };
-        $process = static fn (mixed $id) => \is_string($id) ? ($processNames[strtolower($id)] ?? ($german ? 'unbekannter Prozess' : 'unknown process')) : '?';
+        $process = static fn (mixed $id) => \is_string($id) ? ($processNames[strtolower($id)] ?? ($german ? 'unbekannter Arbeitsgang' : 'unknown process')) : '?';
         $setting = static function (array $action) use ($settingTypes, $german): string {
             $key = \is_string($action['settingKey'] ?? null) ? $action['settingKey'] : '?';
             $type = $settingTypes[$key] ?? null;

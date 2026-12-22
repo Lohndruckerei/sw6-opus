@@ -79,8 +79,8 @@ class ReplacementService
         $kindRow = \is_string($kind) && preg_match(JobNumber::KIND_PATTERN, $kind) === 1 ? $this->jobKinds->get($kind) : null;
         if ($kind === JobNumber::REKLA || $kindRow === null || !(bool) $kindRow['active']) {
             $errors[] = ['path' => 'kind', 'message' => $kind === JobNumber::REKLA
-                ? ($german ? 'REKLA-Jobs legt Ordo aus einer Reklamation an. Bitte eine andere Art wählen, z. B. ND.' : 'REKLA jobs are created by Ordo from a complaint. Please choose another kind, e.g. ND.')
-                : ($german ? 'Bitte eine aktive Job-Art wählen (Einstellung „Job-Arten“).' : 'Please choose an active job kind (setting “Job kinds”).')];
+                ? ($german ? 'REKLA-Arbeitsaufträge legt Ordo aus einer Reklamation an. Bitte eine andere Art wählen, z. B. ND.' : 'REKLA jobs are created by Ordo from a complaint. Please choose another kind, e.g. ND.')
+                : ($german ? 'Bitte eine aktive Arbeitsauftrags-Art wählen (Einstellung „Arbeitsauftrags-Arten“).' : 'Please choose an active job kind (setting “Job kinds”).')];
         }
         $dueAt = null;
         $dueDate = $body['dueDate'] ?? null;
@@ -246,7 +246,7 @@ class ReplacementService
                 ['r' => json_encode($replacement, \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR), 'id' => Uuid::fromHexToBytes($job['id'])],
             );
             $this->log($job['id'], 'complaint.replacement_cancelled', null, ['result' => 'warning', 'jobStatus' => $job['status']],
-                'Ersatz von Ordo zurückgenommen' . ($reason !== null ? ': ' . $reason : '') . ' – Job läuft schon, bitte klären', $actor, $now);
+                'Ersatz von Ordo zurückgenommen' . ($reason !== null ? ': ' . $reason : '') . ' – Arbeitsauftrag läuft schon, bitte klären', $actor, $now);
         });
 
         return 'warning';

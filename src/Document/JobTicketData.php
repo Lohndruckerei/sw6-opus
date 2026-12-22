@@ -15,16 +15,16 @@ final class JobTicketData
 {
     private const LABELS = [
         'de' => [
-            'title' => 'Laufzettel', 'job' => 'Job', 'order' => 'Bestellung', 'order_date' => 'vom', 'customer' => 'Kunde',
+            'title' => 'Laufzettel', 'job' => 'Arbeitsauftrag', 'order' => 'Bestellung', 'order_date' => 'vom', 'customer' => 'Kunde',
             'position' => 'Position', 'quantity' => 'Menge', 'due' => 'Termin', 'express' => 'EXPRESS', 'priority' => 'Priorität',
             'configuration' => 'Konfiguration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motive',
             'route' => 'Route', 'station' => 'Station', 'note' => 'Hinweis', 'done' => 'erledigt', 'by' => 'von',
-            'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie %s (Job %s)', 'print' => 'Druck',
+            'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie %s (Arbeitsauftrag %s)', 'print' => 'Druck',
             'repeat_not_found' => '%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag', 'order_setting' => 'aus Bestellung',
             'version' => 'Datenversion',
-            'gang' => 'Sammelform', 'gang_text' => 'Diese Positionen werden zusammen gerippt und gedruckt (gleiche Folie, gleiches Laminat).', 'share' => 'Anteil', 'gang_this' => 'dieser Job', 'gang_orders' => 'Aus mehreren Bestellungen – je Job Bestellung, Kunde und Termin.',
+            'gang' => 'Sammelform', 'gang_text' => 'Diese Positionen werden zusammen gerippt und gedruckt (gleiche Folie, gleiches Laminat).', 'share' => 'Anteil', 'gang_this' => 'dieser Arbeitsauftrag', 'gang_orders' => 'Aus mehreren Bestellungen – je Arbeitsauftrag Bestellung, Kunde und Termin.',
             'attachment' => 'Anlage', 'job_sheet' => 'Auftragsblatt Druckdaten', 'no_job_sheet' => 'kein Auftragsblatt aus Proba',
-            'scan' => 'QR-Code = Job-ID (Suche im Arbeitsplatz)', 'scanBar' => 'Scannen an der Station = Arbeitsgang fertig', 'printed' => 'gedruckt', 'pieces' => 'Stück',
+            'scan' => 'QR-Code = Arbeitsauftrags-ID (Suche im Arbeitsplatz)', 'scanBar' => 'Scannen an der Station = Arbeitsgang fertig', 'printed' => 'gedruckt', 'pieces' => 'Stück',
             'status' => ['waiting' => 'offen', 'in_progress' => 'in Arbeit', 'done' => 'fertig', 'blocked' => 'gesperrt', 'skipped' => 'übersprungen'],
         ],
         'en' => [

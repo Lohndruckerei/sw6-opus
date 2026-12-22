@@ -114,7 +114,7 @@ class JobTicketRenderer extends AbstractDocumentRenderer
     {
         $entity = $this->jobReader->load($jobId, $context);
         if ($entity === null) {
-            throw new \RuntimeException('Job fehlt: ' . $jobId);
+            throw new \RuntimeException('Arbeitsauftrag fehlt: ' . $jobId);
         }
         $job = $this->jobReader->format($entity, $context);
 

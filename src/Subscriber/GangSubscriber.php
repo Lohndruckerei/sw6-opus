@@ -43,7 +43,7 @@ class GangSubscriber implements EventSubscriberInterface
     public function onCancelled(OpusStepEvent $event): void
     {
         $values = $event->getValues()['opus'];
-        $this->leave($event, ($values['cancelReason'] ?? null) ?: 'Job abgebrochen');
+        $this->leave($event, ($values['cancelReason'] ?? null) ?: 'Arbeitsauftrag abgebrochen');
     }
 
     public function onRerouted(OpusStepEvent $event): void

@@ -52,7 +52,7 @@ final class BlockReason
         self::MACHINE_DEFECT => ['Maschine defekt', 'Machine defect'],
         self::OTHER => ['Sonstiges', 'Other'],
         self::EXCHANGE => ['Datentausch', 'Artwork exchange'],
-        self::JOB_CANCELLED => ['Auftrag abgebrochen', 'Job cancelled'],
+        self::JOB_CANCELLED => ['Arbeitsauftrag abgebrochen', 'Job cancelled'],
         self::CHECK_FAILED => ['Prüfung', 'Check'],
         self::DATA_MISSING => ['Keine freigegebenen Druckdaten', 'No released artwork'],
         self::ORDO_HOLD => ['In Ordo angehalten', 'On hold in Ordo'],

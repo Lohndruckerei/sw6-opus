@@ -387,7 +387,7 @@ export function createDemo() {
 
     function guard(job, step, expected, allowed) {
         if (job.status === 'cancelled') {
-            throw opusError(409, 'OPUS__JOB_CANCELLED', `Der Job ${job.jobNumber} wurde storniert.`, { stepId: step.id, job: jobFile(job) });
+            throw opusError(409, 'OPUS__JOB_CANCELLED', `Der Arbeitsauftrag ${job.jobNumber} wurde storniert.`, { stepId: step.id, job: jobFile(job) });
         }
         if (step.status !== expected || !allowed.includes(expected)) {
             const who = step.startedBy?.name;
@@ -476,7 +476,7 @@ export function createDemo() {
         job(jobId) {
             const job = jobs.find((j) => j.id === jobId);
             if (!job) {
-                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Job ist unbekannt.');
+                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Arbeitsauftrag ist unbekannt.');
             }
             return jobFile(job);
         },
@@ -485,7 +485,7 @@ export function createDemo() {
         jobLog(jobId, cursor = null, limit = DEMO_LOG_LIMIT) {
             const job = jobs.find((j) => j.id === jobId);
             if (!job) {
-                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Job ist unbekannt.');
+                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Arbeitsauftrag ist unbekannt.');
             }
             const remaining = cursor === null ? job.log.length : Number(/^r(\d+)$/.exec(cursor)?.[1] ?? NaN);
             if (!Number.isInteger(remaining) || remaining < 1 || remaining > job.log.length) {
@@ -616,7 +616,7 @@ export function createDemo() {
         addStep(jobId, stationId, position, note, expectedRevision, actor) {
             const job = jobs.find((j) => j.id === jobId);
             if (!job) {
-                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Job ist unbekannt.');
+                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Arbeitsauftrag ist unbekannt.');
             }
             checkRevision(job, expectedRevision);
             const station = stations.find((s) => s.id === stationId && s.active);
@@ -648,10 +648,10 @@ export function createDemo() {
         replacement(jobId, request, actor) {
             const original = jobs.find((j) => j.id === jobId);
             if (!original) {
-                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Job ist unbekannt.');
+                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Arbeitsauftrag ist unbekannt.');
             }
             if (original.status === 'cancelled') {
-                throw opusError(409, 'OPUS__REPLACEMENT_NOT_ALLOWED', `${original.jobNumber} ist abgebrochen. Ersatz geht nur von einem laufenden oder fertigen Job.`, { jobId });
+                throw opusError(409, 'OPUS__REPLACEMENT_NOT_ALLOWED', `${original.jobNumber} ist abgebrochen. Ersatz geht nur von einem laufenden oder fertigen Arbeitsauftrag.`, { jobId });
             }
             checkRevision(original, request.expectedRevision);
             const errors = [];
@@ -723,7 +723,7 @@ export function createDemo() {
         ticket(jobId, actor) {
             const job = jobs.find((j) => j.id === jobId);
             if (!job) {
-                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Job ist unbekannt.');
+                throw opusError(404, 'OPUS__JOB_NOT_FOUND', 'Dieser Arbeitsauftrag ist unbekannt.');
             }
             ticketCounter += 1;
             job.ticket = {

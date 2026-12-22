@@ -226,14 +226,14 @@ try {
     $check(array_map(fn ($x) => [$x['processLabel'], $x['key'], $x['label'], $x['valueLabel'], $x['result']], $ro['settings']) === [['ZR Druck', 'zr_mode', 'ZR Modus', 'B', 'applied'], ['ZR Druck', 'zr_preset', 'ZR Vorlage', 'P1', 'applied'], ['ZR Lack', 'zr_preset', 'ZR Vorlage', 'L1', 'not_in_route']], 'Akte: settings (letzter erledigter Schritt je Prozess)', $ro['settings']);
     $check(array_map(fn ($x) => [$x['processLabel'], $x['station']['shortName'], $x['result']], $ro['machines']) === [['ZR Druck', 'ZRB', 'chosen'], ['ZR Schnitt', 'ZRS2', 'chosen']], 'Akte: machines', $ro['machines']);
     $check($ro['files'] === [['name' => 'zr_motiv.pdf', 'versionNumber' => 2, 'pageCount' => 1]], 'Akte: files (aktuelle Version)', $ro['files']);
-    $check($ro['info'] === 'Wie ' . $ref . ' (Job ZR-1): ZR Modus und ZR Vorlage übernommen, ZR B wieder gewählt, ZR S2 wieder gewählt.', 'Akte: info', $ro['info']);
+    $check($ro['info'] === 'Wie ' . $ref . ' (Arbeitsauftrag ZR-1): ZR Modus und ZR Vorlage übernommen, ZR B wieder gewählt, ZR S2 wieder gewählt.', 'Akte: info', $ro['info']);
     $d = array_values(array_filter($job['steps'], fn ($x) => ($x['process']['id'] ?? null) === $pr['druck']))[0];
     $m = array_values(array_filter($d['settings'], fn ($x) => $x['key'] === 'zr_mode'))[0] ?? null;
     $check($d['station']['id'] === $st['B'] && $d['machine']['reason'] === 'repeat' && $m['origin'] === ['type' => 'repeat', 'ruleId' => null, 'ruleName' => null, 'repeatJobNumber' => 'ZR-1'], 'Schritt Druck: ZR B, reason repeat, Herkunft repeat mit repeatJobNumber', [$d['station']['id'], $d['machine']['reason'], $m]);
     $logs = array_values(array_filter($job['log'], fn ($l) => in_array($l['action'], ['job.created', 'job.repeat_of'], true)));
     $check(array_column($logs, 'action') === ['job.repeat_of', 'job.created'], 'Protokoll: job.repeat_of direkt nach job.created', array_column($logs, 'action'));
     $rl = $logs[0] ?? [];
-    $check(($rl['reason'] ?? null) === 'Einstellungen wie ' . $ref . ' (Job ZR-1)' && ($rl['actor']['name'] ?? null) === 'ZR Test', 'Protokoll: Grund und Akteur', $rl);
+    $check(($rl['reason'] ?? null) === 'Einstellungen wie ' . $ref . ' (Arbeitsauftrag ZR-1)' && ($rl['actor']['name'] ?? null) === 'ZR Test', 'Protokoll: Grund und Akteur', $rl);
     $sorted = function (?array $a) { if ($a !== null) { ksort($a); } return $a; };
     $check($sorted($rl['newValue'] ?? null) === $sorted(['found' => true, 'jobNumber' => 'ZR-1', 'orderNumber' => $items[0]['order_number'], 'position' => (int) $items[0]['position'], 'applied' => ['zr_mode', 'zr_preset'], 'preferredStation' => 'ZR B']), 'Protokoll: newValue', $rl['newValue'] ?? null);
     $q = $reader->queue($st['B'], [], $admin);
@@ -269,7 +269,7 @@ try {
         \Lohndruckerei\Opus\Document\JobTicketData::build($job, null, null, $locale, new \DateTimeImmutable())['configuration'] ?? [],
         fn ($row) => in_array($row['label'] ?? null, ['Vorauftrag', 'Previous order'], true),
     ))[0]['value'] ?? null;
-    $check($ticket('de-DE') === 'Wie ' . $items[0]['order_number'] . ' - ' . $items[0]['position'] . ' (Job ZR-1)', 'Laufzettel: Zeile Vorauftrag (de, 0.15)', $ticket('de-DE'));
+    $check($ticket('de-DE') === 'Wie ' . $items[0]['order_number'] . ' - ' . $items[0]['position'] . ' (Arbeitsauftrag ZR-1)', 'Laufzettel: Zeile Vorauftrag (de, 0.15)', $ticket('de-DE'));
     $check($ticket('en-GB') === 'As ' . $items[0]['order_number'] . ' - ' . $items[0]['position'] . ' (job ZR-1)', 'Laufzettel: Zeile Vorauftrag (en, 0.15)', $ticket('en-GB'));
     $check(($job['repeatOf']['reference'] ?? null) === $items[0]['order_number'] . ' - ' . $items[0]['position'], 'Akte: repeatOf.reference (0.15)', $job['repeatOf']['reference'] ?? null);
 } catch (\Throwable $e) {

@@ -88,27 +88,26 @@ Shopware.Module.register('ld-opus', {
     icon: 'regular-printer',
 
     routes: {
+        // Einrichtung und Kennzahlen ohne meta.privilege (DESIGN.md 7.46, F3): die Seite zeigt ohne Recht einen Hinweis
+        // statt Shopwares Fehlerseite; die Admin-API prüft die Rechte weiter selbst.
         // feste Pfade vor /opus/:stationId (vue-router bevorzugt statische Abschnitte ohnehin)
         setup: {
             component: 'lu-workspace',
             path: '/opus/einrichtung/:tab(stationen|prozesse|einstellungen|jobarten|regeln|simulator|mitarbeiter)?',
             coreRoute: true,
             props: { default: (route) => ({ setupTab: route.params.tab || 'stationen' }) },
-            meta: { privilege: 'ld_opus.viewer' },
         },
         setupRule: {
             component: 'lu-workspace',
             path: '/opus/einrichtung/regel/:ruleId',
             coreRoute: true,
             props: { default: (route) => ({ setupTab: 'regeln', ruleId: route.params.ruleId }) },
-            meta: { privilege: 'ld_opus.viewer' },
         },
         metrics: {
             component: 'lu-workspace',
             path: '/opus/kennzahlen',
             coreRoute: true,
             props: { default: () => ({ metrics: true }) },
-            meta: { privilege: 'ld_opus.metrics' },
         },
         workspace: {
             component: 'lu-workspace',
@@ -153,15 +152,14 @@ registerWorkspace({
     order: 30,
     // Admin-Design 2.3.0: Bearbeiten nur mit ld_opus.worker; mit ld_opus.viewer allein „Nur ansehen“ (Aktionen ausgeblendet)
     editPrivilege: 'ld_opus.worker',
-    // Admin-Design 3.0 (DESIGN.md 7.18): Leiste mit den Stationen, die der Benutzer sieht; Kennzahlen und Einrichtung unter
+    // Admin-Design 3.0 (DESIGN.md 7.18): Leiste mit den Stationen, die der Benutzer sieht; die Einrichtung unter
     // „Einrichtung“. Einträge, Zähler und Hinweise teilen sich eine Abfrage (navStations); Dienst erst beim Abfragen laden.
-    // Welle 5 (DESIGN.md 7.18): „Einrichtung“ heißt in der Leiste „Opus“; Einträge tragen ihr Recht (setupPrivilege)
+    // Welle 5 (DESIGN.md 7.18): „Einrichtung“ heißt in der Leiste „Produktion“ (F1, 22.12.); Einträge tragen ihr Recht (setupPrivilege)
     setupTitle: 'ld-opus.workspace.setupTitle',
     setupPrivilege: 'ld_opus.admin',
     entries: () => navStations().then((stations) => {
         const setupPrivilege = ['ld_opus.admin', 'ld_opus.planner'].find((privilege) => Shopware.Service('acl').can(privilege)) || null;
         return buildEntries(stations, {
-            canMetrics: Shopware.Service('acl').can('ld_opus.metrics'),
             canSetup: !!setupPrivilege,
             setupPrivilege: setupPrivilege || 'ld_opus.admin',
         });
@@ -194,6 +192,21 @@ registerStationType({
         { key: 'problem', handlerName: 'opus.problem', handler: (context) => openProblem(context).then((done) => (done === null ? openInOpus(context) : done)) },
         { key: 'specific:opus_open', handlerName: 'opus.open', handler: (context) => openInOpus(context) },
     ]),
+});
+
+/**
+ * F10 (Benutzer 22.12.2026): Kennzahlen als Station `opus.metrics` für Ordos Chef-Arbeitsplatz (neben „Statistik“). Übersicht ohne
+ * Zähler; Server-Seite in OrdoPathSubscriber::onStationTypes.
+ */
+registerStationType({
+    key: 'opus.metrics',
+    plugin: 'LdOpus',
+    label: 'ld-opus.stationType.metrics',
+    icon: 'regular-chart-line',
+    kind: 'overview',
+    privilege: 'ld_opus.metrics',
+    editPrivilege: 'ld_opus.metrics',
+    list: () => ({ name: 'ld.opus.metrics' }),
 });
 
 /** Akte des Schritts in Opus öffnen (von dort führt die Verpackung in die Versand-Ansicht). */

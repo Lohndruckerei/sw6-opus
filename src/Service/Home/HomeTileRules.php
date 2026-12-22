@@ -201,7 +201,7 @@ final class HomeTileRules
         return [
             ['key' => self::WIDGET_DUE, 'plugin' => self::PLUGIN, 'area' => self::AREA, 'kind' => 'tile',
                 'label' => $t('Heute fällig je Maschine', 'Due today per machine'),
-                'description' => $t('Wartende Jobs, die heute fällig oder überfällig sind oder keinen Termin haben, je Maschine. Wie der Filter „Heute fällig“ an der Maschine; Klick öffnet die Maschine.',
+                'description' => $t('Wartende Arbeitsaufträge, die heute fällig oder überfällig sind oder keinen Termin haben, je Maschine. Wie der Filter „Heute fällig“ an der Maschine; Klick öffnet die Maschine.',
                     'Waiting jobs due today, overdue or without a due date, per machine. Same as the “Due today” filter at the machine; click opens the machine.'),
                 'size' => 'M', 'sizes' => ['S', 'M'], 'standard' => true, 'settings' => ['station'], 'privilege' => self::PRIVILEGE,
                 'to' => self::to(null), 'order' => 10],
@@ -253,7 +253,7 @@ final class HomeTileRules
         }
 
         return self::tile('opus.' . self::WIDGET_GANGS, $german ? 'Sammelformen bereit' : 'Gang forms ready', 'regular-layer-group', \count($rows),
-            $rows !== [] ? 'ok' : 'muted', $german ? 'Zahl rechts = Jobs in der Sammelform' : 'number on the right = jobs in the gang form',
+            $rows !== [] ? 'ok' : 'muted', $german ? 'Zahl rechts = Arbeitsaufträge in der Sammelform' : 'number on the right = jobs in the gang form',
             $rows[0]['to'] ?? self::to(null), 20, \array_slice($rows, 0, self::MAX_ROWS));
     }
 

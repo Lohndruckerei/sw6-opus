@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { workspaces } from '../../workspace';
 
 /**
@@ -212,7 +212,8 @@ export default {
         },
 
         pageTitle() {
-            return this.workspace ? this.workspace.name : this.$tc('ldd-design.workspace.home');
+            // „Mein Tag“ für die eigene Startseite (7.40); nur ein fremder, nur angesehener Arbeitsplatz heißt wie er selbst.
+            return this.workspace?.mode === 'view' ? this.workspace.name : this.$tc('ldd-design.workspace.home');
         },
 
         custom() {

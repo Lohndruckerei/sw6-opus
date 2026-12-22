@@ -697,7 +697,7 @@ class JobService
                 'preferredStation' => $chosen !== [] ? $chosen[0]['stationName'] : null,
             ],
             'reason' => match (true) {
-                $repeatOf['found'] && $actor->german => 'Einstellungen wie ' . $reference . ' (Job ' . $repeatOf['jobNumber'] . ')',
+                $repeatOf['found'] && $actor->german => 'Einstellungen wie ' . $reference . ' (Arbeitsauftrag ' . $repeatOf['jobNumber'] . ')',
                 $repeatOf['found'] => 'Settings as in ' . $reference . ' (job ' . $repeatOf['jobNumber'] . ')',
                 $actor->german => 'Vorauftrag ' . $reference . ' nicht intern gefertigt – normales Routing',
                 default => 'Previous ' . $reference . ' not produced in-house – normal routing',

@@ -1,6 +1,6 @@
-/* GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Lohndruckerei Admin-Design 4.14.1 (Richtung B · Druckbogen) für LdOpus.
+ * Lohndruckerei Admin-Design 4.15.0 (Richtung B · Druckbogen) für LdOpus.
  *
  * Gemeinsames Präfix `ldd-` für alle Plugins: Der erste geladene Stand richtet Stile, Snippets, Mixins und Bausteine
  * einmal für alle ein (window.ldAdminDesign, Versionsprüfung); jedes Plugin bringt trotzdem seine Kopie mit und
@@ -12,7 +12,7 @@
  * ldd-station-actions, ldd-order-path (Stationen: registerStationType, registerStationNav, workspaceHomeRoutes); ab 4.2 ldd-page-frame
  * (Shopware-Seite im Rahmen, registerFramedPage), ldd-contact (Mail/Anrufen) und Kacheln (registerHomeTile); ab 4.3 ldd-token-editor; ab 4.4
  * ldd-reason-modal, ldd-timeline, ldd-page, ldd-detail-page, ldd-entity-list, ldd-station-bar, ldd-section(s) und die Helfer format.js und api.js; ab 4.5 sandbox-band.js (registerSandboxBand: ein gelbes Band je Seite);
- * ab 4.14 mainmenu.js (mainMenuEntry: ein Hauptpunkt „Lohndruckerei“, einmal von der Vorlage registriert); ab 4.12 ldd-work-card/ldd-work-list (Karten je Eintrag, Kartenliste); ab 4.11 ldd-date-field (Datumsfeld mit deutschem Kalender); ab 4.10 ldd-next-step (ein Weiter-Knopf je Station); ab 4.9 ldd-station-head und die Leiste ohne Rauschen (info-Zahlen, ruhige Stationen eingeklappt); ab 4.8 orders.js (registerOrderOpener, orderTarget) und ldd-shopware-order-button; ab 4.7 ldd-urgency-chip und urgency.js (Dringlichkeit, Ampel im Kopf); ab 4.6 ldd-workspace-clock (Kopf: Datum, KW, Uhrzeit, Datenschluss, Kalender; clock.js) und die Widget-Bausteine ldd-widget,
+ * ab 4.15 ldd-empty-state, ldd-view-note, Hinweis „Neue Version“ nach Neubau (DESIGN.md 7.45–7.49); ab 4.14 mainmenu.js (mainMenuEntry: ein Hauptpunkt „Lohndruckerei“, einmal von der Vorlage registriert); ab 4.12 ldd-work-card/ldd-work-list (Karten je Eintrag, Kartenliste); ab 4.11 ldd-date-field (Datumsfeld mit deutschem Kalender); ab 4.10 ldd-next-step (ein Weiter-Knopf je Station); ab 4.9 ldd-station-head und die Leiste ohne Rauschen (info-Zahlen, ruhige Stationen eingeklappt); ab 4.8 orders.js (registerOrderOpener, orderTarget) und ldd-shopware-order-button; ab 4.7 ldd-urgency-chip und urgency.js (Dringlichkeit, Ampel im Kopf); ab 4.6 ldd-workspace-clock (Kopf: Datum, KW, Uhrzeit, Datenschluss, Kalender; clock.js) und die Widget-Bausteine ldd-widget,
  * ldd-widget-grid, ldd-widget-catalog, ldd-widget-settings (widget.js);
  * Klassen siehe design.scss und DESIGN.md.
  */
@@ -22,7 +22,7 @@ import enGB from './snippet/en-GB.json';
 import registerMarker from './marker';
 import { installNotifyOnce } from './api';
 
-const VERSION = '4.14.1';
+const VERSION = '4.15.0';
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins, jedes Plugin meldet sich an.
 registerMarker();
@@ -147,7 +147,7 @@ if (loaded && !replace) {
         ['ldd-design-switch', 'ldd-status', 'ldd-chip', 'ldd-transport-chip', 'ldd-tabs', 'ldd-info-card', 'ldd-tile-board',
             'ldd-picker', 'ldd-workplace-jump', 'ldd-workspace-frame', 'ldd-workspace-home', 'ldd-station-actions', 'ldd-order-path', 'ldd-help-hint',
             'ldd-page-frame', 'ldd-contact', 'ldd-token-editor', 'ldd-reason-modal', 'ldd-timeline', 'ldd-page', 'ldd-detail-page',
-            'ldd-entity-list', 'ldd-station-bar', 'ldd-section', 'ldd-sections', 'ldd-workspace-clock', 'ldd-urgency-chip', 'ldd-shopware-order-button', 'ldd-station-head', 'ldd-next-step', 'ldd-work-card', 'ldd-work-card-actions', 'ldd-work-list', 'ldd-date-field', 'ldd-widget', 'ldd-widget-grid',
+            'ldd-entity-list', 'ldd-station-bar', 'ldd-section', 'ldd-sections', 'ldd-workspace-clock', 'ldd-urgency-chip', 'ldd-shopware-order-button', 'ldd-station-head', 'ldd-next-step', 'ldd-work-card', 'ldd-work-card-actions', 'ldd-work-list', 'ldd-date-field', 'ldd-empty-state', 'ldd-view-note', 'ldd-widget', 'ldd-widget-grid',
             'ldd-widget-catalog', 'ldd-widget-settings'].forEach((name) => registry?.delete(name));
         document.getElementById('ld-admin-design-styles')?.remove();
         console.info(`ld-admin-design: ${loaded.version} (${loaded.plugin}) ersetzt durch ${VERSION} (LdOpus).`);
@@ -162,6 +162,38 @@ if (loaded && !replace) {
 
     Shopware.Locale.extend('de-DE', deDE);
     Shopware.Locale.extend('en-GB', enGB);
+
+    // Hinweis nach einem Neubau (4.15, DESIGN.md 7.49, Volltest 2 A-26): Lädt ein Modul nicht mehr (404 auf eine alte Datei), steht oben ein Balken
+    // „Neue Version – bitte Seite neu laden“, statt dass die Seite still leer bleibt. Nur einmal für alle Plugins.
+    if (!window.ldAdminReloadHint) {
+        window.ldAdminReloadHint = true;
+        const showReloadHint = () => {
+            if (document.getElementById('ldd-reload-hint')) {
+                return;
+            }
+            const bar = document.createElement('div');
+            bar.id = 'ldd-reload-hint';
+            bar.className = 'ldd-reload-hint';
+            bar.setAttribute('role', 'alert');
+            const text = document.createElement('span');
+            bar.append(text);
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.addEventListener('click', () => window.location.reload());
+            bar.append(button);
+            document.body.prepend(bar);
+            const $tc = (key) => Shopware.Application.view?.i18n?.global?.tc?.(key) || '';
+            text.textContent = $tc('ldd-design.reload.text') || 'Es gibt eine neue Version. Bitte lade die Seite neu.';
+            button.textContent = $tc('ldd-design.reload.button') || 'Seite neu laden';
+        };
+        const isModuleError = (reason) => /dynamically imported module|Importing a module script failed|Unable to preload/i.test(String(reason?.message || reason || ''));
+        window.addEventListener('vite:preloadError', showReloadHint);
+        window.addEventListener('unhandledrejection', (event) => {
+            if (isModuleError(event.reason)) {
+                showReloadHint();
+            }
+        });
+    }
 
     // Hauptpunkt „Lohndruckerei“ (4.14, DESIGN.md 7.44): Elternpunkt `ld-main` und „Arbeitsplatz“ genau einmal für alle Plugins;
     // Plugins hängen sich mit mainMenuEntry() ein. Bleibt ein Plugin allein, erscheint der Punkt trotzdem.
@@ -237,6 +269,9 @@ if (loaded && !replace) {
     Shopware.Component.register('ldd-transport-chip', () => import('./component/transport-chip'));
     Shopware.Component.register('ldd-tabs', () => import('./component/tabs'));
     Shopware.Component.register('ldd-info-card', () => import('./component/info-card'));
+    // 4.15 (Volltest 2): leerer Zustand und Hinweiszeile „Ansehen ohne Recht“ (DESIGN.md 7.46/7.47)
+    Shopware.Component.register('ldd-empty-state', () => import('./component/empty-state'));
+    Shopware.Component.register('ldd-view-note', () => import('./component/view-note'));
     Shopware.Component.register('ldd-tile-board', () => import('./component/tile-board'));
     Shopware.Component.register('ldd-picker', () => import('./component/picker'));
     Shopware.Component.register('ldd-workplace-jump', () => import('./component/workplace-jump'));

@@ -20,7 +20,7 @@ function hasOrderPanel() {
 
 /**
  * Arbeitsoberfläche von Opus (KONZEPT 3): Vollbild ohne Shopware-Menü, große Knöpfe, am PC/Laptop.
- * Admin-Design 3.0 (DESIGN 7.18): Stationen, Kennzahlen und Einrichtung stehen in der linken Leiste (registerWorkspace
+ * Admin-Design 3.0 (DESIGN 7.18): Stationen, Einrichtung stehen in der linken Leiste (registerWorkspace
  * entries/counts/notices in index.js); die Kopfleiste trägt nur die Suche (Slot search).
  * Ü1 (DESIGN 7.15): #/opus?term=<Bestellnr>-<Pos> sucht wie die Suche; ein Treffer öffnet die Akte an der aktuellen
  * Station, bei mehreren bleibt die Trefferliste offen, ohne Treffer erscheint ein leerer Zustand mit „Zur Liste“.
@@ -61,7 +61,7 @@ export default {
         />
     </template>
 
-    <!-- Admin-Design 3.0 (DESIGN.md 7.18): Stationen, Kennzahlen und Einrichtung stehen in der linken Leiste
+    <!-- Admin-Design 3.0 (DESIGN.md 7.18): Stationen, Einrichtung stehen in der linken Leiste
          (registerWorkspace entries), die Kopfleiste trägt nur noch die Suche -->
     <template #search>
         <lu-job-search :initial-term="addressTerm" @open-job="onSearchOpen" @term-handled="clearAddressTerm" />
@@ -79,6 +79,12 @@ export default {
             :headline="$tc('ld-opus.metrics.noPermissionTitle')"
             :description="$tc('ld-opus.metrics.noPermissionText')"
             icon="regular-lock"
+        />
+
+        <ldd-view-note
+            v-else-if="setupTab && !canView"
+            :who="$tc('ld-opus.setup.viewNoteWho')"
+            :action="$tc('ld-opus.setup.viewNoteAction')"
         />
 
         <lu-setup v-else-if="setupTab" :tab="setupTab" :rule-id="ruleId" @stations-changed="onStationsChanged" />
@@ -352,6 +358,9 @@ export default {
             return null;
         },
         /** Rechte; „Nur ansehen“ (ld_opus.viewer ohne worker) blenden die Komponenten zusätzlich über lu-edit aus. */
+        canView() {
+            return this.acl.can('ld_opus.viewer');
+        },
         canWork() {
             return this.acl.can('ld_opus.worker');
         },
@@ -399,6 +408,11 @@ export default {
         },
 
         async loadStations() {
+            // F3: ohne Leserecht zeigt die Seite nur den Hinweis und lädt nichts
+            if (!this.canView) {
+                this.stationsLoaded = true;
+                return;
+            }
             this.isLoading = true;
             try {
                 this.isDemo = await opusApi.isDemo();

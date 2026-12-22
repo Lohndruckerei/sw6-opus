@@ -20,16 +20,15 @@ test('Einträge: Stationen nach Position, Ziel ist die Station, Einrichtung zule
     assert.deepEqual(entries[2].to, { name: 'ld.opus.setup', params: { tab: 'stationen' } });
 });
 
-test('Einträge: Kennzahlen nur mit Recht, unter Einrichtung', () => {
-    const entries = buildEntries(stations, { canMetrics: true, canSetup: true });
-    assert.deepEqual(entries.map((e) => e.name), ['a', 'b', METRICS_ENTRY, SETUP_ENTRY]);
+test('Einträge: Kennzahlen stehen nicht mehr unter Einrichtung (F10, Station opus.metrics)', () => {
+    const entries = buildEntries(stations, { canSetup: true });
+    assert.ok(!entries.some((e) => e.name === METRICS_ENTRY));
     assert.equal(entries[2].setup, true);
     assert.deepEqual(buildEntries([], { canSetup: true }).map((e) => e.name), [SETUP_ENTRY]);
 });
 
 test('Einträge: ohne Pflege-Recht keine Einrichtung in der Leiste (U1)', () => {
     assert.deepEqual(buildEntries(stations).map((e) => e.name), ['a', 'b']);
-    assert.deepEqual(buildEntries(stations, { canMetrics: true }).map((e) => e.name), ['a', 'b', METRICS_ENTRY]);
     assert.deepEqual(buildEntries([]), []);
 });
 

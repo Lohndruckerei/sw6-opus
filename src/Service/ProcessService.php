@@ -197,13 +197,13 @@ class ProcessService
         $ids = [];
         foreach (array_values($processIds) as $i => $id) {
             if (!\is_string($id) || !isset($all[strtolower($id)])) {
-                $errors[] = ['path' => 'processIds/' . $i, 'message' => $actor->german ? 'Prozess unbekannt.' : 'Unknown process.'];
+                $errors[] = ['path' => 'processIds/' . $i, 'message' => $actor->german ? 'Arbeitsgang unbekannt.' : 'Unknown process.'];
                 continue;
             }
             $ids[strtolower($id)] = true;
         }
         if ($processIds === [] || (\count($ids) !== \count($processIds) && $errors === [])) {
-            $errors[] = ['path' => 'processIds', 'message' => $actor->german ? 'Jeden Prozess nur einmal, mindestens einen.' : 'Each process only once, at least one.'];
+            $errors[] = ['path' => 'processIds', 'message' => $actor->german ? 'Jeden Arbeitsgang nur einmal, mindestens einen.' : 'Each process only once, at least one.'];
         }
         $missing = array_values(array_diff(array_keys($all), array_keys($ids)));
         if ($errors === [] && $missing !== []) {
@@ -213,7 +213,7 @@ class ProcessService
                 ['ids' => ArrayParameterType::BINARY],
             );
             $errors[] = ['path' => 'processIds', 'message' => $actor->german
-                ? 'Bitte alle Prozesse in der neuen Reihenfolge schicken; es fehlen: ' . implode(', ', $names) . '.'
+                ? 'Bitte alle Arbeitsgänge in der neuen Reihenfolge schicken; es fehlen: ' . implode(', ', $names) . '.'
                 : 'Please send all processes in the new order; missing: ' . implode(', ', $names) . '.'];
         }
         if ($errors !== []) {
@@ -342,7 +342,7 @@ class ProcessService
             if (!\is_array($name) || array_diff(array_keys($name), ['de-DE', 'en-GB']) !== [] || $de === '' || mb_strlen($de) > 255) {
                 $add('name/de-DE', 'Name angeben (bis 255 Zeichen), z. B. „Laminieren“.', 'Enter a name (up to 255 characters), e.g. “Laminating”.');
             } elseif ($this->nameTaken($de, $ownId)) {
-                $add('name/de-DE', \sprintf('Den Prozess „%s“ gibt es schon.', $de), \sprintf('The process “%s” already exists.', $de));
+                $add('name/de-DE', \sprintf('Den Arbeitsgang „%s“ gibt es schon.', $de), \sprintf('The process “%s” already exists.', $de));
             }
             if ($en !== null && (!\is_string($en) || mb_strlen($en) > 255)) {
                 $add('name/en-GB', 'Englischer Name: Text bis 255 Zeichen oder leer.', 'English name: text up to 255 characters or empty.');
@@ -364,7 +364,7 @@ class ProcessService
                 ['id' => Uuid::fromHexToBytes($sid), 'p' => Uuid::fromHexToBytes($ownId)],
             ) !== false;
             if (!$belongs) {
-                $add('defaultStationId', 'Standardstation: eine Station dieses Prozesses oder keine.', 'Default station: a station of this process or none.');
+                $add('defaultStationId', 'Standardstation: eine Station dieses Arbeitsgangs oder keine.', 'Default station: a station of this process or none.');
             }
         }
         if (\array_key_exists('checklistRequired', $data) && !\is_bool($data['checklistRequired'])) {
@@ -441,7 +441,7 @@ class ProcessService
             }
             $reroute = $item['rerouteProcessId'] ?? null;
             if ($reroute !== null && (!\is_string($reroute) || !isset($processIds[strtolower($reroute)]))) {
-                $add($path . '/rerouteProcessId', 'Umleiten nach: ein vorhandener Prozess oder keiner.', 'Reroute to: an existing process or none.');
+                $add($path . '/rerouteProcessId', 'Umleiten nach: ein vorhandener Arbeitsgang oder keiner.', 'Reroute to: an existing process or none.');
             }
         }
     }

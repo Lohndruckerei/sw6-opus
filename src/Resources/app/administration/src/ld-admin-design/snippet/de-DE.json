@@ -64,9 +64,9 @@
             "noNotices": "Keine Hinweise.",
             "hideNotices": "Hinweise ausblenden",
             "toggleEntries": "Einträge von {name} ein- oder ausklappen",
-            "home": "Startseite",
+            "home": "Mein Tag",
             "hideEmpty": "Leere Stationen ausblenden",
-            "stationSetup": "Stationen und Arbeitsplätze",
+            "stationSetup": "Stationen und Rollen",
             "quietMore": "+{count} ohne Arbeit | +{count} ohne Arbeit",
             "quietLess": "Nur Stationen mit Arbeit"
         },
@@ -106,7 +106,7 @@
             "done": "Fertig",
             "customizeHelp": "Wähle die Kacheln, die auf dieser Startseite erscheinen (Häkchen), und verschiebe sie mit den Pfeilen oder durch Ziehen. Die Wahl gilt nur für dich.",
             "emptyTitle": "Noch keine Arbeitsplätze",
-            "emptyText": "Für dich sind noch keine Arbeitsplätze eingerichtet. Wer das Einrichte-Recht hat, stellt sie in Ordo unter „Stationen und Arbeitsplätze“ zusammen.",
+            "emptyText": "Für dich sind noch keine Arbeitsplätze eingerichtet. Wer das Einrichte-Recht hat, stellt sie in Ordo unter „Stationen und Rollen“ zusammen.",
             "saveError": "Die Auswahl der Kacheln konnte nicht gespeichert werden.",
             "reset": "Vorgabe wiederherstellen",
             "overview": "Überblick",
@@ -353,6 +353,22 @@
         "mainMenu": {
             "title": "Lohndruckerei",
             "workspace": "Arbeitsplatz"
+        },
+        "emptyState": {
+            "title": "Nichts zu tun",
+            "filterTitle": "Nichts gefunden",
+            "filterText": "Mit dem Filter „{filter}“ gibt es hier nichts. Wähle oben einen anderen Filter.",
+            "loading": "Wird geladen …"
+        },
+        "viewNote": {
+            "generic": "Du siehst diese Seite nur an.",
+            "station": "Du siehst {station} nur an.",
+            "who": "Bearbeiten darf {who}.",
+            "onlyAction": "Nur {who} kann {action}."
+        },
+        "reload": {
+            "text": "Es gibt eine neue Version. Bitte lade die Seite neu, damit alles wieder funktioniert.",
+            "button": "Seite neu laden"
         }
     }
 }

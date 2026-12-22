@@ -82,6 +82,8 @@ Kacheln (`format` number, wenn nicht anders angegeben; Texte als Snippet-Schlüs
 | `opus.done_today` „Heute erledigt“ | heute fertig gemeldete Schritte | `ok`, bei 0 `muted` | `metrics` | 5 Maschinen mit den meisten; Balken je Maschine | Opus-Arbeitsplatz |
 | `opus.over_capacity` „Über Kapazität“ | Anzahl Maschinen mit offen > Kapazität | `warn` | `attention`, nur wenn es eine gibt | je Maschine Schritte über der Kapazität | erste dieser Maschinen |
 
+**Stationstyp `opus.metrics` (F10, Benutzer 22.12.2026):** Übersicht „Produktionskennzahlen“ ohne Zähler, Recht `ld_opus.metrics`, Ziel `ld.opus.metrics`. Opus meldet Typ und Vorschlag über `ordo.station_types.collect` und `registerStationType`; Ordo hängt die Station im Arbeitsplatz „Chef“ hinter „Statistik“ ein. Unter „Einrichtung“ gibt es die Kennzahlen nicht mehr.
+
 `opus.station_load` (frühere zweite Kachel „Auslastung“ an der Ordo-Station) entfällt seit U1 (Korrekturen vor Neuaufbau, 15.12.): Sie wiederholte `opus.load`; die Station trägt ihren Zähler selbst. Test: `tests/Backend/Arbeitsplatz/HomeTilesShopTest.php`.
 
 ## Sammelformen (E7, Opus-Vertrag 0.21, Stationen Stufe 6)

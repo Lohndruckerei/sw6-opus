@@ -327,7 +327,7 @@ class StepService
         $groupEvents = $this->lockedJob($jobId, $actor, $context, function (OpusJobEntity $job, array $sorted) use ($stationId, $position, $note, $expectedRevision, $actor, $context, &$events): void {
             $this->assertRevision($job, $expectedRevision, $actor, $context);
             if ($job->getStatus() === JobStatus::DONE) {
-                throw OpusException::validationFailed([['path' => 'position', 'message' => $actor->german ? 'Der Job ist schon fertig, es lassen sich keine Schritte mehr hinzufügen.' : 'The job is already finished; no more steps can be added.']], $actor->german);
+                throw OpusException::validationFailed([['path' => 'position', 'message' => $actor->german ? 'Der Arbeitsauftrag ist schon fertig, es lassen sich keine Schritte mehr hinzufügen.' : 'The job is already finished; no more steps can be added.']], $actor->german);
             }
             $station = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
                 'SELECT LOWER(HEX(id)) AS id, name, active, LOWER(HEX(process_id)) AS process_id FROM ld_opus_station WHERE id = :id',
@@ -405,7 +405,7 @@ class StepService
             $processId = $step->getProcessId() ?? $step->getStation()?->getProcessId();
             if ($station === false || !(bool) $station['active'] || ($processId !== null && $station['process_id'] !== $processId)) {
                 throw OpusException::validationFailed([['path' => 'stationId', 'message' => $actor->german
-                    ? 'Bitte eine aktive Station dieses Prozesses wählen.'
+                    ? 'Bitte eine aktive Station dieses Arbeitsgangs wählen.'
                     : 'Please choose an active station of this process.']], $actor->german);
             }
             $old = $step->getStationId();
@@ -767,7 +767,7 @@ class StepService
             $name = $fromStationName ?? (string) $row['name'];
 
             return ['path' => 'toStationId', 'message' => $german
-                ? 'Der Job ist schon an ' . $name . ' – bitte eine andere Station wählen.'
+                ? 'Der Arbeitsauftrag ist schon an ' . $name . ' – bitte eine andere Station wählen.'
                 : 'The job is already at ' . $name . ' – please choose another station.'];
         }
 
