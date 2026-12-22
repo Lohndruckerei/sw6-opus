@@ -361,6 +361,7 @@
             "loading": "Loading …"
         },
         "viewNote": {
+            "missing": "{subject}: requires the “{who}” permission.",
             "generic": "You are only viewing this page.",
             "station": "You are only viewing {station}.",
             "who": "{who} can edit it.",
