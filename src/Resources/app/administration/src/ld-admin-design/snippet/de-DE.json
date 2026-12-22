@@ -361,6 +361,8 @@
             "loading": "Wird geladen …"
         },
         "viewNote": {
+            "page": "Diese Seite",
+            "admin": "die Administration",
             "missing": "{subject}: nur mit Recht {who}.",
             "generic": "Du siehst diese Seite nur an.",
             "station": "Du siehst {station} nur an.",

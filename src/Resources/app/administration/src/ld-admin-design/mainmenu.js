@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.18.0 (4c24da4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.0 (b60098d) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Gemeinsamer Hauptpunkt „Lohndruckerei“ im Shopware-Hauptmenü (4.14, DESIGN.md 7.44).
  *
@@ -11,6 +11,8 @@
  *
  * Label vorgegeben: `ld-<plugin>.general.mainMenuItem` des Plugins (kann mit `label` überschrieben werden).
  */
+import { registerSetupPage } from './workspace';
+
 export const MAIN_MENU_ID = 'ld-main';
 
 /** Reihenfolge der Unterpunkte nach Stationsreihenfolge (Schlüssel = Plugin-Schlüssel `ld-opus`). */
@@ -38,11 +40,15 @@ export const MAIN_MENU_ORDER = {
 export function mainMenuEntry(options) {
     const key = 'ld-opus';
 
-    return {
+    const entry = {
         id: `${key}-setup`,
         parent: MAIN_MENU_ID,
         label: `${key}.general.mainMenuItem`,
         position: MAIN_MENU_ORDER[key] ?? 100,
         ...options,
     };
+    // 4.19 (7.48): dieselbe Seite ist die Einrichtung des Plugins in der Arbeitsplatz-Leiste und bleibt im Rahmen
+    registerSetupPage({ plugin: 'LdOpus', route: entry.path, label: entry.label, icon: entry.icon, privilege: entry.privilege });
+
+    return entry;
 }
