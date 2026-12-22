@@ -12,6 +12,16 @@ Entscheidung des Benutzers vom 22.12.2026 (G-F1/U-2 „festes Paket Ordo/Proba/O
 **Bricht Bestehendes.** Die Abschnitte 0.5 (Zuordnung), 0.12, 0.13, 0.13.1, 0.17, 0.19, 0.20 §2 und 0.23 unten bleiben als
 Geschichte stehen; wo sie dem hier widersprechen, gilt 0.30.
 
+**Neu**
+- **Zählvertrag** (Ordo-Vertrag 1.44, 5.27): Opus antwortet auf `ordo.station_counts.collect` für seine Stationen. `todo` = an der
+  Maschine dran (wartet und ist an der Reihe, in Arbeit, angehalten), `info` = kommt noch, `warn` = überfällig plus angehalten;
+  `opus.metrics` ohne Zahl (`todo: null`). Dieselbe Abfrage wie `GET stations` (`StationReader::activeCounts`).
+- **Recht `ld_opus.setup_view`** „Einrichtung ansehen“ (Ordo-Vertrag 1.46, 5.29.2): Die lesenden Routen der Einrichtung
+  (`stations?inactive=1`, `station/{id}/log`, `routing-rules`, `routing-rule/{id}` und `/log`, `routing/conditions`,
+  `routing/simulate`, `processes`, `process/{id}/log`, `setting-types`, `setting-type/{id}/log`, `job-kinds`) verlangen
+  `ld_opus.setup_view` **oder** `ld_opus.viewer`. Schreiben bleibt bei `ld_opus.admin`. `routing/simulate` mit `jobId` und alle
+  Arbeitsaufträge brauchen weiter `ld_opus.viewer`. `stations?inactive=1` zeigt mit `ld_opus.setup_view` alle Maschinen.
+
 **Neues Verhalten**
 - **Verpackung** (Station mit `shipping: true`) arbeitet immer je Position, so wie 0.19 §2 bei aktivem Ausgangskorb: `ready` wie
   jeder Schritt, `start`/`finish` in `allowedActions`, Prüfliste beim „Fertig“, Ordos Weg mit `forward`. „Fertig“ beendet den Job;

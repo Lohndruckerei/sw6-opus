@@ -82,7 +82,7 @@ export default {
         />
 
         <ldd-view-note
-            v-else-if="setupTab && !canView"
+            v-else-if="setupTab && !canViewSetup"
             :who="$tc('ld-opus.setup.viewNoteWho')"
             :action="$tc('ld-opus.setup.viewNoteAction')"
         />
@@ -344,6 +344,10 @@ export default {
             return null;
         },
         /** Rechte; „Nur ansehen“ (ld_opus.viewer ohne worker) blenden die Komponenten zusätzlich über lu-edit aus. */
+        /** F3: Einrichtung ansehen; wer Opus ansehen darf, liest sie wie bisher. */
+        canViewSetup() {
+            return this.acl.can('ld_opus.setup_view') || this.canView;
+        },
         canView() {
             return this.acl.can('ld_opus.viewer');
         },

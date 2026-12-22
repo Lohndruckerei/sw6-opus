@@ -21,9 +21,9 @@ export default {
     <mt-card :title="compact ? $tc('ld-opus.setup.sim.testTitle') : $tc('ld-opus.setup.sim.inputTitle')" position-identifier="lu-simulator-input">
         <div class="lu-form" :class="{ 'lu-form--grid': !compact }">
             <div class="lu-simulator__job">
-                <mt-text-field v-model="jobTerm" :label="$tc('ld-opus.setup.sim.job')" :help-text="$tc('ld-opus.setup.sim.jobHelp')"
+                <mt-text-field v-if="canSearchJobs" v-model="jobTerm" :label="$tc('ld-opus.setup.sim.job')" :help-text="$tc('ld-opus.setup.sim.jobHelp')"
                     :placeholder="$tc('ld-opus.search.placeholder')" @keydown.enter.prevent="takeJob" />
-                <mt-button variant="secondary" size="small" :disabled="jobTerm.trim().length < 2" @click="takeJob">{{ $tc('ld-opus.setup.sim.takeJob') }}</mt-button>
+                <mt-button v-if="canSearchJobs" variant="secondary" size="small" :disabled="jobTerm.trim().length < 2" @click="takeJob">{{ $tc('ld-opus.setup.sim.takeJob') }}</mt-button>
             </div>
             <p v-if="job" class="ldd-muted">
                 {{ $tc('ld-opus.setup.sim.usingJob', 0, { number: job.jobNumber }) }}
@@ -126,6 +126,10 @@ export default {
     },
 
     computed: {
+        /** Arbeitsaufträge suchen nur mit ld_opus.viewer; mit „Einrichtung ansehen“ allein bleibt die eigene Konfiguration. */
+        canSearchJobs() {
+            return Shopware.Service('acl').can('ld_opus.viewer');
+        },
         expressOptions() {
             return [
                 { value: 'auto', label: this.$tc('ld-opus.setup.sim.expressAuto') },

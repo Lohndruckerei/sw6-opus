@@ -47,12 +47,15 @@ class OpusAdminController extends AbstractController
     #[Route(
         path: self::PREFIX . '/stations',
         name: 'api.action.ld-opus.stations',
-        defaults: ['_acl' => ['ld_opus.viewer']],
         methods: ['GET'],
     )]
     public function stations(Request $request, Context $context): JsonResponse
     {
-        return new JsonResponse($this->stationReader->withCounts($context, $request->query->getBoolean('inactive')));
+        // mit inactive=1 die Liste der Einrichtung (alle Maschinen für ld_opus.setup_view), sonst die Leiste (ld_opus.viewer)
+        $setup = $request->query->getBoolean('inactive');
+        $setup ? SetupReadAccess::assertRead($context) : SetupReadAccess::assertViewer($context);
+
+        return new JsonResponse($this->stationReader->withCounts($context, $setup, $setup && SetupReadAccess::has($context, SetupReadAccess::VIEW)));
     }
 
     /**

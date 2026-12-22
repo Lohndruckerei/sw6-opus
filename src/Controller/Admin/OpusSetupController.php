@@ -29,7 +29,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * Fehler mit den Codes OPUS__* liefern die Dienste der Produktion (StationService, RoutingRuleService, …); Shopware
  * gibt OpusException unverändert als {"errors": [...]} aus.
  *
- * Rechte: ld_opus.viewer lesen und simulieren, ld_opus.admin anlegen, ändern, sortieren, löschen.
+ * Rechte: ld_opus.setup_view oder ld_opus.viewer lesen und simulieren, ld_opus.admin anlegen, ändern, sortieren, löschen.
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class OpusSetupController extends AbstractController
@@ -69,9 +69,10 @@ class OpusSetupController extends AbstractController
         return new Response(null, Response::HTTP_NO_CONTENT);
     }
 
-    #[Route(path: self::PREFIX . '/station/{stationId}/log', name: 'api.action.ld-opus.station.log', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/station/{stationId}/log', name: 'api.action.ld-opus.station.log', methods: ['GET'])]
     public function stationLog(string $stationId, Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         $stationId = $this->stationId($stationId, $context);
         if ($this->stationReader->station($stationId, $context) === null) {
             throw OpusException::stationNotFound($stationId, $this->german($context));
@@ -93,9 +94,10 @@ class OpusSetupController extends AbstractController
 
     // ---------------------------------------------------------------- Routing-Regeln
 
-    #[Route(path: self::PREFIX . '/routing-rules', name: 'api.action.ld-opus.routing-rules', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/routing-rules', name: 'api.action.ld-opus.routing-rules', methods: ['GET'])]
     public function rules(Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         return new JsonResponse($this->ruleService->list($context));
     }
 
@@ -105,9 +107,10 @@ class OpusSetupController extends AbstractController
         return new JsonResponse($this->ruleService->create($this->body($request), $context), Response::HTTP_CREATED);
     }
 
-    #[Route(path: self::PREFIX . '/routing-rule/{ruleId}', name: 'api.action.ld-opus.routing-rule', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/routing-rule/{ruleId}', name: 'api.action.ld-opus.routing-rule', methods: ['GET'])]
     public function rule(string $ruleId, Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         return new JsonResponse($this->ruleService->get($this->ruleId($ruleId, $context), $context));
     }
 
@@ -126,24 +129,32 @@ class OpusSetupController extends AbstractController
     }
 
     /** Auch nach dem Löschen der Regel lesbar; unbekannte ID → leere Liste (Vertrag). */
-    #[Route(path: self::PREFIX . '/routing-rule/{ruleId}/log', name: 'api.action.ld-opus.routing-rule.log', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/routing-rule/{ruleId}/log', name: 'api.action.ld-opus.routing-rule.log', methods: ['GET'])]
     public function ruleLog(string $ruleId, Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         return new JsonResponse($this->changeLog->entries(ChangeLog::ROUTING_RULE, $this->ruleId($ruleId, $context)));
     }
 
-    #[Route(path: self::PREFIX . '/routing/conditions', name: 'api.action.ld-opus.routing.conditions', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/routing/conditions', name: 'api.action.ld-opus.routing.conditions', methods: ['GET'])]
     public function conditions(Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         return new JsonResponse($this->conditionCatalog->conditions($context));
     }
 
-    #[Route(path: self::PREFIX . '/routing/simulate', name: 'api.action.ld-opus.routing.simulate', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['POST'])]
+    #[Route(path: self::PREFIX . '/routing/simulate', name: 'api.action.ld-opus.routing.simulate', methods: ['POST'])]
     public function simulate(Request $request, Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         $body = $this->body($request);
         if (isset($body['jobId']) && (!\is_string($body['jobId']) || !Uuid::isValid($body['jobId']))) {
             throw OpusException::jobNotFound((string) (\is_scalar($body['jobId']) ? $body['jobId'] : ''), $this->german($context));
+        }
+
+        // Konfiguration eines Arbeitsauftrags nur, wer Arbeitsaufträge sehen darf
+        if (isset($body['jobId'])) {
+            SetupReadAccess::assertViewer($context);
         }
 
         return new JsonResponse($this->simulator->simulate($body, $context));

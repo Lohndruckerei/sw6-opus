@@ -52,5 +52,7 @@
              lose über den Namen, ohne Ordo passiert nichts -->
         <service id="Lohndruckerei\Opus\Service\Home\HomeTileService" public="true"/>
         <service id="Lohndruckerei\Opus\Subscriber\HomeTileSubscriber" public="true"/>
+        <!-- 0.30: Zahlen der Stationen für Ordo (Zählvertrag 1.44) -->
+        <service id="Lohndruckerei\Opus\Subscriber\StationCountSubscriber" public="true"/>
     </services>
 </container>

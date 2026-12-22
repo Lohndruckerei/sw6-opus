@@ -42,12 +42,13 @@ class StationReader
      *
      * @return array{stations: list<array<string, mixed>>, visibility: array<string, mixed>}
      */
-    public function withCounts(Context $context, bool $includeInactive = false): array
+    public function withCounts(Context $context, bool $includeInactive = false, bool $all = false): array
     {
         $rows = $this->connection->fetchAllAssociative(
             'SELECT ' . self::COLUMNS . self::FROM . ($includeInactive ? '' : ' WHERE s.active = 1') . ' ORDER BY s.position, s.name',
         );
-        $visible = $this->stationAccess->visibleStationIds($context);
+        // $all: Einrichtung ansehen (ld_opus.setup_view) zeigt alle Maschinen, unabhängig von der Zuordnung
+        $visible = $all ? null : $this->stationAccess->visibleStationIds($context);
         if ($visible !== null) {
             $rows = array_values(array_filter($rows, static fn (array $row) => \in_array($row['id'], $visible, true)));
         }
@@ -211,6 +212,26 @@ class StationReader
                 'offRoute' => (int) ($counts['off_route'] ?? 0),
             ],
         ];
+    }
+
+    /**
+     * Zähler der aktiven unter diesen Maschinen (Zählvertrag Ordo 5.27, StationCountSubscriber); dieselbe Abfrage wie die Liste.
+     *
+     * @param list<string> $stationIds
+     *
+     * @return array<string, array<string, mixed>> Station-ID → Zähler
+     */
+    public function activeCounts(array $stationIds): array
+    {
+        if ($stationIds === []) {
+            return [];
+        }
+
+        return $this->counts($this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(id)) FROM ld_opus_station WHERE active = 1 AND id IN (:ids)',
+            ['ids' => array_map(Uuid::fromHexToBytes(...), $stationIds)],
+            ['ids' => ArrayParameterType::BINARY],
+        ));
     }
 
     /**

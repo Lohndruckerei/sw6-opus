@@ -1365,6 +1365,7 @@
                 "label": "Opus – Produktion",
                 "worker": "Schritte starten und fertig melden",
                 "planner": "Schritte planen",
+                "setup_view": "Einrichtung ansehen",
                 "admin": "Maschinen, Arbeitsschritte und Regeln für den Weg pflegen",
                 "metrics": "Kennzahlen sehen"
             }

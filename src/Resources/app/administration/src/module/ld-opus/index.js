@@ -125,7 +125,7 @@ Shopware.Module.register('ld-opus', {
 
     // DESIGN.md 7.44 (Admin-Design 4.14): Eintrag „Opus“ unter dem gemeinsamen Hauptpunkt „Lohndruckerei“, öffnet die
     // Einrichtung; den Arbeitsplatz öffnet der gemeinsame Unterpunkt „Arbeitsplatz“ der Vorlage
-    navigation: [mainMenuEntry({ path: 'ld.opus.setup', privilege: 'ld_opus.viewer', icon: 'regular-printer', color: COLOR })],
+    navigation: [mainMenuEntry({ path: 'ld.opus.setup', privilege: 'ld_opus.setup_view', icon: 'regular-printer', color: COLOR })],
 });
 
 // Gemeinsamer Workspace-Guard und Umschalter (DESIGN.md 7.12): Mitarbeiter mit ausschließlich Arbeitsplatz-Rechten
@@ -149,7 +149,7 @@ registerWorkspace({
     setupTitle: 'ld-opus.workspace.setupTitle',
     setupPrivilege: 'ld_opus.admin',
     entries: () => navStations().then((stations) => {
-        const setupPrivilege = ['ld_opus.admin', 'ld_opus.planner'].find((privilege) => Shopware.Service('acl').can(privilege)) || null;
+        const setupPrivilege = ['ld_opus.admin', 'ld_opus.planner', 'ld_opus.setup_view'].find((privilege) => Shopware.Service('acl').can(privilege)) || null;
         return buildEntries(stations, {
             canSetup: !!setupPrivilege,
             setupPrivilege: setupPrivilege || 'ld_opus.admin',
@@ -160,6 +160,10 @@ registerWorkspace({
 });
 
 function navStations() {
+    // nur „Einrichtung ansehen“ (ohne ld_opus.viewer): keine Maschinen in der Leiste, keine Abfrage
+    if (!Shopware.Service('acl').can('ld_opus.viewer')) {
+        return Promise.resolve([]);
+    }
     return import('./service/opus-api').then((api) => api.default.navStations());
 }
 

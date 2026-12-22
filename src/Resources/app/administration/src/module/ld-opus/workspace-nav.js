@@ -20,13 +20,12 @@ function openOf(counts) {
 }
 
 /**
- * Einträge: je Station einer (Name = Stations-ID, Beschriftung = Stationsname), danach die
- * Einrichtung als `setup`. Die Kennzahlen sind seit F10 (Benutzer 22.12.) die Station `opus.metrics` im Chef-Arbeitsplatz. Die Stationsauswahl oben gibt es nicht mehr, die Leiste ersetzt sie.
- * U1 (Korrekturen vor Neuaufbau): Die Einrichtung steht nur in der Leiste, wer dort etwas pflegen darf (`canSetup`:
- * ld_opus.admin oder ld_opus.planner). Wer an den Maschinen arbeitet oder nur ansieht, bekommt keinen Eintrag, der zu
- * grauen Knöpfen führt (KONZEPT-STATIONEN 11.10: nicht erlaubte Knöpfe ausblenden).
- * Welle 5 (Admin-Design 4.4, DESIGN.md 7.18): Einrichtungs-Einträge tragen ihr Recht (`setupPrivilege`): das vorhandene von ld_opus.admin bzw. ld_opus.planner – so sehen auch Einrichter ohne
- * Mitarbeiter-Recht den Eintrag.
+ * Einträge: je Station einer (Name = Stations-ID, Beschriftung = Stationsname), danach die Einrichtung als `setup`. Die
+ * Stationsauswahl oben gibt es nicht mehr, die Leiste ersetzt sie. Die Kennzahlen sind seit F10 (Benutzer 22.12.2026) die
+ * Station `opus.metrics` im Chef-Arbeitsplatz.
+ * F3 (Benutzer 22.12.2026, ersetzt U1): Die Einrichtung sieht, wer sie pflegen (ld_opus.admin, ld_opus.planner) oder ansehen
+ * darf (ld_opus.setup_view); ohne Pflege-Recht sind die Knöpfe dort ausgegraut. Der Eintrag trägt das vorhandene Recht
+ * (`setupPrivilege`, Admin-Design 4.4).
  */
 export function buildEntries(stations, { canSetup = false, setupPrivilege = 'ld_opus.planner' } = {}) {
     const entries = sorted(stations).map((station) => ({

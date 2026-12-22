@@ -6,6 +6,7 @@
  * viewer  Stationen, Listen, Akten lesen
  * worker  Schritte starten und fertig melden, Problem melden/freigeben, Laufzettel (0.3)
  * planner Schritte hinzufügen, überspringen, umordnen (0.3)
+ * setup_view Einrichtung ansehen, ohne Arbeitsaufträge (0.30)
  * metrics Kennzahlen sehen (0.5), alle Stationen
  * admin   Stationen und Routing-Regeln pflegen (0.2)
  */
@@ -28,7 +29,9 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
         // document:read: Laufzettel und Auftragsblatt über Shopwares Dokument-Route herunterladen (Vertrag 0.3)
         worker: { privileges: ['document:read'], dependencies: ['ld_opus.viewer'] },
         planner: { privileges: [], dependencies: ['ld_opus.viewer', 'ld_opus.worker'] },
-        admin: { privileges: [], dependencies: ['ld_opus.viewer'] },
+        // Einrichtung ansehen (F3, Ordo-Vertrag 1.46, 5.29.2): nur lesen; Ordo vergibt es an jede Rolle mit Arbeitsplatz
+        setup_view: { privileges: DESIGN_CHOICE, dependencies: [] },
+        admin: { privileges: [], dependencies: ['ld_opus.viewer', 'ld_opus.setup_view'] },
         metrics: { privileges: [], dependencies: ['ld_opus.viewer'] },
     },
 });

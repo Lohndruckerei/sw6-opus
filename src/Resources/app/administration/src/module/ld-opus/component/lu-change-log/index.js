@@ -50,7 +50,6 @@ export default {
                 const load = {
                     station: setupApi.stationLog,
                     rule: setupApi.ruleLog,
-                    user: setupApi.userStationsLog,
                     process: setupApi.processLog,
                     settingType: setupApi.settingTypeLog,
                 }[this.kind];

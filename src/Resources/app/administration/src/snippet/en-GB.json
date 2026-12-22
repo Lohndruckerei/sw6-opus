@@ -1365,6 +1365,7 @@
                 "label": "Opus – production",
                 "worker": "Start steps and report them done",
                 "planner": "Plan steps",
+                "setup_view": "View setup",
                 "admin": "Maintain machines, work steps and route rules",
                 "metrics": "View metrics"
             }

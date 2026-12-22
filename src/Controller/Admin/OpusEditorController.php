@@ -25,7 +25,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * Der Controller prüft Rechte und die Form des Bodys (JSON-Objekt, IDs). Fachliche Prüfung (422 mit Pfad), „wird
  * benutzt“ (409), Speichern und Protokoll liefern ProcessService und SettingTypeService des Kerns.
  *
- * Rechte (Vertrag 0.7, entschieden 03.12.2026): ld_opus.viewer lesen, ld_opus.admin anlegen, ändern, sortieren, löschen.
+ * Rechte (Vertrag 0.7, entschieden 03.12.2026): ld_opus.setup_view oder ld_opus.viewer lesen, ld_opus.admin anlegen, ändern, sortieren, löschen.
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
 class OpusEditorController extends AbstractController
@@ -42,9 +42,10 @@ class OpusEditorController extends AbstractController
 
     // ---------------------------------------------------------------- Prozesse
 
-    #[Route(path: self::PREFIX . '/processes', name: 'api.action.ld-opus.processes', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/processes', name: 'api.action.ld-opus.processes', methods: ['GET'])]
     public function processes(Request $request, Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         return new JsonResponse($this->processService->list($context, $this->inactive($request)));
     }
 
@@ -68,9 +69,10 @@ class OpusEditorController extends AbstractController
         return new Response(null, Response::HTTP_NO_CONTENT);
     }
 
-    #[Route(path: self::PREFIX . '/process/{processId}/log', name: 'api.action.ld-opus.process.log', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/process/{processId}/log', name: 'api.action.ld-opus.process.log', methods: ['GET'])]
     public function processLog(string $processId, Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         $processId = $this->processId($processId, $context);
         if ($this->processService->process($processId, $context) === null) {
             throw OpusException::processNotFound($processId, $this->german($context));
@@ -87,9 +89,10 @@ class OpusEditorController extends AbstractController
 
     // ---------------------------------------------------------------- Einstellungsarten
 
-    #[Route(path: self::PREFIX . '/setting-types', name: 'api.action.ld-opus.setting-types', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/setting-types', name: 'api.action.ld-opus.setting-types', methods: ['GET'])]
     public function settingTypes(Request $request, Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         return new JsonResponse($this->settingTypeService->list($context, $this->inactive($request)));
     }
 
@@ -113,9 +116,10 @@ class OpusEditorController extends AbstractController
         return new Response(null, Response::HTTP_NO_CONTENT);
     }
 
-    #[Route(path: self::PREFIX . '/setting-type/{settingTypeId}/log', name: 'api.action.ld-opus.setting-type.log', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/setting-type/{settingTypeId}/log', name: 'api.action.ld-opus.setting-type.log', methods: ['GET'])]
     public function settingTypeLog(string $settingTypeId, Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         $settingTypeId = $this->settingTypeId($settingTypeId, $context);
         if ($this->settingTypeService->settingType($settingTypeId, $context) === null) {
             throw OpusException::settingTypeNotFound($settingTypeId, $this->german($context));

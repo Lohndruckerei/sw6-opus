@@ -17,7 +17,7 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * Admin-API 0.14 (docs/contract/admin-api.yaml): Einstellung „Job-Arten“ und „Ersatz produzieren“.
  *
- * Rechte: ld_opus.viewer lesen, ld_opus.admin Job-Arten pflegen, ld_opus.planner Ersatz produzieren.
+ * Rechte: ld_opus.setup_view oder ld_opus.viewer lesen, ld_opus.admin Job-Arten pflegen, ld_opus.planner Ersatz produzieren.
  * Fachliche Prüfung, Protokoll und Fehler (OPUS__*) liefern JobKindService und ReplacementService.
  */
 #[Route(defaults: ['_routeScope' => ['api']])]
@@ -31,9 +31,10 @@ class OpusJobKindController extends AbstractController
     ) {
     }
 
-    #[Route(path: self::PREFIX . '/job-kinds', name: 'api.action.ld-opus.job-kinds', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    #[Route(path: self::PREFIX . '/job-kinds', name: 'api.action.ld-opus.job-kinds', methods: ['GET'])]
     public function list(Context $context): JsonResponse
     {
+        SetupReadAccess::assertRead($context);
         return new JsonResponse($this->jobKinds->list($context));
     }
 
