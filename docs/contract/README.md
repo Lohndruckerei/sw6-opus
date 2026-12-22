@@ -21,6 +21,8 @@ Geschichte stehen; wo sie dem hier widersprechen, gilt 0.30.
   `routing/simulate`, `processes`, `process/{id}/log`, `setting-types`, `setting-type/{id}/log`, `job-kinds`) verlangen
   `ld_opus.setup_view` **oder** `ld_opus.viewer`. Schreiben bleibt bei `ld_opus.admin`. `routing/simulate` mit `jobId` und alle
   Arbeitsaufträge brauchen weiter `ld_opus.viewer`. `stations?inactive=1` zeigt mit `ld_opus.setup_view` alle Maschinen.
+  Entity-Leserechte braucht der Schlüssel nicht (Ordo-Vertrag 1.50.1, 5.29.2 Punkt 6): Die Einrichtung liest nur über diese Routen.
+  Kommt ein Zugriff über die Entity-API dazu, ergänzt Opus sie selbst (Subscriber auf `acl_role.written` und Migration).
 
 - **Lesedienste** (Ordo-Vertrag 1.48, 5.31): Opus liest weder `ld_ordo_station` noch `ld_supplier` direkt, sondern
   `ordo.station_access::station()` und `supplierName` aus `ordo.position.target_changed`.
