@@ -27,6 +27,8 @@ LOGF=$(docker exec shopware bash -c 'ls -t /var/www/html/var/log/*.log 2>/dev/nu
 LOGN=$(docker exec shopware bash -c "wc -l < $LOGF 2>/dev/null || echo 0")
 git fetch -q origin && git checkout -q --detach "$REF" && $SW bin/console cache:clear -q
 echo "Ausgecheckt: $(git log --oneline -1), $(date +%T)"
+# alter Test-Cache (z. B. nach Migrationen auf main) kennt noch entfernte Klassen
+[ -z "$TESTDB" ] || docker exec -u root shopware rm -rf /tmp/opus-testcache
 set +e
 RC=0
 for t in $TESTS; do
