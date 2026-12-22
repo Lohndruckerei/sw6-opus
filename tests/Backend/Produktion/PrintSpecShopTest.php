@@ -166,7 +166,10 @@ try {
 
     $plain = $reader->job($without, $admin);
     $check($plain['lineItem']['print'] === null && $plain['lineItem']['printLabel'] === null && $plain['repeatOf'] === null, 'ohne print: print und printLabel null, kein Bezug', [$plain['lineItem']['print'], $plain['lineItem']['printLabel']]);
-    $check(!array_key_exists('Druck', $ticket($plain, 'de-DE')), 'ohne print: keine Laufzettel-Zeile', $ticket($plain, 'de-DE'));
+    // Die Bestellung kann eine eigene Mensura-Option „Druck“ haben; nur deren Wert darf dort stehen
+    $ownPrint = array_column(array_filter(json_decode((string) $items[1]['payload'], true)['ldMensura']['options'] ?? [], fn ($o) => ($o['groupName'] ?? null) === 'Druck'), 'valueName');
+    $line = $ticket($plain, 'de-DE')['Druck'] ?? null;
+    $check($line === null || in_array($line, $ownPrint, true), 'ohne print: keine Laufzettel-Zeile aus den Druckangaben', $ticket($plain, 'de-DE'));
 
     $search = $reader->search((string) $items[0]['order_number'], $admin)['items'];
     $hit = array_values(array_filter($search, fn ($i) => $i['id'] === $withPrint))[0] ?? null;
