@@ -27,7 +27,6 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -74,7 +73,7 @@ $steps = new StepService($c->get('ld_opus_job_step.repository'), $c->get('ld_opu
 $originalJobs = $c->get(JobService::class);
 $actorResolver = $prop($originalJobs, 'actorResolver');
 $jobService = new JobService($c->get('ld_opus_job.repository'), $actorResolver, $conn, $dispatcher, $c->get(\Lohndruckerei\Opus\Routing\RoutingEngine::class));
-$path = new OrdoPathService($conn, $reader, $steps, $builder, $c->get(DefinitionInstanceRegistry::class), $jobService, $actorResolver);
+$path = new OrdoPathService($conn, $reader, $steps, $builder, $jobService, $actorResolver);
 $pathLog = $newLogger();
 $pathSub = new OrdoPathSubscriber($path, $pathLog);
 

@@ -68,7 +68,7 @@ $logger = new class() extends AbstractLogger {
     public array $errors = [];
     public function log($level, \Stringable|string $message, array $context = []): void { $this->errors[] = [$level, (string) $message, isset($context['exception']) ? $context['exception']->getMessage() : null]; }
 };
-$subscriber = fn (?object $p) => new OrdoPositionSubscriber($steps, $c->get(Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry::class), $logger, $jobService, $conn, $p);
+$subscriber = fn (?object $p) => new OrdoPositionSubscriber($steps, $logger, $jobService, $conn, $p);
 $event = fn (string $lineItemId, string $to, string $orderId) => new class($lineItemId, $to, $orderId) {
     public function __construct(private string $li, private string $to, private string $order) {}
     public function getValues(): array { return ['position' => ['positionId' => str_repeat('a', 32), 'lineItemId' => $this->li, 'orderId' => $this->order, 'from' => 'ready_to_ship', 'to' => $this->to, 'reason' => 'Versand gemeldet', 'actor' => 'Lisa Versand']]; }

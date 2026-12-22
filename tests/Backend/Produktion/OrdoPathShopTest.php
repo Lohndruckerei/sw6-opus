@@ -31,7 +31,6 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -53,7 +52,6 @@ $prop = fn (object $o, string $p) => (fn () => $this->$p)->call($o);
 
 $reader = $c->get(JobReader::class);
 $engine = $c->get(RoutingEngine::class);
-$registry = $c->get(DefinitionInstanceRegistry::class);
 
 $events = [];
 $dispatcher = new EventDispatcher();
@@ -68,13 +66,13 @@ $o = $c->get(StepService::class);
 $steps = new StepService($c->get('ld_opus_job_step.repository'), $c->get('ld_opus_job.repository'), $c->get('ld_opus_log.repository'), $reader,
     $actorResolver, $conn, $dispatcher, $prop($o, 'stationAccess'), $prop($o, 'routingEngine'), $prop($o, 'machineChooser'), $prop($o, 'checklistResolver'),
     $builder);
-$path = new OrdoPathService($conn, $reader, $steps, $builder, $registry, $jobService, $actorResolver);
+$path = new OrdoPathService($conn, $reader, $steps, $builder, $jobService, $actorResolver, null, null, $c->get('ordo.station_access'));
 $logger = new class() extends AbstractLogger {
     public array $errors = [];
     public function log($level, \Stringable|string $message, array $context = []): void { $this->errors[] = [$level, (string) $message, isset($context['exception']) ? $context['exception']->getMessage() : null]; }
 };
 $pathSub = new OrdoPathSubscriber($path, $logger);
-$posSub = new OrdoPositionSubscriber($steps, $registry, $logger, $jobService, $conn, null, $path);
+$posSub = new OrdoPositionSubscriber($steps, $logger, $jobService, $conn, null, $path);
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
 $adminSource = new AdminApiSource($adminId);

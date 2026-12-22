@@ -22,6 +22,9 @@ Geschichte stehen; wo sie dem hier widersprechen, gilt 0.30.
   `ld_opus.setup_view` **oder** `ld_opus.viewer`. Schreiben bleibt bei `ld_opus.admin`. `routing/simulate` mit `jobId` und alle
   Arbeitsaufträge brauchen weiter `ld_opus.viewer`. `stations?inactive=1` zeigt mit `ld_opus.setup_view` alle Maschinen.
 
+- **Lesedienste** (Ordo-Vertrag 1.48, 5.31): Opus liest weder `ld_ordo_station` noch `ld_supplier` direkt, sondern
+  `ordo.station_access::station()` und `supplierName` aus `ordo.position.target_changed`.
+
 **Neues Verhalten**
 - **Verpackung** (Station mit `shipping: true`) arbeitet immer je Position, so wie 0.19 §2 bei aktivem Ausgangskorb: `ready` wie
   jeder Schritt, `start`/`finish` in `allowedActions`, Prüfliste beim „Fertig“, Ordos Weg mit `forward`. „Fertig“ beendet den Job;

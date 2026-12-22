@@ -42,7 +42,6 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -92,7 +91,7 @@ $jobService = new JobService($c->get('ld_opus_job.repository'), $actorResolver, 
 $gangs = new GangService($conn, $gangReader, $steps, $builder, $actorResolver, $prop($o, 'stationAccess'), $dispatcher);
 $subLog = $newLogger();
 $dispatcher->addSubscriber(new GangSubscriber($gangs, $gangReader, $subLog));
-$path = new OrdoPathService($conn, $reader, $steps, $builder, $c->get(DefinitionInstanceRegistry::class), $jobService, $actorResolver, $gangs, $gangReader);
+$path = new OrdoPathService($conn, $reader, $steps, $builder, $jobService, $actorResolver, $gangs, $gangReader);
 $pathSub = new OrdoPathSubscriber($path, $newLogger());
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');

@@ -14,8 +14,6 @@ use Lohndruckerei\Opus\Service\StepService;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -37,7 +35,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *   sonst werden nur die ordo_hold-Schritte frei; released mit afterArtworkRequest → derselbe Job beginnt beim RIP neu
  *   (OrdoPathService). Nie abbrechen.
  *
- * Der Lieferantenname kommt über die supplierId aus dem LieferLotse (Entity ld_supplier), wenn er aktiv ist.
+ * Der Lieferantenname kommt mit dem Ereignis (`supplierName`, Ordo-Vertrag 1.48).
  * Ein Fehler in Opus darf Ordos Ablauf nicht abbrechen: er wird protokolliert (Shopware-Log), mehr nicht.
  */
 class OrdoPositionSubscriber implements EventSubscriberInterface
@@ -53,7 +51,6 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
 
     public function __construct(
         private readonly StepService $stepService,
-        private readonly DefinitionInstanceRegistry $registry,
         private readonly LoggerInterface $logger,
         private readonly ?JobService $jobService = null,
         private readonly ?Connection $connection = null,
@@ -78,7 +75,7 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
         }
         $context = self::context($event);
         $this->run(self::TARGET_CHANGED, $target, function () use ($target, $context): void {
-            $supplier = $this->supplierName($target['supplierId'] ?? null, $context) ?? 'anderen Lieferanten';
+            $supplier = self::text($target['supplierName'] ?? null) ?? 'anderen Lieferanten';
             $why = self::text($target['reason'] ?? null);
             $reason = 'Umgeleitet an ' . $supplier . ($why !== null && !\in_array($why, ['automatic', 'manual'], true) ? ': ' . $why : '');
             $this->stepService->cancelForLineItem((string) $target['lineItemId'], CancelReason::TARGET_CHANGED, $reason, self::actor(), self::note($target), $context);
@@ -199,21 +196,6 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
         } catch (\Throwable $e) {
             $this->logger->error('Opus: Verarbeitung von ' . $name . ' fehlgeschlagen.', ['lineItemId' => $values['lineItemId'], 'exception' => $e]);
         }
-    }
-
-    private function supplierName(mixed $supplierId, Context $context): ?string
-    {
-        if (!\is_string($supplierId) || !Uuid::isValid($supplierId) || !$this->registry->has('ld_supplier')) {
-            return null;
-        }
-        try {
-            $supplier = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->registry->getRepository('ld_supplier')->search(new Criteria([$supplierId]), $c)->first());
-            $name = $supplier?->get('name');
-        } catch (\Throwable) {
-            return null;
-        }
-
-        return \is_string($name) && trim($name) !== '' ? trim($name) : null;
     }
 
     /**

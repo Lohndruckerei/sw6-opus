@@ -18,8 +18,6 @@ use Lohndruckerei\Opus\Core\Content\Log\LogActor;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -31,7 +29,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *   an die Datenprüfung (`afterArtworkRequest`)
  * - goodsReceived(): Job zum Wareneingang (`ordo.position.goods_received`)
  *
- * Lose gekoppelt: Ordos Ereignisse nur über Methodennamen, Ordo-Stationen nur lesend über die DAL (`ld_ordo_station`).
+ * Lose gekoppelt: Ordos Ereignisse nur über Methodennamen, Ordo-Stationen nur über Ordos Lesedienst `ordo.station_access`.
  */
 class OrdoPathService
 {
@@ -52,11 +50,12 @@ class OrdoPathService
         private readonly JobReader $jobReader,
         private readonly StepService $stepService,
         private readonly StepEventBuilder $eventBuilder,
-        private readonly DefinitionInstanceRegistry $registry,
         private readonly JobService $jobService,
         private readonly ActorResolver $actorResolver,
         private readonly ?GangService $gangService = null,
         private readonly ?GangReader $gangReader = null,
+        /** Ordos Lesedienst `ordo.station_access` (ab 1.1, Ordo-Vertrag 1.48), nur über seine Methoden genutzt */
+        private readonly ?object $ordoStationAccess = null,
     ) {
     }
 
@@ -280,7 +279,7 @@ class OrdoPathService
             return [$stationId, $index > $fromIndex];
         }
         if ($target !== null && str_starts_with($target, 'station:')) {
-            $ids = $this->ordoStationOpusIds(substr($target, 8), $context);
+            $ids = $this->ordoStationOpusIds(substr($target, 8));
             if ($ids === []) {
                 throw $unknown;
             }
@@ -439,17 +438,12 @@ class OrdoPathService
      *
      * @return list<string>
      */
-    private function ordoStationOpusIds(string $ordoStationId, Context $context): array
+    private function ordoStationOpusIds(string $ordoStationId): array
     {
-        if (!Uuid::isValid($ordoStationId) || !$this->registry->has('ld_ordo_station')) {
+        if (!Uuid::isValid($ordoStationId) || $this->ordoStationAccess === null || !method_exists($this->ordoStationAccess, 'station')) {
             return [];
         }
-        try {
-            $station = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->registry->getRepository('ld_ordo_station')->search(new Criteria([$ordoStationId]), $c)->first());
-            $config = $station?->get('config');
-        } catch (\Throwable) {
-            return [];
-        }
+        $config = $this->ordoStationAccess->station($ordoStationId)['config'] ?? null;
         $ids = array_values(array_filter(array_map(static fn ($id) => \is_string($id) ? strtolower($id) : null, (array) ($config['opusStationIds'] ?? [])), static fn ($id) => $id !== null && Uuid::isValid($id)));
         if ($ids === []) {
             return [];
