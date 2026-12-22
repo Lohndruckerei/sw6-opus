@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.19.0 (b60098d) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.1 (b919683) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
@@ -975,6 +975,8 @@ export default {
             if (setupItems.length) {
                 groups.push({ key: 'setup', title: this.$tc('ldd-design.workspace.setup'), items: setupItems, view: false, open: setupItems.some((entry) => entry.active) });
             }
+
+            const source = this.registry?.navSource?.();
 
             // 4.16: „Mein Tag“ steht immer oben, auch bei nur einem Arbeitsplatz (dessen Kopf führt zur Stationen-Übersicht)
             return { home: source?.homeRoute ? { title: this.$tc('ldd-design.workspace.home'), active: this.home && !this.homeWorkspace } : null, groups };
