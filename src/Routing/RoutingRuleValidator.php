@@ -122,7 +122,7 @@ class RoutingRuleValidator
         foreach ($actions as $i => $action) {
             $path = 'actions/' . $i;
             if (!\is_array($action) || !\in_array($action['type'] ?? null, self::ACTIONS, true)) {
-                $add($path . '/type', 'Aktion wählen: Arbeitsgang hinzufügen/entfernen, Einstellung setzen, Station bevorzugen/ausschließen, Station hinzufügen/entfernen/ersetzen, Hinweis oder Priorität.', 'Choose an action: add/remove a process, set a setting, prefer/exclude a station, add/remove/replace a station, note or priority.');
+                $add($path . '/type', 'Aktion wählen: Arbeitsgang hinzufügen/entfernen, Einstellung setzen, Station bevorzugen/ausschließen, Station hinzufügen/entfernen/ersetzen, Hinweis oder Priorität.', 'Choose an action: add/remove an operation, set a setting, prefer/exclude a station, add/remove/replace a station, note or priority.');
                 continue;
             }
             $type = $action['type'];
@@ -147,9 +147,9 @@ class RoutingRuleValidator
                 $processes ??= $this->processIds();
                 $pid = $action['processId'] ?? null;
                 if (!\is_string($pid) || $pid === '') {
-                    $add($path . '/processId', 'Arbeitsgang wählen, z. B. Laminieren.', 'Choose a process, e.g. laminating.');
+                    $add($path . '/processId', 'Arbeitsgang wählen, z. B. Laminieren.', 'Choose an operation, e.g. laminating.');
                 } elseif (!isset($processes[strtolower($pid)])) {
-                    $add($path . '/processId', 'Diesen Arbeitsgang gibt es nicht (mehr).', 'This process does not exist (any more).');
+                    $add($path . '/processId', 'Diesen Arbeitsgang gibt es nicht (mehr).', 'This operation does not exist (any more).');
                 }
             }
             if ($type === 'setSetting') {
@@ -173,7 +173,7 @@ class RoutingRuleValidator
             if (\in_array($type, RoutingEngine::STATION_ACTIONS, true)) {
                 $this->station($action['stationId'] ?? null, $path . '/stationId', $known, $errors, $german, $type === 'replaceStation'
                     ? ['Station wählen, die ersetzt werden soll.', 'Choose the station to be replaced.']
-                    : ['Station wählen, zu der der Arbeitsauftrag gehen soll.', 'Choose the station the job should go to.']);
+                    : ['Station wählen, zu der der Arbeitsauftrag gehen soll.', 'Choose the station the work order should go to.']);
             }
             if ($type === 'replaceStation') {
                 $this->station($action['withStationId'] ?? null, $path . '/withStationId', $known, $errors, $german, ['Ersatzstation wählen.', 'Choose the replacement station.']);

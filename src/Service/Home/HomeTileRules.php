@@ -202,7 +202,7 @@ final class HomeTileRules
             ['key' => self::WIDGET_DUE, 'plugin' => self::PLUGIN, 'area' => self::AREA, 'kind' => 'tile',
                 'label' => $t('Heute fällig je Maschine', 'Due today per machine'),
                 'description' => $t('Wartende Arbeitsaufträge, die heute fällig oder überfällig sind oder keinen Termin haben, je Maschine. Wie der Filter „Heute fällig“ an der Maschine; Klick öffnet die Maschine.',
-                    'Waiting jobs due today, overdue or without a due date, per machine. Same as the “Due today” filter at the machine; click opens the machine.'),
+                    'Waiting work orders due today, overdue or without a due date, per machine. Same as the “Due today” filter at the machine; click opens the machine.'),
                 'size' => 'M', 'sizes' => ['S', 'M'], 'standard' => true, 'settings' => ['station'], 'privilege' => self::PRIVILEGE,
                 'to' => self::to(null), 'order' => 10],
             ['key' => self::WIDGET_GANGS, 'plugin' => self::PLUGIN, 'area' => self::AREA, 'kind' => 'tile',

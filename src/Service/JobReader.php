@@ -351,7 +351,7 @@ class JobReader
                 'warning' => $cancel['result'] === 'warning'
                     ? ($german
                         ? 'Ordo hat den Ersatz zurückgenommen' . (($cancel['reason'] ?? null) ? ' (' . $cancel['reason'] . ')' : '') . ' – der Arbeitsauftrag läuft schon, bitte klären'
-                        : 'Ordo has withdrawn the replacement' . (($cancel['reason'] ?? null) ? ' (' . $cancel['reason'] . ')' : '') . ' – the job is already running, please clarify')
+                        : 'Ordo has withdrawn the replacement' . (($cancel['reason'] ?? null) ? ' (' . $cancel['reason'] . ')' : '') . ' – the work order is already running, please clarify')
                     : null,
             ] : null,
         ];
@@ -869,7 +869,7 @@ class JobReader
                 $labels[$s['key']] ??= (string) $s['label'];
             }
         }
-        $text = ($german ? 'Wie ' : 'As ') . $reference . ' (' . ($german ? 'Arbeitsauftrag ' : 'job ') . $repeatOf['jobNumber'] . '): '
+        $text = ($german ? 'Wie ' : 'As ') . $reference . ' (' . ($german ? 'Arbeitsauftrag ' : 'work order ') . $repeatOf['jobNumber'] . '): '
             . ($labels === [] ? ($german ? 'keine Einstellung übernommen' : 'no setting taken over') : $list(array_values($labels)) . ($german ? ' übernommen' : ' taken over'));
         foreach ($repeatOf['machines'] as $m) {
             $name = (string) $m['station']['name'];
@@ -887,7 +887,7 @@ class JobReader
             $why = match ($m['result']) {
                 'inactive' => $german ? 'ist inaktiv' : 'is inactive',
                 'deleted' => $german ? 'ist gelöscht' : 'was deleted',
-                'other_process' => $german ? 'gehört jetzt zu einem anderen Arbeitsgang' : 'now belongs to another process',
+                'other_process' => $german ? 'gehört jetzt zu einem anderen Arbeitsgang' : 'now belongs to another operation',
                 'capability' => $german ? 'kann die Einstellungen nicht' : 'cannot do the settings',
                 'excluded' => $german ? 'per Regel ausgeschlossen' : 'excluded by a rule',
                 default => $german ? 'per Regel festgelegt' : 'set by a rule',

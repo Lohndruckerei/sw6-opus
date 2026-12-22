@@ -79,8 +79,8 @@ class ReplacementService
         $kindRow = \is_string($kind) && preg_match(JobNumber::KIND_PATTERN, $kind) === 1 ? $this->jobKinds->get($kind) : null;
         if ($kind === JobNumber::REKLA || $kindRow === null || !(bool) $kindRow['active']) {
             $errors[] = ['path' => 'kind', 'message' => $kind === JobNumber::REKLA
-                ? ($german ? 'REKLA-Arbeitsaufträge legt Ordo aus einer Reklamation an. Bitte eine andere Art wählen, z. B. ND.' : 'REKLA jobs are created by Ordo from a complaint. Please choose another kind, e.g. ND.')
-                : ($german ? 'Bitte eine aktive Arbeitsauftrags-Art wählen (Einstellung „Arbeitsauftrags-Arten“).' : 'Please choose an active job kind (setting “Job kinds”).')];
+                ? ($german ? 'REKLA-Arbeitsaufträge legt Ordo aus einer Reklamation an. Bitte eine andere Art wählen, z. B. ND.' : 'REKLA work orders are created by Ordo from a complaint. Please choose another kind, e.g. ND.')
+                : ($german ? 'Bitte eine aktive Arbeitsauftrags-Art wählen (Einstellung „Arbeitsauftrags-Arten“).' : 'Please choose an active work order kind (setting “Work order kinds”).')];
         }
         $dueAt = null;
         $dueDate = $body['dueDate'] ?? null;

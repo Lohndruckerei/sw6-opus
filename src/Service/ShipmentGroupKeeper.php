@@ -297,7 +297,7 @@ class ShipmentGroupKeeper
         $de = $actor->german;
         $reasons = [];
         if ($added !== []) {
-            $reasons[] = ($de ? 'Wartet auf Druckposition ohne Arbeitsauftrag: ' : 'Waiting for print item without job: ') . implode(', ', array_column($added, 'positionNumber'));
+            $reasons[] = ($de ? 'Wartet auf Druckposition ohne Arbeitsauftrag: ' : 'Waiting for print item without work order: ') . implode(', ', array_column($added, 'positionNumber'));
         }
         foreach ($removed as $p) {
             $reasons[] = $p['positionNumber'] . ' ' . match ($closed[$p['lineItemId']] ?? null) {

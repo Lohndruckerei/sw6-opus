@@ -195,7 +195,7 @@ class OrdoPathService
             $step = $job->getSteps()?->get(substr($stepKey, \strlen(self::STEP_PREFIX)));
             $sorted = StepFlow::sorted($job->getSteps() ?? []);
             if ($step === null || StepFlow::current($sorted)?->getId() !== $step->getId()) {
-                $event->fail($german ? 'Der Arbeitsauftrag steht nicht mehr an diesem Schritt. Bitte die Seite neu laden.' : 'The job is no longer at this step. Please reload.');
+                $event->fail($german ? 'Der Arbeitsauftrag steht nicht mehr an diesem Schritt. Bitte die Seite neu laden.' : 'The work order is no longer at this step. Please reload.');
 
                 return;
             }

@@ -275,7 +275,7 @@ class MachineChooser
 
             return $german
                 ? \sprintf('Wie Vorauftrag %s: %s (gleiche Farbe)', $jobNumber, $stationName)
-                : \sprintf('As previous job %s: %s (same colour)', $jobNumber, $stationName);
+                : \sprintf('As previous work order %s: %s (same colour)', $jobNumber, $stationName);
         }
         if ($reason === 'only' || $reason === 'preferred') {
             $failed = array_values(array_filter($candidates, static fn (array $c) => $c['result'] === 'capability'));

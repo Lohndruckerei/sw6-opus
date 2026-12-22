@@ -358,7 +358,7 @@ class StationService
         if (\array_key_exists('processId', $data)) {
             $pid = $data['processId'];
             if (!\is_string($pid) || !Uuid::isValid($pid) || $this->connection->fetchOne('SELECT 1 FROM ld_opus_process WHERE id = :id', ['id' => Uuid::fromHexToBytes($pid)]) === false) {
-                $add('processId', 'Arbeitsgang wählen, z. B. Druck.', 'Choose a process, e.g. printing.');
+                $add('processId', 'Arbeitsgang wählen, z. B. Druck.', 'Choose an operation, e.g. printing.');
             }
         }
         $types = null;
