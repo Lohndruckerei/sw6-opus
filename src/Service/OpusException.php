@@ -30,8 +30,6 @@ class OpusException extends HttpException
     public const STEP_BLOCKED_BY_ORDO = 'OPUS__STEP_BLOCKED_BY_ORDO';
     public const JOB_CHANGED = 'OPUS__JOB_CHANGED';
     public const STATION_NOT_ASSIGNED = 'OPUS__STATION_NOT_ASSIGNED';
-    public const USER_NOT_FOUND = 'OPUS__USER_NOT_FOUND';
-    public const ASSIGNMENT_CHANGED = 'OPUS__ASSIGNMENT_CHANGED';
     public const PROCESS_NOT_FOUND = 'OPUS__PROCESS_NOT_FOUND';
     public const PROCESS_IN_USE = 'OPUS__PROCESS_IN_USE';
     public const SETTING_TYPE_NOT_FOUND = 'OPUS__SETTING_TYPE_NOT_FOUND';
@@ -154,45 +152,9 @@ class OpusException extends HttpException
             self::STATION_NOT_ASSIGNED,
             $german ? 'Nicht zugeordnet' : 'Not assigned',
             $german
-                ? $label . ' ist dir nicht zugeordnet. Die Zuordnung pflegt der Planer – bitte dort melden.'
-                : $label . ' is not assigned to you. The planner maintains the assignment – please contact them.',
+                ? $label . ' ist dir nicht zugeordnet. Die Zuordnung kommt aus den Arbeitsplätzen in Ordo – bitte an die Einrichtung wenden.'
+                : $label . ' is not assigned to you. The assignment comes from the workspaces in Ordo – please contact the setup team.',
             ['stationId' => $stationId],
-        );
-    }
-
-    /**
-     * 0.5: Benutzer unbekannt oder ohne Opus-Recht (404).
-     */
-    public static function userNotFound(string $userId, bool $german): self
-    {
-        return new self(
-            Response::HTTP_NOT_FOUND,
-            self::USER_NOT_FOUND,
-            $german ? 'Mitarbeiter nicht gefunden' : 'Employee not found',
-            $german
-                ? 'Diesen Benutzer gibt es nicht oder er hat kein Opus-Recht. Bitte die Liste neu laden.'
-                : 'This user does not exist or has no Opus permission. Please reload the list.',
-            ['userId' => $userId],
-        );
-    }
-
-    /**
-     * 0.5: Zuordnung inzwischen von jemand anderem geändert (409), aktueller Stand in meta.assignment.
-     *
-     * @param array<string, mixed> $assignment assignmentUser
-     */
-    public static function assignmentChanged(array $assignment, bool $german): self
-    {
-        $name = (string) ($assignment['name'] ?? '');
-
-        return new self(
-            Response::HTTP_CONFLICT,
-            self::ASSIGNMENT_CHANGED,
-            $german ? 'Zuordnung geändert' : 'Assignment changed',
-            $german
-                ? 'Die Stationen von ' . $name . ' wurden inzwischen von jemand anderem geändert. Bitte den aktuellen Stand prüfen und erneut speichern.'
-                : 'The stations of ' . $name . ' have been changed by someone else in the meantime. Please check the current state and save again.',
-            ['userId' => (string) ($assignment['userId'] ?? ''), 'assignment' => $assignment],
         );
     }
 

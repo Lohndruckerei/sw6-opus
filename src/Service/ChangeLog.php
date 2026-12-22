@@ -16,8 +16,6 @@ class ChangeLog
 {
     public const STATION = 'station';
     public const ROUTING_RULE = 'routing_rule';
-    /** 0.5: Zuordnung Mitarbeiter ↔ Station, subject_id = Benutzer */
-    public const USER_STATIONS = 'user_stations';
     /** 0.7: Prozesse und Einstellungsarten */
     public const PROCESS = 'process';
     public const SETTING_TYPE = 'setting_type';

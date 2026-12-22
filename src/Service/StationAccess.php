@@ -23,20 +23,17 @@ use Symfony\Contracts\Service\ResetInterface;
  * 0.22 (U1, Korrekturen vor Neuaufbau 15.12.2026): Wer Opus nur ansehen darf (ld_opus.viewer ohne ld_opus.worker, z. B. Chefin,
  * Kundenservice), sieht ebenfalls alle Stationen, nur lesend. Die Zuordnung regelt, wo jemand arbeitet; ohne Arbeitsrecht lief der
  * Hinweis „Noch keiner Station zugeordnet“ in eine Sackgasse. Schreiben bleibt am Recht ld_opus.worker.
- * 0.23 (S-OP-2 a, Ordo-Vertrag 1.35): Ist Ordos Lesedienst `ordo.station_access` da und eingerichtet, kommt die Zuordnung nur aus
- * den Ordo-Arbeitsplätzen (Maschinen = `config.opusStationIds` der Stationen `opus.station`); sehen = alle gelieferten Stationen,
- * arbeiten = nur die mit `edit`. Sonst gilt die eigene Tabelle `ld_opus_station_user` (Rückfall, sehen = arbeiten).
+ * 0.23 (S-OP-2 a, Ordo-Vertrag 1.35): Die Zuordnung kommt aus Ordos Lesedienst `ordo.station_access` (Ordo-Arbeitsplätze,
+ * Maschinen = `config.opusStationIds` der Stationen `opus.station`); sehen = alle gelieferten Stationen, arbeiten = nur die mit
+ * `edit`. 0.30: einzige Quelle. Fehlt der Dienst, ist er nicht eingerichtet oder wirft er, ist die Zuordnung leer (nie „alle“).
  */
 class StationAccess implements ResetInterface
 {
-    public const SOURCE_ORDO = 'ordo';
-    public const SOURCE_OPUS = 'opus';
-
     public const SEES_ALL_PRIVILEGES = ['ld_opus.planner', 'ld_opus.admin'];
     public const VIEWER_PRIVILEGE = 'ld_opus.viewer';
     public const WORKER_PRIVILEGE = 'ld_opus.worker';
 
-    /** @var array<string, array{source: string, all: list<string>, edit: list<string>}> je Benutzer, für die Dauer der Anfrage */
+    /** @var array<string, array{all: list<string>, edit: list<string>}> je Benutzer, für die Dauer der Anfrage */
     private array $cache = [];
 
     private ?bool $ordoConfigured = null;
@@ -57,7 +54,7 @@ class StationAccess implements ResetInterface
         $this->ordoConfigured = null;
     }
 
-    /** 0.23: Kommt die Zuordnung gerade aus den Ordo-Arbeitsplätzen? */
+    /** 0.23: Ist Ordos Dienst da und eingerichtet? Sonst ist jede Zuordnung leer. */
     public function usesOrdo(): bool
     {
         if ($this->ordoConfigured === null) {
@@ -66,7 +63,7 @@ class StationAccess implements ResetInterface
                 try {
                     $this->ordoConfigured = (bool) $this->ordoStationAccess->isConfigured();
                 } catch (\Throwable $e) {
-                    $this->logger?->error('Opus: ordo.station_access nicht lesbar, Rückfall auf die eigene Zuordnung', ['exception' => $e->getMessage()]);
+                    $this->logger?->error('Opus: ordo.station_access nicht lesbar, keine Maschine zugeordnet', ['exception' => $e->getMessage()]);
                 }
             }
         }
@@ -77,7 +74,7 @@ class StationAccess implements ResetInterface
     /**
      * 0.23: Zuordnung eines Benutzers: `all` = sehen, `edit` = arbeiten (je nach Position der Station sortiert).
      *
-     * @return array{source: string, all: list<string>, edit: list<string>}
+     * @return array{all: list<string>, edit: list<string>}
      */
     public function assignmentOf(string $userId): array
     {
@@ -103,17 +100,15 @@ class StationAccess implements ResetInterface
                 $sorted = $this->activeSorted(array_keys($all));
 
                 return $this->cache[$userId] = [
-                    'source' => self::SOURCE_ORDO,
                     'all' => $sorted,
                     'edit' => array_values(array_filter($sorted, static fn (string $id): bool => isset($edit[$id]))),
                 ];
             } catch (\Throwable $e) {
-                $this->logger?->error('Opus: Stationen aus Ordo nicht lesbar, Rückfall auf die eigene Zuordnung', ['exception' => $e->getMessage()]);
+                $this->logger?->error('Opus: Stationen aus Ordo nicht lesbar, keine Maschine zugeordnet', ['exception' => $e->getMessage()]);
             }
         }
-        $own = Uuid::isValid($userId) ? self::stationIdsOf($this->connection, $userId) : [];
 
-        return $this->cache[$userId] = ['source' => self::SOURCE_OPUS, 'all' => $own, 'edit' => $own];
+        return $this->cache[$userId] = ['all' => [], 'edit' => []];
     }
 
     /**
@@ -162,25 +157,21 @@ class StationAccess implements ResetInterface
     }
 
     /**
-     * @return array{mode: string, assignedStationIds: list<string>, hint: ?string} admin-assignment.schema.json#/$defs/visibility
+     * @return array{mode: string, assignedStationIds: list<string>, hint: ?string} admin-station.schema.json#/$defs/visibility
      */
     public function visibility(Context $context, bool $german): array
     {
-        $userId = self::userIdOf($context);
-        $assignment = $userId !== null ? $this->assignmentOf($userId) : ['source' => $this->usesOrdo() ? self::SOURCE_ORDO : self::SOURCE_OPUS, 'all' => []];
-        $assigned = $assignment['all'];
+        $assigned = $this->assignedStationIds($context);
         $all = self::seesAll($context);
-        $ordo = $assignment['source'] === self::SOURCE_ORDO;
 
         return [
             'mode' => $all ? 'all' : 'assigned',
             'assignedStationIds' => $assigned,
             'hint' => !$all && $assigned === []
-                ? ($ordo
-                    ? ($german ? 'Keine Maschine über deine Arbeitsplätze – bitte an die Einrichtung wenden.' : 'No machine through your workspaces – please contact the setup team.')
-                    : ($german ? 'Noch keiner Station zugeordnet – bitte an den Planer wenden.' : 'Not assigned to any station yet – please contact the planner.'))
+                ? ($german
+                    ? 'Noch keine Maschine zugeordnet. Die Zuordnung kommt aus den Arbeitsplätzen in Ordo – bitte an die Einrichtung wenden.'
+                    : 'No machine assigned yet. The assignment comes from the workspaces in Ordo – please contact the setup team.')
                 : null,
-            'source' => $assignment['source'],
         ];
     }
 
@@ -250,18 +241,6 @@ class StationAccess implements ResetInterface
             'SELECT LOWER(HEX(id)) FROM ld_opus_station WHERE id IN (:ids) AND active = 1 ORDER BY position, name',
             ['ids' => Uuid::fromHexToBytesList($ids)],
             ['ids' => ArrayParameterType::BINARY],
-        )));
-    }
-
-    /**
-     * @return list<string>
-     */
-    public static function stationIdsOf(Connection $connection, string $userId): array
-    {
-        return array_values(array_map('strval', $connection->fetchFirstColumn(
-            'SELECT LOWER(HEX(a.station_id)) FROM ld_opus_station_user a JOIN ld_opus_station s ON s.id = a.station_id
-             WHERE a.user_id = :user ORDER BY s.position, s.name',
-            ['user' => Uuid::fromHexToBytes($userId)],
         )));
     }
 }
