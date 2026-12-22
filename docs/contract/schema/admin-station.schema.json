@@ -20,7 +20,18 @@
       "additionalProperties": false,
       "properties": {
         "stations": { "type": "array", "items": { "$ref": "#/$defs/station" } },
-        "visibility": { "$ref": "admin-assignment.schema.json#/$defs/visibility", "description": "0.5: welche Stationen der Benutzer sieht (Zuordnung Mitarbeiter ↔ Station); fehlt bei Antworten vor 0.5" }
+        "visibility": { "$ref": "#/$defs/visibility", "description": "0.5: welche Stationen der Benutzer sieht (Zuordnung aus den Ordo-Arbeitsplätzen); fehlt bei Antworten vor 0.5" }
+      }
+    },
+    "visibility": {
+      "type": "object",
+      "required": ["mode", "assignedStationIds", "hint"],
+      "additionalProperties": false,
+      "description": "0.5: Welche Stationen der aufrufende Benutzer sieht und warum. 0.30: Zuordnung nur noch aus Ordos Lesedienst ordo.station_access; fehlt er, ist er nicht eingerichtet oder wirft er, ist sie leer",
+      "properties": {
+        "mode": { "enum": ["all", "assigned"], "description": "all = Planer, Admin, nur ansehen (0.22), Shopware-Administrator oder Integration; assigned = nur zugeordnete Stationen" },
+        "assignedStationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" }, "description": "eigene Zuordnung (auch bei mode all, z. B. um „Meine Station“ vorzuwählen)" },
+        "hint": { "type": ["string", "null"], "description": "Satz in der Sprache des Benutzers, wenn mode assigned und keine Station zugeordnet ist, sonst null" }
       }
     },
     "station": {
@@ -39,7 +50,7 @@
         "inDefaultRoute": { "type": "boolean", "description": "0.2: true = gehört zur Standard-Route; false = kommt nur über eine Routing-Regel in die Route (z. B. Laminieren, Plotter). 0.7: abgeleitet = Prozess ist Pflicht und die Station seine Standardstation" },
         "inUse": { "type": "boolean", "description": "0.2: true = es gibt Arbeitsschritte an dieser Station oder eine Routing-Regel nennt sie; dann nur deaktivieren, nicht löschen" },
         "dataCheck": { "type": "boolean", "description": "0.2: true = Station der Datenprüfung; diesen Schritt erledigt Proba bei der Übergabe automatisch. Höchstens eine Station." },
-        "shipping": { "type": "boolean", "description": "0.12: true = Station „Versand“ (Sammelversand, Versand-Ansicht, „Versand fertig“ je Gruppe, README 0.12). Höchstens eine Station; fehlt in Antworten vor 0.12" },
+        "shipping": { "type": "boolean", "description": "0.12: true = Verpackung. 0.30: gewöhnlicher Schritt je Position, „Fertig“ beendet den Job; Bündeln und Versenden macht Vectura. Höchstens eine Station; fehlt in Antworten vor 0.12" },
         "gangs": { "type": "boolean", "description": "0.26: true = an dieser Station können Sammelformen gebildet und erweitert werden (Knopf „Sammelform bilden“, README 0.26). Nie an der Station mit shipping; fehlt in Antworten vor 0.26" },
         "statusOnStart": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: Stand bei „Start“ an dieser Station (steht in opus.step.started); null = kein Stand. Fehlt in Antworten vor 0.6" },
         "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: Stand bei „Fertig“ an dieser Station (steht in opus.step.finished); null = kein Stand. Fehlt in Antworten vor 0.6" },
@@ -65,7 +76,7 @@
         "inDefaultRoute": { "type": "boolean", "default": true },
         "capacity": { "type": ["integer", "null"], "minimum": 1 },
         "dataCheck": { "type": "boolean", "default": false, "description": "Station der Datenprüfung; hat schon eine andere Station dataCheck → 422" },
-        "shipping": { "type": "boolean", "default": false, "description": "0.12: Station „Versand“; hat schon eine andere Station shipping → 422 OPUS__VALIDATION_FAILED (Pfad shipping, wie dataCheck)" },
+        "shipping": { "type": "boolean", "default": false, "description": "0.12: Verpackung (Code shipping); hat schon eine andere Station shipping → 422 OPUS__VALIDATION_FAILED (Pfad shipping, wie dataCheck)" },
         "gangs": { "type": "boolean", "default": false, "description": "0.26: Sammelformen an dieser Station; zusammen mit shipping true → 422 OPUS__VALIDATION_FAILED (Pfad gangs)" },
         "statusOnStart": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "default": null, "description": "0.6: Stand bei „Start“" },
         "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "default": null, "description": "0.6: Stand bei „Fertig“" },
@@ -90,7 +101,7 @@
         "inDefaultRoute": { "type": "boolean" },
         "capacity": { "type": ["integer", "null"], "minimum": 1 },
         "dataCheck": { "type": "boolean" },
-        "shipping": { "type": "boolean", "description": "0.12: Station „Versand“; nur eine; abwählen nur ohne offene Sendungsgruppen; sonst bzw. bei einer zweiten Station 422 OPUS__VALIDATION_FAILED (Pfad shipping)" },
+        "shipping": { "type": "boolean", "description": "0.12: Verpackung (Code shipping); nur eine, bei einer zweiten Station 422 OPUS__VALIDATION_FAILED (Pfad shipping)" },
         "gangs": { "type": "boolean", "description": "0.26: Sammelformen an dieser Station; abwählen wirkt nur auf neue Sammelformen (offene laufen weiter); zusammen mit shipping true → 422 OPUS__VALIDATION_FAILED (Pfad gangs)" },
         "statusOnStart": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: null = Stand entfernen" },
         "statusOnFinish": { "oneOf": [{ "$ref": "#/$defs/statusMark" }, { "type": "null" }], "description": "0.6: null = Stand entfernen" },

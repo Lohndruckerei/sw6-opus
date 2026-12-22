@@ -354,7 +354,8 @@ WHERE j.status IN ('waiting', 'in_progress', 'blocked')
 - **S16 Übertragungspapier (10. Runde, 04.12.):** Plottfolie mit `entgittern = ja` → immer Übertragungspapier; keine eigene Option. Simulator: RIP → Summa (Anschnitt) → Entgittern → Übertragungspapier → Verpacken → Versand.
 
 ## Umstellung N6c: Verpackung und Versand an einer Station (Vertrag 0.13)
-`startstationen.py` ruft am Ende `docker/sw bin/console ld-opus:packing-station` auf (Kern, Akteur „Automatik“,
+**Seit 0.30 entfallen** (Befehl und Sendungen gibt es nicht mehr; `startstationen.py` legt gleich „Verpackung“ an). Früher:
+`startstationen.py` rief am Ende `docker/sw bin/console ld-opus:packing-station` auf (Kern, Akteur „Automatik“,
 idempotent; `--dry-run` zeigt nur an):
 1. Abbruch mit Liste, solange an VERS eine offene Sendung Ware hat (mindestens ein Job angekommen). Erst versenden bzw.
    auflösen. Gruppen ohne angekommene Ware lösen sich in Schritt 2 von selbst auf.

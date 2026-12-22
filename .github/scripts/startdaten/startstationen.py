@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aufruf: python3 -I .github/scripts/startdaten/startstationen.py (danach regeln.py, zuordnung.py, sim.py).
+"""Aufruf: python3 -I .github/scripts/startdaten/startstationen.py (danach regeln.py, sim.py).
 Legt die Startstationen (Arbeitsblatt 8. Runde) im Entwicklungs-Shop LD-DEV an. Idempotent über key/shortName."""
 import json, re, sys, urllib.request
 
@@ -79,7 +79,7 @@ PROCESSES = [  # (Name de, en, mode, Standard-Station shortName)
     ('RIP', 'RIP', 'required', 'RIP'), ('Druck', 'Print', 'required', 'MIM-A'), ('Laminieren', 'Lamination', 'rule', 'LAM'),
     ('Schneiden', 'Cutting', 'rule', 'SUMMA'), ('Entgittern', 'Weeding', 'rule', 'ENTG'),
     ('Übertragungspapier', 'Application tape', 'rule', 'UEBTR'), ('Sortieren/Bündeln', 'Sorting/bundling', 'rule', 'SORT'),
-    ('Verpacken', 'Packing', 'required', 'PACK'), ('Versand', 'Shipping', 'required', 'VERS'),
+    ('Verpacken', 'Packing', 'required', 'PACK'),
 ]
 def mark(k, l): return {'key': k, 'label': l}
 CUT_ALL = ['kiss_cut', 'through_cut_contour', 'through_cut']
@@ -99,8 +99,7 @@ STATIONS = [  # name, short, process, color, capabilities, defaults, statusOnSta
     ('Entgittern', 'ENTG', 'Entgittern', 'c3', {}, {}, mark('weeding_started', 'Wird entgittert'), None),
     ('Übertragungspapier', 'UEBTR', 'Übertragungspapier', 'c3', {}, {}, mark('application_tape_started', 'Übertragungspapier wird aufgebracht'), None),
     ('Sortieren/Bündeln', 'SORT', 'Sortieren/Bündeln', 'c3', {}, {}, mark('sorting_started', 'Wird sortiert'), None),
-    ('Verpacken', 'PACK', 'Verpacken', 'c4', {}, {}, mark('packing_started', 'Wird verpackt'), mark('shipping_ready', 'Versandbereit')),
-    ('Versand', 'VERS', 'Versand', 'c4', {}, {}, None, None),
+    ('Verpackung', 'PACK', 'Verpacken', 'c4', {}, {}, mark('packing_started', 'Wird verpackt'), mark('shipping_ready', 'Versandbereit')),
 ]
 
 st = {x['key']: x for x in api('GET', '/setting-types?inactive=1')['settingTypes']}
@@ -132,7 +131,7 @@ stations = {s['shortName']: s for s in api('GET', '/stations?inactive=1')['stati
 for i, (name, short, proc, color, caps, defs, son, sof) in enumerate(STATIONS):
     if short in stations: continue
     body = {'name': name, 'shortName': short, 'position': (i + 1) * 10, 'color': color, 'processId': procs[proc]['id'],
-            'inDefaultRoute': short in ('RIP', 'MIM-A', 'PACK', 'VERS'), 'capabilities': caps, 'defaults': defs, 'statusOnStart': son, 'statusOnFinish': sof}
+            'inDefaultRoute': short in ('RIP', 'MIM-A', 'PACK'), 'capabilities': caps, 'defaults': defs, 'statusOnStart': son, 'statusOnFinish': sof}
     api('POST', '/station', body); print('Station', short)
 stations = {s['shortName']: s for s in api('GET', '/stations?inactive=1')['stations']}
 
@@ -142,7 +141,7 @@ for de, en, mode, default in PROCESSES:
         api('PATCH', '/process/' + p['id'], {'defaultStationId': stations[default]['id']})
         print('Standardstation', de, '→', default)
 for p in api('GET', '/processes?inactive=1')['processes']:
-    want = dict((d, m) for d, e, m, _ in PROCESSES)[p['name']['de-DE']]
+    want = dict((d, m) for d, e, m, _ in PROCESSES).get(p['name']['de-DE'], p['mode'])
     if p['mode'] != want: api('PATCH', '/process/' + p['id'], {'mode': want})
 # 0.11 (N9): Prüfliste für Verpacken (Pflicht), nur wenn der Prozess noch keine hat
 procs = {p['name']['de-DE']: p for p in api('GET', '/processes?inactive=1')['processes']}
@@ -164,19 +163,10 @@ for p in api('GET', '/processes?inactive=1')['processes']:
             {'key': 'entgittern', 'type': 'option', 'group': 'entgittern', 'hideIfEmpty': True},
         ]})
         print('Prüfliste', p['name']['de-DE'], '+ Entgittern')
-# 0.12 (N6a): „Versand“ ist die Versand-Station (Sammelversand), nur wenn noch keine gesetzt ist
+# 0.30: „Verpackung“ (Code shipping) je Position, nur wenn noch keine gesetzt ist; bündeln und versenden macht Vectura
 stations = {s['shortName']: s for s in api('GET', '/stations?inactive=1')['stations']}
-if 'VERS' in stations and not any(s.get('shipping') for s in stations.values()):
-    api('PATCH', '/station/' + stations['VERS']['id'], {'shipping': True})
-    print('Versand-Station VERS')
-# 0.13 (N6c): Verpackung und Versand an einer Station – PACK wird Sammelstation „Verpackung“, wartende VERS-Schritte
-# offener Jobs werden übersprungen (Automatik, mit Grund), Abbruch mit Liste, solange an VERS Ware in offenen Sendungen liegt.
-# Im Kern als Befehl, damit es als „Automatik“ protokolliert wird; idempotent.
-import subprocess
-SW = '/home/claude_ai/projekte/sw6-entwicklung-lohndruckerei/docker/sw'
-r = subprocess.run([SW, 'bin/console ld-opus:packing-station'], capture_output=True, text=True)
-print(r.stdout.strip())
-if r.returncode != 0:
-    print('FEHLER Umstellung Verpackung (N6c):', r.stderr.strip()[-600:]); sys.exit(1)
+if not any(s.get('shipping') for s in stations.values()):
+    api('PATCH', '/station/' + stations['PACK']['id'], {'shipping': True})
+    print('Verpackung PACK')
 stations = {s['shortName']: s for s in api('GET', '/stations?inactive=1')['stations']}
 print('fertig:', len(SETTINGS), 'Einstellungsarten,', len(PROCESSES), 'Prozesse,', len(stations), 'Stationen')

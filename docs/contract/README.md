@@ -6,6 +6,48 @@ Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. So
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
+## 0.30 (Entwurf, 22.12.2026): festes Paket, Zweitwege entfallen
+
+Entscheidung des Benutzers vom 22.12.2026 (G-F1/U-2 „festes Paket Ordo/Proba/Opus/Pecunia, Zweitwege entfallen“).
+**Bricht Bestehendes.** Die Abschnitte 0.5 (Zuordnung), 0.12, 0.13, 0.13.1, 0.17, 0.19, 0.20 §2 und 0.23 unten bleiben als
+Geschichte stehen; wo sie dem hier widersprechen, gilt 0.30.
+
+**Neues Verhalten**
+- **Verpackung** (Station mit `shipping: true`) arbeitet immer je Position, so wie 0.19 §2 bei aktivem Ausgangskorb: `ready` wie
+  jeder Schritt, `start`/`finish` in `allowedActions`, Prüfliste beim „Fertig“, Ordos Weg mit `forward`. „Fertig“ beendet den Job;
+  `opus.step.finished` und `opus.job.finished` kommen wie bisher synchron nach dem Commit. Vecturas Ausgangskorb wird nicht mehr
+  abgefragt. Bündeln, Versenden und Abholbereit macht nur Vectura.
+- `opus.step.ready` kommt für einen Verpackungs-Schritt, sobald er dran ist, auch als erster Schritt eines neuen Jobs.
+- Meldet Ordo eine Position versendet/zugestellt, schließt Opus den offenen Job wie bisher, ohne Ausnahme.
+- `shipping` an der Station lässt sich jederzeit abwählen (keine Prüfung auf offene Sendungen mehr).
+- **Zuordnung** Mitarbeiter ↔ Maschine kommt nur aus Ordos Dienst `ordo.station_access`. Fehlt er, ist er nicht eingerichtet
+  oder wirft er (Fehler im Log), ist die Zuordnung leer; `visibility.hint` verweist auf die Arbeitsplätze in Ordo. Wer alle
+  Stationen sieht (0.5, 0.22), bleibt gleich.
+
+**Entfernte Routen**
+- `GET shipping/order/{orderId}`
+- `POST shipment-group/{groupId}/move`, `…/release`, `…/start`, `…/finish`, `…/pickup-ready`
+- `GET station-assignments`, `PUT user/{userId}/stations`, `GET user/{userId}/stations/log`
+
+**Entfernte Felder**
+- `step.collect`, `queueItem.collect`
+- `shipmentGroup` in allen Ereignissen `opus.*`
+- `visibility.source` (`visibility` steht jetzt in `schema/admin-station.schema.json`)
+- Fehler-Meta `groupId`, `shipping`, `vecturaErrors`, `missingSteps`, `userId`, `assignment`
+- Schemas `admin-shipping.schema.json` und `admin-assignment.schema.json`
+
+**Entfernte Ereignisse:** `opus.step.collect_waiting`, `opus.shipment.pickup_ready` (auch im Flow Builder)
+
+**Entfernte Fehlercodes:** `OPUS__SHIPMENT_GROUP_NOT_FOUND`, `OPUS__SHIPMENT_GROUP_CHANGED`, `OPUS__SHIPMENT_GROUP_INCOMPLETE`,
+`OPUS__SHIPPING_VIA_GROUP`, `OPUS__SHIPMENT_REPORT_FAILED`, `OPUS__USER_NOT_FOUND`, `OPUS__ASSIGNMENT_CHANGED`
+
+**Protokoll:** neue Einträge `shipment.*` gibt es nicht mehr; alte bleiben in der Akte lesbar.
+
+**Datenbank:** Migration `1796002600`, nur im destruktiven Teil: `ld_opus_job.shipment_group_id`, `ld_opus_shipment_group`,
+`ld_opus_line_item_closed` und `ld_opus_station_user` entfallen. Bis dahin bleiben die Daten ungenutzt stehen.
+
+## Stand und Verlauf
+
 Stand: 2026-12-01 · Admin-API **0.1.1** gilt und ist umgesetzt (0.1 abgestimmt am 30.11.2026; 0.1.1: Fehlercode
 `OPUS__STATION_NOT_FOUND`) für Fahrplan-Schritt 2: Stationen mit Zählern, Stationsansicht „wartet / in Arbeit /
 fertig“, Start/Fertig, Job-Akte, Suche per Auftragsnummer.
@@ -154,17 +196,15 @@ Jede Aktion schickt `expectedStatus` mit; passt er nicht mehr, antwortet der Ser
 | Datei | Inhalt |
 |---|---|
 | `admin-api.yaml` | Routen: Stationen, Liste einer Station, Job-Akte, Suche, Schritt starten, Schritt fertig melden; 0.2: Station anlegen/ändern/löschen/sortieren, Routing-Regeln, Bedingungstypen, Simulator; Rechte |
-| `schema/admin-station.schema.json` | Station mit Zählern (wartet, in Arbeit, blockiert, heute fertig, kommt noch, überfällig); 0.2: `inDefaultRoute`, `inUse`, Bodies zum Anlegen, Ändern, Sortieren; 0.8.1: `stationTargetsResponse`, `stationCounts.offRoute` |
+| `schema/admin-station.schema.json` | Station mit Zählern (wartet, in Arbeit, blockiert, heute fertig, kommt noch, überfällig); 0.2: `inDefaultRoute`, `inUse`, Bodies zum Anlegen, Ändern, Sortieren; 0.8.1: `stationTargetsResponse`, `stationCounts.offRoute`; 0.30: `visibility` (vorher `admin-assignment`) |
 | `schema/admin-routing.schema.json` | 0.2: Regel (Bedingungen, Aktionen, lesbare Kurzform), Bodies, Bedingungstypen mit Auswahlhilfe, Simulator (Anfrage mit Entwurf, Route, Ablauf je Regel); 0.10: Aktion `setSettingFromOrder`, `orderValue` im Ablauf |
 | `schema/admin-queue.schema.json` | Listenanfrage, Liste einer Station in Spalten, Listeneintrag; 0.8: `offRoute` am Eintrag; 0.9: `repeatOf` am Eintrag |
 | `schema/admin-job.schema.json` | Job-Akte: Position (ohne Preise), Termin/Ampel/Express, Schritte mit Herkunft (Route/Regel/Hand), erlaubte Aktionen, Protokoll; Suchergebnis; 0.8: `offRoute`, `reroute` am Schritt, Herkunft `reroute`, Vorschau `reroutePlan`; 0.9: `repeatOf` |
 | `schema/admin-action.schema.json` | Bodies „Start“ und „Fertig“, Fehler mit Codes `OPUS__*`; 0.8: `stepReroute`, `stepReroutePreview`; 0.11: `stepFinish.checklist`, `stepBlock.checkKeys`, `OPUS__CHECKLIST_INCOMPLETE` |
 | `schema/admin-metrics.schema.json` | 0.4 (Entwurf): Kennzahlen – Durchlaufzeit je Station, Termintreue, Halte nach Grund, Tageswerte |
-| `schema/admin-assignment.schema.json` | 0.5: Zuordnung Mitarbeiter ↔ Station (Liste, Body, `visibility` für `GET stations`) |
 | `schema/events.schema.json` | 0.6: Werte der Ereignisse `opus.*` (für Ordo, Proba, Flow Builder); 0.8: `opus.step.rerouted` |
 | `schema/job-status.schema.json` | 0.6: Stand je Position aus `JobStatusProvider`; 0.7: `currentProcess`; 0.7.1: `blocked.stationId` nullable; 0.8: `offRoute` |
 | `schema/admin-process.schema.json` | 0.7: Prozesse, Bodies, Maschinenwahl (Gründe, Kandidaten); 0.11: Prüfliste `checklist`, `checklistRequired` |
-| `schema/admin-shipping.schema.json` | 0.12: Sendungsgruppe, Kurzform `groupBrief` (step.collect, queueItem.collect), Versand-Ansicht, Bodies verschieben, freigeben, Versand fertig, Abholbereit |
 | `schema/admin-setting.schema.json` | 0.7: Einstellungsarten, Werte, Fähigkeiten, Vorgaben, Vorlagen, Einstellung am Schritt mit Herkunft; 0.9: `repeat`, Herkunft `repeat`; 0.10: `orderSource` |
 | `fixtures/checks.json` | Welcher Beispielfall gegen welches Schema geprüft wird (`.github/scripts/check-contract.py`, läuft in der CI); jeder neue Beispielfall braucht hier einen Eintrag |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Die Produktion muss sie liefern, der Arbeitsplatz nutzt sie als Testdaten, solange die Produktion fehlt |
@@ -378,6 +418,8 @@ Beispielfall: `fixtures/admin/v04/metrics-woche.json` (Woche 24.–30.11.2026 mi
 `fixtures/admin/v04/metrics-invalid-period.json` (422).
 
 ## 0.5 (Entwurf 03.12.2026 vom Kern, nach den Entscheidungen des Benutzers vom 03.12.2026)
+
+> **0.30:** Die Zuordnung in Opus (Routen, Tabelle, Reiter „Mitarbeiter“) ist entfallen; sie kommt nur aus Ordo.
 
 Drei Dinge, nur erweitert: Recht für die Kennzahlen, feste Zuordnung Mitarbeiter ↔ Station, Flow-Vorlage „Problem
 melden“. Löst 0.2 Punkt 8 und 0.1 Punkt 8 ab.
@@ -1210,6 +1252,8 @@ Schnittart mit „kein Schnitt (auf Rolle)“).
 
 ## 0.12 (Entwurf 05.12.2026 vom Kern, vom Benutzer entschieden, mit Vectura abgestimmt): Sammelversand (N6a)
 
+> **Mit 0.30 entfallen**, nur noch zum Nachlesen (alte Protokolleinträge).
+
 Entscheidungen des Benutzers (05.12.2026, über Opus-Entwicklung): Gewartet wird an „Versand“; Opus speichert die
 Gruppen, sie sind an „Versand“ änderbar (Protokoll); ein Planer darf trotz fehlender Position freigeben (z. B.
 Teillieferung, Grund Pflicht); jetzt N6a, Paketschein und Carrier (N6b) später; „ohne Verpackung“ heißt ein gemeinsames
@@ -1409,6 +1453,8 @@ Gefunden beim Nachschliff-Test des Arbeitsplatzes. Die Form bleibt gleich; nur W
 
 ## 0.13 (Entwurf 06.12.2026 vom Kern, vom Benutzer entschieden, mit Ordo abgestimmt): Verpackung und Versand zusammen, Teilmengen (N6c)
 
+> **Mit 0.30 entfallen**, nur noch zum Nachlesen (alte Protokolleinträge).
+
 Bisher lagen „Verpacken“ (Prüfliste) und „Versand“ (Sammelstation, 0.12) hintereinander: jede Position musste an
 „Verpacken“ einzeln fertig werden, bevor sie an „Versand“ auf die anderen wartete. In der Praxis wird eine Sendung
 zusammen verpackt und gleich verschickt. 0.13 legt beides an **einer** Sammelstation zusammen und erlaubt, eine Sendung
@@ -1531,6 +1577,8 @@ für die ganze Position – nach Regel 7 ein End-Stand; „Teilweise abholbereit
 `fixtures/events/v013/shipment-pickup-ready-partial.json`.
 
 ## 0.13.1 (Nachtrag 06.12.2026 vom Kern, R21-2): Abholung, Versandart oder Lieferadresse ändern sich
+
+> **Mit 0.30 entfallen**, nur noch zum Nachlesen (alte Protokolleinträge).
 
 Benutzer (Runde 21): „Sofern von „Versand“ auf „Abholung“ manuell gewechselt wird, oder umgekehrt, soll dies
 entsprechend auch überall angepasst werden.“ Vectura hält dazu `order.customFields.ld_vectura_pickup` aktuell und meldet
@@ -1916,6 +1964,8 @@ beginnt es wieder mit den neuesten 50. o26-4: Die Oberfläche zeigt „Verschieb
 
 ## 0.17 (Entwurf 10.12.2026 vom Kern, R-OD-1 a vom Benutzer am 10.12.2026): Sendung wartet auf Druckpositionen ohne Job
 
+> **Mit 0.30 entfallen**, nur noch zum Nachlesen (alte Protokolleinträge).
+
 Zubehör ohne Druck (z. B. SW10501) wird oft schon bei der Zahlung in Ordo freigegeben und bekommt sofort einen Job nur
 für die Verpackung. Den Job der Druckposition legt Opus erst bei der Freigabe in Proba an. Bis dahin war die Sendung
 `ready`, und an der Verpackung ging „Versand fertig“ nur fürs Zubehör (Shop-Test 260141). Ab 0.17 wartet eine Sendung
@@ -2101,6 +2151,8 @@ nur noch die Ordo-Station. Technik (Routen, Felder, Rechte-Schlüssel) bleibt. D
 
 ## 0.19 (Entwurf 13.12.2026, Hauptsitzung „Opus-Entwicklung“): Verpackung je Position, Versand im Ausgangskorb (Vectura Stufe 4)
 
+> **0.30:** §2 gilt immer; §1 und §4 (Erkennung des Ausgangskorbs, Umschalten) sind entfallen.
+
 Grundlage: `fragenkatalog/KONZEPT-STATIONEN.md` §4.7 (Verpackung arbeitet je Position; Sammeln je Bestellung, Paketschein,
 Teillieferung und „Abholbereit“ macht die Vectura-Station „Versand“, der Ausgangskorb), Ordo-Vertrag 1.24 §5.15.12
 (Verpackung = Schritt PACK im Opus-Job, VERS wird nicht mehr eingerichtet), Abstimmung mit „Vectura Arbeitsplatz: Stationen
@@ -2160,6 +2212,8 @@ gelten unverändert.
 - Arbeitsplatz: keine Änderung nötig (richtet sich nach `allowedActions` und `collect`).
 
 ## 0.20 (Entwurf 13.12.2026, Sitzung „Opus Kern“, Auftrag der Hauptsitzung „Opus-Entwicklung“, vom Benutzer freigegeben 13.12.2026)
+
+> **0.30:** §2 ist entfallen.
 
 Grundlage: Ordo-Vertrag 1.25 (Nachkalkulation „Ersatz produzieren“, Teil `rework`), Shop-Test zu 0.19 (Lücke beim Ausschalten
 des Ausgangskorbs). **Nur erweitert**, bestehende Hörer und Aufrufer bleiben verträglich.
@@ -2323,6 +2377,8 @@ Maßstab KONZEPT-STATIONEN §11.10 und DESIGN 7.12 („Nur ansehen“: alles seh
   die nichts ändern dürfen.
 
 ## 0.23 (Entwurf 15.12.2026, Hauptsitzung): Zuordnung aus den Ordo-Arbeitsplätzen (S-OP-2 a)
+
+> **0.30:** Der Rückfall auf die Opus-Tabelle und `visibility.source` sind entfallen.
 
 Entscheidung des Benutzers S-OP-2 a (Runde 35): „Nur noch die Arbeitsplätze in Ordo zählen. Die Zuordnung in Opus fällt weg,
 solange Ordo da ist, und gilt nur noch ohne Ordo.“ Befund Testtag 15.12.: Nach dem Neuaufbau ist `ld_opus_station_user` leer,

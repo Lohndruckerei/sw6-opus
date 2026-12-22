@@ -34,32 +34,19 @@ nur über Mensuras öffentlichen Dienst `Lohndruckerei\Mensura\Service\Integrati
 `on-invalid="null"` in `Lohndruckerei\Opus\Routing\MensuraVocabulary`, ohne Mensura-Klassen und ohne Mensuras Tabellen.
 Fehlt der Dienst, nimmt Opus die Schlüssel aus den Konfigurationen seiner Jobs (`source jobs`).
 
-## Opus → Vectura: Paketschein an der Station „Versand“ (Entwurf 03.12.2026, mit Vectura abgestimmt, nicht gebaut)
+## Opus → Vectura: Verpackung und Versand (Opus-Vertrag 0.30, Benutzer 22.12.2026)
 
-Entscheidung des Benutzers vom 03.12.2026: **Vectura stellt den Dienst** (Packvorschlag, Label, Carrier-Anbindung),
-**Opus löst ihn aus** – am Arbeitsplatz an der Station „Versand“. Gegenstück: `sw6-vectura` `docs/KONZEPT.md` §9
-Punkt 10 (Vectura `main` 4ef7f84). Entwurf von Vectura, aus Opus-Sicht ergänzt und von Vectura am 03.12.2026
-bestätigt; **verbindlich erst mit einem Opus-Vertrag** (eigener
-Branch `contract/paketschein`, nach Freigabe durch den Benutzer). Bis dahin baut keine Seite etwas.
+Opus verpackt je Position, Vectura bündelt und versendet. „Fertig“ an der Verpackung beendet den Job (`opus.step.finished`,
+`opus.job.finished`); Ordo setzt die Position versandbereit, Vectura nimmt sie in den Ausgangskorb. Sendungen, Paketschein,
+Teillieferung und Abholbereit gibt es nur in Vectura. Opus ruft Vectura nicht mehr auf und sendet `opus.step.collect_waiting`
+und `opus.shipment.pickup_ready` nicht mehr. Der Entwurf „Paketschein an der Station Versand“ vom 03.12.2026 ist hinfällig.
 
-| Thema | Regel (Vorschlag Opus Kern) |
-|---|---|
-| Aufruf | Opus ruft Vecturas **PHP-Dienst** auf, nicht die HTTP-Route (gleicher Shop, kein zweites Login). Dienst `Lohndruckerei\Vectura\Service\LabelService` (öffentlich, Dienst-ID = Klassenname) mit `packaging(string $orderId, Context): array`, `createLabel(array $request, Context): array` und `cancelLabel(string $reference, Context): array`, in denselben Formen wie Vecturas Admin-API (`GET packaging`, `POST label`). Die Routen bleiben für Vecturas Administration |
-| Lose Kopplung | Opus prüft `$container->has(<Dienst>)` (wie bei Proba). Ohne Vectura fehlt die Aktion `label` in `allowedActions`; Opus bleibt lauffähig, „Fertig“ an „Versand“ geht immer |
-| Station „Versand“ | Opus erkennt sie über einen festen `code` (`shipping`, neu in `StationCode`, wie `data_check`), nicht über den Namen |
-| Sendung | **Eine Sendung je Sendungsgruppe** (Vectura 9.1). `packaging(orderId)` liefert je Lieferung Gruppen `{ groupKey, orderDeliveryId, carrierKey, packages[] }`; `createLabel` bekommt den `groupKey`. Mehrere Gruppen = mehrere Aufrufe, je Gruppe ein Label |
-| Wann | Je Sendungsgruppe, sobald **alle Opus-Jobs** dieser Gruppe an „Versand“ dran oder in Arbeit sind (Sammelauftrag). Positionen beim Lieferanten (LieferLotse) zählen nicht mit; welche Positionen eine Gruppe bilden, sagt Vecturas Packvorschlag |
-| Vorbelegen | Opus holt `packaging(orderId)` beim Öffnen der Versand-Ansicht und zeigt Gruppen, Pakete, Gewichte, Maße und Carrier als Vorschlag; der Mitarbeiter korrigiert und löst aus. Opus speichert den Vorschlag nicht |
-| Idempotenz | `reference` erzeugt Opus je Sendungsgruppe: `opus:<orderDeliveryId bzw. orderId>:<groupKey>:<n>`; `n` = 1, erst „Neues Label“ zählt hoch: Opus ruft dann zuerst `cancelLabel(<alte reference>)` auf, danach `createLabel` mit `n + 1`. Ein zweiter Klick – auch von einem anderen Versand-Schritt derselben Gruppe – liefert dasselbe Label |
-| Erfolg | Antwort `{ shipmentId, trackingCodes[], labelMediaId }`: Opus speichert nur Verweise am Job (alle Jobs der Sendung) und protokolliert `shipment.label_created` (Akteur = Mitarbeiter). Das Label öffnet die Oberfläche über die Media-ID; Opus druckt nichts selbst. Der Versand-Schritt bleibt offen, „Fertig“ meldet der Mitarbeiter nach der Übergabe |
-| Fehler | Vectura antwortet mit `errors[{ code, detail }]`, `code` aus `address_invalid`, `sender_missing`, `credentials_missing`, `carrier_unavailable`, `carrier_rejected`, `weight_exceeded`, `dimensions_exceeded`, `already_cancelled`. Opus hält die Versand-Schritte der Gruppe an mit neuem Grund-Code `label_error` (Text = Vecturas `detail`, Vecturas `code` im Protokoll), protokolliert; Freigeben wie bei „Problem melden“ durch den Mitarbeiter, danach erneut auslösen. `already_cancelled` bei `cancelLabel` ist kein Halt (Label war schon storniert). Neuer Code = Vertragserweiterung |
-| Ereignisse | Opus hört auf `ld_vectura.label.created` und `ld_vectura.label.cancelled`: entsteht oder entfällt ein Label außerhalb von Opus (z. B. in Vectura), übernimmt bzw. markiert Opus die Verweise und protokolliert, ohne Schritte zu ändern |
-| Rechte | Opus prüft `ld_opus.worker` und die Zuordnung zur Station „Versand“ (Vertrag 0.5); Vecturas Dienst prüft beim internen Aufruf keine eigenen Rechte. Keine Preise oder Versandkosten in Opus-Antworten |
+## Ordo → Opus: Zuordnung Mitarbeiter ↔ Maschine (Opus-Vertrag 0.30)
 
-Mit Vectura abgestimmt (03.12.2026): Dienstname, eine Sendung je Sendungsgruppe, `cancelLabel`, Fehler-Codes,
-beide Ereignisse. Noch offen für den Opus-Vertrag: Routen und Schemas des Arbeitsplatzes (Versand-Ansicht,
-„Label erzeugen“, „Neues Label“), Grund-Code `label_error`, `code` `shipping` der Station. Umsetzung: Opus Kern
-(Dienst-Aufruf, Protokoll, Grund-Code), Opus Arbeitsplatz (Versand-Ansicht, Route), erst nach Freigabe.
+Einzige Quelle ist Ordos Dienst `ordo.station_access` (Ordo-Vertrag 1.35, admin-api.md 5.21): Maschinen aus
+`config.opusStationIds` der Stationen `opus.station`, arbeiten nur mit `edit`. Fehlt der Dienst, ist er nicht eingerichtet oder
+wirft er, ist die Zuordnung leer und Opus zeigt einen Hinweis auf die Arbeitsplätze in Ordo. Planer, Admins und „nur ansehen“
+sehen weiter alle Maschinen.
 
 ## Opus → Ordo: Startseiten-Kacheln (Stationen Stufe 5, Ordo-Vertrag 1.25 `admin-api.md` 5.16.4)
 
@@ -68,7 +55,7 @@ Nur ergänzend; Opus' eigener Vertrag (`docs/contract/`) ändert sich nicht. Umg
 | Thema | Regel |
 |---|---|
 | Zuhörer | `HomeTileSubscriber` auf `ordo.home_tiles.collect`, nur der Name, Typ-Hinweis `object`, keine Ordo-Klasse (ohne Ordo passiert nichts). Regeln `Service/Home/HomeTileRules`, Abfrage `Service/Home/HomeTileService` (Dienste in `services/arbeitsplatz.xml`) |
-| Eigene Stationen | Nur Stationen mit `plugin` `opus` und Typ `opus.station`; Maschinen aus `config.opusStationIds`, nur aktive und nur die, die der Benutzer in Opus sieht (Zuordnung Mitarbeiter ↔ Station, wie die Leiste). Ohne eigene Station keine Kachel |
+| Eigene Stationen | Nur Stationen mit `plugin` `opus` und Typ `opus.station`; Maschinen aus `config.opusStationIds`, nur aktive und nur die, die der Benutzer in Opus sieht (Zuordnung aus den Ordo-Arbeitsplätzen, wie die Leiste). Ohne eigene Station keine Kachel |
 | Rechte | `getContext()->isAllowed('ld_opus.viewer')`, sonst nichts; jede Kachel trägt zusätzlich `privilege` `ld_opus.viewer` |
 | Rollengruppe | `production`; „heute fällig“ und „angehalten“ zeigt Ordo selbst, Opus doppelt sie nicht |
 | Zählung | Je Maschine wie die Zähler des Arbeitsplatzes: offen = wartet und dran + in Arbeit + angehalten, „heute erledigt“ = heute fertig gemeldet (Zeitzone der Startseite `getTimeZone()`), abgebrochene Jobs nie. **Eine** SQL-Abfrage für alle Kacheln und Stationen |

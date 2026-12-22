@@ -14,15 +14,6 @@
   },
   "settings": [],
   "checklist": null,
-  "collect": {
-    "groupId": "0196000000007000800000000000f701",
-    "label": "Sendung 1",
-    "status": "ready",
-    "arrived": 3,
-    "total": 3,
-    "pickup": false,
-    "waitingFor": []
-  },
   "status": "waiting",
   "ready": true,
   "origin": {
@@ -39,6 +30,7 @@
   "blockReason": null,
   "allowedActions": [
     "start",
+    "finish",
     "block",
     "skip",
     "move",

@@ -28,27 +28,6 @@
   "processId": "01960000000070008000000000007006",
   "processName": "Versand",
   "eventId": "0196000000007000800000000000e171",
-  "shipmentGroup": {
-    "groupId": "0196000000007000800000000000f702",
-    "groupKey": "opus-rekla-1",
-    "label": "Ersatz REKLA_10070 - 2",
-    "status": "done",
-    "arrived": 1,
-    "total": 1,
-    "pickup": false,
-    "lineItemIds": [
-      "0196000000007000800000000000d701"
-    ],
-    "lineItems": [
-      {
-        "orderLineItemId": "0196000000007000800000000000d701",
-        "quantity": 20
-      }
-    ],
-    "origin": "complaint",
-    "complaintId": "0196000000007000800000000000f171",
-    "complaintNumber": "REKLA_10070 - 1"
-  },
   "baseNumber": "10070 - 2",
   "kind": "REKLA",
   "counter": null,

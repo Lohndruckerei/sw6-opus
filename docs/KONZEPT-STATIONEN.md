@@ -32,7 +32,7 @@ Neue Maschinen, Veredelungen und Einstellungen legt der Planer selbst im Admin a
 | Stationen | Frei anlegbar: Name, Kürzel, Farbe, Symbol, Reihenfolge, Kapazität, „im Standardweg“, „Datenprüfung“ | **Erweitert** um Prozess, Fähigkeiten und Einstellungen (§4) |
 | Routing-Regeln | Bedingungen auf den Mensura-Schlüsseln: Kalkulation, Material, Option Gruppe = Wert, Format, Menge, Express. Aktionen: Station hinzufügen, entfernen oder ersetzen, Hinweis setzen, Priorität setzen. Mit Simulator und Protokoll | **Erweitert** um Aktionen auf Prozesse und Einstellungen (§5) |
 | Route am Job | Wird beim Anlegen als Schnappschuss gespeichert. Spätere Regeländerungen ändern laufende Jobs nicht | Bleibt. Neu: Vorbelegung und Bestätigung in RIP (§6) |
-| Zuordnung Mitarbeiter ↔ Station | Vom Planer gepflegt, Sichtbarkeit nach c | Bleibt. Gilt auch für Maschinenstationen |
+| Zuordnung Mitarbeiter ↔ Station | Vom Planer gepflegt, Sichtbarkeit nach c | Seit 0.30 nur noch aus den Arbeitsplätzen in Ordo |
 | Flow Builder | Ereignisse `opus.*`, inaktive Vorlage „Problem gemeldet“ | Bleibt. Neu: `opus.step.ready`, Statusschlüssel je Station (mit Ordo abgestimmt) |
 | Kennzahlen | Durchlauf, Warten und Bearbeiten je Station | Werden **je Maschine** aussagekräftig, weil Mimaki A–D eigene Stationen sind |
 

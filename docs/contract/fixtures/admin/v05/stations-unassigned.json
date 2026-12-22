@@ -3,6 +3,6 @@
   "visibility": {
     "mode": "assigned",
     "assignedStationIds": [],
-    "hint": "Noch keiner Station zugeordnet – bitte an den Planer wenden."
+    "hint": "Noch keine Maschine zugeordnet. Die Zuordnung kommt aus den Arbeitsplätzen in Ordo – bitte an die Einrichtung wenden."
   }
 }

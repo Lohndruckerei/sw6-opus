@@ -52,9 +52,9 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
   Ampel und Express-Kennzeichen; gruppierbar nach Material (Sammeldruck).
 - **Start/Fertig per Knopf**; Job wandert zur nächsten Station. QR auf dem Laufzettel optional
   (Suche per Auftragsnummer, später Smartphone-App).
-- **Bedienung seit Dezember 2026 (umg-30-6):** Bestellnummer in Karte, Akte und Versand-Ansicht führt zum Auftrag in Ordo
+- **Bedienung seit Dezember 2026 (umg-30-6):** Bestellnummer in Karte und Akte führt zum Auftrag in Ordo
   (U2, ohne Ordo zur Shopware-Bestellung). Bei gefilterter Liste „Alle gefilterten starten/fertig“ für den Sammeldruck (U3,
-  ohne Pflicht-Prüfliste und Sendungen). Feld „Laufzettel scannen“ (U4): QR oder Jobnummer, erster Scan startet, zweiter
+  ohne Pflicht-Prüfliste). Feld „Laufzettel scannen“ (U4): QR oder Jobnummer, erster Scan startet, zweiter
   meldet fertig (mit Prüfliste Dialog); ein Scanner ist dafür nicht nötig, Tippen der Jobnummer geht ebenso.
 - **Problem melden:** Grund (Datenfehler, Material fehlt, Fehldruck/Nachdruck …) → Schritt `blocked`,
   Kundenservice wird benachrichtigt.
@@ -102,16 +102,9 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
   - **Route:** nur der Prozess der Versand-Station (`code = shipping`, bei der Lohndruckerei „Verpackung“), an genau dieser
     Station, ohne Regeln, ohne RIP/Druck und ohne Druckdaten-Version. „Sortieren/Bündeln“ entfällt (fertige Ware muss nicht
     sortiert werden) und kann an der Akte von Hand ergänzt werden. Ohne Versand-Station: der letzte aktive Pflichtprozess.
-  - **Termin und Sendung:** ohne eigenen Liefertermin gilt der späteste `ldDeliveryDate` der übrigen Positionen der
-    Bestellung (sonst der Gesamttermin). So fällt der Job in dieselbe Sendungsgruppe wie die Druckjobs (gleiche Bestellung,
-    Termin und Lieferadresse), und „Versand fertig“ nimmt ihn mit. Eine Bestellung nur aus Artikeln ohne Druck bildet eine
-    eigene Gruppe, die sofort `ready` ist.
+  - **Termin:** ohne eigenen Liefertermin gilt der späteste `ldDeliveryDate` der übrigen Positionen der
+    Bestellung (sonst der Gesamttermin). Bündeln und versenden macht Vectura (Vertrag 0.30).
   - Protokoll `job.created` mit Akteur `integration` „Ordo“, Grund „Freigabe in Ordo: Artikel ohne Druck (in Ordo: …)“.
-  - **Offen:** Wird der Job ohne Druck freigegeben, bevor es den Druckjob derselben Bestellung gibt (Druckdaten noch in
-    Proba), ist seine Gruppe so lange allein und damit `ready`. Kommt der Druckjob, tritt er der Gruppe bei, und sie wartet
-    wieder (`collecting`). Bis dahin könnte an der Verpackung „Versand fertig“ für den Zubehör-Artikel allein gedrückt werden.
-    Ob die Gruppe auf Positionen ohne Job warten soll, berührt den Vertrag (Status `collecting`/`ready`, README 0.12) und ist
-    der Opus-Entwicklung zur Entscheidung gemeldet.
 - **Außerhalb von Opus versendet (Probedurchlauf 09.12., Bestellung 260144, Entscheidung „Weg b“, Branch
   `kern/ohne-druck-versand`):** Wird eine Position in Ordo von Hand auf „Versandbereit“ gesetzt und über Vectura versendet,
   blieb ihr Job offen und hing in der Versand-Warteschlange. Beide Wege bleiben möglich, Opus räumt nach: Bei
@@ -121,9 +114,8 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
     …)“, Akteur `integration` „Ordo“ (wie beim Umleiten wird auch ein laufender Schritt übersprungen). Offene Schritte vor
     der Versand-Station bekommen im Grund die Warnung „Achtung: Schritt war noch offen, Produktion nicht abgeschlossen“ –
     geschlossen wird trotzdem, damit nichts hängen bleibt.
-  - Danach `job.finished` (Ereignisse `opus.step.skipped`, `opus.job.finished`), der Job verlässt seine offene
-    Sendungsgruppe (`shipment.removed`); die Gruppe wird neu bewertet (übrige Jobs ggf. dran) oder entfällt, wenn sie leer ist.
-  - Idempotent: Ist der Job schon fertig (z. B. „Versand fertig“ in Opus) oder abgebrochen, passiert nichts.
+  - Danach `job.finished` (Ereignisse `opus.step.skipped`, `opus.job.finished`).
+  - Idempotent: Ist der Job schon fertig (z. B. „Fertig“ an der Verpackung) oder abgebrochen, passiert nichts.
   - Nur vorhandene Protokoll-Aktionen, Status und Ereignisse – keine Vertragsänderung.
 - Opus → Ordo/Proba: Events/Flow `opus.job.created`, `opus.job.started` (erster Schritt nach der Datenprüfung),
   `opus.step.started`, `opus.step.finished`, `opus.step.blocked`, `opus.job.finished` (Position versandbereit).

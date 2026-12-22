@@ -27,18 +27,5 @@
   "haltedStepId": null,
   "processId": "01960000000070008000000000007006",
   "processName": "Versand",
-  "eventId": "0196000000007000800000000000ee03",
-  "shipmentGroup": {
-    "groupId": "0196000000007000800000000000f702",
-    "groupKey": "opus-2",
-    "label": "Sendung 2",
-    "status": "done",
-    "arrived": 2,
-    "total": 2,
-    "pickup": false,
-    "lineItemIds": [
-      "0196000000007000800000000000d701",
-      "0196000000007000800000000000d702"
-    ]
-  }
+  "eventId": "0196000000007000800000000000ee03"
 }
