@@ -69,9 +69,9 @@ $logger = new class() extends AbstractLogger {
     public function log($level, \Stringable|string $message, array $context = []): void { $this->errors[] = [$level, (string) $message, isset($context['exception']) ? $context['exception']->getMessage() : null]; }
 };
 $subscriber = fn (?object $p) => new OrdoPositionSubscriber($steps, $logger, $jobService, $conn, $p);
-$event = fn (string $lineItemId, string $to, string $orderId) => new class($lineItemId, $to, $orderId) {
-    public function __construct(private string $li, private string $to, private string $order) {}
-    public function getValues(): array { return ['position' => ['positionId' => str_repeat('a', 32), 'lineItemId' => $this->li, 'orderId' => $this->order, 'from' => 'ready_to_ship', 'to' => $this->to, 'reason' => 'Versand gemeldet', 'actor' => 'Lisa Versand']]; }
+$event = fn (string $lineItemId, string $to, string $orderId, string $from = 'ready_to_ship') => new class($lineItemId, $to, $orderId, $from) {
+    public function __construct(private string $li, private string $to, private string $order, private string $from) {}
+    public function getValues(): array { return ['position' => ['positionId' => str_repeat('a', 32), 'lineItemId' => $this->li, 'orderId' => $this->order, 'from' => $this->from, 'to' => $this->to, 'reason' => 'Versand gemeldet', 'actor' => 'Lisa Versand']]; }
     public function getContext(): Context { return Context::createDefaultContext(); }
 };
 
@@ -141,6 +141,21 @@ try {
     $jobs[] = $plainJob;
     $printJob = $jobService->createForLineItem($print, Context::createDefaultContext(), 'ZV Test', 'Test außerhalb versendet');
     $jobs[] = $printJob;
+    // 3a. nie versandbereit (Paketschein zu früh): nichts abschließen, aktuellen Schritt anhalten
+    $events = [];
+    $sub->onStateChanged($event($print, 'shipped', $orderId, 'in_production'));
+    $st = $stepsOf($printJob);
+    $blocked = array_values(array_filter($st, fn ($s) => $s['status'] === 'blocked'));
+    $why = $conn->fetchAssociative("SELECT block_reason, block_reason_code FROM ld_opus_job_step WHERE job_id = UNHEX(?) AND status = 'blocked'", [$printJob]);
+    $check(!in_array($row($printJob)['status'], ['done', 'cancelled'], true) && count($blocked) === 1 && array_filter($st, fn ($s) => $s['status'] === 'skipped') === []
+        && $names() === ['opus.step.blocked:' . $printJob], 'shipped aus in_production → Job bleibt offen, ein Schritt angehalten', [$row($printJob), $st, $names()]);
+    $check(($why['block_reason_code'] ?? null) === 'other' && str_starts_with((string) $why['block_reason'], 'Als versendet gemeldet (in Ordo: Lisa Versand)'), 'Sperrgrund nennt Versand und Akteur', $why);
+    $events = [];
+    $sub->onStateChanged($event($print, 'shipped', $orderId, 'in_production'));
+    $sub->onStateChanged($event($print, 'delivered', $orderId, 'shipped'));
+    $check($events === [] && !in_array($row($printJob)['status'], ['done', 'cancelled'], true), 'erneut shipped, dann delivered aus shipped → nichts', $names());
+
+    // 3b. von Hand versandbereit gesetzt, dann versendet: wie bisher schließen
     $events = [];
     $sub->onStateChanged($event($print, 'delivered', $orderId));
     $st = $stepsOf($printJob);

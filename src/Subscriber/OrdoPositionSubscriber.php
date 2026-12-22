@@ -30,6 +30,8 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *   proba.artwork.released an; gibt es schon einen Job, bleibt es bei ihm (idempotent).
  * - ordo.position.state_changed mit to shipped/delivered (Probedurchlauf 09.12., „Weg b“): außerhalb von Opus versendet →
  *   offenen Job der Position schließen (StepService::closeShippedElsewhere), für alle normalen Jobs, mit und ohne Druck.
+ *   Nur wenn die Position vorher versandbereit war (`from` = ready_to_ship). Sonst schließt ein fremdes Ereignis nichts:
+ *   der aktuelle Schritt wird sichtbar angehalten (StepService::holdShippedElsewhere, D1-Durchlauf 22.12., Bestellung 2610078).
  *
  * - 0.18 (Ordo 1.22, 5.13.6): to on_hold → aktueller Schritt blocked ordo_hold; danach in der Datenprüfung bleibt der Halt,
  *   sonst werden nur die ordo_hold-Schritte frei; released mit afterArtworkRequest → derselbe Job beginnt beim RIP neu
@@ -47,6 +49,7 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
     public const STATE_RELEASED = 'released';
     /** Ordo PositionState::SHIPPED / DELIVERED */
     public const STATES_SHIPPED = ['shipped', 'delivered'];
+    public const STATE_READY = 'ready_to_ship';
     public const ACTOR_NAME = 'Ordo';
 
     public function __construct(
@@ -107,7 +110,16 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
         }
         if ($position !== null && \in_array($position['to'] ?? null, self::STATES_SHIPPED, true)) {
             $context = self::context($event);
-            $this->run(self::STATE_CHANGED, $position, function () use ($position, $context): void {
+            $from = $position['from'] ?? null;
+            if (\in_array($from, self::STATES_SHIPPED, true)) {
+                return; // versendet → zugestellt: beim Versand schon behandelt
+            }
+            $this->run(self::STATE_CHANGED, $position, function () use ($position, $from, $context): void {
+                if ($from !== self::STATE_READY) {
+                    $this->stepService->holdShippedElsewhere((string) $position['lineItemId'], self::actor(), self::note($position), $context);
+
+                    return;
+                }
                 $this->stepService->closeShippedElsewhere((string) $position['lineItemId'], 'Außerhalb von Opus versendet', self::actor(), self::note($position), $context);
             });
 

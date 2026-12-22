@@ -1210,6 +1210,35 @@ class StepService
     }
 
     /**
+     * Ordo meldet die Position als versendet, sie war aber nie versandbereit (z. B. Paketschein zu früh erstellt,
+     * D1-Durchlauf 22.12.). Der offene Job wird nicht abgeschlossen, sein aktueller Schritt wird angehalten und muss von
+     * Hand geprüft und freigegeben werden. Ein schon angehaltener Schritt behält seinen Grund.
+     *
+     * @return string|null Job-ID, wenn ein Schritt angehalten wurde
+     */
+    public function holdShippedElsewhere(string $lineItemId, Actor $actor, ?string $logNote, Context $context): ?string
+    {
+        if (!Uuid::isValid($lineItemId)) {
+            return null;
+        }
+        $jobId = $this->connection->fetchOne(
+            'SELECT LOWER(HEX(id)) FROM ld_opus_job WHERE order_line_item_id = :id AND status NOT IN (:cancelled, :done) AND kind IS NULL ORDER BY created_at DESC LIMIT 1',
+            ['id' => Uuid::fromHexToBytes(strtolower($lineItemId)), 'cancelled' => JobStatus::CANCELLED, 'done' => JobStatus::DONE],
+        );
+        $job = \is_string($jobId) ? $this->jobReader->load($jobId, $context) : null;
+        $current = $job === null ? null : StepFlow::current(StepFlow::sorted($job->getSteps() ?? []));
+        if ($current === null) {
+            return null;
+        }
+        $note = $logNote !== null && $logNote !== '' ? ' (' . $logNote . ')' : '';
+        $reason = $actor->german
+            ? 'Als versendet gemeldet' . $note . ', Produktion hier aber noch nicht abgeschlossen. Bitte prüfen, dann freigeben.'
+            : 'Reported as shipped' . $note . ', but production is not completed here. Please check, then release.';
+
+        return $this->blockByIntegration($current->getId(), $actor, $reason, $context, BlockReason::OTHER) !== null ? $jobId : null;
+    }
+
+    /**
      * Sperrgrund eines angehaltenen Schritts ändern (z. B. „Neue Daten in Prüfung“), protokolliert.
      */
     public function changeBlockReason(string $stepId, Actor $actor, string $reason, Context $context): bool

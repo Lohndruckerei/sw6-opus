@@ -2191,7 +2191,8 @@ gelten unverändert.
 - **Bleibt bei Opus:** „Problem melden“ (0.18 §5, mit „Job anhalten“), „Ersatz produzieren“, Umleiten/Zurück.
 - **Ordos Weg (0.18 §1):** Abschnitt bleibt `shipping`; `actions` am aktuellen Verpackungs-Schritt jetzt **mit** `forward`
   (Quittieren). `skippable` bleibt false. Ordos `forward` → `finish` wie 0.18 §2.
-- Versand außerhalb von Opus (eigener Versand, Plugin 0.4.0) schließt den offenen Job wie bisher.
+- Versand außerhalb von Opus (eigener Versand, Plugin 0.4.0) schließt den offenen Job wie bisher. **0.30:** nur noch, wenn
+  die Position vorher `ready_to_ship` war; sonst wird der aktuelle Schritt angehalten (`opus.step.blocked`, `other`).
 - Die Versand-Ansicht je Sendung bleibt für Gruppen aus der Zeit vor dem Umschalten; für neue Jobs ist sie leer.
 
 ### 3. Station und Weg

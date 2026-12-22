@@ -115,6 +115,10 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
     der Versand-Station bekommen im Grund die Warnung „Achtung: Schritt war noch offen, Produktion nicht abgeschlossen“ –
     geschlossen wird trotzdem, damit nichts hängen bleibt.
   - Danach `job.finished` (Ereignisse `opus.step.skipped`, `opus.job.finished`).
+  - **Nur aus „Versandbereit“ (D1-Durchlauf 22.12., Bestellung 2610078):** War die Position vorher nicht `ready_to_ship`
+    (z. B. Paketschein zu früh erstellt), schließt Opus nichts. `StepService::holdShippedElsewhere` hält den aktuellen
+    Schritt an (`blockReasonCode` `other`, „Als versendet gemeldet …, Produktion hier aber noch nicht abgeschlossen“);
+    eine Person prüft und gibt frei. `shipped` → `delivered` löst nichts mehr aus.
   - Idempotent: Ist der Job schon fertig (z. B. „Fertig“ an der Verpackung) oder abgebrochen, passiert nichts.
   - Nur vorhandene Protokoll-Aktionen, Status und Ereignisse – keine Vertragsänderung.
 - Opus → Ordo/Proba: Events/Flow `opus.job.created`, `opus.job.started` (erster Schritt nach der Datenprüfung),
