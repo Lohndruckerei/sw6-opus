@@ -1,7 +1,7 @@
 import { WORKPLACES } from '../../../../ld-admin-design/constants';
 
 /**
- * U2 (umg-30-6): Die Bestellnummer in Karte, Akte und Versand-Ansicht führt zum Auftrag in Ordo, wenn Ordo installiert
+ * U2 (umg-30-6): Die Bestellnummer in Karte und Akte führt zum Auftrag in Ordo, wenn Ordo installiert
  * ist (Einsprung aus WORKPLACES, DESIGN 7.15: `#/ld/ordo/list?order=…&lineItem=…`). Ohne Ordo bleibt der Link zur
  * Shopware-Bestellung (order.adminUrl, nur mit Recht order.viewer), ohne beides steht die Nummer als Text da.
  * Lose Kopplung: nur die Admin-Adresse, kein Code von Ordo.

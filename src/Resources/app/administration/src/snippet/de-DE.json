@@ -170,7 +170,6 @@
             "skippedTitle": "Nicht dabei: | 1 Arbeitsauftrag geht nicht mit: | {n} Arbeitsaufträge gehen nicht mit:",
             "reason": {
                 "checklist": "hat eine Pflicht-Prüfliste – bitte einzeln mit „Fertig“ abhaken",
-                "shipping": "gehört zu einer Sendung – bitte über die Knöpfe der Sendung",
                 "notAllowed": "gerade nicht möglich (z. B. noch nicht bereit)"
             },
             "noteHelp": "Optional. Steht bei jedem dieser Arbeitsaufträge am nächsten Schritt und im Protokoll, z. B. „Sammeldruck Rolle 3, Kanten prüfen“.",
@@ -280,7 +279,6 @@
                 "stations": "Maschinen und Arbeitsschritte",
                 "rules": "Weg durch die Produktion",
                 "simulator": "Probelauf",
-                "assignments": "Mitarbeiter",
                 "processes": "Arbeitsgänge",
                 "settingTypes": "Einstellungsarten",
                 "jobKinds": "Arbeitsauftrags-Arten"
@@ -438,13 +436,14 @@
                 "isDefaultTitle": "Standardmaschine des Arbeitsgangs: Die Automatik wählt sie, wenn keine Regel und keine Einstellung eine andere Maschine verlangt.",
                 "requiredTitle": "Pflicht-Arbeitsgang: Jeder neue Arbeitsauftrag durchläuft ihn. Die Maschine wählt die Automatik aus den aktiven Maschinen des Arbeitsgangs.",
                 "ruleTitle": "Nur per Regel: Der Arbeitsgang kommt nur in einen Arbeitsauftrag, wenn eine Regel ihn hinzufügt, z. B. Laminieren.",
-                "fieldShipping": "Sammelstation (Verpacken und Versand)",
-                "helpShipping": "Hier warten die Positionen einer Bestellung mit gleichem Termin und gleicher Lieferadresse aufeinander und gehen zusammen raus; „Versand fertig“ gibt es je Sendung. Nur eine Maschine, z. B. „Verpackung“: dort wird verpackt, je Position abgehakt und die Sendung gemeldet. Abwählen geht nur ohne offene Sendungen.",
+                "fieldShipping": "Verpackung",
+                "helpShipping": "Hier wird verpackt: Jede Position wird für sich geprüft und mit „Fertig“ abgeschlossen, damit ist ihr Arbeitsauftrag fertig. Sendungen bündeln, versenden und abholbereit melden geht danach in Vectura. Nur eine Maschine, z. B. „Verpackung“.",
                 "fieldGangs": "Sammelformen an dieser Station",
                 "helpGangs": "An RIP und Druckern an: dort werden Arbeitsaufträge mit gleicher Folie, gleichem Laminat und gleicher Weiterverarbeitung zu einem Bogen zusammengefasst (Knopf „Sammelform bilden“). An Plottern, Entgittern oder Sortieren aus. Abwählen wirkt nur auf neue Sammelformen, offene laufen weiter.",
-                "helpGangsShipping": "An der Sammelstation (Versand) werden keine Sammelformen gebildet. Erst „Sammelstation“ abwählen, z. B. wenn die Maschine nicht mehr verpackt und versendet.",
-                "shipping": "Sammelstation",
-                "shippingTitle": "Sammelstation: Verpacken, Sammelversand und „Versand fertig“ je Sendung"
+                "helpGangsShipping": "An der Verpackung werden keine Sammelformen gebildet. Erst „Verpackung“ abwählen, z. B. wenn an dieser Maschine nicht mehr verpackt wird.",
+                "shipping": "Verpackung",
+                "shippingTitle": "Verpackung: je Position verpacken und fertig melden; versendet wird in Vectura",
+                "inactiveStation": "{name} (inaktiv)"
             },
             "rules": {
                 "infoTitle": "Weg durch die Produktion",
@@ -682,36 +681,6 @@
                 "printGroup": "Druckangaben (aus der Bestellposition)",
                 "printGroupHelp": "Seiten und Weißdruck, wie sie der Kern aus der Bestellposition liest – getrennt von den Konfigurator-Optionen darüber, auch wenn sie gleich heißen, z. B. „Weißdruck“. Für Regeln mit der Bedingung „Druck“.",
                 "printNone": "keine Angabe"
-            },
-            "assign": {
-                "infoTitle": "Mitarbeiter den Maschinen zuordnen",
-                "infoText": "Hier legt der Planer fest, an welchen Maschinen jemand arbeitet. Jeder sieht im Arbeitsplatz nur seine Maschinen und kann nur dort starten und fertig melden; Planer, Admins und Administratoren sehen alle. Beispiel: Jana arbeitet an Laminieren und Schneiden (Plotter) – dann sieht sie genau diese zwei Reiter. Wer neu ist und noch keine Maschine hat, sieht einen Hinweis, sich an den Planer zu wenden.",
-                "ordoTitle": "Zuordnung über die Ordo-Arbeitsplätze",
-                "ordoText": "Wer an welcher Maschine arbeitet, legt jetzt die Einrichtung in Ordo fest: Arbeitsplätze an Rollen, Stationen mit „Bearbeiten“ oder „Ansehen“. Diese Liste zeigt das Ergebnis nur an. Beispiel: Die Rolle Produktion hat den Arbeitsplatz Druck mit Mimaki A–D zum Bearbeiten – dann arbeitet jeder mit dieser Rolle an diesen Maschinen.",
-                "filterLabel": "Mitarbeiter filtern",
-                "filterAll": "Alle",
-                "filterEmpty": "Keine Mitarbeiter in diesem Filter.",
-                "columnUser": "Mitarbeiter",
-                "columnStations": "Maschinen",
-                "inactiveStation": "{name} (inaktiv)",
-                "none": "keine Maschine",
-                "seesAll": "sieht alle Maschinen",
-                "noStation": "ohne Maschine",
-                "assigned": "zugeordnet",
-                "edit": "Maschinen zuordnen",
-                "emptyTitle": "Noch keine Mitarbeiter mit Opus-Recht",
-                "emptyText": "Hier erscheinen alle Benutzer, die über eine Rolle Opus sehen dürfen. Lege die Rolle unter Einstellungen → Benutzer & Rechte an und weise sie den Mitarbeitern zu.",
-                "modalTitle": "Maschinen von {name}",
-                "seesAllHint": "Dieser Mitarbeiter sieht ohnehin alle Maschinen (Planer, Admin oder Administrator). Die Zuordnung wählt nur seine eigenen Maschinen vor.",
-                "inactiveHint": "Dieser Benutzer ist inaktiv und kann sich nicht anmelden. Die Zuordnung bleibt gespeichert, falls er wieder aktiviert wird.",
-                "conflictTitle": "Inzwischen geändert",
-                "conflictText": "Jemand anderes hat die Maschinen inzwischen geändert. Bitte die Auswahl prüfen und erneut speichern.",
-                "noStations": "Es gibt noch keine Maschinen. Lege sie zuerst im Reiter „Maschinen und Arbeitsschritte“ an.",
-                "stationHelp": "Angehakt: Der Mitarbeiter sieht {name} im Arbeitsplatz und darf dort starten und fertig melden. Beispiel: Laminieren für alle, die an der Laminiermaschine stehen.",
-                "emptySelection": "Ohne Maschine sieht der Mitarbeiter im Arbeitsplatz nur den Hinweis, sich an den Planer zu wenden.",
-                "saved": "Maschinen von {name} gespeichert.",
-                "noPermissionTitle": "Nur für Planer",
-                "noPermissionText": "Die Zuordnung der Mitarbeiter pflegt der Planer (Recht „Schritte planen, Mitarbeiter zuordnen“)."
             },
             "processes": {
                 "infoTitle": "Arbeitsgänge",
@@ -1247,214 +1216,6 @@
             "deviateItemHelp": "Anhaken, wenn dieser Punkt nicht stimmt, z. B. Laminat glänzend statt matt.",
             "introOverview": "Ware mit diesen Sollwerten vergleichen. Stimmt alles, „Alles geprüft“ drücken; den Einzelnachweis trägt der Laufzettel. Stimmt etwas nicht, „Abweichung melden“ – der Schritt wird angehalten."
         },
-        "shipping": {
-            "title": "Versand · Bestellung {number}",
-            "infoTitle": "Sammelversand",
-            "infoText": "Positionen einer Bestellung mit gleichem Termin und gleicher Lieferadresse bilden eine Sendung und gehen zusammen raus. Der Schritt an der Sammelstation (z. B. „Verpackung“) ist erst dran, wenn alle Positionen hier angekommen sind. Dann klickst du „Verpacken beginnen“ und zum Schluss „Versand fertig“ bzw. „Abholbereit“: Dort hakst du je Position die Prüfliste ab und trägst die Menge ein, wenn nicht alles auf einmal geht – der Rest kommt automatisch in eine neue Sendung. Beispiel: 300 von 500 Plakaten sind fertig verpackt, sie gehen heute raus, die übrigen 200 stehen danach als „Teilsendung“ bereit. Stimmt die Aufteilung nicht, verschiebst du Arbeitsaufträge; muss etwas vorab raus, gibt ein Planer die Sendung als Teillieferung frei.",
-            "notFoundTitle": "Keine Versand-Ansicht",
-            "notFoundText": "Zu dieser Bestellung gibt es keine Sendungen in Opus, z. B. weil keine Position über die Sammelstation (z. B. „Verpackung“) läuft.",
-            "emptyTitle": "Noch keine Sendung",
-            "emptyText": "Sendungen entstehen, sobald Arbeitsaufträge dieser Bestellung einen Schritt an der Sammelstation (z. B. „Verpackung“) haben.",
-            "groupCount": "{n} Sendung | {n} Sendungen",
-            "external": "{n} Position von Lieferanten | {n} Positionen von Lieferanten",
-            "externalHelp": "Positionen, die nicht intern gefertigt werden (Lieferanten, eigene Sendungen). Sie gehören zu keiner Sendung hier.",
-            "pickupChip": "Abholung",
-            "pickupChipHelp": "Der Kunde holt selbst ab: statt „Versand fertig“ gibt es „Abholbereit“, es geht keine Sendung an Vectura.",
-            "vecturaOn": "Vectura aktiv",
-            "vecturaOnHelp": "„Versand fertig“ meldet die Sendung an Vectura; von dort kommt die Mail an den Kunden.",
-            "vecturaOff": "ohne Vectura",
-            "vecturaOffHelp": "Vectura ist nicht aktiv: „Versand fertig“ erledigt nur die Schritte in Opus, es gibt keine Versandmeldung und keine Kundenmail.",
-            "warningsTitle": "Hinweise von Vectura",
-            "changed": "Die Sendung wurde inzwischen geändert. Die Ansicht ist neu geladen – bitte noch einmal prüfen.",
-            "demo": "Mit den Testdaten lassen sich Sendungen nicht ändern.",
-            "dueHelp": "Gemeinsamer Termin der Positionen dieser Sendung",
-            "noDue": "ohne Termin",
-            "pickupTarget": "Selbstabholung",
-            "noAddress": "keine Lieferadresse",
-            "methodHelp": "Versandart der Bestellung",
-            "collectingHint": "Die Sendung geht erst raus, wenn die fehlende Position hier ist. | Die Sendung geht erst raus, wenn die {n} fehlenden Positionen hier sind.",
-            "heldBack": "Ein Schritt dieser Sendung ist angehalten. „Versand fertig“ geht erst, wenn er wieder freigegeben ist.",
-            "heldBackPickup": "Ein Schritt dieser Abholung ist angehalten. „Abholbereit“ geht erst, wenn er wieder freigegeben ist.",
-            "releasedBy": "Trotzdem freigegeben: {reason} · {name}, {time}",
-            "doneBy": "Versand fertig gemeldet von {name}, {time}",
-            "donePickupBy": "Abholbereit gemeldet von {name}, {time}",
-            "trackingTitle": "Sendungsnummern",
-            "trackingNone": "keine",
-            "notified": "Kunde wurde benachrichtigt",
-            "notNotified": "Kunde wurde nicht benachrichtigt",
-            "reported": "an Vectura gemeldet",
-            "notReported": "nicht an Vectura gemeldet",
-            "finishButton": "Versand fertig",
-            "pickupButton": "Abholbereit",
-            "moveButton": "Verschieben",
-            "releaseButton": "Trotzdem freigeben",
-            "status": {
-                "collecting": "sammelt · {arrived} von {total} da",
-                "ready": "vollständig",
-                "readyHeld": "vollständig · angehalten",
-                "done": "versendet",
-                "donePickup": "abholbereit"
-            },
-            "origin": {
-                "manual": "von Hand gebildet",
-                "manualHelp": "Diese Sendung ist an der Sammelstation durch Verschieben entstanden.",
-                "release": "Teillieferung",
-                "releaseHelp": "Diese Sendung wurde trotz fehlender Positionen freigegeben und von der ursprünglichen abgeteilt.",
-                "partial": "Teilsendung",
-                "partialHelp": "Rest einer Teilsendung: Ein Teil der Menge ist schon mit einer anderen Sendung raus, dieser Rest kommt hier nach.",
-                "partialHelpFrom": "Rest einer Teilsendung: Ein Teil der Menge ging schon mit „{label}“, dieser Rest kommt hier nach.",
-                "complaint": "Ersatzlieferung",
-                "complaintHelp": "Ersatz aus einer Reklamation: eigene Sendung mit Lieferadresse und Versandart der Bestellung. Andere Arbeitsaufträge kommen nicht automatisch dazu; Verschieben geht."
-            },
-            "job": {
-                "arrived": "angekommen",
-                "missing": "fehlt noch",
-                "blocked": "angehalten",
-                "cancelled": "storniert",
-                "done": "versendet",
-                "donePickup": "abholbereit",
-                "notStarted": "noch nicht begonnen",
-                "quantity": "{n} Stück | {n} Stück",
-                "started": "wird verpackt",
-                "quantityOf": "{n} von {total} Stück | {n} von {total} Stück",
-                "shipped": "{n} schon versendet | {n} schon versendet",
-                "shippedPickup": "{n} schon abholbereit | {n} schon abholbereit"
-            },
-            "card": {
-                "chip": "Sammelversand {arrived} von {total} da",
-                "chipPickup": "Abholung {arrived} von {total} da",
-                "chipHelpWaiting": "{label} wartet noch auf: {jobs}",
-                "chipHelpReady": "{label} ist vollständig und kann raus.",
-                "waitingFor": "wartet auf {jobs}",
-                "blocked": "angehalten",
-                "open": "Sendung öffnen",
-                "finish": "Versand fertig",
-                "finishPickup": "Abholbereit",
-                "start": "Verpacken beginnen",
-                "startHelp": "Startet die Position dieser Sendung, z. B. wenn du sie jetzt auf den Packtisch legst. | Startet alle {n} Positionen dieser Sendung mit einem Klick, z. B. wenn du sie jetzt zusammen auf den Packtisch legst."
-            },
-            "file": {
-                "text": "Sammelversand {label}: {status}.",
-                "textMissing": "Sammelversand {label}: {status} · fehlt noch {jobs}.",
-                "open": "Versand-Ansicht öffnen"
-            },
-            "move": {
-                "title": "Arbeitsaufträge aus {label} verschieben",
-                "text": "Gewählte Arbeitsaufträge gehen in eine andere offene Sendung dieser Bestellung oder bilden eine neue. Danach prüft Opus beide Sendungen: Vollständige sind dran, unvollständige warten.",
-                "jobs": "Arbeitsaufträge",
-                "jobsHelp": "Welche Positionen gehen in die andere Sendung? Z. B. die große Folie, die als eigene Rolle verschickt wird.",
-                "target": "Ziel",
-                "targetHelp": "„Neue Sendung“ teilt die Arbeitsaufträge ab; eine bestehende Sendung nimmt sie auf. Z. B. zwei Sendungen mit gleichem Ziel zusammenlegen.",
-                "targetNew": "Neue Sendung",
-                "targetGroup": "{label} ({status})",
-                "allToNew": "Alle Arbeitsaufträge in eine neue Sendung zu verschieben ändert nur die Nummer der Sendung.",
-                "note": "Hinweis",
-                "noteHelp": "Steht im Protokoll der Arbeitsaufträge, z. B. „Große Folie geht als eigene Rolle“.",
-                "notePlaceholder": "Warum wird verschoben?",
-                "button": "{n} Arbeitsauftrag verschieben | {n} Arbeitsaufträge verschieben",
-                "jobHelp": "Anhaken, wenn dieser Arbeitsauftrag in die Zielsendung geht, z. B. die große Folie, die als eigene Rolle verschickt wird."
-            },
-            "release": {
-                "title": "{label} trotzdem freigeben",
-                "text": "Die Positionen, die schon an der Sammelstation liegen, bilden eine neue Sendung und können raus. Die fehlenden bleiben in dieser Sendung und warten weiter.",
-                "goes": "Geht jetzt raus ({n}) | Geht jetzt raus ({n})",
-                "waits": "Wartet weiter ({n}) | Warten weiter ({n})",
-                "reason": "Grund",
-                "reasonHelp": "Warum geht die Sendung unvollständig raus? Meist eine Teillieferung, z. B. der Kunde braucht die Folien zur Messe, die Platte kommt nach.",
-                "reasons": {
-                    "partial_delivery": "Teillieferung",
-                    "other": "Sonstiges"
-                },
-                "note": "Hinweis",
-                "noteRequired": "Hinweis (bei „Sonstiges“ Pflicht)",
-                "noteHelp": "Steht im Protokoll, z. B. „Platte kommt später, Kunde braucht die Folien zur Messe“.",
-                "notePlaceholder": "Was ist mit den fehlenden Positionen?",
-                "button": "{n} Arbeitsauftrag freigeben | {n} Arbeitsaufträge freigeben",
-                "pendingText": "Die Druckposition ohne Arbeitsauftrag bleibt hier. Bekommt sie später ihren Arbeitsauftrag, geht sie als eigene Sendung raus. | Die {n} Druckpositionen ohne Arbeitsauftrag bleiben hier. Bekommen sie später ihren Arbeitsauftrag, gehen sie als eigene Sendung raus."
-            },
-            "finish": {
-                "title": "{label}: Versand fertig",
-                "titlePickup": "{label}: Abholbereit",
-                "text": "Die Position geht mit dieser Sendung raus: | Diese {n} Positionen gehen zusammen raus:",
-                "textPickup": "Diese Position liegt zur Abholung bereit: | Diese {n} Positionen liegen zur Abholung bereit:",
-                "codes": "Sendungsnummern",
-                "codesHelp": "Nummern vom Paketschein, je Paket eine; getrennt durch Zeilenumbruch, Leerzeichen oder Komma. Z. B. „00340434161234567890“. Ohne Nummer geht die Meldung auch – dann ohne Verfolgungslink.",
-                "codesPlaceholder": "z. B. 00340434161234567890",
-                "codesCount": "{n} Nummer: | {n} Nummern:",
-                "codesNone": "Keine Sendungsnummer – die Kundenmail kommt dann ohne Verfolgungslink.",
-                "codesTooMany": "Höchstens {max} Sendungsnummern je Sendung.",
-                "codesTooLong": "„{code}“ ist zu lang (höchstens {max} Zeichen).",
-                "notify": "Kunden benachrichtigen",
-                "notifyHelp": "Vectura schickt dem Kunden die Versandmail, auch ohne Sendungsnummer. Abwählen, z. B. wenn der Kunde schon telefonisch Bescheid weiß.",
-                "noVecturaTitle": "Ohne Vectura",
-                "noVecturaText": "Vectura ist nicht aktiv: Opus erledigt nur die Schritte an der Sammelstation, es geht keine Versandmeldung und keine Kundenmail raus.",
-                "pickupHint": "Es geht keine Sendung an Vectura. Vectura schickt dem Kunden gleich die Mail „Abholbereit“ mit Abholadresse.",
-                "pickupHintNoVectura": "Vectura ist nicht aktiv: Es gibt keine Mail „Abholbereit“ – bitte den Kunden selbst informieren, z. B. per Telefon.",
-                "note": "Hinweis",
-                "noteHelp": "Steht im Protokoll der Arbeitsaufträge, z. B. „2 Pakete, Platte separat verpackt“.",
-                "notePlaceholder": "Optional",
-                "failedTitle": "Nicht gemeldet",
-                "quantity": "Menge jetzt (Stück)",
-                "quantityHelp": "Wie viele Stück jetzt rausgehen, höchstens {max}. Weniger eintragen, wenn nur ein Teil fertig ist, z. B. 300 – der Rest kommt automatisch in eine neue Sendung.",
-                "quantityInvalid": "Bitte eine ganze Zahl von 1 bis {max} eintragen.",
-                "quantityBlocked": "Erst die Mengen prüfen – je Position 1 bis zur Menge in dieser Sendung.",
-                "partial": "Teilsendung: {n} Stück gehen jetzt raus, {rest} Stück kommen in eine neue Sendung.",
-                "partialPickup": "Teilmenge: {n} Stück liegen jetzt zur Abholung bereit, {rest} Stück kommen in eine neue Sendung.",
-                "partialLabel": "Teilmenge",
-                "expectedPieces": "{n} Stk | {n} Stk",
-                "missing": "Noch abhaken: {items}",
-                "checklistTitle": "Prüfliste unvollständig",
-                "checklistText": "Bitte die rot markierten Punkte abhaken. Bei einer Abweichung „Abweichung“ wählen."
-            },
-            "notify": {
-                "moved": "{n} Arbeitsauftrag aus {label} verschoben. | {n} Arbeitsaufträge aus {label} verschoben.",
-                "released": "{label} freigegeben – die angekommenen Positionen können raus.",
-                "finished": "{label}: Versand fertig gemeldet.",
-                "finishedNotified": "{label}: Versand fertig gemeldet, der Kunde wird benachrichtigt.",
-                "pickupReady": "{label}: abholbereit gemeldet.",
-                "started": "{label}: Die Position wird verpackt. | {label}: {n} Positionen werden verpackt.",
-                "finishedPartial": "{label} ist raus (Teilsendung). Der Rest steht als neue Sendung bereit.",
-                "pickupReadyPartial": "{label} liegt zur Abholung bereit (Teilmenge). Der Rest steht als neue Sendung bereit."
-            },
-            "vectura": {
-                "carrier_unknown": {
-                    "text": "Versanddienstleister zu einer Sendungsnummer nicht erkannt – die Kundenmail kommt ohne Verfolgungslink. Die Sendung ist trotzdem gemeldet.",
-                    "withData": "Versanddienstleister zu {trackingCode} nicht erkannt – die Kundenmail kommt ohne Verfolgungslink. Die Sendung ist trotzdem gemeldet."
-                },
-                "tracking_code_invalid": {
-                    "text": "Eine Sendungsnummer ist ungültig und wurde übersprungen. Die Sendung ist ohne diese Nummer gemeldet.",
-                    "withData": "Sendungsnummer {trackingCode} ist ungültig und wurde übersprungen. Die Sendung ist ohne diese Nummer gemeldet."
-                },
-                "quantity_exceeded": {
-                    "text": "Es wurde mehr gemeldet als bestellt (Überlieferung). Die Sendung ist trotzdem gemeldet – bitte prüfen, ob das stimmt.",
-                    "withData": "Es wurde mehr gemeldet als bestellt: {reported} statt {ordered} (Überlieferung). Die Sendung ist trotzdem gemeldet."
-                },
-                "duplicate_tracking": {
-                    "text": "Die Sendungsnummer ist schon gemeldet. Vectura hat keine neue Sendung angelegt und keine zweite Mail geschickt; fehlende Positionen hängen jetzt an der vorhandenen Sendung.",
-                    "withData": "Die Sendungsnummer {trackingCodes} ist schon gemeldet. Vectura hat keine neue Sendung angelegt und keine zweite Mail geschickt; fehlende Positionen hängen jetzt an der vorhandenen Sendung."
-                },
-                "order_not_found": {
-                    "text": "Vectura findet die Bestellung nicht."
-                },
-                "line_item_not_found": {
-                    "text": "Eine Position der Sendung gehört laut Vectura nicht zur Bestellung."
-                },
-                "delivery_not_found": {
-                    "text": "Die Bestellung hat keine Lieferung, an die Vectura die Sendung hängen kann."
-                }
-            },
-            "startButton": "Verpacken beginnen",
-            "startHelp": "Startet alle noch nicht begonnenen Positionen dieser Sendung mit einem Klick, z. B. wenn alles auf dem Packtisch liegt. Abgehakt wird beim „Versand fertig“.",
-            "stationFallback": "Sammelstation",
-            "releaseHelp": "Nur für Planer: Was schon hier liegt, geht als eigene Sendung raus, der Rest wartet weiter. Gilt z. B., wenn eine Druckposition storniert wird, Druckdaten fehlen oder der Kunde das Zubehör vorab braucht.",
-            "pending": {
-                "where": "noch kein Arbeitsauftrag (wartet auf Druckdaten/Freigabe)",
-                "help": "Diese Druckposition gehört in die Sendung, hat aber noch keinen Arbeitsauftrag. Den bekommt sie erst, wenn die Druckdaten freigegeben sind. Beispiel: Die Rakel (Zubehör) liegt schon hier, die Folie wartet noch auf die Freigabe des Kunden.",
-                "count": "{n} Druckposition ohne Arbeitsauftrag | {n} Druckpositionen ohne Arbeitsauftrag",
-                "hint": "Wartet auf eine Druckposition ohne Arbeitsauftrag. | Wartet auf {n} Druckpositionen ohne Arbeitsauftrag.",
-                "releaseHint": "Hängt sie (Druckdaten fehlen, Klärung mit dem Kunden, Storno noch nicht in Ordo gebucht) und das Zubehör soll trotzdem raus, gibt ein Planer die Sendung mit „Trotzdem freigeben“ frei."
-            }
-        },
         "kind": {
             "chipHelpReprint": "Nachdruck ({code}) nach einem Fehler, z. B. Fehldruck. | Zweiter Nachdruck ({code}{counter}) dieser Position. | {counter}. Nachdruck ({code}{counter}) dieser Position.",
             "chipHelpComplaint": "Ersatz aus einer Reklamation in Ordo ({code}). | Ersatz aus der zweiten Reklamation dieser Position ({code}{counter}). | Ersatz aus der {counter}. Reklamation dieser Position ({code}{counter}).",
@@ -1603,7 +1364,7 @@
             "ld_opus": {
                 "label": "Opus – Produktion",
                 "worker": "Schritte starten und fertig melden",
-                "planner": "Schritte planen, Mitarbeiter zuordnen",
+                "planner": "Schritte planen",
                 "admin": "Maschinen, Arbeitsschritte und Regeln für den Weg pflegen",
                 "metrics": "Kennzahlen sehen"
             }
@@ -1619,9 +1380,6 @@
             "finished": "fertig",
             "blocked": "angehalten",
             "unblocked": "fortgesetzt",
-            "shipment": "Sendung",
-            "collectWaiting": "wartet auf andere Positionen",
-            "pickupReady": "abholbereit",
             "ready": "dran",
             "skipped": "übersprungen",
             "problemReported": "Problem gemeldet",

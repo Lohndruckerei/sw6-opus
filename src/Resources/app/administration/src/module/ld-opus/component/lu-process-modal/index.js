@@ -93,7 +93,7 @@ export default {
         stationOptions() {
             return [
                 { value: '', label: this.$tc('ld-opus.setup.processes.defaultNone') },
-                ...this.stations.map((s) => ({ value: s.id, label: s.active === false ? this.$tc('ld-opus.setup.assign.inactiveStation', 0, { name: s.name }) : s.name })),
+                ...this.stations.map((s) => ({ value: s.id, label: s.active === false ? this.$tc('ld-opus.setup.stations.inactiveStation', 0, { name: s.name }) : s.name })),
             ];
         },
         payload() {

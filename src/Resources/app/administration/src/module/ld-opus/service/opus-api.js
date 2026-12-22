@@ -209,29 +209,6 @@ const api = {
         );
     },
 
-    // ---------------- 0.12 (N6a Sammelversand) ----------------
-
-    /** 0.12: Versand-Ansicht einer Bestellung (shippingView). Testdaten: Beispiel „2 von 3 da“ aus dem Vertrag. */
-    shippingView(orderId) {
-        return call(
-            (d) => JSON.parse(JSON.stringify(d.fixtures.shippingView)),
-            (h, o) => h.get(`${BASE}/shipping/order/${orderId}`, o),
-        );
-    },
-
-    /**
-     * 0.12: Aktion an einer Sendungsgruppe; Antwort ist die neue Versand-Ansicht.
-     * action: move ({jobIds, toGroupId, note}), release ({reasonCode, note}), finish ({trackingCodes, notifyCustomer, note}),
-     * pickup-ready ({note}); 0.13 start ({note}), finish/pickup-ready zusätzlich mit quantities [{jobId, quantity}] und
-     * checklists [{stepId, checklist}]; expectedRevision = revision der Gruppe. In den Testdaten nicht möglich.
-     */
-    shipmentGroup(groupId, action, body, expectedRevision) {
-        return call(
-            () => { throw demoUnavailable(400); },
-            (h, o) => h.post(`${BASE}/shipment-group/${groupId}/${action}`, { ...body, expectedRevision }, o),
-        );
-    },
-
     /** 0.21: Vorschläge für Sammelformen an einer Maschine (admin-gang.schema.json#/$defs/candidates). */
     gangCandidates(stationId) {
         return call(
@@ -316,7 +293,7 @@ const api = {
 };
 
 /** Aktionen, die Zähler und Hinweise der linken Leiste ändern (Admin-Design 3.0, DESIGN.md 7.18). */
-const CHANGING = ['start', 'finish', 'block', 'unblock', 'skip', 'addStep', 'move', 'assignStation', 'reroute', 'shipmentGroup', 'replacement', 'gangCreate', 'gangAction'];
+const CHANGING = ['start', 'finish', 'block', 'unblock', 'skip', 'addStep', 'move', 'assignStation', 'reroute', 'replacement', 'gangCreate', 'gangAction'];
 const REFRESH_DELAY_MS = 400;
 let refreshTimer = null;
 

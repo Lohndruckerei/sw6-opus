@@ -56,16 +56,12 @@ const { Mixin } = Shopware;
  * (Sammeldruck) über die Filterchips. Lädt alle 30 s neu, solange das Fenster sichtbar ist.
  * 0.11 (N9): Karten mit Prüfliste (queueItem.checklist) laden für „Fertig“ und „Problem melden“ die Punkte aus der Akte;
  * eine Abweichung hält den Schritt an (check_failed) und bietet danach das Umleiten zum Vorschlag an.
- * 0.12 (N6a): An „Versand“ öffnet „Sendung öffnen“ die Versand-Ansicht der Bestellung (open-shipping mit orderId).
- * 0.13 (N6c): An der Sammelstation startet „Verpacken beginnen“ alle Positionen der Sendung (shipment-group/{id}/start,
- * Revision aus der Versand-Ansicht); „Versand fertig“/„Abholbereit“ öffnet die Versand-Ansicht gleich mit dem Dialog
- * (open-shipping mit orderId und groupId).
  * U3 (umg-30-6): Ist die Liste gefiltert (Material oder Text), starten „Alle gefilterten starten“ bzw. „… fertig“ die
  * sichtbaren Schritte nacheinander (Sammeldruck). Nicht mit gehen Schritte mit Pflicht-Prüfliste (Fertig braucht den
- * Dialog), Schritte einer Sendung (eigene Knöpfe) und solche ohne erlaubte Aktion; der Dialog nennt sie mit Grund.
+ * Dialog) und solche ohne erlaubte Aktion; der Dialog nennt sie mit Grund.
  * U4 (umg-30-6): Feld „Laufzettel scannen“ (QR = Job-ID, oder Jobnummer getippt). Wartet der Job hier, startet ihn der
- * Scan; ist er hier in Arbeit, meldet ihn der nächste Scan fertig (mit Prüfliste öffnet sich der Dialog). An der
- * Sammelstation gelten die Knöpfe der Sendung. Steht der Job woanders, sagt die Meldung, wo. Derselbe Code innerhalb
+ * Scan; ist er hier in Arbeit, meldet ihn der nächste Scan fertig (mit Prüfliste öffnet sich der Dialog).
+ * Steht der Job woanders, sagt die Meldung, wo. Derselbe Code innerhalb
  * von SCAN_REPEAT_MS zählt nicht noch einmal (Scanner, die doppelt senden).
  * 0.29 (W2, Benutzer 20.12.): Ein Scan schließt den Arbeitsgang ab – wartet der Job hier und ist dran, wird er gleich fertig
  * gemeldet (Fertig ohne Start), läuft er hier, ebenso; mit Pflicht-Prüfliste öffnet sich der Fertig-Dialog. Der Scanner
@@ -210,15 +206,12 @@ export default {
                 :key="item.stepId"
                 :item="item"
                 :can-work="mayWork"
-                :shipping-held="!!item.collect && heldGroups.has(item.collect.groupId)"
                 :busy="busyStep === item.stepId || doneSteps.some((d) => d.id === item.stepId)"
                 @start="start"
                 @finish="askFinish"
                 @block="openBlock"
                 @unblock="unblocking = $event"
                 @reroute="rerouting = $event"
-                @shipping="openShipping"
-                @pack-start="packStart"
                 @open="$emit('open-job', $event.job.id)"
             />
             <!-- U1 (Korrekturen vor Neuaufbau): Blendet der Vorfilter „Heute fällig“ alles in „Wartet“ aus, nennt der leere
@@ -349,7 +342,7 @@ export default {
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('lu-edit')],
 
-    emits: ['open-job', 'open-shipping', 'changed', 'select-machine'],
+    emits: ['open-job', 'changed', 'select-machine'],
 
     props: {
         station: { type: Object, required: true },
@@ -505,14 +498,6 @@ export default {
         filteredOutWaiting() {
             return !this.showAll && this.hiddenLater > 0 && !this.waitingVisible.length && !this.material;
         },
-        /**
-         * Nachschliff N6a: Sendungen, von denen ein Schritt hier angehalten ist. Alle Schritte einer Sendung stehen in
-         * derselben Liste (Sammelstation); „Versand fertig“ geht dann nicht, die Karte bietet nur „Sendung öffnen“.
-         * Ab 0.13 sagt das groupBrief.allowedActions selbst; das hier bleibt als Rückfall für Antworten vor 0.13.
-         */
-        heldGroups() {
-            return new Set(this.openItems.filter((i) => i.collect && i.status === 'blocked').map((i) => i.collect.groupId));
-        },
         /** U3: Sammelaktionen nur bei gefilterter Liste, damit niemand aus Versehen die ganze Station startet. */
         isFiltered() {
             return !!this.material || !!this.term.trim();
@@ -619,9 +604,7 @@ export default {
             const items = [];
             const skipped = [];
             (column?.items || []).forEach((item) => {
-                if (item.collect) {
-                    skipped.push({ item, reason: 'shipping' });
-                } else if (!permittedActions(item.allowedActions, { canWork: this.mayWork }).includes(action)) {
+                if (!permittedActions(item.allowedActions, { canWork: this.mayWork }).includes(action)) {
                     skipped.push({ item, reason: 'notAllowed' });
                 } else if (action === 'finish' && item.checklist?.required) {
                     skipped.push({ item, reason: 'checklist' });
@@ -678,37 +661,6 @@ export default {
                 await opusApi.start(item.stepId, item.status);
                 this.createNotificationSuccess({
                     message: this.$tc('ld-opus.notify.started', 0, { number: item.job.jobNumber, station: this.station.name }),
-                });
-            } catch (error) {
-                this.showError(error, 'ld-opus.errors.action');
-            } finally {
-                this.busyStep = null;
-                this.load();
-            }
-        },
-
-        /** 0.13: Versand-Ansicht; mit finish gleich den Dialog „Versand fertig“/„Abholbereit“ der Sendung öffnen */
-        openShipping({ item, finish }) {
-            this.$emit('open-shipping', item.job.order.id, finish ? item.collect.groupId : null);
-        },
-
-        /**
-         * 0.13: „Verpacken beginnen“ für die ganze Sendung. groupBrief hat keine Revision, darum zuerst die Versand-Ansicht
-         * laden; 409 (inzwischen geändert, z. B. ein Schritt angehalten) meldet showError, danach lädt die Liste neu.
-         */
-        async packStart(item) {
-            this.busyStep = item.stepId;
-            try {
-                const view = await opusApi.shippingView(item.job.order.id);
-                const group = view.groups.find((g) => g.id === item.collect.groupId);
-                if (!group) {
-                    this.createNotificationWarning({ message: this.$tc('ld-opus.shipping.changed') });
-                    return;
-                }
-                await opusApi.shipmentGroup(group.id, 'start', { note: null }, group.revision);
-                const n = group.jobs.filter((j) => j.jobStatus !== 'cancelled' && !j.started).length;
-                this.createNotificationSuccess({
-                    message: this.$tc('ld-opus.shipping.notify.started', n, { n, label: group.label }),
                 });
             } catch (error) {
                 this.showError(error, 'ld-opus.errors.action');
@@ -842,17 +794,6 @@ export default {
             const number = item.job.jobNumber;
             const station = this.station.name;
             const actions = permittedActions(item.allowedActions, { canWork: this.mayWork });
-            if (item.collect && item.status !== 'done') {
-                // Sammelstation: Sendung beginnen bzw. Versand-Ansicht (mit Dialog, wenn die Sendung raus kann)
-                if (item.status !== 'blocked' && Array.isArray(item.collect.allowedActions) && item.collect.allowedActions.includes('start')) {
-                    await this.packStart(item);
-                } else {
-                    const ready = Array.isArray(item.collect.allowedActions)
-                        && (item.collect.allowedActions.includes('finish') || item.collect.allowedActions.includes('pickupReady'));
-                    this.openShipping({ item, finish: ready && item.status !== 'blocked' });
-                }
-                return;
-            }
             // 0.29: Scan schließt ab, auch aus „Wartet“ (Fertig ohne Start); nur Start erlaubt → Start
             if (item.status === 'waiting' && !actions.includes('finish') && actions.includes('start')) {
                 await this.start(item);

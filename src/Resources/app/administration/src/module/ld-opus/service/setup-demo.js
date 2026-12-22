@@ -9,7 +9,6 @@
 import stationsFixture from '../../../../../../../../docs/contract/fixtures/admin/stations.json';
 import rulesFixture from '../../../../../../../../docs/contract/fixtures/admin/routing/rules.json';
 import conditionsFixture from '../../../../../../../../docs/contract/fixtures/admin/routing/conditions.json';
-import assignmentsFixture from '../../../../../../../../docs/contract/fixtures/admin/v05/station-assignments.json';
 import processesFixture from '../../../../../../../../docs/contract/fixtures/admin/v07/processes.json';
 import settingTypesFixture from '../../../../../../../../docs/contract/fixtures/admin/v07/setting-types.json';
 import printConditionsFixture from '../../../../../../../../docs/contract/fixtures/admin/v015/conditions-print.json';
@@ -378,8 +377,8 @@ export function createSetupDemo(actor) {
     refreshInUse();
 
     return {
-        /** Beispielfälle für Zuordnung (v05) und Stations-Editor (v07), ausgewertet in setup-api.js. */
-        fixtures: { assignments: assignmentsFixture, processes: processesFixture, settingTypes: settingTypesFixture },
+        /** Beispielfälle für den Stations-Editor (v07), ausgewertet in setup-api.js. */
+        fixtures: { processes: processesFixture, settingTypes: settingTypesFixture },
 
         stations(includeInactive = true) {
             refreshInUse();

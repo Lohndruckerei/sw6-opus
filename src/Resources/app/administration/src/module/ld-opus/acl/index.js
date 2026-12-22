@@ -5,7 +5,7 @@
  *
  * viewer  Stationen, Listen, Akten lesen
  * worker  Schritte starten und fertig melden, Problem melden/freigeben, Laufzettel (0.3)
- * planner Schritte hinzufügen, überspringen, umordnen (0.3), Mitarbeiter den Stationen zuordnen (0.5)
+ * planner Schritte hinzufügen, überspringen, umordnen (0.3)
  * metrics Kennzahlen sehen (0.5), alle Stationen
  * admin   Stationen und Routing-Regeln pflegen (0.2)
  */

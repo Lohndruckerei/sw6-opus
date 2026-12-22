@@ -89,7 +89,7 @@ export default {
                         :key="station.id"
                         :color="station.color || 'c1'"
                         :icon="station.id === process.defaultStationId ? 'regular-star' : (station.icon || 'regular-cog')"
-                        :label="station.active === false ? $tc('ld-opus.setup.assign.inactiveStation', 0, { name: station.name }) : station.name"
+                        :label="station.active === false ? $tc('ld-opus.setup.stations.inactiveStation', 0, { name: station.name }) : station.name"
                         :title="station.id === process.defaultStationId ? $tc('ld-opus.setup.processes.isDefault') : null"
                     />
                     <span v-if="!process.stationIds.length" class="ldd-muted">{{ $tc('ld-opus.setup.processes.noStations') }}</span>

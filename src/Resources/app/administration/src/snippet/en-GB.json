@@ -170,7 +170,6 @@
             "skippedTitle": "Not included: | 1 job is not included: | {n} jobs are not included:",
             "reason": {
                 "checklist": "has a mandatory checklist – please finish it on its own with “Finish”",
-                "shipping": "belongs to a shipment – please use the shipment buttons",
                 "notAllowed": "not possible right now (e.g. not ready yet)"
             },
             "noteHelp": "Optional. Shown with each of these jobs at the next step and in the log, e.g. “Gang run roll 3, check edges”.",
@@ -280,7 +279,6 @@
                 "stations": "Machines and work steps",
                 "rules": "Route through production",
                 "simulator": "Test run",
-                "assignments": "Staff",
                 "processes": "Processes",
                 "settingTypes": "Setting types",
                 "jobKinds": "Job kinds"
@@ -438,13 +436,14 @@
                 "isDefaultTitle": "Default machine of the process: chosen automatically unless a rule or setting requires another machine.",
                 "requiredTitle": "Required process: every new job goes through it. The machine is chosen automatically from the active machines of the process.",
                 "ruleTitle": "Rule only: the process is added to a job only when a rule adds it, e.g. laminating.",
-                "fieldShipping": "Collection machine (packing and shipping)",
-                "helpShipping": "Line items of an order with the same due date and delivery address wait for each other here and ship together; “Shipped” is confirmed per shipment. Only one machine, e.g. “Packing”: items are packed there, ticked per line item and the shipment is reported. Can only be switched off without open shipments.",
+                "fieldShipping": "Packing",
+                "helpShipping": "This is where items are packed: each line item is checked on its own and completed with “Done”, which finishes its job. Combining shipments, shipping and ready for pickup are done in Vectura afterwards. Only one machine, e.g. “Packing”.",
                 "fieldGangs": "Gang forms at this station",
                 "helpGangs": "Switch on at the RIP and printers: jobs with the same film, laminate and finishing are combined into one gang form there (button “Build gang form”). Off at plotters, weeding or sorting. Switching off only affects new gang forms; open ones carry on.",
-                "helpGangsShipping": "No gang forms are built at the collection machine (shipping). Switch off “Collection machine” first, e.g. if the machine no longer packs and ships.",
-                "shipping": "Collection machine",
-                "shippingTitle": "Collection machine: packing, consolidated shipping and “Shipped” per shipment"
+                "helpGangsShipping": "No gang forms are built at the packing machine. Switch off “Packing” first, e.g. if this machine is no longer used for packing.",
+                "shipping": "Packing",
+                "shippingTitle": "Packing: pack and finish each line item; shipping is done in Vectura",
+                "inactiveStation": "{name} (inactive)"
             },
             "rules": {
                 "infoTitle": "Route through production",
@@ -682,36 +681,6 @@
                 "printGroup": "Print details (from the order line item)",
                 "printGroupHelp": "Sides and white ink as the core reads them from the order line item – separate from the configurator options above, even if they share a name, e.g. “White ink”. For rules with the “Print” condition.",
                 "printNone": "not specified"
-            },
-            "assign": {
-                "infoTitle": "Assign staff to machines",
-                "infoText": "Here the planner decides at which machines someone works. Everyone sees only their machines in the workspace and can start and finish only there; planners, admins and administrators see all. Example: Jana works at Laminating and Cutting (plotter) – then she sees exactly these two tabs. Someone new without a machine sees a note to contact the planner.",
-                "ordoTitle": "Assigned through the Ordo workspaces",
-                "ordoText": "Who works at which machine is now set in the Ordo setup: workspaces for roles, stations with “Edit” or “View”. This list only shows the result. Example: the role Production has the workspace Print with Mimaki A–D to edit – then everyone with this role works at these machines.",
-                "filterLabel": "Filter staff",
-                "filterAll": "All",
-                "filterEmpty": "No staff in this filter.",
-                "columnUser": "Staff member",
-                "columnStations": "Machines",
-                "inactiveStation": "{name} (inactive)",
-                "none": "no machine",
-                "seesAll": "sees all machines",
-                "noStation": "without machine",
-                "assigned": "assigned",
-                "edit": "Assign machines",
-                "emptyTitle": "No staff with Opus permission yet",
-                "emptyText": "All users who may see Opus through a role appear here. Create the role under Settings → Users & permissions and assign it to your staff.",
-                "modalTitle": "Machines of {name}",
-                "seesAllHint": "This staff member sees all machines anyway (planner, admin or administrator). The assignment only preselects their own machines.",
-                "inactiveHint": "This user is inactive and cannot log in. The assignment stays saved in case they are activated again.",
-                "conflictTitle": "Changed in the meantime",
-                "conflictText": "Someone else has changed the machines in the meantime. Please check the selection and save again.",
-                "noStations": "There are no machines yet. Create them in the “Machines and work steps” tab first.",
-                "stationHelp": "Ticked: the staff member sees {name} in the workspace and may start and finish there. Example: Laminating for everyone working at the laminating machine.",
-                "emptySelection": "Without a machine the staff member only sees a note in the workspace to contact the planner.",
-                "saved": "Machines of {name} saved.",
-                "noPermissionTitle": "Planners only",
-                "noPermissionText": "Staff assignment is maintained by the planner (permission “Plan steps, assign staff”)."
             },
             "processes": {
                 "infoTitle": "Processes",
@@ -1247,214 +1216,6 @@
             "deviateItemHelp": "Tick if this item is wrong, e.g. gloss laminate instead of matt.",
             "introOverview": "Compare the goods with these target values. If everything matches, press “All checked”; the job ticket is the detailed record. If something is wrong, use “Report deviation” – the step is put on hold."
         },
-        "shipping": {
-            "title": "Shipping · order {number}",
-            "infoTitle": "Consolidated shipping",
-            "infoText": "Line items of an order with the same due date and delivery address form one shipment and ship together. The step at the collection machine (e.g. “Packing”) only becomes ready once all line items have arrived here. Then you click “Start packing” and finally “Shipped” or “Ready for pickup”: there you tick the checklist per line item and, if not everything goes at once, enter the quantity – the rest automatically moves to a new shipment. Example: 300 of 500 posters are packed and ship today; the remaining 200 are then ready as a “Partial shipment”. If the split is wrong, move jobs; if something must go out early, a planner releases the shipment as a partial delivery.",
-            "notFoundTitle": "No shipping view",
-            "notFoundText": "Opus has no shipments for this order, e.g. because no line item passes the collection machine (e.g. “Packing”).",
-            "emptyTitle": "No shipment yet",
-            "emptyText": "Shipments are created as soon as jobs of this order have a step at the collection machine (e.g. “Packing”).",
-            "groupCount": "{n} shipment | {n} shipments",
-            "external": "{n} line item from suppliers | {n} line items from suppliers",
-            "externalHelp": "Line items not produced in-house (suppliers, separate shipments). They belong to no shipment here.",
-            "pickupChip": "Pickup",
-            "pickupChipHelp": "The customer picks up: instead of “Shipped” there is “Ready for pickup”, nothing is reported to Vectura.",
-            "vecturaOn": "Vectura active",
-            "vecturaOnHelp": "“Shipped” reports the shipment to Vectura, which sends the email to the customer.",
-            "vecturaOff": "without Vectura",
-            "vecturaOffHelp": "Vectura is not active: “Shipped” only completes the steps in Opus; no shipping report and no customer email.",
-            "warningsTitle": "Notes from Vectura",
-            "changed": "The shipment has been changed in the meantime. The view was reloaded – please check again.",
-            "demo": "Shipments cannot be changed with the test data.",
-            "dueHelp": "Common due date of the line items in this shipment",
-            "noDue": "no due date",
-            "pickupTarget": "Customer pickup",
-            "noAddress": "no delivery address",
-            "methodHelp": "Shipping method of the order",
-            "collectingHint": "The shipment only goes out once the missing line item is here. | The shipment only goes out once the {n} missing line items are here.",
-            "heldBack": "A step of this shipment is on hold. “Shipped” is only possible once it has been released.",
-            "heldBackPickup": "A step of this pickup is on hold. “Ready for pickup” is only possible once it has been released.",
-            "releasedBy": "Released anyway: {reason} · {name}, {time}",
-            "doneBy": "Shipped, confirmed by {name}, {time}",
-            "donePickupBy": "Ready for pickup, confirmed by {name}, {time}",
-            "trackingTitle": "Tracking numbers",
-            "trackingNone": "none",
-            "notified": "Customer was notified",
-            "notNotified": "Customer was not notified",
-            "reported": "reported to Vectura",
-            "notReported": "not reported to Vectura",
-            "finishButton": "Shipped",
-            "pickupButton": "Ready for pickup",
-            "moveButton": "Move",
-            "releaseButton": "Release anyway",
-            "status": {
-                "collecting": "collecting · {arrived} of {total} here",
-                "ready": "complete",
-                "readyHeld": "complete · on hold",
-                "done": "shipped",
-                "donePickup": "ready for pickup"
-            },
-            "origin": {
-                "manual": "formed manually",
-                "manualHelp": "This shipment was created at the collection machine by moving jobs.",
-                "release": "Partial delivery",
-                "releaseHelp": "This shipment was released despite missing line items and split off from the original one.",
-                "partial": "Partial shipment",
-                "partialHelp": "Rest of a partial shipment: part of the quantity has already gone with another shipment, this rest follows here.",
-                "partialHelpFrom": "Rest of a partial shipment: part of the quantity already went with “{label}”, this rest follows here.",
-                "complaint": "Replacement delivery",
-                "complaintHelp": "Replacement from a complaint: its own shipment with the order's delivery address and shipping method. Other jobs are not added automatically; moving is possible."
-            },
-            "job": {
-                "arrived": "arrived",
-                "missing": "still missing",
-                "blocked": "on hold",
-                "cancelled": "cancelled",
-                "done": "shipped",
-                "donePickup": "ready for pickup",
-                "notStarted": "not started yet",
-                "quantity": "{n} piece | {n} pieces",
-                "started": "being packed",
-                "quantityOf": "{n} of {total} piece | {n} of {total} pieces",
-                "shipped": "{n} already shipped | {n} already shipped",
-                "shippedPickup": "{n} already ready for pickup | {n} already ready for pickup"
-            },
-            "card": {
-                "chip": "Consolidated {arrived} of {total} here",
-                "chipPickup": "Pickup {arrived} of {total} here",
-                "chipHelpWaiting": "{label} is still waiting for: {jobs}",
-                "chipHelpReady": "{label} is complete and can go out.",
-                "waitingFor": "waiting for {jobs}",
-                "blocked": "on hold",
-                "open": "Open shipment",
-                "finish": "Shipped",
-                "finishPickup": "Ready for pickup",
-                "start": "Start packing",
-                "startHelp": "Starts the line item of this shipment, e.g. when you put it on the packing table now. | Starts all {n} line items of this shipment with one click, e.g. when you put them on the packing table together now."
-            },
-            "file": {
-                "text": "Consolidated shipping {label}: {status}.",
-                "textMissing": "Consolidated shipping {label}: {status} · still missing {jobs}.",
-                "open": "Open shipping view"
-            },
-            "move": {
-                "title": "Move jobs from {label}",
-                "text": "Selected jobs go to another open shipment of this order or form a new one. Opus then checks both shipments: complete ones are ready, incomplete ones wait.",
-                "jobs": "Jobs",
-                "jobsHelp": "Which line items go to the other shipment? E.g. the large foil that is sent as a separate roll.",
-                "target": "Target",
-                "targetHelp": "“New shipment” splits the jobs off; an existing shipment takes them in. E.g. merge two shipments with the same destination.",
-                "targetNew": "New shipment",
-                "targetGroup": "{label} ({status})",
-                "allToNew": "Moving all jobs to a new shipment only changes the shipment number.",
-                "note": "Note",
-                "noteHelp": "Written to the jobs' log, e.g. “Large foil ships as a separate roll”.",
-                "notePlaceholder": "Why are the jobs moved?",
-                "button": "Move {n} job | Move {n} jobs",
-                "jobHelp": "Tick if this job goes to the target shipment, e.g. the large foil that is sent as a separate roll."
-            },
-            "release": {
-                "title": "Release {label} anyway",
-                "text": "The line items already at the collection machine form a new shipment and can go out. The missing ones stay in this shipment and keep waiting.",
-                "goes": "Goes out now ({n}) | Go out now ({n})",
-                "waits": "Keeps waiting ({n}) | Keep waiting ({n})",
-                "reason": "Reason",
-                "reasonHelp": "Why does the shipment go out incomplete? Usually a partial delivery, e.g. the customer needs the foils for a trade fair, the panel follows.",
-                "reasons": {
-                    "partial_delivery": "Partial delivery",
-                    "other": "Other"
-                },
-                "note": "Note",
-                "noteRequired": "Note (required for “Other”)",
-                "noteHelp": "Written to the log, e.g. “Panel follows, customer needs the foils for the trade fair”.",
-                "notePlaceholder": "What about the missing line items?",
-                "button": "Release {n} job | Release {n} jobs",
-                "pendingText": "The print line item without job stays here. Once it gets its job, it ships as its own shipment. | The {n} print line items without job stay here. Once they get their jobs, they ship as their own shipment."
-            },
-            "finish": {
-                "title": "{label}: shipped",
-                "titlePickup": "{label}: ready for pickup",
-                "text": "This line item goes out with the shipment: | These {n} line items go out together:",
-                "textPickup": "This line item is ready for pickup: | These {n} line items are ready for pickup:",
-                "codes": "Tracking numbers",
-                "codesHelp": "Numbers from the shipping label, one per parcel; separated by line break, space or comma. E.g. “00340434161234567890”. Reporting also works without a number – then without a tracking link.",
-                "codesPlaceholder": "e.g. 00340434161234567890",
-                "codesCount": "{n} number: | {n} numbers:",
-                "codesNone": "No tracking number – the customer email then comes without a tracking link.",
-                "codesTooMany": "At most {max} tracking numbers per shipment.",
-                "codesTooLong": "“{code}” is too long (at most {max} characters).",
-                "notify": "Notify customer",
-                "notifyHelp": "Vectura sends the shipping email to the customer, even without a tracking number. Untick e.g. if the customer already knows by phone.",
-                "noVecturaTitle": "Without Vectura",
-                "noVecturaText": "Vectura is not active: Opus only completes the steps at the collection machine; no shipping report and no customer email are sent.",
-                "pickupHint": "Nothing is reported to Vectura as a shipment. Vectura sends the customer the “ready for pickup” email with the pickup address right away.",
-                "pickupHintNoVectura": "Vectura is not active: there is no “ready for pickup” email – please inform the customer yourself, e.g. by phone.",
-                "note": "Note",
-                "noteHelp": "Written to the jobs' log, e.g. “2 parcels, panel packed separately”.",
-                "notePlaceholder": "Optional",
-                "failedTitle": "Not reported",
-                "quantity": "Quantity now (pieces)",
-                "quantityHelp": "How many pieces go out now, at most {max}. Enter less if only part is finished, e.g. 300 – the rest automatically moves to a new shipment.",
-                "quantityInvalid": "Please enter a whole number from 1 to {max}.",
-                "quantityBlocked": "Check the quantities first – per line item 1 up to the quantity in this shipment.",
-                "partial": "Partial shipment: {n} pieces go out now, {rest} pieces move to a new shipment.",
-                "partialPickup": "Partial quantity: {n} pieces are ready for pickup now, {rest} pieces move to a new shipment.",
-                "partialLabel": "Partial quantity",
-                "expectedPieces": "{n} pc | {n} pcs",
-                "missing": "Still to tick: {items}",
-                "checklistTitle": "Checklist incomplete",
-                "checklistText": "Please tick the items marked in red. If something is wrong, choose “Deviation”."
-            },
-            "notify": {
-                "moved": "{n} job moved from {label}. | {n} jobs moved from {label}.",
-                "released": "{label} released – the arrived line items can go out.",
-                "finished": "{label}: shipped.",
-                "finishedNotified": "{label}: shipped, the customer will be notified.",
-                "pickupReady": "{label}: ready for pickup.",
-                "started": "{label}: the line item is being packed. | {label}: {n} line items are being packed.",
-                "finishedPartial": "{label} has shipped (partial shipment). The rest is ready as a new shipment.",
-                "pickupReadyPartial": "{label} is ready for pickup (partial quantity). The rest is ready as a new shipment."
-            },
-            "vectura": {
-                "carrier_unknown": {
-                    "text": "Carrier of a tracking number not recognised – the customer email has no tracking link. The shipment has still been reported.",
-                    "withData": "Carrier of {trackingCode} not recognised – the customer email has no tracking link. The shipment has still been reported."
-                },
-                "tracking_code_invalid": {
-                    "text": "A tracking number is invalid and was skipped. The shipment has been reported without it.",
-                    "withData": "Tracking number {trackingCode} is invalid and was skipped. The shipment has been reported without it."
-                },
-                "quantity_exceeded": {
-                    "text": "More was reported than ordered (over-delivery). The shipment has still been reported – please check that this is correct.",
-                    "withData": "More was reported than ordered: {reported} instead of {ordered} (over-delivery). The shipment has still been reported."
-                },
-                "duplicate_tracking": {
-                    "text": "The tracking number has already been reported. Vectura created no new shipment and sent no second email; missing items are now added to the existing shipment.",
-                    "withData": "Tracking number {trackingCodes} has already been reported. Vectura created no new shipment and sent no second email; missing items are now added to the existing shipment."
-                },
-                "order_not_found": {
-                    "text": "Vectura cannot find the order."
-                },
-                "line_item_not_found": {
-                    "text": "According to Vectura, an item of this shipment does not belong to the order."
-                },
-                "delivery_not_found": {
-                    "text": "The order has no delivery Vectura could attach the shipment to."
-                }
-            },
-            "startButton": "Start packing",
-            "startHelp": "Starts all line items of this shipment that have not started yet, e.g. when everything is on the packing table. The checklist is ticked at “Shipped”.",
-            "stationFallback": "collection machine",
-            "releaseHelp": "Planners only: what is already here ships as its own shipment, the rest keeps waiting. Use it e.g. when a print line item is cancelled, artwork is missing or the customer needs the accessories early.",
-            "pending": {
-                "where": "no job yet (waiting for artwork/approval)",
-                "help": "This print line item belongs to the shipment but has no job yet. It gets one once the artwork is approved. Example: the squeegee (accessory) is already here, the foil is still waiting for the customer’s approval.",
-                "count": "{n} print line item without job | {n} print line items without job",
-                "hint": "Waiting for a print line item without job. | Waiting for {n} print line items without job.",
-                "releaseHint": "If it is stuck (artwork missing, clarification with the customer, cancellation not yet booked in Ordo) and the accessories should go out anyway, a planner releases the shipment with “Release anyway”."
-            }
-        },
         "kind": {
             "chipHelpReprint": "Reprint ({code}) after an error, e.g. a misprint. | Second reprint ({code}{counter}) of this item. | Reprint no. {counter} ({code}{counter}) of this item.",
             "chipHelpComplaint": "Replacement from a complaint in Ordo ({code}). | Replacement from the second complaint of this item ({code}{counter}). | Replacement from complaint no. {counter} of this item ({code}{counter}).",
@@ -1603,7 +1364,7 @@
             "ld_opus": {
                 "label": "Opus – production",
                 "worker": "Start steps and report them done",
-                "planner": "Plan steps, assign staff",
+                "planner": "Plan steps",
                 "admin": "Maintain machines, work steps and route rules",
                 "metrics": "View metrics"
             }
@@ -1619,9 +1380,6 @@
             "finished": "finished",
             "blocked": "on hold",
             "unblocked": "resumed",
-            "shipment": "Shipment",
-            "collectWaiting": "waiting for other line items",
-            "pickupReady": "ready for pickup",
             "ready": "ready",
             "skipped": "skipped",
             "problemReported": "problem reported",

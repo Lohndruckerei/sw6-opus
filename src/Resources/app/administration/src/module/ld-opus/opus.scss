@@ -329,7 +329,7 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         }
     }
 
-    // Welle 5: gemeinsame Aktionsleiste (kompakt); „Sendung öffnen“ daneben
+    // Welle 5: gemeinsame Aktionsleiste (kompakt)
     &__actions {
         display: flex;
         flex-wrap: wrap;
@@ -1017,26 +1017,6 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     }
 }
 
-// ---------- Zuordnung Mitarbeiter ↔ Station (0.5) ----------
-.lu-assignment-list {
-    .ldd-filters {
-        margin-bottom: 12px;
-    }
-}
-
-.lu-assignment-modal {
-    &__stations {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 0 16px;
-        margin-top: 8px;
-    }
-
-    &__hint {
-        margin: 8px 0 0;
-    }
-}
-
 // ---------------------------------------------------------------- 0.7 Stations-Editor
 
 .lu-process-list {
@@ -1667,280 +1647,6 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     }
 }
 
-// ---------- 0.12 (N6a): Sammelversand, Versand-Ansicht ----------
-.lu-shipping {
-    display: grid;
-    gap: 16px;
-
-    &__header {
-        align-items: center;
-    }
-
-    &__groups {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-        gap: 16px;
-        align-items: start;
-
-        @media (max-width: 520px) {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    &__warnings {
-        margin: 0;
-        padding-left: 18px;
-    }
-}
-
-.lu-shipment {
-    display: grid;
-    gap: 10px;
-    padding: 14px 16px;
-    border: 1px solid $lu-border;
-    border-left: 4px solid var(--ldd-warn);
-    border-radius: 8px;
-    background: $lu-surface;
-
-    &.is--ready {
-        border-left-color: var(--ldd-ok);
-    }
-
-    &.is--done {
-        border-left-color: $lu-border;
-    }
-
-    p {
-        margin: 0;
-    }
-
-    &__head {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px 8px;
-        align-items: center;
-    }
-
-    &__title {
-        margin: 0;
-        font-size: 16px;
-        font-weight: 600;
-    }
-
-    &__due {
-        display: inline-flex;
-        gap: 4px;
-        align-items: center;
-        margin-left: auto;
-        color: $lu-text2;
-        font-size: 13px;
-    }
-
-    &__target {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        align-items: center;
-        color: $lu-text2;
-        font-size: 13px;
-    }
-
-    &__jobs {
-        display: grid;
-        gap: 6px;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-    }
-
-    &__job {
-        display: grid;
-        grid-template-columns: auto auto 1fr;
-        gap: 2px 8px;
-        align-items: center;
-        padding: 6px 8px;
-        border-radius: 6px;
-        background: $lu-sunken;
-        font-size: 13px;
-
-        &.is--cancelled {
-            opacity: .7;
-
-            .lu-shipment__job-label {
-                text-decoration: line-through;
-            }
-        }
-
-        // 0.17: Druckposition ohne Job – gestrichelt, weil es noch keinen Job zum Öffnen gibt
-        &.is--pending {
-            border: 1px dashed $lu-border;
-            background: transparent;
-        }
-    }
-
-    &__job-number {
-        font-weight: 600;
-    }
-
-    &__job-label {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    &__job-where {
-        grid-column: 2 / -1;
-    }
-
-    &__job-actions {
-        display: flex;
-        flex-wrap: wrap;
-        grid-column: 2 / -1;
-        gap: 6px;
-    }
-
-    &__release,
-    &__held,
-    &__hint {
-        display: flex;
-        gap: 6px;
-        align-items: flex-start;
-        font-size: 13px;
-    }
-
-    &__release {
-        color: $lu-text2;
-    }
-
-    &__held {
-        color: var(--ldd-err);
-    }
-
-    &__pending {
-        color: $lu-text2;
-    }
-
-    &__done {
-        display: grid;
-        gap: 4px;
-        font-size: 13px;
-    }
-
-    &__code {
-        display: inline-block;
-        margin: 0 4px 2px 0;
-        padding: 1px 6px;
-        border: 1px solid $lu-border;
-        border-radius: 4px;
-        background: $lu-sunken;
-        font-size: 12px;
-    }
-
-    &__actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        align-items: center;
-    }
-}
-
-.lu-vectura-detail {
-    display: block;
-    margin-top: 2px;
-    color: $lu-text2;
-    font-size: 12px;
-}
-
-.lu-shipment-modal {
-    &__line {
-        margin: 0 0 16px;
-        padding: 12px;
-        border: 1px solid $lu-border;
-        border-radius: 6px;
-
-        &.is--missing {
-            border-color: var(--ldd-err);
-        }
-    }
-
-    &__line-title {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 12px;
-        align-items: baseline;
-        justify-content: space-between;
-        margin: 0 0 8px;
-        font-size: 14px;
-        font-weight: 600;
-    }
-
-    &__partial {
-        margin-top: -4px;
-    }
-
-    &__missing {
-        display: flex;
-        gap: 6px;
-        align-items: flex-start;
-        margin: 6px 0 0;
-        color: var(--ldd-err);
-        font-size: 13px;
-    }
-
-    &__jobs {
-        display: grid;
-        gap: 2px;
-        margin: 0 0 16px;
-        padding: 0;
-        border: 0;
-
-        legend {
-            margin-bottom: 6px;
-            font-weight: 600;
-        }
-    }
-
-    &__hint {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-        align-items: center;
-        margin: -8px 0 16px;
-        font-size: 13px;
-    }
-
-    &__errors {
-        margin: 0 0 16px;
-        padding-left: 18px;
-    }
-
-    &__split {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-        margin-bottom: 16px;
-        font-size: 13px;
-
-        ul {
-            margin: 4px 0 0;
-            padding-left: 18px;
-        }
-
-        @media (max-width: 520px) {
-            grid-template-columns: 1fr;
-        }
-    }
-}
-
-.lu-job-file__collect {
-    display: flex;
-    gap: 6px;
-    align-items: flex-start;
-    margin: 6px 0 0;
-    color: $lu-text2;
-    font-size: 13px;
-}
-
 // ---------- 0.14: Nummernschema und Reklamation ----------
 // Chip der Job-Art: Aussehen wie .ldd-chip, Farbe aus der Einstellung „Job-Arten“ (--ldd-t per style)
 .lu-kind-chip {
@@ -1993,6 +1699,15 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
 .lu-job-file__banner {
     margin-bottom: 16px;
+}
+
+.lu-replacement-modal__hint {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    margin: -8px 0 16px;
+    font-size: 13px;
 }
 
 .lu-replacement-modal__row {

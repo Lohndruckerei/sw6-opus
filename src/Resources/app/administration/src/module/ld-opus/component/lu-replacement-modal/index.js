@@ -64,7 +64,7 @@ export default {
         />
     </div>
 
-    <p class="ldd-muted lu-shipment-modal__hint">
+    <p class="ldd-muted lu-replacement-modal__hint">
         <mt-icon name="regular-info-circle" size="12px" /> {{ $tc('ld-opus.replacement.dataHint', 0, { number: previewNumber }) }}
     </p>
     <p v-if="error" class="lu-form__error">{{ error }}</p>

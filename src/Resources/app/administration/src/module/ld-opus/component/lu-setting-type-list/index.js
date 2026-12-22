@@ -60,7 +60,7 @@ export default {
                             v-for="option in type.options"
                             :key="option.key"
                             color="c1"
-                            :label="option.active === false ? $tc('ld-opus.setup.assign.inactiveStation', 0, { name: option.label }) : option.label"
+                            :label="option.active === false ? $tc('ld-opus.setup.stations.inactiveStation', 0, { name: option.label }) : option.label"
                         />
                     </template>
                     <span v-else-if="type.kind === 'number'" class="ldd-muted">{{ type.unit || $tc('ld-opus.setup.settingTypes.noUnit') }}</span>

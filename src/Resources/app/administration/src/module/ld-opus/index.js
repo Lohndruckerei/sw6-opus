@@ -34,8 +34,6 @@ Shopware.Component.register('lu-condition-node', () => import('./component/lu-co
 Shopware.Component.register('lu-action-row', () => import('./component/lu-action-row'));
 Shopware.Component.register('lu-simulator', () => import('./component/lu-simulator'));
 Shopware.Component.register('lu-change-log', () => import('./component/lu-change-log'));
-Shopware.Component.register('lu-assignment-list', () => import('./component/lu-assignment-list'));
-Shopware.Component.register('lu-assignment-modal', () => import('./component/lu-assignment-modal'));
 // 0.7: Stations-Editor (Prozesse, Einstellungsarten, Maschine wählen)
 Shopware.Component.register('lu-process-list', () => import('./component/lu-process-list'));
 Shopware.Component.register('lu-process-modal', () => import('./component/lu-process-modal'));
@@ -50,12 +48,6 @@ Shopware.Component.register('lu-checklist-editor', () => import('./component/lu-
 Shopware.Component.register('lu-repeat-of', () => import('./component/lu-repeat-of'));
 Shopware.Component.register('lu-assign-station-modal', () => import('./component/lu-assign-station-modal'));
 Shopware.Component.register('lu-reroute-modal', () => import('./component/lu-reroute-modal'));
-// 0.12 (N6a): Sammelversand – Versand-Ansicht je Bestellung
-Shopware.Component.register('lu-shipping-view', () => import('./component/lu-shipping-view'));
-Shopware.Component.register('lu-shipment-group', () => import('./component/lu-shipment-group'));
-Shopware.Component.register('lu-shipment-move-modal', () => import('./component/lu-shipment-move-modal'));
-Shopware.Component.register('lu-shipment-release-modal', () => import('./component/lu-shipment-release-modal'));
-Shopware.Component.register('lu-shipment-finish-modal', () => import('./component/lu-shipment-finish-modal'));
 // 0.14: Nummernschema und Reklamation – Chip der Job-Art, „Ersatz produzieren“, Einstellung „Job-Arten“
 Shopware.Component.register('lu-job-kind-chip', () => import('./component/lu-job-kind-chip'));
 Shopware.Component.register('lu-order-link', () => import('./component/lu-order-link'));
@@ -74,7 +66,6 @@ const COLOR = '#0B6E79';
  *   /opus                         Stationsauswahl
  *   /opus/:stationId              Stationsansicht (wartet / in Arbeit / fertig)
  *   /opus/:stationId/job/:jobId   Job-Akte
- *   /opus/:stationId/versand/:orderId  Versand-Ansicht einer Bestellung (0.12, Sammelversand)
  *   /opus/einrichtung/:tab?       Einrichtung: Stationen, Prozesse, Einstellungen, Job-Arten, Regeln, Simulator
  *   /opus/einrichtung/regel/:ruleId  Regel bearbeiten („neu“ = anlegen)
  *   /opus/kennzahlen              Kennzahlen (Admin-API 0.4)
@@ -93,9 +84,16 @@ Shopware.Module.register('ld-opus', {
         // feste Pfade vor /opus/:stationId (vue-router bevorzugt statische Abschnitte ohnehin)
         setup: {
             component: 'lu-workspace',
-            path: '/opus/einrichtung/:tab(stationen|prozesse|einstellungen|jobarten|regeln|simulator|mitarbeiter)?',
+            path: '/opus/einrichtung/:tab(stationen|prozesse|einstellungen|jobarten|regeln|simulator)?',
             coreRoute: true,
             props: { default: (route) => ({ setupTab: route.params.tab || 'stationen' }) },
+        },
+        // alter Link: die Zuordnung der Mitarbeiter steht seit 0.30 nur noch in den Ordo-Arbeitsplätzen
+        setupAssignments: {
+            component: 'lu-workspace',
+            path: '/opus/einrichtung/mitarbeiter',
+            coreRoute: true,
+            redirect: { name: 'ld.opus.setup', params: { tab: 'stationen' } },
         },
         setupRule: {
             component: 'lu-workspace',
@@ -123,13 +121,6 @@ Shopware.Module.register('ld-opus', {
             props: { default: (route) => ({ stationId: route.params.stationId, jobId: route.params.jobId }) },
             meta: { privilege: 'ld_opus.viewer' },
         },
-        shipping: {
-            component: 'lu-workspace',
-            path: '/opus/:stationId/versand/:orderId',
-            coreRoute: true,
-            props: { default: (route) => ({ stationId: route.params.stationId, orderId: route.params.orderId }) },
-            meta: { privilege: 'ld_opus.viewer' },
-        },
     },
 
     // DESIGN.md 7.44 (Admin-Design 4.14): Eintrag „Opus“ unter dem gemeinsamen Hauptpunkt „Lohndruckerei“, öffnet die
@@ -138,14 +129,14 @@ Shopware.Module.register('ld-opus', {
 });
 
 // Gemeinsamer Workspace-Guard und Umschalter (DESIGN.md 7.12): Mitarbeiter mit ausschließlich Arbeitsplatz-Rechten
-// landen auf dem Arbeitsplatz; die Opus-Routen (Station, Akte, Versand, Einrichtung, Kennzahlen) bleiben offen.
+// landen auf dem Arbeitsplatz; die Opus-Routen (Station, Akte, Einrichtung, Kennzahlen) bleiben offen.
 registerWorkspace({
     route: 'ld.opus.workspace',
     fileRoute: 'ld.opus.job',
     privilege: 'ld_opus.viewer',
     privilegePrefix: 'ld_opus.',
     allowedForeign: ['ld_mensura.purchase', 'ld_mensura.viewer'],
-    routes: ['ld.opus.shipping', 'ld.opus.setup', 'ld.opus.setupRule', 'ld.opus.metrics'],
+    routes: ['ld.opus.setup', 'ld.opus.setupRule', 'ld.opus.metrics'],
     title: 'ld-opus.workspace.title',
     icon: 'regular-printer',
     adminRoute: 'sw.dashboard.index',
@@ -209,7 +200,7 @@ registerStationType({
     list: () => ({ name: 'ld.opus.metrics' }),
 });
 
-/** Akte des Schritts in Opus öffnen (von dort führt die Verpackung in die Versand-Ansicht). */
+/** Akte des Schritts in Opus öffnen. */
 async function openInOpus(context) {
     const stepId = stepIdOf(context?.stepKey);
     if (!stepId) {

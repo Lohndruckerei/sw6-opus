@@ -99,20 +99,12 @@ export default {
             @button-click="leaveNotFound"
         />
 
-        <template v-else-if="orderId">
-            <mt-button class="lu-workspace__back" variant="secondary" @click="closeJob">
-                <mt-icon name="regular-chevron-left-xs" size="12px" />
-                {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
-            </mt-button>
-            <lu-shipping-view ref="shippingView" :order-id="orderId" :open-group-id="$route.query.group || null" :current-station-name="activeStation ? activeStation.name : null" :can-work="canWork" :can-plan="canPlan" @open-job="openJob($event, stationId)" />
-        </template>
-
         <template v-else-if="jobId">
             <mt-button class="lu-workspace__back" variant="secondary" @click="closeJob">
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
                 {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
             </mt-button>
-            <lu-job-file ref="jobFile" :job-id="jobId" :can-work="canWork" :can-plan="canPlan" :shipping-station-ids="shippingStationIds" @loaded="onJobLoaded" @open-shipping="openShipping" />
+            <lu-job-file ref="jobFile" :job-id="jobId" :can-work="canWork" :can-plan="canPlan" :shipping-station-ids="shippingStationIds" @loaded="onJobLoaded" />
         </template>
 
         <template v-else-if="activeStation">
@@ -123,7 +115,6 @@ export default {
                 :machines="machineChoices"
                 @select-machine="selectStation($event, true)"
                 @open-job="openJob($event, activeStation.id)"
-                @open-shipping="openShipping"
                 @changed="updateStation"
             />
         </template>
@@ -173,7 +164,7 @@ export default {
         </template>
     </div>
 
-    <!-- A3 (Bedienung Runde 2, DESIGN.md 7.17): Ordos Seitenleiste „Auftrag“ neben Akte und Versand-Ansicht, nur wenn Ordo
+    <!-- A3 (Bedienung Runde 2, DESIGN.md 7.17): Ordos Seitenleiste „Auftrag“ neben der Akte, nur wenn Ordo
          sie registriert hat (lose Kopplung über den Namen, Ordo-Vertrag 1.20, 5.11) -->
     <template v-if="orderPanel" #side>
         <component :is="orderPanel.component" :order-id="orderPanel.orderId" :line-item-id="orderPanel.lineItemId" :station-id="$route.query.station || null" @changed="onOrderPanelChanged" />
@@ -188,8 +179,6 @@ export default {
     props: {
         stationId: { type: String, default: null },
         jobId: { type: String, default: null },
-        /** 0.12: Versand-Ansicht dieser Bestellung */
-        orderId: { type: String, default: null },
         setupTab: { type: String, default: null },
         ruleId: { type: String, default: null },
         metrics: { type: Boolean, default: false },
@@ -200,7 +189,7 @@ export default {
     },
 
     data() {
-        // visibility (0.5): welche Stationen der Benutzer sieht; hint = „Noch keiner Station zugeordnet …“
+        // visibility (0.5): welche Stationen der Benutzer sieht; hint = „Noch keine Maschine zugeordnet …“
         // processes (0.7): Gliederung nach Prozess und Reihenfolge der Route; ohne Prozesse eine Gruppe „Stationen“
         // notFound (Ü1): Sprung mit term ohne Treffer; gilt nur, solange die Adresse ohne term (path) offen ist
         // fileOrder (A3): Bestellung und Position der offenen Job-Akte für Ordos Seitenleiste
@@ -264,7 +253,7 @@ export default {
         },
         /** U1: Zähler neben der Überschrift (überfällig, angehalten) nur in der Stationsansicht. */
         headingStation() {
-            return this.activeStation && !this.jobId && !this.orderId && !this.setupTab && !this.metrics && !this.showNotFound ? this.activeStation : null;
+            return this.activeStation && !this.jobId && !this.setupTab && !this.metrics && !this.showNotFound ? this.activeStation : null;
         },
         /** U1: Überschrift im gemeinsamen Kopf: Kennzahlen, Einrichtung, Station (Ordo-Name vor Maschinenname) oder Übersicht. */
         heading() {
@@ -274,7 +263,7 @@ export default {
             if (this.setupTab || this.ruleId) {
                 return this.$tc('ld-opus.setup.title');
             }
-            if (this.jobId || this.orderId || this.showNotFound) {
+            if (this.jobId || this.showNotFound) {
                 return null;
             }
             if (this.activeStation) {
@@ -294,7 +283,7 @@ export default {
                 return this.stationId;
             }
             // U1: Übersicht ohne Leisteneintrag, damit der Rahmen die Überschrift zeigt
-            return this.jobId || this.orderId ? null : OVERVIEW_ENTRY;
+            return this.jobId ? null : OVERVIEW_ENTRY;
         },
         /** Stationen sortiert nach Prozess (Routen-Reihenfolge) und innerhalb nach position. */
         sortedStations() {
@@ -342,15 +331,12 @@ export default {
             }));
         },
         /**
-         * A3: Seitenleiste „Auftrag“ von Ordo (lo-order-panel), nur wenn registriert. Akte: Bestellung und Position des Jobs;
-         * Versand-Ansicht: nur die Bestellung. Sonst (Station, Übersicht, Einrichtung) kein Einschub.
+         * A3: Seitenleiste „Auftrag“ von Ordo (lo-order-panel), nur wenn registriert. Akte: Bestellung und Position des Jobs.
+         * Sonst (Station, Übersicht, Einrichtung) kein Einschub.
          */
         orderPanel() {
             if (!hasOrderPanel()) {
                 return null;
-            }
-            if (this.orderId) {
-                return { component: ORDER_PANEL, orderId: this.orderId, lineItemId: null };
             }
             if (this.jobId && this.fileOrder && this.fileOrder.jobId === this.jobId && this.fileOrder.orderId) {
                 return { component: ORDER_PANEL, orderId: this.fileOrder.orderId, lineItemId: this.fileOrder.lineItemId };
@@ -376,9 +362,6 @@ export default {
         jobId() {
             this.scrollTop();
         },
-        orderId() {
-            this.scrollTop();
-        },
         setupTab() {
             this.scrollTop();
         },
@@ -388,7 +371,7 @@ export default {
         stationId(id) {
             this.scrollTop();
             this.remember(id);
-            if (!this.jobId && !this.orderId) {
+            if (!this.jobId) {
                 this.loadStations();
             }
         },
@@ -425,7 +408,7 @@ export default {
                 this.processes = processes;
                 this.visibility = visibility || null;
                 this.stationsLoaded = true;
-                if (this.firstOpen && !this.stationId && !this.jobId && !this.orderId && !this.setupTab && !this.metrics) {
+                if (this.firstOpen && !this.stationId && !this.jobId && !this.setupTab && !this.metrics) {
                     this.openLastStation();
                 }
                 this.firstOpen = false;
@@ -566,14 +549,6 @@ export default {
             }
         },
 
-        /**
-         * 0.12: Versand-Ansicht der Bestellung (aus Karte oder Akte); die Station bleibt für „Zurück“ in der Adresse.
-         * 0.13: mit groupId (Karte „Versand fertig“) öffnet die Ansicht gleich den Dialog dieser Sendung (?group=…).
-         */
-        openShipping(orderId, groupId = null) {
-            this.$router.push({ name: 'ld.opus.shipping', params: { stationId: this.stationId || '-', orderId }, query: { ...this.navQuery(), ...(groupId ? { group: groupId } : {}) } });
-        },
-
         /** Einrichtung hat Stationen geändert: Liste hier und linke Leiste neu laden. */
         onStationsChanged() {
             this.loadStations();
@@ -585,9 +560,9 @@ export default {
             this.fileOrder = job ? { jobId: job.id, orderId: job.order?.id || null, lineItemId: job.lineItem?.id || null } : null;
         },
 
-        /** A3: In der Seitenleiste angehalten, fortgesetzt oder notiert – Akte bzw. Versand-Ansicht neu laden. */
+        /** A3: In der Seitenleiste angehalten, fortgesetzt oder notiert – Akte neu laden. */
         onOrderPanelChanged() {
-            const view = this.$refs.jobFile || this.$refs.shippingView;
+            const view = this.$refs.jobFile;
             if (view && typeof view.load === 'function') {
                 view.load();
             }

@@ -1,6 +1,6 @@
 /**
  * U3 (umg-30-6): Bestätigung für „Alle gefilterten starten“ bzw. „Alle gefilterten fertig“ (Sammeldruck).
- * Zeigt, welche Jobs mitgehen und welche nicht (mit Grund, z. B. Prüfliste oder Sendung), beim Fertigmelden ein
+ * Zeigt, welche Jobs mitgehen und welche nicht (mit Grund, z. B. Prüfliste), beim Fertigmelden ein
  * gemeinsamer Hinweis für die nächste Station. Die Stationsansicht führt die Schritte danach einzeln aus (kein
  * Sammel-Endpunkt im Vertrag) und meldet, was nicht geklappt hat.
  */
@@ -58,7 +58,7 @@ export default {
         stationName: { type: String, required: true },
         /** queueItems, die mitgehen */
         items: { type: Array, required: true },
-        /** [{ item, reason }] – reason: checklist | shipping | notAllowed */
+        /** [{ item, reason }] – reason: checklist | notAllowed */
         skipped: { type: Array, default: () => [] },
         busy: { type: Boolean, default: false },
         /** { done, total } während der Ausführung */

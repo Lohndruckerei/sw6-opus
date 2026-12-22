@@ -22,32 +22,6 @@ async function demoData() {
     return demo;
 }
 
-/** Testdaten der Zuordnung (Beispielfall v05), nur im Speicher; Änderungen kommen ins Protokoll dieser Sitzung. */
-function demoAssignments(d) {
-    if (!d.assignments) {
-        const users = JSON.parse(JSON.stringify(d.fixtures.assignments.users));
-        const logs = {};
-        d.assignments = {
-            list: () => ({ users: JSON.parse(JSON.stringify(users)) }),
-            set(userId, stationIds) {
-                const user = users.find((u) => u.userId === userId);
-                const names = (ids) => ids.map((id) => d.stations(true).stations.find((st) => st.id === id)?.name || id);
-                (logs[userId] = logs[userId] || []).unshift({
-                    action: 'updated',
-                    actor: currentActor(),
-                    oldValue: { stationIds: user.stationIds, stations: names(user.stationIds) },
-                    newValue: { stationIds: [...stationIds], stations: names(stationIds) },
-                    createdAt: new Date().toISOString(),
-                });
-                user.stationIds = [...stationIds];
-                return JSON.parse(JSON.stringify(user));
-            },
-            log: (userId) => ({ entries: logs[userId] || [] }),
-        };
-    }
-    return d.assignments;
-}
-
 /**
  * Testdaten des Stations-Editors (Beispielfälle v07), nur im Speicher. Prüft nur das Nötigste (Name, Schlüssel,
  * „wird benutzt“), damit die Oberfläche auch ohne Kern 0.7 bedienbar ist.
@@ -201,20 +175,6 @@ export default {
     },
     ruleLog(id) {
         return call((d) => d.ruleLog(id), (h, o) => h.get(`${BASE}/routing-rule/${id}/log`, o));
-    },
-
-    // 0.5: Zuordnung Mitarbeiter ↔ Station (ld_opus.planner)
-    assignments() {
-        return call((d) => demoAssignments(d).list(), (h, o) => h.get(`${BASE}/station-assignments`, o));
-    },
-    setUserStations(userId, stationIds, expectedStationIds) {
-        return call(
-            (d) => demoAssignments(d).set(userId, stationIds),
-            (h, o) => h.put(`${BASE}/user/${userId}/stations`, { stationIds, expectedStationIds }, o),
-        );
-    },
-    userStationsLog(userId) {
-        return call((d) => demoAssignments(d).log(userId), (h, o) => h.get(`${BASE}/user/${userId}/stations/log`, o));
     },
 
     // 0.7: Prozesse und Einstellungsarten (lesen viewer, pflegen admin)
