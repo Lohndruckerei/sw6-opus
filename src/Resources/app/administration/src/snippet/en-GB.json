@@ -643,7 +643,7 @@
                 "expressAuto": "from option",
                 "expressYes": "Express",
                 "expressNo": "no express",
-                "run": "Simulate",
+                "run": "Start dry run",
                 "resultTitle": "This configuration passes …",
                 "withDraft": "with the unsaved state of this rule",
                 "fromDraft": "from the rule currently being edited",

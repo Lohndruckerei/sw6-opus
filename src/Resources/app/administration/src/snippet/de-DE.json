@@ -643,7 +643,7 @@
                 "expressAuto": "aus Option",
                 "expressYes": "Express",
                 "expressNo": "kein Express",
-                "run": "Simulieren",
+                "run": "Probelauf starten",
                 "resultTitle": "Diese Konfiguration durchläuft …",
                 "withDraft": "mit dem ungespeicherten Stand dieser Regel",
                 "fromDraft": "aus der Regel, die gerade bearbeitet wird",
