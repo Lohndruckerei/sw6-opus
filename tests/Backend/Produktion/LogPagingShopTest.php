@@ -53,14 +53,13 @@ $engine = $c->get(RoutingEngine::class);
 $reader = $c->get(JobReader::class);
 $original = $c->get(JobService::class);
 $prop = fn (object $o, string $p) => (fn () => $this->$p)->call($o);
-$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($original, 'actorResolver'), $conn, new EventDispatcher(), $engine, $prop($original, 'shipmentGroupKeeper'));
+$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($original, 'actorResolver'), $conn, new EventDispatcher(), $engine);
 $adminId = (string) $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 AND active = 1 ORDER BY created_at LIMIT 1');
 $admin = new Context(new AdminApiSource($adminId));
 $controller = $c->get(OpusAdminController::class);
 $body = fn ($response) => json_decode((string) $response->getContent(), true);
 
 $jobs = [];
-$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
 $vecturaBefore = (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_vectura_shipment');
 
 try {
@@ -159,9 +158,6 @@ try {
     $check($status(fn () => $controller->log($long, $req(['limit' => '201']), $admin)) === '400 FRAMEWORK__INVALID_REQUEST_PARAMETER' && $status(fn () => $controller->log($long, $req(['limit' => '0']), $admin)) === '400 FRAMEWORK__INVALID_REQUEST_PARAMETER', 'limit 0 oder 201 → 400');
     $check(str_starts_with((string) $status(fn () => $controller->log(Uuid::randomHex(), $req([]), $admin)), '404'), 'unbekannter Job → 404', $status(fn () => $controller->log(Uuid::randomHex(), $req([]), $admin)));
 
-    // 4. o26-4: Route move verlangt ld_opus.worker (Planer hängen an Mitarbeiter)
-    $route = $c->get('router')->getRouteCollection()->get('api.action.ld-opus.shipment-group.move');
-    $check($route !== null && $route->getDefault('_acl') === ['ld_opus.worker'], 'shipment-group/move: _acl ld_opus.worker', $route?->getDefault('_acl'));
     $check((int) $conn->fetchOne('SELECT COUNT(*) FROM ld_vectura_shipment') === $vecturaBefore, 'keine Sendung bei Vectura angelegt');
 } catch (\Throwable $e) {
     $check(false, 'Ausnahme: ' . $e->getMessage(), $e->getFile() . ':' . $e->getLine());
@@ -169,15 +165,11 @@ try {
     foreach ($jobs as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
     }
-    foreach (array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)'), $groupsBefore) as $id) {
-        $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$id]);
-    }
     $left = 0;
     foreach ($jobs as $id) {
         $left += (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
         $left += (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_log WHERE job_id = UNHEX(?)', [$id]);
     }
-    $left += count(array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group'), $groupsBefore));
     echo 'Aufgeräumt, Reste: ' . $left . PHP_EOL;
 }
 echo "--- $ok ok, $bad Fehler" . PHP_EOL;

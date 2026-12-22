@@ -45,7 +45,7 @@ $engine = $c->get(RoutingEngine::class);
 $reader = $c->get(JobReader::class);
 $original = $c->get(JobService::class);
 $prop = fn (object $o, string $p) => (fn () => $this->$p)->call($o);
-$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($original, 'actorResolver'), $conn, new EventDispatcher(), $engine, $prop($original, 'shipmentGroupKeeper'));
+$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($original, 'actorResolver'), $conn, new EventDispatcher(), $engine);
 $system = Context::createDefaultContext(); // ohne Stationszuordnung (wie PrintSpecShopTest)
 // wie eine neue Anfrage: Zwischenspeicher der Dienste leeren (wie AdminSpeedMeasure)
 $resettable = array_filter([$prop($reader, 'actorResolver'), $prop($reader, 'checklistResolver')], fn ($s) => $s instanceof Symfony\Contracts\Service\ResetInterface);
@@ -75,7 +75,6 @@ $legacy = function (string $stationId, array $request, Context $context) {
     );
     $columns = ['waiting' => [], 'inProgress' => [], 'blocked' => [], 'done' => []];
     $upcoming = 0;
-    $groups = $this->shipmentGroupReader->forJobs($jobIds, $context);
     foreach ($this->loadMany($jobIds, $context) as $job) {
         $brief = $this->brief($job, $context);
         if (!self::matches($brief, $term, $materials)) {
@@ -88,9 +87,6 @@ $legacy = function (string $stationId, array $request, Context $context) {
                 continue;
             }
             $isReady = $ready[$step->getId()];
-            $group = $groups[$job->getId()] ?? null;
-            $group = $group !== null && $group['stepId'] === $step->getId() ? $group : null;
-            $held = $group !== null && $group['held'];
             $column = match ($step->getStatus()) {
                 StepStatus::WAITING => $isReady ? 'waiting' : null,
                 StepStatus::IN_PROGRESS => 'inProgress',
@@ -102,11 +98,9 @@ $legacy = function (string $stationId, array $request, Context $context) {
                 ++$upcoming;
             }
             if ($column !== null) {
-                $item = $this->queueItem($step, $sorted, $index, $isReady && !$held, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted));
-                if ($group !== null) {
-                    $item['allowedActions'] = self::groupActions(StepFlow::allowedActions($step, $isReady, $job->getStatus()), $group);
-                }
-                $columns[$column][] = $item + ['collect' => $group['collect'] ?? null];
+                $item = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted));
+                // 0.28 settings, 0.21 gang (die Testjobs sind in keiner Sammelform)
+                $columns[$column][] = $item + ['settings' => $this->stepSettings($step->getSettings(), $this->actorResolver->resolve($context)->german), 'gang' => null];
             }
         }
     }
@@ -152,7 +146,6 @@ $measure = function (callable $run) use ($questions, $fresh) {
 };
 
 $jobs = [];
-$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
 $vecturaBefore = (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_vectura_shipment');
 
 try {
@@ -254,14 +247,10 @@ try {
     foreach ($jobs as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
     }
-    foreach (array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)'), $groupsBefore) as $id) {
-        $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$id]);
-    }
     $left = 0;
     foreach ($jobs as $id) {
         $left += (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
     }
-    $left += count(array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group'), $groupsBefore));
     echo 'Aufgeräumt, Reste: ' . $left . PHP_EOL;
 }
 echo "--- $ok ok, $bad Fehler" . PHP_EOL;

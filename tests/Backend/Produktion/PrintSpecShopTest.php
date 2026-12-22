@@ -46,13 +46,12 @@ $engine = $c->get(RoutingEngine::class);
 $reader = $c->get(JobReader::class);
 $original = $c->get(JobService::class);
 $prop = fn (object $o, string $p) => (fn () => $this->$p)->call($o);
-$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($original, 'actorResolver'), $conn, new EventDispatcher(), $engine, $prop($original, 'shipmentGroupKeeper'));
+$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($original, 'actorResolver'), $conn, new EventDispatcher(), $engine);
 $adminId = (string) $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 AND active = 1 ORDER BY created_at LIMIT 1');
 $admin = new Context(new AdminApiSource($adminId));
 
 $payloads = [];
 $jobs = [];
-$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
 $vecturaBefore = (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_vectura_shipment');
 
 try {
@@ -188,14 +187,10 @@ try {
     foreach ($jobs as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
     }
-    foreach (array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)'), $groupsBefore) as $id) {
-        $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$id]);
-    }
     $left = 0;
     foreach ($jobs as $id) {
         $left += (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
     }
-    $left += count(array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group'), $groupsBefore));
     foreach ($payloads as $id => $payload) {
         $left += $conn->fetchOne('SELECT payload FROM order_line_item WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$id, Defaults::LIVE_VERSION]) === $payload ? 0 : 1;
     }

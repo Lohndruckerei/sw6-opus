@@ -1,19 +1,17 @@
 <?php
-// Shop-Test Zuordnung Mitarbeiter ↔ Station und Flow-Vorlage „Problem melden“ (Vertrag 0.5). Legt eigene Stationen,
+// Shop-Test Sichtbarkeit der Stationen ohne Ordo-Arbeitsplatz (0.30), Planer, nur ansehen (0.22), 403 an fremden Stationen und Flow-Vorlage „Problem melden“ (Vertrag 0.5). Legt eigene Stationen,
 // einen Test-Benutzer mit Rolle, einen Job und Schritte an und räumt alles wieder ab (auch ld_opus_change_log).
 //
 // Aufruf über .github/scripts/ldtest.sh, auf LD-DEV und nur im Testfenster der Hauptsitzung (schreibt in die Shop-DB):
-//   mkdir -p /tmp/kern-tests && cp tests/Backend/Produktion/StationAssignmentShopTest.php /tmp/kern-tests/
-//   REF=<gepushter Commit> TESTS=StationAssignmentShopTest bash ~/projekte/sw6-entwicklung-lohndruckerei/sw6-opus/.github/scripts/ldtest.sh
-// Die Migrationen 1796000900/1796001000 sind idempotent; der Test führt sie selbst aus, falls database:migrate noch fehlt.
+//   mkdir -p /tmp/kern-tests && cp tests/Backend/Produktion/StationVisibilityShopTest.php /tmp/kern-tests/
+//   REF=<gepushter Commit> TESTS=StationVisibilityShopTest bash ~/projekte/sw6-entwicklung-lohndruckerei/sw6-opus/.github/scripts/ldtest.sh
+// Die Migration 1796001000 ist idempotent; der Test führt sie selbst aus, falls database:migrate noch fehlt.
 declare(strict_types=1);
 
-use Lohndruckerei\Opus\Migration\Migration1796000900OpusStationUser;
 use Lohndruckerei\Opus\Migration\Migration1796001000OpusProblemFlow;
 use Lohndruckerei\Opus\Service\JobReader;
 use Lohndruckerei\Opus\Service\OpusException;
 use Lohndruckerei\Opus\Service\StationAccess;
-use Lohndruckerei\Opus\Service\StationAssignmentService;
 use Lohndruckerei\Opus\Service\StationReader;
 use Lohndruckerei\Opus\Service\StepService;
 use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
@@ -40,10 +38,8 @@ $fails = function (callable $fn): ?array {
 $hex = fn (string $suffix) => '01960000000070009000000000' . $suffix;
 $bin = fn (string $h) => hex2bin($h);
 
-(new Migration1796000900OpusStationUser())->update($conn);
 (new Migration1796001000OpusProblemFlow())->update($conn);
 
-$assign = $c->get(StationAssignmentService::class);
 $reader = $c->get(StationReader::class);
 $access = $c->get(StationAccess::class);
 $jobs = $c->get(JobReader::class);
@@ -81,17 +77,9 @@ try {
         $conn->insert('acl_user_role', ['user_id' => $bin($id), 'acl_role_id' => $bin($role), 'created_at' => $now]);
     }
 
-    // Liste der Mitarbeiter
-    $list = $assign->list($planner)['users'];
-    $mine = array_values(array_filter($list, fn ($u) => $u['userId'] === $userId))[0] ?? null;
-    $check($mine !== null && $mine['name'] === 'Zora Zuordnung' && $mine['seesAll'] === false && $mine['stationIds'] === [], 'Liste: Mitarbeiter ohne Station, seesAll false', $mine);
-    $pl = array_values(array_filter($list, fn ($u) => $u['userId'] === $plannerId))[0] ?? null;
-    $check($pl !== null && $pl['seesAll'] === true, 'Liste: Planer seesAll true', $pl);
-    $check(array_filter($list, fn ($u) => $u['username'] === 'admin') !== [], 'Liste: Shopware-Administrator dabei');
-
     // Ohne Zuordnung: keine Station, Hinweis
     $res = $reader->withCounts($worker);
-    $check($res['stations'] === [] && $res['visibility']['mode'] === 'assigned' && is_string($res['visibility']['hint']), 'ohne Zuordnung: keine Station, Hinweis', $res['visibility']);
+    $check($res['stations'] === [] && $res['visibility']['mode'] === 'assigned' && str_contains((string) $res['visibility']['hint'], 'Arbeitsplätze') && !array_key_exists('source', $res['visibility']), 'ohne Ordo-Arbeitsplatz: keine Station, Hinweis auf Ordo', $res['visibility']);
     $res = $reader->withCounts($planner);
     $ids = array_column($res['stations'], 'id');
     $check(in_array($st['A'], $ids, true) && in_array($st['B'], $ids, true) && $res['visibility']['mode'] === 'all' && $res['visibility']['hint'] === null, 'Planer sieht alle Stationen');
@@ -100,39 +88,13 @@ try {
     $res = $reader->withCounts($viewerOnly);
     $ids = array_column($res['stations'], 'id');
     $check(in_array($st['A'], $ids, true) && in_array($st['B'], $ids, true) && $res['visibility']['mode'] === 'all' && $res['visibility']['hint'] === null, 'Nur ansehen sieht alle Stationen (0.22)', $res['visibility']);
-    $check($c->get(\Lohndruckerei\Opus\Service\StationAccess::class)->visibleStationIds($viewerOnly) === null, 'Nur ansehen: keine Einschränkung der Stationen (0.22)');
+    $check($access->visibleStationIds($viewerOnly) === null, 'Nur ansehen: keine Einschränkung der Stationen (0.22)');
 
-    // Setzen, Konflikt, Prüfung
-    $e = $fails(fn () => $assign->set($userId, [$st['A']], [$st['B']], $planner));
-    $check(($e['code'] ?? null) === 'OPUS__ASSIGNMENT_CHANGED' && $e['status'] === 409 && ($e['meta']['assignment']['stationIds'] ?? null) === [], '409 bei veraltetem Stand', $e);
-    $e = $fails(fn () => $assign->set($userId, [$hex('00f1ff')], [], $planner));
-    $check(($e['code'] ?? null) === 'OPUS__VALIDATION_FAILED' && ($e['meta']['errors'][0]['path'] ?? null) === 'stationIds/0', '422 unbekannte Station', $e);
-    $e = $fails(fn () => $assign->set($hex('00f2ff'), [], [], $planner));
-    $check(($e['code'] ?? null) === 'OPUS__USER_NOT_FOUND' && $e['status'] === 404, '404 unbekannter Benutzer', $e);
-    $r = $assign->set($userId, [$st['A']], [], $planner);
-    $check($r['stationIds'] === [$st['A']], 'Zuordnung A gesetzt', $r);
-    $r = $assign->set($userId, [$st['A']], [$st['B']], $planner);
-    $check($r['stationIds'] === [$st['A']], 'gleiche Menge: kein 409, keine Änderung');
-    $log = $assign->log($userId, $planner)['entries'];
-    $check(count($log) === 1 && $log[0]['action'] === 'updated' && $log[0]['actor']['name'] === 'Paula Planer' && $log[0]['newValue']['stations'] === ['Zuordnung A'] && $log[0]['oldValue']['stationIds'] === [], 'Protokoll: ein Eintrag mit alt/neu und Planer', $log);
-
-    // Sichtbarkeit mit Zuordnung. 0.23: Ist Ordo eingerichtet (ordo.station_access), zählt die Opus-Tabelle nicht; der Testbenutzer
-    // hat in Ordo keinen Arbeitsplatz → keine Maschine, Hinweis auf die Einrichtung. Sonst Rückfall wie bisher.
-    $ordoOn = $access->usesOrdo();
-    echo 'Quelle der Zuordnung: ' . ($ordoOn ? 'Ordo-Arbeitsplätze' : 'Opus-Tabelle') . PHP_EOL;
-    $res = $reader->withCounts($worker);
-    $check($ordoOn
-        ? $res['stations'] === [] && $res['visibility']['source'] === 'ordo' && str_contains((string) $res['visibility']['hint'], 'Arbeitsplätze')
-        : array_column($res['stations'], 'id') === [$st['A']] && $res['visibility']['assignedStationIds'] === [$st['A']] && $res['visibility']['hint'] === null,
-        $ordoOn ? 'mit Ordo: Opus-Zuordnung zählt nicht, Hinweis auf die Einrichtung' : 'mit Zuordnung: nur Station A', $res['visibility']);
+    // Ohne Ordo-Arbeitsplatz keine Arbeit an einer Maschine
     $e = $fails(fn () => $access->assertStation($st['B'], $worker, true));
     $check(($e['code'] ?? null) === 'OPUS__STATION_NOT_ASSIGNED' && $e['status'] === 403 && ($e['meta']['stationId'] ?? null) === $st['B'] && str_contains($e['detail'], 'Zuordnung B'), '403 an fremder Station', $e);
-    $e = $fails(fn () => $access->assertStation($st['A'], $worker, true));
-    $check($ordoOn ? ($e['code'] ?? null) === 'OPUS__STATION_NOT_ASSIGNED' : $e === null, $ordoOn ? 'mit Ordo: auch A gesperrt (nur Opus-Tabelle)' : 'eigene Station erlaubt', $e);
     $e = $fails(fn () => $jobs->queue($st['B'], [], $worker));
     $check(($e['code'] ?? null) === 'OPUS__STATION_NOT_ASSIGNED', 'Liste der fremden Station → 403', $e);
-    $e = $fails(fn () => $jobs->queue($st['A'], [], $worker));
-    $check($ordoOn ? ($e['code'] ?? null) === 'OPUS__STATION_NOT_ASSIGNED' : $e === null, $ordoOn ? 'mit Ordo: Liste von A → 403' : 'Liste der eigenen Station lesbar', $e);
 
     // Job mit Schritt an B: Akte lesbar, aber ohne Arbeitsaktionen; Start → 403
     $item = $conn->fetchAssociative("SELECT oli.id, oli.version_id, oli.order_id, oli.order_version_id FROM order_line_item oli WHERE oli.version_id = UNHEX(?) AND oli.type = 'product' LIMIT 1", [\Shopware\Core\Defaults::LIVE_VERSION]);
@@ -149,10 +111,6 @@ try {
     } else {
         $check(false, 'keine Bestellposition im Shop für den Job-Test');
     }
-
-    // Station löschen → Zuordnung verschwindet mit
-    $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$st['A']]);
-    $check($assign->get($userId)['stationIds'] === [], 'Station gelöscht: Zuordnung entfällt (Fremdschlüssel)');
 
     // Flow-Vorlage
     $flow = $conn->fetchAssociative('SELECT name, event_name, active FROM flow WHERE id = UNHEX(?)', [Migration1796001000OpusProblemFlow::flowId()]);
@@ -171,7 +129,7 @@ try {
     foreach ([$userId, $plannerId] as $id) { $conn->executeStatement('DELETE FROM `user` WHERE id = UNHEX(?)', [$id]); }
     foreach ([$roleViewer, $rolePlanner] as $id) { $conn->executeStatement('DELETE FROM acl_role WHERE id = UNHEX(?)', [$id]); }
     $conn->executeStatement("DELETE FROM ld_opus_change_log WHERE subject_id IN (UNHEX(?), UNHEX(?), UNHEX(?), UNHEX(?))", [$userId, $plannerId, $st['A'], $st['B']]);
-    $left = (int) $conn->fetchOne('SELECT (SELECT COUNT(*) FROM ld_opus_station_user WHERE user_id IN (UNHEX(?), UNHEX(?))) + (SELECT COUNT(*) FROM `user` WHERE id IN (UNHEX(?), UNHEX(?)))', [$userId, $plannerId, $userId, $plannerId]);
+    $left = (int) $conn->fetchOne('SELECT COUNT(*) FROM `user` WHERE id IN (UNHEX(?), UNHEX(?))', [$userId, $plannerId]);
     echo 'Aufgeräumt, Reste: ' . $left . PHP_EOL;
 }
 echo "--- $ok ok, $bad Fehler" . PHP_EOL;

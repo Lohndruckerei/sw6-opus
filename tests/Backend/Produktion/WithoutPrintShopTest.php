@@ -3,7 +3,7 @@
 // to released legt für eine Position ohne Druck (keine ldMensura.configuration, kein ldProba.required) mit Ziel intern
 // einen Job an – Route nur bis zur Versand-Station („Verpackung“), Termin der Druckpositionen, Protokoll job.created mit
 // Akteur Ordo. Kein Job bei Druckposition, Ziel extern, ohne Ordo-Dienst, anderem Status; idempotent, keine Dopplung
-// durch eine spätere Proba-Freigabe. Druckjob und Job ohne Druck landen in derselben Sendungsgruppe. Akte, Stationsliste
+// durch eine spätere Proba-Freigabe. Der Schritt an der Verpackung ist sofort dran (0.30, opus.step.ready). Akte, Stationsliste
 // und Laufzettel-Daten funktionieren ohne Konfiguration. RoutingEngine::routeWithoutPrint auch ohne Versand-Station.
 //
 // Nimmt die echten Stationen und Prozesse (ändert sie nicht; nur der code der Versand-Station wird für einen Fall kurz
@@ -22,9 +22,6 @@ use Lohndruckerei\Opus\Routing\RoutingInput;
 use Lohndruckerei\Opus\Service\ArtworkHandoverService;
 use Lohndruckerei\Opus\Service\JobReader;
 use Lohndruckerei\Opus\Service\JobService;
-use Lohndruckerei\Opus\Service\ShipmentActionService;
-use Lohndruckerei\Opus\Service\ShipmentGroupKeeper;
-use Lohndruckerei\Opus\Service\ShipmentGroupReader;
 use Lohndruckerei\Opus\Service\StepEventBuilder;
 use Lohndruckerei\Opus\Service\StepService;
 use Lohndruckerei\Opus\Subscriber\OrdoPositionSubscriber;
@@ -52,7 +49,6 @@ $check = function (bool $cond, string $msg, mixed $detail = null) use (&$ok, &$b
 $prop = fn (object $o, string $p) => (fn () => $this->$p)->call($o);
 
 $reader = $c->get(JobReader::class);
-$groupReader = $c->get(ShipmentGroupReader::class);
 $engine = $c->get(RoutingEngine::class);
 
 // eigener Dispatcher: opus.*-Ereignisse mitschreiben, nichts geht an Ordo oder Flows
@@ -61,17 +57,13 @@ $dispatcher = new EventDispatcher();
 foreach (array_keys(OpusStepEvent::CLASSES) as $name) {
     $dispatcher->addListener($name, function ($e) use (&$events) { $events[] = $e; });
 }
-$builder = new StepEventBuilder($groupReader);
-$keeper = new ShipmentGroupKeeper($conn, $groupReader, $reader, $builder);
+$builder = new StepEventBuilder();
 $originalJobs = $c->get(JobService::class);
-$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($originalJobs, 'actorResolver'), $conn, $dispatcher, $engine, $keeper);
-$a = $c->get(ShipmentActionService::class);
+$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($originalJobs, 'actorResolver'), $conn, $dispatcher, $engine);
 $o = $c->get(StepService::class);
 $steps = new StepService($c->get('ld_opus_job_step.repository'), $c->get('ld_opus_job.repository'), $c->get('ld_opus_log.repository'), $reader,
     $prop($o, 'actorResolver'), $conn, $dispatcher, $prop($o, 'stationAccess'), $prop($o, 'routingEngine'), $prop($o, 'machineChooser'), $prop($o, 'checklistResolver'),
-    $keeper, $groupReader, $builder);
-$actions = new ShipmentActionService($conn, $groupReader, $keeper, $steps, $prop($a, 'actorResolver'), $builder, $reader, $dispatcher, $prop($a, 'container'), $prop($a, 'checklistResolver'));
-(function () { $this->reportToVectura = false; })->call($actions); // keine echte Sendung bei Vectura
+    $builder);
 
 // Ordos Ziel je Position als Attrappe (lose wie der echte PositionTargetProvider)
 $provider = new class() {
@@ -94,7 +86,6 @@ $adminSource = new AdminApiSource($adminId);
 $adminSource->setIsAdmin(true);
 $admin = new Context($adminSource);
 
-$groupsBefore = $conn->fetchAllAssociative('SELECT LOWER(HEX(id)) id, status, revision FROM ld_opus_shipment_group ORDER BY id');
 $payloads = []; $jobs = []; $parked = null;
 $jobsOf = fn (string $li) => $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_job WHERE order_line_item_id = UNHEX(?)', [$li]);
 
@@ -170,7 +161,7 @@ try {
     $jobs = [...$jobs, ...$jobsOf($plain)];
     $check(count($jobsOf($plain)) === 1 && $logger->errors === [], 'released, ohne Druck, intern → ein Job', $logger->errors);
     $plainJob = $jobsOf($plain)[0] ?? '';
-    $row = $conn->fetchAssociative('SELECT configuration, due_at, kind, status, route, LOWER(HEX(shipment_group_id)) g FROM ld_opus_job WHERE id = UNHEX(?)', [$plainJob]);
+    $row = $conn->fetchAssociative('SELECT configuration, due_at, kind, status, route FROM ld_opus_job WHERE id = UNHEX(?)', [$plainJob]);
     $stepRows = $conn->fetchAllAssociative('SELECT LOWER(HEX(station_id)) sid, status, ready_at FROM ld_opus_job_step WHERE job_id = UNHEX(?) ORDER BY position', [$plainJob]);
     $check($row['configuration'] === null && $row['kind'] === null && $row['status'] === 'waiting' && count($stepRows) === 1 && $stepRows[0]['sid'] === $shipping['id'],
         'Job: keine Konfiguration, ein Schritt an der Versand-Station', [$row, $stepRows]);
@@ -181,10 +172,9 @@ try {
         && json_decode($log['new_value'], true)['route'] === [$shipping['short_name']], 'Protokoll job.created: Ordo, Grund, Route', $log);
     $names = array_map(fn ($e) => $e->getName(), $events);
     $check(count(array_keys($names, OpusStepEvent::JOB_CREATED)) === 1, 'opus.job.created genau einmal', $names);
-    $check($row['g'] !== '' && $row['g'] !== null, 'Job in einer Sendungsgruppe');
-    $view = $actions->view($orderId, $admin);
-    $alone = array_values(array_filter($view['groups'], fn ($g) => in_array($plainJob, array_column($g['jobs'], 'jobId'), true)))[0] ?? null;
-    $check(($alone['status'] ?? null) === 'ready' && in_array('finish', $alone['allowedActions'] ?? [], true), 'allein: Gruppe ready, „Versand fertig“ möglich', $alone);
+    $check(count(array_keys($names, OpusStepEvent::STEP_READY)) === 1 && $stepRows[0]['ready_at'] !== null, 'opus.step.ready für den ersten Schritt an der Verpackung', $names);
+    $packing = $reader->job($plainJob, $admin)['steps'][0];
+    $check($packing['ready'] === true && in_array('start', $packing['allowedActions'], true) && in_array('finish', $packing['allowedActions'], true), 'Verpackung ist dran: start und finish', $packing['allowedActions']);
 
     // idempotent; spätere Proba-Freigabe nimmt denselben Job
     $events = [];
@@ -192,15 +182,11 @@ try {
     $sameJob = $c->get(ArtworkHandoverService::class)->released(['target' => 'opus', 'lineItemId' => $plain, 'files' => []], Context::createDefaultContext());
     $check($sameJob === $plainJob && count($jobsOf($plain)) === 1, 'Proba-Freigabe danach → derselbe Job, kein zweiter');
 
-    // --- Druckjob derselben Bestellung (normaler Weg) → dieselbe Sendungsgruppe
+    // --- Druckjob derselben Bestellung (normaler Weg) → Verpackung des Jobs ohne Druck bleibt dran
     $events = [];
     $printJob = $jobService->createForLineItem($print, Context::createDefaultContext(), 'ZO Test', 'Test ohne Druck');
     $jobs[] = $printJob;
-    $groups = $conn->fetchAllAssociative('SELECT LOWER(HEX(id)) id, LOWER(HEX(shipment_group_id)) g FROM ld_opus_job WHERE id IN (UNHEX(?), UNHEX(?))', [$plainJob, $printJob]);
-    $gids = array_unique(array_column($groups, 'g'));
-    $check(count($gids) === 1 && $gids[0] !== null, 'Druckjob und Job ohne Druck in derselben Sendungsgruppe', $groups);
-    $grp = $groupReader->group($gids[0], true);
-    $check(($grp['status'] ?? null) === 'collecting', 'Gruppe wartet auf den Druckjob (collecting)', $grp['status'] ?? null);
+    $check($reader->job($plainJob, $admin)['steps'][0]['ready'] === true, 'Druckjob dazu: Job ohne Druck wartet nicht auf ihn');
 
     // --- Akte, Stationsliste, Laufzettel-Daten ohne Konfiguration
     $job = $reader->job($plainJob, $admin);
@@ -228,13 +214,6 @@ try {
     foreach (array_unique($jobs) as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
     }
-    $before = array_column($groupsBefore, 'id');
-    foreach ($conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)') as $id) {
-        if (!in_array($id, $before, true)) {
-            $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$id]);
-        }
-    }
-    $check($conn->fetchAllAssociative('SELECT LOWER(HEX(id)) id, status, revision FROM ld_opus_shipment_group ORDER BY id') === $groupsBefore, 'Sendungsgruppen wie vorher');
     $check((int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_station WHERE code = 'shipping'") === 1, 'Versand-Station wieder mit code shipping');
     $restored = true;
     foreach ($payloads as $id => $payload) {

@@ -1,5 +1,5 @@
 <?php
-// Messung: Abfragen und Zeit der häufigen Admin-Lesepfade (Warteschlange je Station, Suche, Versand-Ansicht, Job-Akte,
+// Messung: Abfragen und Zeit der häufigen Admin-Lesepfade (Warteschlange je Station, Suche, Job-Akte,
 // Kennzahlen, Vokabular). Gezählt wird über SHOW SESSION STATUS 'Questions' (Anweisungen dieser Verbindung, Messabfrage
 // abgezogen); Zeit = Median aus drei Läufen nach einem Aufwärmlauf, je Lauf wie eine neue Anfrage (reset()).
 // Testdaten (Präfix ZM): eigene Prozesse, Stationen (Druck, Schnitt) und Regel, Versand über die vorhandene Station, Jobs für bis zu MEASURE_ITEMS Positionen der neuesten
@@ -17,11 +17,7 @@ use Lohndruckerei\Opus\Service\JobReader;
 use Lohndruckerei\Opus\Service\JobService;
 use Lohndruckerei\Opus\Service\MetricsService;
 use Lohndruckerei\Opus\Service\ProcessService;
-use Lohndruckerei\Opus\Service\ShipmentActionService;
-use Lohndruckerei\Opus\Service\ShipmentGroupKeeper;
-use Lohndruckerei\Opus\Service\ShipmentGroupReader;
 use Lohndruckerei\Opus\Service\StationService;
-use Lohndruckerei\Opus\Service\StepEventBuilder;
 use Shopware\Core\Defaults;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
@@ -43,7 +39,6 @@ $source->setIsAdmin(true);
 $admin = new Context($source);
 
 $reader = $c->get(JobReader::class);
-$shipping = $c->get(ShipmentActionService::class);
 $metrics = $c->get(MetricsService::class);
 $catalog = $c->get(RoutingConditionCatalog::class);
 
@@ -71,14 +66,11 @@ $measure = function (string $name, callable $fn, int $repeat = 3) use ($question
 };
 
 const ITEMS = 120;
-$groupReader = $c->get(ShipmentGroupReader::class);
-$keeper = new ShipmentGroupKeeper($conn, $groupReader, $reader, new StepEventBuilder($groupReader));
-$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($c->get(JobService::class), 'actorResolver'), $conn, new EventDispatcher(), $c->get(RoutingEngine::class), $keeper);
+$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($c->get(JobService::class), 'actorResolver'), $conn, new EventDispatcher(), $c->get(RoutingEngine::class));
 $processes = $c->get(ProcessService::class);
 $stations = $c->get(StationService::class);
 $rules = $c->get(RoutingRuleService::class);
 $payloads = []; $orders = []; $pr = []; $st = [];
-$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
 $changeLogBefore = (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_change_log');
 
 try {
@@ -139,7 +131,6 @@ try {
         'jobs' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job'),
         'steps' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job_step'),
         'logs' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_log'),
-        'groups' => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_shipment_group'),
     ]) . PHP_EOL;
 
     // Stationen mit den meisten offenen Schritten
@@ -157,10 +148,6 @@ try {
     $measure('Suche Jobnummer ' . $job['job_number'], fn () => $reader->search((string) $job['job_number'], $admin));
     $measure('Suche ohne Treffer', fn () => $reader->search('999999999', $admin));
 
-    $groupOrder = $conn->fetchAssociative('SELECT LOWER(HEX(order_id)) id, COUNT(*) n FROM ld_opus_job WHERE shipment_group_id IS NOT NULL GROUP BY order_id ORDER BY n DESC, order_id LIMIT 1');
-    if ($groupOrder !== false) {
-        $measure('Versand-Ansicht (' . $groupOrder['n'] . ' Jobs in Gruppen)', fn () => $shipping->view($groupOrder['id'], $admin));
-    }
     $measure('Job-Akte ' . $job['job_number'], fn () => $reader->job($job['id'], $admin));
     $measure('Kennzahlen 30 Tage', fn () => $metrics->summary((new DateTimeImmutable('-30 days'))->format('Y-m-d'), (new DateTimeImmutable('today'))->format('Y-m-d'), $admin));
     $measure('Vokabular der Regeln', fn () => $catalog->vocabulary(true));
@@ -180,11 +167,6 @@ try {
     foreach (array_keys($payloads) as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_job WHERE order_line_item_id = UNHEX(?)', [$id]);
     }
-    foreach (array_keys($orders) as $oid) {
-        foreach (array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group WHERE order_id = UNHEX(?)', [$oid]), $groupsBefore) as $x) {
-            $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$x]);
-        }
-    }
     $ruleIds = $conn->fetchFirstColumn("SELECT LOWER(HEX(id)) FROM ld_opus_routing_rule WHERE name LIKE 'ZM %'");
     $conn->executeStatement("DELETE FROM ld_opus_routing_rule WHERE name LIKE 'ZM %'");
     $conn->executeStatement("UPDATE ld_opus_process SET default_station_id = NULL WHERE name LIKE 'ZM %'");
@@ -196,7 +178,6 @@ try {
     $left = (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_station WHERE short_name LIKE 'ZM%'") + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_process WHERE name LIKE 'ZM %'")
         + (int) $conn->fetchOne("SELECT COUNT(*) FROM ld_opus_routing_rule WHERE name LIKE 'ZM %'")
         + array_sum(array_map(fn ($id) => (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_job WHERE order_line_item_id = UNHEX(?)', [$id]), array_keys($payloads)))
-        + array_sum(array_map(fn ($oid) => count(array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group WHERE order_id = UNHEX(?)', [$oid]), $groupsBefore)), array_keys($orders)))
         + abs((int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_change_log') - $changeLogBefore);
     echo 'Aufgeräumt, Reste: ' . $left . PHP_EOL;
 }

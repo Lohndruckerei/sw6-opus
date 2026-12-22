@@ -22,8 +22,6 @@ use Lohndruckerei\Opus\Service\JobReader;
 use Lohndruckerei\Opus\Service\JobService;
 use Lohndruckerei\Opus\Service\OpusException;
 use Lohndruckerei\Opus\Service\OrdoPathService;
-use Lohndruckerei\Opus\Service\ShipmentGroupKeeper;
-use Lohndruckerei\Opus\Service\ShipmentGroupReader;
 use Lohndruckerei\Opus\Service\StepEventBuilder;
 use Lohndruckerei\Opus\Service\StepService;
 use Lohndruckerei\Opus\Subscriber\OrdoPathSubscriber;
@@ -54,7 +52,6 @@ $check = function (bool $cond, string $msg, mixed $detail = null) use (&$ok, &$b
 $prop = fn (object $o, string $p) => (fn () => $this->$p)->call($o);
 
 $reader = $c->get(JobReader::class);
-$groupReader = $c->get(ShipmentGroupReader::class);
 $engine = $c->get(RoutingEngine::class);
 $registry = $c->get(DefinitionInstanceRegistry::class);
 
@@ -63,22 +60,21 @@ $dispatcher = new EventDispatcher();
 foreach (array_keys(OpusStepEvent::CLASSES) as $name) {
     $dispatcher->addListener($name, function ($e) use (&$events) { $events[] = $e; });
 }
-$builder = new StepEventBuilder($groupReader);
-$keeper = new ShipmentGroupKeeper($conn, $groupReader, $reader, $builder);
+$builder = new StepEventBuilder();
 $originalJobs = $c->get(JobService::class);
 $actorResolver = $prop($originalJobs, 'actorResolver');
-$jobService = new JobService($c->get('ld_opus_job.repository'), $actorResolver, $conn, $dispatcher, $engine, $keeper);
+$jobService = new JobService($c->get('ld_opus_job.repository'), $actorResolver, $conn, $dispatcher, $engine);
 $o = $c->get(StepService::class);
 $steps = new StepService($c->get('ld_opus_job_step.repository'), $c->get('ld_opus_job.repository'), $c->get('ld_opus_log.repository'), $reader,
     $actorResolver, $conn, $dispatcher, $prop($o, 'stationAccess'), $prop($o, 'routingEngine'), $prop($o, 'machineChooser'), $prop($o, 'checklistResolver'),
-    $keeper, $groupReader, $builder);
+    $builder);
 $path = new OrdoPathService($conn, $reader, $steps, $builder, $registry, $jobService, $actorResolver);
 $logger = new class() extends AbstractLogger {
     public array $errors = [];
     public function log($level, \Stringable|string $message, array $context = []): void { $this->errors[] = [$level, (string) $message, isset($context['exception']) ? $context['exception']->getMessage() : null]; }
 };
 $pathSub = new OrdoPathSubscriber($path, $logger);
-$posSub = new OrdoPositionSubscriber($steps, $registry, $logger, $jobService, $conn, null, null, null, $dispatcher, $path);
+$posSub = new OrdoPositionSubscriber($steps, $registry, $logger, $jobService, $conn, null, $path);
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
 $adminSource = new AdminApiSource($adminId);
@@ -128,7 +124,6 @@ $stepsOf = fn (string $jobId) => $conn->fetchAllAssociative('SELECT LOWER(HEX(s.
 $current = fn (array $added) => array_values(array_filter($added, fn ($s) => $s['state'] === 'current' || $s['state'] === 'blocked'))[0] ?? null;
 $names = function () use (&$events): array { return array_map(fn ($e) => $e->getName(), $events); };
 
-$groupsBefore = $conn->fetchAllAssociative('SELECT LOWER(HEX(id)) id, status, revision FROM ld_opus_shipment_group ORDER BY id');
 $jobs = [];
 $lineItem = null;
 try {
@@ -241,14 +236,14 @@ try {
         && ($v['blockReasonCode'] ?? null) === 'material_missing', 'holdJob false → nur opus.step.problem_reported mit holdJob, text, workspaceId', [$names(), $v]);
     $check($conn->fetchOne('SELECT status FROM ld_opus_job_step WHERE id = UNHEX(?)', [$curStep]) === 'waiting', 'holdJob false → Schritt bleibt wartend');
 
-    // --- 7. move vorwärts auf die Verpackung, Verpackung nicht überspringen, forward an der Verpackung abgelehnt
+    // --- 7. move vorwärts auf die Verpackung, Verpackung nicht überspringen, forward wie an jeder Station (0.30)
     $added = $collect($lineItem);
     $pack = end($added);
     $e = $execute('move', $current($added)['key'], $lineItem, $pack['key'], 'Kunde braucht es sofort');
     $check($e->handled, 'move vorwärts auf die Verpackung', $e->error);
     $added = $collect($lineItem);
     $check($current($added)['key'] === $pack['key'] && $current($added)['skippable'] === false && !in_array('skip', $current($added)['actions'], true)
-        && !in_array('forward', $current($added)['actions'], true), 'Verpackung current, ohne skip und ohne forward', $current($added));
+        && in_array('forward', $current($added)['actions'], true), 'Verpackung current, mit forward, ohne skip', $current($added));
     $e = $execute('skip', $pack['key'], $lineItem, null, 'egal');
     $check(!$e->handled && is_string($e->error), 'skip an der Verpackung → fail', $e->error);
     $check($logger->errors === [], 'keine Fehler im Logger', $logger->errors);
@@ -261,13 +256,6 @@ try {
     foreach (array_unique(array_filter($jobs)) as $id) {
         $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
     }
-    $before = array_column($groupsBefore, 'id');
-    foreach ($conn->fetchFirstColumn('SELECT LOWER(HEX(g.id)) FROM ld_opus_shipment_group g WHERE NOT EXISTS (SELECT 1 FROM ld_opus_job j WHERE j.shipment_group_id = g.id)') as $id) {
-        if (!in_array($id, $before, true)) {
-            $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$id]);
-        }
-    }
-    $check($conn->fetchAllAssociative('SELECT LOWER(HEX(id)) id, status, revision FROM ld_opus_shipment_group ORDER BY id') === $groupsBefore, 'Sendungsgruppen wie vorher');
 }
 echo "--- $ok ok, $bad Fehler" . PHP_EOL;
 exit($bad > 0 ? 1 : 0);

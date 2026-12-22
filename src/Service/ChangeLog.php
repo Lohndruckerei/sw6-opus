@@ -9,7 +9,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
- * Änderungsprotokoll für Stationen, Routing-Regeln und (0.5) die Zuordnung Mitarbeiter ↔ Station (Tabelle ld_opus_change_log, Admin-API 0.2:
+ * Änderungsprotokoll für Stationen und Routing-Regeln (Tabelle ld_opus_change_log, Admin-API 0.2:
  * admin-routing.schema.json#/$defs/changeLogResponse). Bleibt nach dem Löschen lesbar.
  */
 class ChangeLog

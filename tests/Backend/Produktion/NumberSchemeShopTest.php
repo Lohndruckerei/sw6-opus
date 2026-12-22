@@ -2,10 +2,9 @@
 // Shop-Test „Nummernschema und Reklamation“ (Vertrag 0.14): Migration, Jobnummer „Best.-Nr. - Pos.“, normaler Job nach
 // Abbruch mit derselben Nummer, „Ersatz produzieren“ (ND, ND2, eigene Art, 409/422), REKLA aus Ordo (reference, Zähler,
 // idempotent, supplier, data_missing und Selbstfreigabe bei proba.artwork.released), Rücknahme (abbrechen bzw. Warnung),
-// Suche nach Grundnummer, Stand je Position ohne Ersatz-Jobs, eigene Sendungsgruppe und complaintId/complaintNumber an
-// Vectura, Felder in den Ereignissen, Einstellung „Job-Arten“.
-// Ordo, Proba und Vectura sind gestellt (Ereignisse direkt an die Dienste, eigener Dispatcher, Ersatz für
-// registerExternal) – keine echte Sendung, keine Ereignisse an andere Plugins.
+// Suche nach Grundnummer, Stand je Position ohne Ersatz-Jobs, REKLA an der
+// Verpackung wie jeder Job (0.30), Felder in den Ereignissen, Einstellung „Job-Arten“.
+// Ordo und Proba sind gestellt (Ereignisse direkt an die Dienste, eigener Dispatcher) – keine echte Sendung, keine Ereignisse an andere Plugins.
 // Eigene Prozesse, Stationen, Regel, Job-Art und Jobs (Präfix ZN); räumt alles ab.
 //
 // Aufruf auf LD-DEV nur im Testfenster der Hauptsitzung (schreibt in die Shop-DB):
@@ -24,14 +23,10 @@ use Lohndruckerei\Opus\Service\JobStatusProvider;
 use Lohndruckerei\Opus\Service\OpusException;
 use Lohndruckerei\Opus\Service\ProcessService;
 use Lohndruckerei\Opus\Service\ReplacementService;
-use Lohndruckerei\Opus\Service\ShipmentActionService;
-use Lohndruckerei\Opus\Service\ShipmentGroupKeeper;
-use Lohndruckerei\Opus\Service\ShipmentGroupReader;
 use Lohndruckerei\Opus\Service\StationService;
 use Lohndruckerei\Opus\Service\StepEventBuilder;
 use Lohndruckerei\Opus\Service\StepService;
 use Lohndruckerei\Opus\Subscriber\OrdoComplaintSubscriber;
-use Psr\Container\ContainerInterface;
 use Psr\Log\AbstractLogger;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
@@ -64,7 +59,6 @@ $stations = $c->get(StationService::class);
 $processes = $c->get(ProcessService::class);
 $reader = $c->get(JobReader::class);
 $ruleService = $c->get(RoutingRuleService::class);
-$groupReader = $c->get(ShipmentGroupReader::class);
 $kinds = $c->get(JobKindService::class);
 $prop = fn (object $o, string $p) => (fn () => $this->$p)->call($o);
 
@@ -77,31 +71,18 @@ $logger = new class extends AbstractLogger {
     public array $logs = [];
     public function log($level, \Stringable|string $message, array $context = []): void { $this->logs[] = [$level, (string) $message]; }
 };
-$builder = new StepEventBuilder($groupReader);
-$keeper = new ShipmentGroupKeeper($conn, $groupReader, $reader, $builder);
+$builder = new StepEventBuilder();
 $o = $c->get(StepService::class);
 $steps = new StepService($c->get('ld_opus_job_step.repository'), $c->get('ld_opus_job.repository'), $c->get('ld_opus_log.repository'), $reader,
     $prop($o, 'actorResolver'), $conn, $dispatcher, $prop($o, 'stationAccess'), $prop($o, 'routingEngine'), $prop($o, 'machineChooser'), $prop($o, 'checklistResolver'),
-    $keeper, $groupReader, $builder);
+    $builder);
 $originalJobs = $c->get(JobService::class);
-$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($originalJobs, 'actorResolver'), $conn, $dispatcher, $c->get(\Lohndruckerei\Opus\Routing\RoutingEngine::class), $keeper);
+$jobService = new JobService($c->get('ld_opus_job.repository'), $prop($originalJobs, 'actorResolver'), $conn, $dispatcher, $c->get(\Lohndruckerei\Opus\Routing\RoutingEngine::class));
 $replacements = new ReplacementService($jobService, $steps, $reader, $kinds, $prop($originalJobs, 'actorResolver'), $conn, $c->get(SystemConfigService::class), $logger);
 $subscriber = new OrdoComplaintSubscriber($replacements, $logger);
 $handover = new ArtworkHandoverService($jobService, $steps, $c->get('ld_opus_job_file.repository'), $c->get('ld_opus_log.repository'), $conn, $c->get(ArtworkExchangeService::class));
 $status = $c->get(JobStatusProvider::class);
 
-// gestelltes Vectura
-$fake = new class {
-    public array $calls = [];
-    public function registerExternal(array $input, Context $context): array { $this->calls[] = $input; return ['shipmentId' => null, 'created' => true, 'warnings' => []]; }
-};
-$container = new class($fake) implements ContainerInterface {
-    public function __construct(private object $service) {}
-    public function get(string $id): mixed { return $this->service; }
-    public function has(string $id): bool { return $id === ShipmentActionService::VECTURA_SERVICE; }
-};
-$a = $c->get(ShipmentActionService::class);
-$actions = new ShipmentActionService($conn, $groupReader, $keeper, $steps, $prop($a, 'actorResolver'), $builder, $reader, $dispatcher, $container, $prop($a, 'checklistResolver'));
 // gestellte Ordo-Ereignisse (nur getValues/getContext wie Ordos Klassen)
 $ordoEvent = fn (array $values) => new class($values) {
     public function __construct(private array $values) {}
@@ -119,7 +100,6 @@ $foreign = fn () => [
     $conn->fetchAllAssociative("SELECT LOWER(HEX(id)) id, name, code, LOWER(HEX(process_id)) pid, active, position FROM ld_opus_station WHERE short_name NOT LIKE 'ZN%' ORDER BY id"),
     $conn->fetchAllAssociative("SELECT LOWER(HEX(id)) id, name, actions, active FROM ld_opus_routing_rule WHERE name NOT LIKE 'ZN %' ORDER BY id"),
     (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_change_log'),
-    $conn->fetchAllAssociative('SELECT LOWER(HEX(id)) id, status, revision FROM ld_opus_shipment_group ORDER BY id'),
     $conn->fetchAllAssociative('SELECT code, name, color, active FROM ld_opus_job_kind ORDER BY code'),
 ];
 $before = $foreign();
@@ -127,8 +107,7 @@ $vecturaShipments = (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_vectura_shipm
 
 $st = []; $pr = []; $payloads = []; $parkedShipping = null; $orders = []; $lineItems = [];
 $stepAt = fn (array $job, string $short) => array_values(array_filter($job['steps'], fn ($s) => ($s['station']['shortName'] ?? null) === $short))[0] ?? null;
-$groupsBefore = $conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group');
-$jobRow = fn (string $id) => $conn->fetchAssociative('SELECT job_number, base_number, kind, counter, version, status, express, quantity, LOWER(HEX(complaint_id)) complaint_id, replacement, LOWER(HEX(shipment_group_id)) group_id FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
+$jobRow = fn (string $id) => $conn->fetchAssociative('SELECT job_number, base_number, kind, counter, version, status, express, quantity, LOWER(HEX(complaint_id)) complaint_id, replacement FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
 $logOf = fn (string $id, string $action) => $conn->fetchAssociative('SELECT new_value, reason, actor_type, actor_name FROM ld_opus_log WHERE job_id = UNHEX(?) AND action = ? ORDER BY created_at DESC LIMIT 1', [$id, $action]);
 $eventsOf = function (string $jobId, ?string $name = null) use (&$events): array {
     return array_values(array_filter($events, fn (OpusStepEvent $e) => $e->getJobId() === $jobId && ($name === null || $e->getName() === $name)));
@@ -346,40 +325,20 @@ try {
     $check($ub !== null && $ub->getActor()['name'] === 'Automatik' && $ub->getValues()['opus']['blockReasonCode'] === 'data_missing', 'opus.step.unblocked durch Automatik');
     $check((int) $jobRow($j2)['version'] === 3, 'normaler Job der Position bekommt die Version ebenfalls');
 
-    // 11. Versand: eigene Gruppe, Vectura mit complaintId/complaintNumber
-    $gr = $jobRow($rk)['group_id'];
-    $g = $gr ? $groupReader->group($gr) : null;
-    $check($g !== null && $g['origin'] === 'complaint' && $g['groupKey'] === 'opus-rekla-1' && $g['label'] === 'Ersatz REKLA_' . $base2 && count($g['members']) === 1
-        && $g['complaintId'] === $complaint && $g['complaintNumber'] === 'REKLA_' . $base1, 'REKLA in eigener Gruppe (origin complaint)', $g ? [$g['origin'], $g['groupKey'], $g['label']] : null);
-    $check($jobRow($j2)['group_id'] !== $gr && $jobRow($rk2)['group_id'] !== $gr, 'andere Jobs nicht in der Reklamationsgruppe');
+    // 11. Verpackung: gewöhnlicher Schritt, „Fertig“ beendet den REKLA-Job
     $doneOthers($rk);
     $steps->finish($stepAt($reader->job($rk, $admin), 'ZNDR')['id'], 'waiting', null, $admin);
-    $g = $groupReader->group($gr);
-    $check($g['status'] === 'ready', 'Reklamationsgruppe ready', $g['status']);
-    $view = $actions->finish($gr, ['expectedRevision' => $g['revision'], 'trackingCodes' => ['ZN123']], $admin);
-    $call = end($fake->calls) ?: [];
-    $check(($call['complaintId'] ?? null) === $complaint && $call['complaintNumber'] === 'REKLA_' . $base1 && $call['lineItems'] === [['orderLineItemId' => $li2, 'quantity' => 20]],
-        'registerExternal mit complaintId, complaintNumber (Ordos Nummer) und Menge des Ersatzes', $call);
-    $fin = array_values(array_filter($eventsOf($rk, 'opus.step.finished'), fn ($e) => $e->getValues()['opus']['shipmentGroup'] !== null))[0] ?? null;
-    $sg = $fin?->getValues()['opus']['shipmentGroup'];
-    $check(($sg['origin'] ?? null) === 'complaint' && $sg['complaintId'] === $complaint && $sg['complaintNumber'] === 'REKLA_' . $base1, 'shipmentGroup im Ereignis: origin, complaintId, complaintNumber', $sg);
-    $gv = $groupReader->view($orderId, $admin, true, false);
-    $gj = [];
-    foreach ($gv['groups'] ?? [] as $grp) { foreach ($grp['jobs'] as $jj) { $gj[$jj['jobId']] = array_key_exists('kind', $jj) ? $jj['kind'] : 'fehlt'; } }
-    $check(($gj[$rk] ?? null) === 'REKLA' && array_key_exists($j2, $gj) && $gj[$j2] === null, 'Versand-Ansicht: groupJob.kind', $gj);
-    $nd1Group = $jobRow($nd1)['group_id'];
-    $check($nd1Group !== null && $groupReader->group($nd1Group)['origin'] === 'rule', 'ND gruppiert wie normale Jobs (origin rule)');
+    $rj = $steps->finish($stepAt($reader->job($rk, $admin), 'ZNVS')['id'], 'waiting', null, $admin);
+    $check($rj['status'] === 'done' && count($eventsOf($rk, 'opus.job.finished')) === 1, 'REKLA: Fertig an der Verpackung → Job fertig, opus.job.finished', $rj['status']);
 
     // 12. Ersatz zurückgenommen
     $cancelValues = fn (string $cid) => ['complaintId' => $cid, 'orderLineItemId' => $li2, 'reference' => 'x', 'reason' => 'Kunde verzichtet', 'eventId' => Uuid::randomHex()];
-    $group2 = $jobRow($rk2)['group_id'];
     $check($replacements->complaintCancelled($cancelValues($complaint2), Context::createDefaultContext()) === 'cancelled', 'nicht begonnen → abgebrochen');
     $r = $conn->fetchAssociative('SELECT status, cancel_reason_code, cancel_reason, replacement FROM ld_opus_job WHERE id = UNHEX(?)', [$rk2]);
     $check($r['status'] === 'cancelled' && $r['cancel_reason_code'] === 'complaint_cancelled' && $r['cancel_reason'] === 'Ersatz von Ordo zurückgenommen: Kunde verzichtet'
         && json_decode($r['replacement'], true)['cancelRequested']['result'] === 'cancelled', 'cancelReasonCode complaint_cancelled, cancelRequested cancelled', $r);
     $jc = $eventsOf($rk2, 'opus.job.cancelled')[0]->getValues()['opus'] ?? [];
     $check(($jc['cancelReasonCode'] ?? null) === 'complaint_cancelled' && $jc['complaintId'] === $complaint2, 'opus.job.cancelled mit complaint_cancelled und complaintId');
-    $check($group2 === null || $conn->fetchOne('SELECT 1 FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$group2]) === false, 'offene Gruppe des abgebrochenen Jobs aufgelöst');
     $check($replacements->complaintCancelled($cancelValues($complaint), Context::createDefaultContext()) === 'warning', 'schon gelaufen → Warnung');
     $rj = $reader->job($rk, $admin);
     $cr = $rj['replacement']['cancelRequested'] ?? null;
@@ -411,12 +370,6 @@ try {
         $conn->executeStatement('DELETE FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
     }
     $left = 0;
-    foreach ($orders as $oid) {
-        foreach (array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group WHERE order_id = UNHEX(?)', [$oid]), $groupsBefore) as $x) {
-            $conn->executeStatement('DELETE FROM ld_opus_shipment_group WHERE id = UNHEX(?)', [$x]);
-        }
-        $left += count(array_diff($conn->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM ld_opus_shipment_group WHERE order_id = UNHEX(?)', [$oid]), $groupsBefore));
-    }
     $conn->executeStatement("DELETE FROM ld_opus_job_kind WHERE code = 'ZNMUS'");
     $conn->executeStatement('DELETE FROM ld_opus_change_log WHERE subject_type = ? AND subject_id = UNHEX(?)', ['job_kind', JobKindService::subjectId('ZNMUS')]);
     $ruleIds = $conn->fetchFirstColumn("SELECT LOWER(HEX(id)) FROM ld_opus_routing_rule WHERE name LIKE 'ZN %'");
@@ -436,8 +389,7 @@ try {
     $after = $foreign();
     $check($after[0] === $before[0] && $after[1] === $before[1] && $after[2] === $before[2], 'fremde Prozesse, Stationen und Regeln unverändert');
     $check($after[3] === $before[3], 'Änderungsprotokoll wie vorher', [$before[3], $after[3]]);
-    $check($after[4] === $before[4], 'fremde Sendungsgruppen unverändert');
-    $check($after[5] === $before[5], 'Job-Arten wie vorher');
+    $check($after[4] === $before[4], 'Job-Arten wie vorher');
     $restored = true;
     foreach ($payloads as $id => $payload) {
         $restored = $restored && $conn->fetchOne('SELECT payload FROM order_line_item WHERE id = UNHEX(?) AND version_id = UNHEX(?)', [$id, Defaults::LIVE_VERSION]) === $payload;

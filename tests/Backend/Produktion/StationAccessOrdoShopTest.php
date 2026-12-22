@@ -1,5 +1,6 @@
 <?php
-// Shop-Test 0.23 (S-OP-2 a, Ordo-Vertrag 1.35): Zuordnung Mitarbeiter ↔ Maschine aus den Ordo-Arbeitsplätzen über ordo.station_access.
+// Shop-Test 0.23/0.30 (S-OP-2 a, G-F1/U-2, Ordo-Vertrag 1.35): Zuordnung Mitarbeiter ↔ Maschine aus den Ordo-Arbeitsplätzen über ordo.station_access,
+// einzige Quelle: fehlt der Dienst, ist er nicht eingerichtet oder wirft er, ist die Zuordnung leer (nie alle Stationen).
 // Ordos Dienst wird nachgebaut (keine Ordo-Klasse); StationAccess wird mit ihm von Hand gebaut. Schreibt nur eigene Teststationen, räumt auf.
 //
 // Aufruf über .github/scripts/ldtest.sh (Testfenster der Hauptsitzung):
@@ -8,7 +9,6 @@
 declare(strict_types=1);
 
 use Lohndruckerei\Opus\Service\StationAccess;
-use Lohndruckerei\Opus\Service\StationAssignmentService;
 use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -52,9 +52,6 @@ try {
     foreach ([['A', 30, 1], ['B', 10, 1], ['C', 20, 0], ['D', 40, 1]] as [$k, $pos, $active]) {
         $conn->insert('ld_opus_station', ['id' => $bin($ids[$k]), 'name' => 'Zuordnung ' . $k, 'short_name' => 'Z' . $k, 'code' => 'za_' . strtolower($k), 'position' => $pos, 'active' => $active, 'created_at' => $now]);
     }
-    // eigene Tabelle: nur D (Rückfall)
-    $conn->insert('ld_opus_station_user', ['station_id' => $bin($ids['D']), 'user_id' => $bin($user), 'created_at' => $now]);
-
     $stations = [
         ['id' => 'o1', 'plugin' => 'opus', 'typeKey' => 'opus.station', 'config' => ['opusStationIds' => [$ids['A'], strtoupper($ids['C'])]], 'edit' => true],
         ['id' => 'o2', 'plugin' => 'opus', 'typeKey' => 'opus.station', 'config' => ['opusStationIds' => [$ids['B'], $ids['A']]], 'edit' => false],
@@ -63,15 +60,15 @@ try {
     $fake = new FakeOrdoStationAccess(true, $stations);
     $access = new StationAccess($conn, $fake);
 
-    $check($access->usesOrdo(), 'Ordo eingerichtet → Quelle Ordo');
+    $check($access->usesOrdo(), 'Ordo eingerichtet');
     $a = $access->assignmentOf(strtoupper($user));
-    $check($a['source'] === 'ordo' && $a['all'] === [$ids['B'], $ids['A']], 'sehen: B, A (nach Position, inaktive C und fremder Typ D nicht)', $a);
+    $check($a['all'] === [$ids['B'], $ids['A']], 'sehen: B, A (nach Position, inaktive C und fremder Typ D nicht)', $a);
     $check($a['edit'] === [$ids['A']], 'arbeiten: nur A (Station mit edit; A kommt in o1 mit edit)', $a['edit']);
     $access->assignmentOf($user);
     $check($fake->calls === 1, 'ein Aufruf je Benutzer und Anfrage (Zwischenspeicher)', $fake->calls);
     $check($access->visibleStationIds($worker) === [$ids['B'], $ids['A']] && $access->workStationIds($worker) === [$ids['A']], 'visibleStationIds / workStationIds');
     $vis = $access->visibility($worker, true);
-    $check($vis['mode'] === 'assigned' && $vis['source'] === 'ordo' && $vis['hint'] === null, 'visibility mit source ordo', $vis);
+    $check($vis['mode'] === 'assigned' && !array_key_exists('source', $vis) && $vis['hint'] === null, 'visibility ohne source (0.30), ohne Hinweis', $vis);
 
     $access->assertStation($ids['B'], $worker, true);
     $check(true, 'lesen an B (nur ansehen) erlaubt');
@@ -86,31 +83,33 @@ try {
 
     $empty = new StationAccess($conn, new FakeOrdoStationAccess(true, []));
     $vis = $empty->visibility($worker, true);
-    $check($vis['assignedStationIds'] === [] && str_contains((string) $vis['hint'], 'Arbeitsplätze') && $vis['source'] === 'ordo', 'ohne Ordo-Station: Hinweis auf die Einrichtung', $vis);
+    $check($vis['assignedStationIds'] === [] && str_contains((string) $vis['hint'], 'Arbeitsplätze'), 'ohne Ordo-Station: Hinweis auf die Einrichtung', $vis);
 
+    $wirft = new FakeOrdoStationAccess(true, $stations, true);
+    $wirftSpaeter = new class { public function isConfigured(): bool { return true; } public function stationsOfUser(string $userId): array { throw new \RuntimeException('kaputt'); } };
     foreach ([
-        'Ordo nicht eingerichtet' => new StationAccess($conn, new FakeOrdoStationAccess(false, $stations)),
-        'ohne Ordo' => new StationAccess($conn, null),
-        'Ordo wirft' => new StationAccess($conn, new FakeOrdoStationAccess(true, $stations, true)),
-    ] as $label => $fallback) {
-        $a = $fallback->assignmentOf($user);
-        $check($a === ['source' => 'opus', 'all' => [$ids['D']], 'edit' => [$ids['D']]], "Rückfall ($label): eigene Tabelle, sehen = arbeiten", $a);
+        'Ordo nicht eingerichtet' => [new FakeOrdoStationAccess(false, $stations), 0],
+        'ohne Ordo' => [null, 0],
+        'isConfigured wirft' => [$wirft, 1],
+        'stationsOfUser wirft' => [$wirftSpaeter, 1],
+    ] as $label => [$service, $errors]) {
+        $log = new class extends \Psr\Log\AbstractLogger { public array $lines = []; public function log($level, \Stringable|string $message, array $context = []): void { $this->lines[] = [$level, (string) $message]; } };
+        $none = new StationAccess($conn, $service, $log);
+        $a = $none->assignmentOf($user);
+        $check($a === ['all' => [], 'edit' => []] && $none->visibleStationIds($worker) === [] && $none->workStationIds($worker) === [], "$label: leere Zuordnung, nie alle Stationen", $a);
+        $vis = $none->visibility($worker, true);
+        $check($vis['mode'] === 'assigned' && str_contains((string) $vis['hint'], 'Arbeitsplätzen in Ordo'), "$label: Hinweis auf die Arbeitsplätze in Ordo", $vis);
+        $check(count($log->lines) === $errors, "$label: " . $errors . ' Fehler im Log', $log->lines);
     }
-    $vis = (new StationAccess($conn, null))->visibility(new Context(new AdminApiSource($user)), true);
-    $check($vis['source'] === 'opus', 'visibility im Rückfall: source opus');
 
     $admin = new AdminApiSource($user); $admin->setIsAdmin(true);
     $check($access->visibleStationIds(new Context($admin)) === null && $access->workStationIds(new Context($admin)) === null, 'Administrator sieht und arbeitet überall (unverändert)');
 
-    // Dienst aus dem Container: Liste der Zuordnungen trägt source
-    $list = $c->get(StationAssignmentService::class)->list(Context::createDefaultContext());
-    $check(\in_array($list['source'] ?? null, ['ordo', 'opus'], true), 'GET station-assignments mit source', $list['source'] ?? null);
-    $check(($c->get(StationAccess::class)->usesOrdo() ? 'ordo' : 'opus') === $list['source'], 'Container: Quelle passt zu ordo.station_access (' . ($c->has('ordo.station_access') ? 'vorhanden' : 'fehlt') . ')');
+    $check($c->get(StationAccess::class)->usesOrdo() === ($c->has('ordo.station_access') && $c->get('ordo.station_access')->isConfigured()), 'Container: StationAccess nutzt ordo.station_access (' . ($c->has('ordo.station_access') ? 'vorhanden' : 'fehlt') . ')');
 } catch (\Throwable $ex) {
     $check(false, 'Ausnahme: ' . get_class($ex) . ': ' . $ex->getMessage() . ' @ ' . $ex->getFile() . ':' . $ex->getLine());
 } finally {
     foreach ($ids as $id) {
-        $conn->executeStatement('DELETE FROM ld_opus_station_user WHERE station_id = UNHEX(?)', [$id]);
         $conn->executeStatement('DELETE FROM ld_opus_station WHERE id = UNHEX(?)', [$id]);
     }
     $after = (int) $conn->fetchOne('SELECT COUNT(*) FROM ld_opus_station');

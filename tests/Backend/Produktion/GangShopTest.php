@@ -31,10 +31,7 @@ use Lohndruckerei\Opus\Service\JobReader;
 use Lohndruckerei\Opus\Service\JobService;
 use Lohndruckerei\Opus\Service\JobStatusProvider;
 use Lohndruckerei\Opus\Service\OrdoPathService;
-use Lohndruckerei\Opus\Service\OutboxProbe;
 use Lohndruckerei\Opus\Service\ProcessService;
-use Lohndruckerei\Opus\Service\ShipmentGroupKeeper;
-use Lohndruckerei\Opus\Service\ShipmentGroupReader;
 use Lohndruckerei\Opus\Service\StationService;
 use Lohndruckerei\Opus\Service\StepEventBuilder;
 use Lohndruckerei\Opus\Service\StepService;
@@ -47,7 +44,6 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
@@ -78,13 +74,7 @@ $stations = $c->get(StationService::class);
 $processes = $c->get(ProcessService::class);
 $reader = $c->get(JobReader::class);
 $ruleService = $c->get(RoutingRuleService::class);
-$groupReader = $c->get(ShipmentGroupReader::class);
 $gangReader = $c->get(GangReader::class);
-
-// Ausgangskorb an (Stub): keine Sendungsgruppen, die Verpackung ist ein gewöhnlicher Schritt je Position
-$stubContainer = new Container();
-$stubContainer->set(OutboxProbe::SERVICE, new class() { public function isActive(?string $salesChannelId = null): bool { return true; } });
-$probe = new OutboxProbe($stubContainer, $conn, $newLogger());
 
 // eigener Dispatcher: alle opus.*-Ereignisse mitschreiben, nichts geht an Ordo, Vectura oder Flows; GangSubscriber hört mit
 $events = [];
@@ -92,18 +82,17 @@ $dispatcher = new EventDispatcher();
 foreach (array_keys(OpusStepEvent::CLASSES) as $name) {
     $dispatcher->addListener($name, function ($e) use (&$events) { $events[] = $e; });
 }
-$builder = new StepEventBuilder($groupReader, $gangReader);
-$keeper = new ShipmentGroupKeeper($conn, $groupReader, $reader, $builder, null, $probe);
+$builder = new StepEventBuilder($gangReader);
 $o = $c->get(StepService::class);
 $steps = new StepService($c->get('ld_opus_job_step.repository'), $c->get('ld_opus_job.repository'), $c->get('ld_opus_log.repository'), $reader,
     $prop($o, 'actorResolver'), $conn, $dispatcher, $prop($o, 'stationAccess'), $prop($o, 'routingEngine'), $prop($o, 'machineChooser'), $prop($o, 'checklistResolver'),
-    $keeper, $groupReader, $builder);
+    $builder);
 $actorResolver = $prop($o, 'actorResolver');
-$jobService = new JobService($c->get('ld_opus_job.repository'), $actorResolver, $conn, $dispatcher, $c->get(\Lohndruckerei\Opus\Routing\RoutingEngine::class), $keeper);
+$jobService = new JobService($c->get('ld_opus_job.repository'), $actorResolver, $conn, $dispatcher, $c->get(\Lohndruckerei\Opus\Routing\RoutingEngine::class));
 $gangs = new GangService($conn, $gangReader, $steps, $builder, $actorResolver, $prop($o, 'stationAccess'), $dispatcher);
 $subLog = $newLogger();
 $dispatcher->addSubscriber(new GangSubscriber($gangs, $gangReader, $subLog));
-$path = new OrdoPathService($conn, $reader, $steps, $builder, $c->get(DefinitionInstanceRegistry::class), $jobService, $actorResolver, $probe, $gangs, $gangReader);
+$path = new OrdoPathService($conn, $reader, $steps, $builder, $c->get(DefinitionInstanceRegistry::class), $jobService, $actorResolver, $gangs, $gangReader);
 $pathSub = new OrdoPathSubscriber($path, $newLogger());
 
 $adminId = $conn->fetchOne('SELECT LOWER(HEX(id)) FROM `user` WHERE admin = 1 ORDER BY created_at LIMIT 1');
