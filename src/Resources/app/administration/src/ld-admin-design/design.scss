@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -3469,4 +3469,87 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     border-left: 3px solid var(--ldd-warning, #ff9800);
     border-radius: 4px;
     font-size: 13px;
+}
+
+// ---------- Leerer Zustand, Ansehen-Hinweis, Hinweis „Neue Version“ (4.15, DESIGN.md 7.46, 7.47, 7.49) ----------
+.ldd-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 32px 16px;
+    text-align: center;
+    color: $p-text2;
+
+    &__icon {
+        color: var(--ldd-brand-ink);
+    }
+
+    &__title {
+        margin: 4px 0 0;
+        font-size: 16px;
+        font-weight: 600;
+        color: $p-text;
+    }
+
+    &__text {
+        max-width: 420px;
+        margin: 0;
+        font-size: 13px;
+    }
+
+    &__actions {
+        margin-top: 8px;
+    }
+
+    &.is--compact {
+        padding: 12px 8px;
+    }
+}
+
+.ldd-view-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    background: var(--ldd-warn-bg);
+    border-left: 3px solid var(--ldd-warn-dot);
+    border-radius: 4px;
+    color: var(--ldd-warn);
+    font-size: 13px;
+
+    &.is--inline {
+        display: inline-flex;
+        margin: 0;
+        padding: 2px 8px;
+        font-size: 12px;
+    }
+}
+
+.ldd-reload-hint {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 8px 16px;
+    background: var(--ldd-warn-bg);
+    border-bottom: 2px solid var(--ldd-warn-dot);
+    color: var(--ldd-warn);
+    font-size: 14px;
+
+    button {
+        padding: 4px 12px;
+        border: 1px solid currentColor;
+        border-radius: 4px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+    }
 }

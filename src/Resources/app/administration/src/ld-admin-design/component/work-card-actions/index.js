@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Fuß einer Arbeitskarte (ab 4.12, 7.41): rechts unten Menü „⋯“ (Nebenaktionen) und daneben der Hauptknopf `ldd-next-step`.
  * Nur intern von `ldd-work-card` benutzt; Reihenfolge der Nebenaktionen wie in `ldd-station-actions` (7.20).

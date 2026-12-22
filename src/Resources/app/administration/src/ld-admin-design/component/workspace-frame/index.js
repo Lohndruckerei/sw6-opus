@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
@@ -556,6 +556,13 @@ export default {
         canEdit() {
             if (this.activeStation?.workspace.mode === 'view') {
                 return false;
+            }
+
+            // 4.14.2 (Volltest 2 A-16): Kommt die Station aus einem angemeldeten Typ (registerStationType), entscheidet dessen `editPrivilege`
+            // (`station.canEdit` aus resolveStation), nicht das Recht des Arbeitsplatzes, in dem die Liste hängt. Listen-Stationen bleiben wie bisher.
+            const station = this.activeStation?.station;
+            if (station?.resolved?.source === 'type') {
+                return !!station.canEdit;
             }
 
             return this.own ? this.registry.canEdit(this.own) : true;

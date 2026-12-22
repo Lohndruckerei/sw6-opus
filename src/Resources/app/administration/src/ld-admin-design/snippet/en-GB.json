@@ -64,7 +64,7 @@
             "noNotices": "No notices.",
             "hideNotices": "Hide notices",
             "toggleEntries": "Expand or collapse entries of {name}",
-            "home": "Home",
+            "home": "My day",
             "hideEmpty": "Hide empty stations",
             "stationSetup": "Stations and workplaces",
             "quietMore": "+{count} without work | +{count} without work",
@@ -353,6 +353,22 @@
         "mainMenu": {
             "title": "Lohndruckerei",
             "workspace": "Workspace"
+        },
+        "emptyState": {
+            "title": "Nothing to do",
+            "filterTitle": "Nothing found",
+            "filterText": "Nothing matches the filter “{filter}”. Choose another filter above.",
+            "loading": "Loading …"
+        },
+        "viewNote": {
+            "generic": "You are only viewing this page.",
+            "station": "You are only viewing {station}.",
+            "who": "{who} can edit it.",
+            "onlyAction": "Only {who} can {action}."
+        },
+        "reload": {
+            "text": "There is a new version. Please reload the page so everything works again.",
+            "button": "Reload page"
         }
     }
 }

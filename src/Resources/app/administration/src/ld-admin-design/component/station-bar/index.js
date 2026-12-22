@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.14.1 (d25a691) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.15.0 (479fce0) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Stationsleiste (ab 4.4, DESIGN.md 7.30, Korrektur AD3, Konzept §11.10): **eine** Zeile direkt unter dem Kopf jeder Station.
  * Links Filter und Suche, rechts die Sonderfunktionen der Station. So findet jeder Benutzer sie an jeder Station an derselben Stelle.
@@ -14,7 +14,7 @@
  *
  * - **Filter** (Slot `filters`) stehen eingeklappt hinter dem Knopf „Filter“; die Zahl zeigt, wie viele aktiv sind (`active-filters`).
  *   Sind Filter aktiv, steht daneben „Zurücksetzen“ (Ereignis `reset-filters`), damit kein Filter verdeckt wirkt. Der Benutzer kann sie
- *   offen lassen (gemerkt je `name` im Browser). `filter-summary` (z. B. „Datencheck: Fehler · Zahlung: offen“) erscheint zugeklappt als Text.
+ *   offen lassen (gemerkt je `name` im Browser). `filter-summary` (z. B. „Datenprüfung: Fehler · Zahlung: offen“) erscheint zugeklappt als Text.
  * - **Suche** (Slot `search`): ein Feld „Suchen oder scannen“; die Suche im Rahmenkopf bleibt für die Suche über alle Stationen.
  * - **Sonderfunktionen** (`tools`): `[{ key, label, icon?, primary?, disabled?, tooltip?, to?, handler? }]`. Die ersten `max-visible`
  *   (Vorgabe 2) als Knöpfe, alle weiteren im Menü „Werkzeuge“. `to` = Link (Router-Adresse), sonst `handler()` bzw. Ereignis `tool(key)`.
