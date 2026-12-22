@@ -84,4 +84,10 @@ final class OpusTime
             default => 'normal',
         };
     }
+
+    /** Zeitpunkt in der Form, in der die Datenbank ihn speichert (UTC, Millisekunden) */
+    public static function storage(\DateTimeInterface $at): string
+    {
+        return \DateTimeImmutable::createFromInterface($at)->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.v');
+    }
 }

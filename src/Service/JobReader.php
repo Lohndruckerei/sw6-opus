@@ -41,7 +41,6 @@ class JobReader
         private readonly StationAccess $stationAccess,
         private readonly SettingCatalog $settingCatalog,
         private readonly ChecklistResolver $checklistResolver,
-        private readonly ShipmentGroupReader $shipmentGroupReader,
         private readonly ?GangReader $gangReader = null,
     ) {
     }
@@ -114,7 +113,6 @@ class JobReader
 
         $columns = ['waiting' => [], 'inProgress' => [], 'blocked' => [], 'done' => []];
         $upcoming = 0;
-        $matched = [];
         foreach ($rows as $row) {
             if (!self::matches(self::filterBrief($row), $term, $materials)) {
                 continue;
@@ -124,13 +122,6 @@ class JobReader
                 ++$upcoming;
                 continue;
             }
-            $matched[] = $row + ['ready' => $ready];
-        }
-        // 0.12: Sammelversand – Versand-Schritte, die auf ihre Gruppe warten, stehen mit ready false in „wartet“
-        $groups = $this->shipmentGroupReader->forJobs(array_values(array_unique(array_column($matched, 'job_id'))), $context);
-        foreach ($matched as $row) {
-            $group = $groups[$row['job_id']] ?? null;
-            $held = $group !== null && $group['stepId'] === $row['step_id'] && $group['held'];
             $column = match ($row['status']) {
                 StepStatus::WAITING => 'waiting',
                 StepStatus::IN_PROGRESS => 'inProgress',
@@ -142,7 +133,7 @@ class JobReader
                 'stepId' => $row['step_id'],
                 'jobId' => $row['job_id'],
                 'job' => ['urgency' => OpusTime::urgency($due), 'priority' => (int) $row['priority'], 'dueDate' => OpusTime::date($due)],
-                'waitingSince' => $row['ready'] && !$held ? OpusTime::dateTime(self::utc($row['ready_at'])) : null,
+                'waitingSince' => $ready ? OpusTime::dateTime(self::utc($row['ready_at'])) : null,
                 'startedAt' => OpusTime::dateTime(self::utc($row['started_at'])),
                 'finishedAt' => OpusTime::dateTime(self::utc($row['finished_at'])),
                 'ref' => $row,
@@ -189,20 +180,14 @@ class JobReader
                 }
                 $step = $sorted[$index];
                 $isReady = StepFlow::readiness($sorted)[$step->getId()];
-                $group = $groups[$job->getId()] ?? null;
-                $group = $group !== null && $group['stepId'] === $step->getId() ? $group : null;
-                $held = $group !== null && $group['held'];
                 $brief = $briefs[$job->getId()] ??= $this->brief($job, $context, $light['ref']);
-                $item = $this->queueItem($step, $sorted, $index, $isReady && !$held, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted))
+                $item = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted))
                     + ['settings' => $this->stepSettings($step->getSettings(), $this->actorResolver->resolve($context)->german)]; // 0.28: z. B. Schnittart am Plotter
-                if ($group !== null) {
-                    $item['allowedActions'] = self::groupActions(StepFlow::allowedActions($step, $isReady, $job->getStatus()), $group);
-                }
                 $gang = $gangs[$job->getId()] ?? null;
                 if ($gang !== null && $this->gangReader !== null) {
                     $gang = ['share' => $gang['share']] + ($queueGangs[$gang['gangId']] ??= $this->gangReader->queueGang($gang, $stationId, $context));
                 }
-                $items[] = $item + ['collect' => $group['collect'] ?? null, 'gang' => $gang];
+                $items[] = $item + ['gang' => $gang];
             }
             $columns[$name] = $items;
         }
@@ -485,23 +470,6 @@ class JobReader
     }
 
     /**
-     * 0.12: Aktionen am Versand-Schritt einer Sendungsgruppe – nie finish (nur je Gruppe), kein start, solange sie sammelt.
-     *
-     * @param list<string>         $actions
-     * @param array<string, mixed> $group
-     *
-     * @return list<string>
-     */
-    private static function groupActions(array $actions, array $group): array
-    {
-        if (!$group['open']) {
-            return $actions;
-        }
-
-        return array_values(array_diff($actions, $group['held'] ? ['start', 'finish'] : ['finish']));
-    }
-
-    /**
      * 0.9: Kennzeichen am Listeneintrag (queueItem.repeatOf) aus dem Schnappschuss am Job.
      *
      * @param array<string, mixed>|null $repeatOf
@@ -608,16 +576,10 @@ class JobReader
         $this->types = $this->settingCatalog->types();
         $this->briefs = $this->stationBriefs();
         $steps = [];
-        $groupInfo = $this->shipmentGroupReader->forJobs([$job->getId()], $context)[$job->getId()] ?? null;
         foreach ($sorted as $index => $step) {
-            // 0.12: Versand-Schritt in einer Sendungsgruppe – ready erst, wenn die Gruppe vollständig ist; nie einzeln „Fertig“
-            $group = $groupInfo !== null && $groupInfo['stepId'] === $step->getId() ? $groupInfo : null;
-            $formatted = $this->formatStep($step, $index + 1, $ready[$step->getId()] && !($group['held'] ?? false), $job->getStatus(), $german);
-            if ($group !== null) {
-                $formatted['allowedActions'] = self::groupActions(StepFlow::allowedActions($step, $ready[$step->getId()], $job->getStatus()), $group);
-            }
-            // 0.11: Prüfliste mit Sollwerten aus dem Job (nach den Einstellungen, wie im Vertrag); 0.12 collect danach
-            $formatted = \array_slice($formatted, 0, 5, true) + ['checklist' => $this->checklistResolver->forStep($job, $step, $sorted, $german), 'collect' => $group['collect'] ?? null] + $formatted;
+            $formatted = $this->formatStep($step, $index + 1, $ready[$step->getId()], $job->getStatus(), $german);
+            // 0.11: Prüfliste mit Sollwerten aus dem Job (nach den Einstellungen, wie im Vertrag)
+            $formatted = \array_slice($formatted, 0, 5, true) + ['checklist' => $this->checklistResolver->forStep($job, $step, $sorted, $german)] + $formatted;
             if ($visible !== null && $step->getStationId() !== null && !\in_array(strtolower($step->getStationId()), $visible, true)) {
                 $formatted['allowedActions'] = array_values(array_diff($formatted['allowedActions'], self::STATION_WORK_ACTIONS));
             }

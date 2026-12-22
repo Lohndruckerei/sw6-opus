@@ -287,7 +287,7 @@ class ReplacementService
             foreach ($files as $file) {
                 $file['id'] = Uuid::randomBytes();
                 $file['job_id'] = Uuid::fromHexToBytes($jobId);
-                $file['created_at'] = ShipmentGroupKeeper::storage($now);
+                $file['created_at'] = OpusTime::storage($now);
                 $file['updated_at'] = null;
                 $this->connection->insert('ld_opus_job_file', $file);
                 $version ??= $file['version_number'] !== null ? (int) $file['version_number'] : null;
@@ -320,7 +320,7 @@ class ReplacementService
             'actor_type' => $actor->type,
             'user_id' => $actor->userId !== null ? Uuid::fromHexToBytes($actor->userId) : null,
             'actor_name' => $actor->name,
-            'created_at' => ShipmentGroupKeeper::storage($at),
+            'created_at' => OpusTime::storage($at),
         ]);
     }
 

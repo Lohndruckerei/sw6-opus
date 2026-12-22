@@ -41,7 +41,7 @@ class OrdoPathService
     public const PROBLEM_HANDLER = 'opus.problem';
     public const OPEN_ACTION = 'specific:opus_open';
     public const OPEN_HANDLER = 'opus.open';
-    /** Abschnitt Versand: Verpackung mit Sammelversand (Code shipping) und Versand (Code vers) */
+    /** Abschnitt Versand: Verpackung (Code shipping) und Versand (Code vers) */
     public const SHIPPING_CODES = [StationCode::SHIPPING, 'vers'];
     /** Ordo-Positionsstatus der Datenprüfung: der Ordo-Halt bleibt, bis Proba wieder freigibt (5.13.5) */
     public const ARTWORK_STATES = ['awaiting_artwork', 'artwork_check', 'artwork_rejected', 'awaiting_approval'];
@@ -55,7 +55,6 @@ class OrdoPathService
         private readonly DefinitionInstanceRegistry $registry,
         private readonly JobService $jobService,
         private readonly ActorResolver $actorResolver,
-        private readonly ?OutboxProbe $outbox = null,
         private readonly ?GangService $gangService = null,
         private readonly ?GangReader $gangReader = null,
     ) {
@@ -139,7 +138,7 @@ class OrdoPathService
                 'state' => $state,
                 'stationTypeKey' => self::STATION_TYPE,
                 'skippable' => $skippable,
-                'actions' => $isCurrent ? self::actions($step, $section, $skippable, $this->viaGroup($job->getId(), $step)) : [],
+                'actions' => $isCurrent ? self::actions($step, $section, $skippable) : [],
             ];
             if ($step->getStationId() !== null) {
                 $entry['stationRef'] = self::STATION_TYPE . ':' . $step->getStationId();
@@ -222,14 +221,10 @@ class OrdoPathService
                 if ($step->getStatus() === StepStatus::BLOCKED) {
                     throw new \DomainException($german ? 'Der Schritt ist angehalten. Zuerst das Problem lösen bzw. fortsetzen.' : 'The step is on hold. Resolve the problem first.');
                 }
-                if ($this->inOpenGroup($job->getId(), $step)) {
-                    throw new \DomainException(self::viaGroupText($german));
-                }
                 // 0.21: in einer Sammelform meldet forward die ganze Sammelform an dieser Maschine fertig
                 if ($this->gangService?->forwardFromOrdo($job, $step, $reason, $eventId, $context)) {
                     return;
                 }
-                // 0.20: ohne Gruppe bei ausgeschaltetem Korb ordnet finish zuerst zu und lehnt dann mit SHIPPING_VIA_GROUP ab
                 $this->eventBuilder->claimEventId($eventId, [OpusStepEvent::STEP_FINISHED]);
                 $this->stepService->finish($step->getId(), $step->getStatus(), $reason, $context);
 
@@ -478,50 +473,12 @@ class OrdoPathService
     }
 
     /**
-     * 0.12/0.19/0.20: Läuft der Verpackungs-Schritt über die Sendungsgruppe („Versand fertig“ nur je Sendung in Opus, kein
-     * forward)? Ja in einer offenen Gruppe; ohne Gruppe, wenn Vecturas Ausgangskorb aus ist (0.20: Zuordnung spätestens beim
-     * Fertigmelden). Ohne Gruppe bei aktivem Korb (0.19 §2) ist er ein gewöhnlicher Schritt mit forward.
-     */
-    private function viaGroup(string $jobId, OpusJobStepEntity $step): bool
-    {
-        if ($step->getStation()?->getCode() !== StationCode::SHIPPING) {
-            return false;
-        }
-        $row = $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(j.order_id)) AS order_id, g.status FROM ld_opus_job j LEFT JOIN ld_opus_shipment_group g ON g.id = j.shipment_group_id WHERE j.id = :id',
-            ['id' => Uuid::fromHexToBytes($jobId)],
-        );
-        if ($row === false) {
-            return false;
-        }
-        if ($row['status'] !== null) {
-            return $row['status'] !== ShipmentGroupReader::DONE;
-        }
-
-        return $this->outbox !== null && !$this->outbox->activeForOrder($row['order_id']);
-    }
-
-    /** 0.12: Verpackungs-Schritt eines Jobs in einer offenen Sendungsgruppe */
-    private function inOpenGroup(string $jobId, OpusJobStepEntity $step): bool
-    {
-        return $step->getStation()?->getCode() === StationCode::SHIPPING && $this->connection->fetchOne(
-            'SELECT 1 FROM ld_opus_job j JOIN ld_opus_shipment_group g ON g.id = j.shipment_group_id WHERE j.id = :id AND g.status <> :done',
-            ['id' => Uuid::fromHexToBytes($jobId), 'done' => ShipmentGroupReader::DONE],
-        ) !== false;
-    }
-
-    private static function viaGroupText(bool $german): string
-    {
-        return $german ? '„Versand fertig“ gibt es je Sendung in der Versand-Ansicht von Opus.' : '“Shipping done” is per shipment in Opus’ shipping view.';
-    }
-
-    /**
      * @return list<string|array<string, mixed>>
      */
-    private static function actions(OpusJobStepEntity $step, string $section, bool $skippable, bool $viaGroup): array
+    private static function actions(OpusJobStepEntity $step, string $section, bool $skippable): array
     {
         $actions = [];
-        if ($step->getStatus() !== StepStatus::BLOCKED && $step->getStationId() !== null && !$viaGroup) {
+        if ($step->getStatus() !== StepStatus::BLOCKED && $step->getStationId() !== null) {
             $actions[] = 'forward';
         }
         $actions[] = 'back';
@@ -537,9 +494,6 @@ class OrdoPathService
 
     private static function message(OpusException $e, bool $german): string
     {
-        if ($e->getErrorCode() === OpusException::SHIPPING_VIA_GROUP) {
-            return self::viaGroupText($german);
-        }
         if ($e->getErrorCode() === OpusException::CHECKLIST_INCOMPLETE) {
             return $german ? 'Dieser Schritt hat eine Prüfliste: bitte in Opus abhaken und quittieren („In Opus öffnen“).' : 'This step has a checklist: please tick and confirm it in Opus.';
         }

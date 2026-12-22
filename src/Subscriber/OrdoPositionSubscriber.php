@@ -10,8 +10,6 @@ use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Service\Actor;
 use Lohndruckerei\Opus\Service\JobService;
 use Lohndruckerei\Opus\Service\OrdoPathService;
-use Lohndruckerei\Opus\Service\PendingPositions;
-use Lohndruckerei\Opus\Service\ShipmentGroupKeeper;
 use Lohndruckerei\Opus\Service\StepService;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
@@ -20,7 +18,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Vertrag 0.6 (d): Job abbrechen, wenn eine Position in Ordo nicht mehr intern ist. Hört lose auf Ordos Ereignisse
@@ -35,9 +32,6 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  *   proba.artwork.released an; gibt es schon einen Job, bleibt es bei ihm (idempotent).
  * - ordo.position.state_changed mit to shipped/delivered (Probedurchlauf 09.12., „Weg b“): außerhalb von Opus versendet →
  *   offenen Job der Position schließen (StepService::closeShippedElsewhere), für alle normalen Jobs, mit und ohne Druck.
- * - 0.17 (R-OD-1 a): Sendungen warten auch auf Druckpositionen ohne Job. Storno und Versand merkt sich Opus je Position
- *   (PendingPositions::close, auch ohne Job); danach und bei jedem target_changed (beide Richtungen) bewertet
- *   ShipmentGroupKeeper::reviewOrder die offenen Sendungen der Bestellung neu und versendet die Ereignisse.
  *
  * - 0.18 (Ordo 1.22, 5.13.6): to on_hold → aktueller Schritt blocked ordo_hold; danach in der Datenprüfung bleibt der Halt,
  *   sonst werden nur die ordo_hold-Schritte frei; released mit afterArtworkRequest → derselbe Job beginnt beim RIP neu
@@ -64,9 +58,6 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
         private readonly ?JobService $jobService = null,
         private readonly ?Connection $connection = null,
         private readonly ?object $positionTargetProvider = null,
-        private readonly ?PendingPositions $pending = null,
-        private readonly ?ShipmentGroupKeeper $keeper = null,
-        private readonly ?EventDispatcherInterface $eventDispatcher = null,
         private readonly ?OrdoPathService $ordoPath = null,
     ) {
     }
@@ -82,22 +73,15 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
     public function onTargetChanged(object $event): void
     {
         $target = self::values($event, 'target');
-        if ($target === null) {
+        if ($target === null || ($target['internal'] ?? null) !== false || ($target['previousTarget'] ?? null) !== self::TARGET_INTERNAL) {
             return;
         }
         $context = self::context($event);
-        // 0.17: neues Ziel – Sendungen der Bestellung neu bewerten (nach dem Abbruch eines Jobs, unten)
-        if (($target['internal'] ?? null) !== false || ($target['previousTarget'] ?? null) !== self::TARGET_INTERNAL) {
-            $this->run(self::TARGET_CHANGED, $target, fn () => $this->review((string) $target['lineItemId'], null, $context));
-
-            return;
-        }
         $this->run(self::TARGET_CHANGED, $target, function () use ($target, $context): void {
             $supplier = $this->supplierName($target['supplierId'] ?? null, $context) ?? 'anderen Lieferanten';
             $why = self::text($target['reason'] ?? null);
             $reason = 'Umgeleitet an ' . $supplier . ($why !== null && !\in_array($why, ['automatic', 'manual'], true) ? ': ' . $why : '');
             $this->stepService->cancelForLineItem((string) $target['lineItemId'], CancelReason::TARGET_CHANGED, $reason, self::actor(), self::note($target), $context);
-            $this->review((string) $target['lineItemId'], null, $context);
         });
     }
 
@@ -128,7 +112,6 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
             $context = self::context($event);
             $this->run(self::STATE_CHANGED, $position, function () use ($position, $context): void {
                 $this->stepService->closeShippedElsewhere((string) $position['lineItemId'], 'Außerhalb von Opus versendet', self::actor(), self::note($position), $context);
-                $this->review((string) $position['lineItemId'], PendingPositions::CLOSED_SHIPPED, $context);
             });
 
             return;
@@ -141,26 +124,7 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
             $why = self::text($position['reason'] ?? null);
             $reason = 'Position storniert' . ($why !== null ? ': ' . $why : '');
             $this->stepService->cancelForLineItem((string) $position['lineItemId'], CancelReason::POSITION_CANCELLED, $reason, self::actor(), self::note($position), $context);
-            $this->review((string) $position['lineItemId'], PendingPositions::CLOSED_CANCELLED, $context);
         });
-    }
-
-    /**
-     * 0.17: Storno/Versand der Position merken (auch ohne Job) und die offenen Sendungen der Bestellung neu bewerten.
-     * Idempotent: die Bewertung richtet sich nur nach dem Stand, das Protokoll nur nach geänderten Listen.
-     */
-    private function review(string $lineItemId, ?string $closed, Context $context): void
-    {
-        if ($this->pending === null || $this->keeper === null || !Uuid::isValid($lineItemId)) {
-            return;
-        }
-        $orderId = $closed !== null ? $this->pending->close($lineItemId, $closed) : $this->pending->orderOf($lineItemId);
-        if ($orderId === null) {
-            return;
-        }
-        foreach ($this->keeper->reviewOrder($orderId, self::actor(), $context) as $event) {
-            $this->eventDispatcher?->dispatch($event, $event->getName());
-        }
     }
 
     /**
@@ -206,7 +170,7 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
      */
     public static function requiresArtwork(array $payload): bool
     {
-        return PendingPositions::requiresArtwork($payload);
+        return \is_array($payload['ldMensura']['configuration'] ?? null) || ($payload['ldProba']['required'] ?? false) === true;
     }
 
     /**

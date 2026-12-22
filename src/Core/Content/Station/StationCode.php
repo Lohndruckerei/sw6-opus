@@ -12,7 +12,7 @@ final class StationCode
 {
     /** Datenprüfung: wird bei der Übergabe aus Proba automatisch erledigt (INTEGRATION, Q32) */
     public const DATA_CHECK = 'data_check';
-    /** 0.12: Versand – Sammelversand je Sendungsgruppe, „Versand fertig“ meldet an Vectura */
+    /** Verpackung: gewöhnlicher Schritt je Position; Bündeln, Versenden und Abholbereit macht Vectura (0.30) */
     public const SHIPPING = 'shipping';
 
     private function __construct()

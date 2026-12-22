@@ -47,7 +47,6 @@ class JobService
         private readonly Connection $connection,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly RoutingEngine $routingEngine,
-        private readonly ShipmentGroupKeeper $shipmentGroupKeeper,
     ) {
     }
 
@@ -66,7 +65,7 @@ class JobService
      * Position ohne Druck (Zubehör ohne Mensura-Konfiguration und ohne Proba-Pflicht, z. B. Abstandshalter SW10501;
      * Benutzer 09.12.): wie createForLineItem() (idempotent, Protokoll job.created), aber Route nur bis zur Versand-Station
      * (RoutingEngine::routeWithoutPrint) und ohne eigenen Termin der Termin der Bestellung – der späteste Liefertermin
-     * ihrer Positionen –, damit der Job in dieselbe Sendungsgruppe kommt wie die Druckjobs.
+     * ihrer Positionen –, damit der Job denselben Termin hat wie die Druckjobs.
      *
      * @return string Job-ID (neu oder bestehend)
      */
@@ -78,7 +77,7 @@ class JobService
     /**
      * 0.18 (Wareneingang aus Ordo, `ordo.position.goods_received`): Job mit je einem Schritt je Prozess aus $processIds plus
      * Verpackung (RoutingEngine::routeForProcesses); leere Liste = nur Verpackung. Sonst wie createWithoutPrint() (idempotent,
-     * Termin, Sendungsgruppe).
+     * Termin).
      *
      * @param list<string> $processIds
      */
@@ -295,7 +294,7 @@ class JobService
                     'actor_type' => $actor->type,
                     'user_id' => $actor->userId !== null ? Uuid::fromHexToBytes($actor->userId) : null,
                     'actor_name' => $actor->name,
-                    'created_at' => ShipmentGroupKeeper::storage($now),
+                    'created_at' => OpusTime::storage($now),
                 ]);
                 $this->connection->executeStatement('UPDATE ld_opus_job SET revision = revision + 1 WHERE id = :id', ['id' => Uuid::fromHexToBytes($original['id'])]);
             }
@@ -393,7 +392,7 @@ class JobService
 
     /**
      * Position ohne Druck ohne eigenen Termin: der späteste Liefertermin der übrigen Positionen der Bestellung
-     * (`payload.ldDeliveryDate`), damit der Job in die Sendungsgruppe der Druckjobs fällt (gleicher Termin). Null, wenn
+     * (`payload.ldDeliveryDate`), damit der Job denselben Termin hat wie die Druckjobs. Null, wenn
      * keine Position einen Termin hat (z. B. Bestellung nur aus Artikeln ohne Druck); dann gilt der Gesamttermin.
      *
      * @param array<string, mixed> $item
@@ -477,7 +476,7 @@ class JobService
     }
 
     /**
-     * Nach dem Anlegen: opus.job.created, opus.step.ready des ersten Schritts, Sendungsgruppe (0.12).
+     * Nach dem Anlegen: opus.job.created, opus.step.ready des ersten Schritts (immer, auch an der Verpackung).
      */
     private function afterCreate(string $jobId, string $orderLineItemId, Actor $actor, \DateTimeImmutable $createdAt, Context $context): void
     {
@@ -509,12 +508,6 @@ class JobService
             OpusStepEvent::create(OpusStepEvent::JOB_CREATED, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, null, null, $context, $details),
             OpusStepEvent::JOB_CREATED,
         );
-        // 0.12: Job mit Versand-Schritt in seine Sendungsgruppe (macht eine vollständige Gruppe wieder unvollständig)
-        $groupEvents = $this->connection->transactional(function () use ($jobId, $actor, $context): array {
-            $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
-
-            return $context->scope(Context::SYSTEM_SCOPE, fn () => $this->shipmentGroupKeeper->afterChange($jobId, [], $actor, $context));
-        });
         // 0.6: der erste Schritt ist dran
         $first = $this->connection->fetchAssociative(
             'SELECT LOWER(HEX(s.id)) AS id, LOWER(HEX(s.station_id)) AS station_id, st.name, s.note, LOWER(HEX(s.process_id)) AS process_id, p.name AS process_name
@@ -522,11 +515,7 @@ class JobService
              WHERE s.job_id = :id ORDER BY s.position LIMIT 1',
             ['id' => Uuid::fromHexToBytes($jobId)],
         );
-        // 0.17: Ist der erste Schritt schon der Versand-Schritt (Job ohne Druck), entscheidet die Sendungsgruppe: wartet sie,
-        // kein opus.step.ready (nur collect_waiting); wird sie gerade vollständig, kommt step.ready von ihr (nicht doppelt)
-        $firstHandled = $first !== false && array_filter($groupEvents, static fn (OpusStepEvent $e) => $e->getStepId() === $first['id']
-            && \in_array($e->getName(), [OpusStepEvent::STEP_READY, OpusStepEvent::STEP_COLLECT_WAITING], true)) !== [];
-        if ($first !== false && !$firstHandled) {
+        if ($first !== false) {
             $this->eventDispatcher->dispatch(
                 OpusStepEvent::create(OpusStepEvent::STEP_READY, $jobId, (string) $job['job_number'], (string) $job['order_id'], $orderLineItemId, (string) $first['id'], $first['station_id'] ?: null, $context, [
                     'stationName' => $first['station_id'] ? (string) $first['name'] : null, 'note' => $first['note'],
@@ -535,9 +524,6 @@ class JobService
                 ] + $details),
                 OpusStepEvent::STEP_READY,
             );
-        }
-        foreach ($groupEvents as $event) {
-            $this->eventDispatcher->dispatch($event, $event->getName());
         }
     }
 

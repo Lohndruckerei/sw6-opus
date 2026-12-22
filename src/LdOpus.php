@@ -18,6 +18,8 @@ class LdOpus extends Plugin
 {
     /**
      * Tabellen des Plugins, abhängige zuerst. Mit jeder neuen Migration ergänzen.
+     * ld_opus_shipment_group, ld_opus_line_item_closed und ld_opus_station_user nutzt Opus seit 0.30 nicht mehr
+     * (Migration1796002600OpusRemoveSecondWays); sie bleiben hier, damit Altstände sauber entfernt werden.
      */
     public const TABLES = [
         // Migration1796000000OpusCore

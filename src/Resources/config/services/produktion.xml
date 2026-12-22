@@ -72,15 +72,12 @@
         <service id="Lohndruckerei\Opus\Service\ChangeLog" public="true"/>
         <service id="Lohndruckerei\Opus\Service\StationService" public="true">
             <argument key="$ldOpusStationRepository" type="service" id="ld_opus_station.repository"/>
-            <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
         </service>
         <!-- Admin-API 0.7: Prozesse und Einstellungsarten pflegen; Einstellungen und Maschinenwahl -->
         <service id="Lohndruckerei\Opus\Routing\SettingCatalog" public="true"/>
         <service id="Lohndruckerei\Opus\Routing\MachineChooser"/>
         <service id="Lohndruckerei\Opus\Service\ProcessService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\ChecklistResolver" public="true"/>
-        <!-- 0.12: Sammelversand an „Versand“ (Sendungsgruppen, Meldung an Vectura) -->
-        <service id="Lohndruckerei\Opus\Service\ShipmentGroupReader" public="true"/>
         <service id="Lohndruckerei\Opus\Service\StepEventBuilder"/>
         <!-- 0.21: Sammelformen (E7) -->
         <service id="Lohndruckerei\Opus\Service\Gang\GangReader" public="true">
@@ -91,23 +88,6 @@
         </service>
         <service id="Lohndruckerei\Opus\Subscriber\GangSubscriber">
             <tag name="kernel.event_subscriber"/>
-        </service>
-        <service id="Lohndruckerei\Opus\Service\ShipmentGroupKeeper" public="true"/>
-        <service id="Lohndruckerei\Opus\Service\OutboxProbe" public="true">
-            <!-- 0.19: Vecturas Ausgangskorb lose erkennen (Dienst-ID Lohndruckerei\Vectura\Service\Dispatch\OutboxService) -->
-            <argument key="$container" type="service" id="service_container"/>
-        </service>
-        <service id="Lohndruckerei\Opus\Service\PendingPositions" public="true">
-            <!-- 0.17: Sendung wartet auf Druckpositionen ohne Job; Ziel aus Ordo, lose; ohne Ordo keine offenen Druckpositionen -->
-            <argument key="$positionTargetProvider" type="service" id="Lohndruckerei\Ordo\Service\PositionTargetProvider" on-invalid="null"/>
-        </service>
-        <service id="Lohndruckerei\Opus\Service\ShipmentActionService" public="true">
-            <argument key="$eventDispatcher" type="service" id="event_dispatcher"/>
-            <argument key="$container" type="service" id="service_container"/>
-        </service>
-        <!-- 0.13 (N6c): Umstellung Verpackung = Sammelstation (aufgerufen von .github/scripts/startdaten/startstationen.py) -->
-        <service id="Lohndruckerei\Opus\Command\PackingStationCommand">
-            <tag name="console.command"/>
         </service>
         <service id="Lohndruckerei\Opus\Service\SettingTypeService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\JobReader" public="true">
@@ -180,10 +160,6 @@
             </call>
         </service>
         <service id="Lohndruckerei\Opus\Subscriber\OrdoComplaintSubscriber">
-            <tag name="kernel.event_subscriber"/>
-        </service>
-        <!-- 0.13.1 (R21-2): offene Sendungen bei Wechsel von Abholung, Versandart oder Lieferadresse anpassen -->
-        <service id="Lohndruckerei\Opus\Subscriber\ShipmentChangeSubscriber">
             <tag name="kernel.event_subscriber"/>
         </service>
         <!-- Probelauf 09.12.: Opus-Fehler ohne Shopwares „Converted binary string“ bei 16 Zeichen ausliefern -->

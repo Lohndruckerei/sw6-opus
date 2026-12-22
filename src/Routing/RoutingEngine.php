@@ -87,8 +87,8 @@ class RoutingEngine
 
     /**
      * Route einer Position ohne Druck (Zubehör, z. B. Abstandshalter SW10501; Benutzer 09.12.): nur der Prozess der
-     * Versand-Station (code shipping, bei der Lohndruckerei „Verpackung“), an genau dieser Station – so kommt der Job in
-     * die Sendungsgruppe der Bestellung. Ohne Versand-Station der letzte aktive Pflichtprozess. Keine Regeln, kein RIP,
+     * Versand-Station (code shipping, bei der Lohndruckerei „Verpackung“), an genau dieser Station.
+     * Ohne Versand-Station der letzte aktive Pflichtprozess. Keine Regeln, kein RIP,
      * kein Druck; „Sortieren/Bündeln“ nur von Hand an der Akte (fertige Ware muss nicht sortiert werden).
      *
      * @return array{steps: list<array<string, mixed>>, priority: int, rules: list<array{id: string, name: string}>, repeat: null}

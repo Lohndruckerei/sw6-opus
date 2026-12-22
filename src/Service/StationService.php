@@ -12,7 +12,6 @@ use Lohndruckerei\Opus\Routing\SettingCatalog;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Stationen pflegen (Admin-API 0.2): anlegen, ändern, löschen, sortieren. Ergebnisse in Vertragsform
@@ -43,8 +42,6 @@ class StationService
         private readonly Connection $connection,
         private readonly ProcessService $processService,
         private readonly SettingCatalog $settingCatalog,
-        private readonly ShipmentGroupKeeper $shipmentGroupKeeper,
-        private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -87,9 +84,6 @@ class StationService
                 $this->processService->apply($values['processId'], ['defaultStationId' => $id], $actor);
             }
         });
-        if ($values['shipping']) {
-            $this->groupShipments($actor, $context);
-        }
 
         return $this->stationReader->station($id, $context) ?? [];
     }
@@ -136,9 +130,6 @@ class StationService
                     $this->legacyRoute($current['id'], $after['processId'], (bool) $after['inDefaultRoute'], $actor);
                 }
             });
-            if ($after['shipping'] && !$current['values']['shipping']) {
-                $this->groupShipments($actor, $context);
-            }
         }
 
         return $this->stationReader->station($current['id'], $context) ?? [];
@@ -289,7 +280,7 @@ class StationService
                 $add('dataCheck', \sprintf('Die Datenprüfung ist schon „%s“. Es kann nur eine geben.', $other), \sprintf('“%s” is already the data check station. There can only be one.', $other));
             }
         }
-        // 0.12: höchstens eine Station „Versand“; nicht zugleich Datenprüfung; abwählen nur ohne offene Sendungsgruppen
+        // 0.12: höchstens eine Station „Versand“; nicht zugleich Datenprüfung
         if (($data['shipping'] ?? false) === true) {
             $other = $this->connection->fetchOne(
                 'SELECT name FROM ld_opus_station WHERE code = :code' . ($ownId !== null ? ' AND id <> :id' : ''),
@@ -300,11 +291,6 @@ class StationService
             } elseif (($data['dataCheck'] ?? false) === true || ($ownId !== null && !\array_key_exists('dataCheck', $data) && $this->connection->fetchOne('SELECT code FROM ld_opus_station WHERE id = :id', ['id' => Uuid::fromHexToBytes($ownId)]) === StationCode::DATA_CHECK)) {
                 $add('shipping', 'Eine Station ist entweder Datenprüfung oder Versand.', 'A station is either data check or shipping.');
             }
-        } elseif (($data['shipping'] ?? null) === false && $ownId !== null && $this->connection->fetchOne(
-            'SELECT 1 FROM ld_opus_shipment_group g WHERE g.status <> :done AND EXISTS (SELECT 1 FROM ld_opus_station s WHERE s.id = :id AND s.code = :code) LIMIT 1',
-            ['done' => 'done', 'id' => Uuid::fromHexToBytes($ownId), 'code' => StationCode::SHIPPING],
-        ) !== false) {
-            $add('shipping', 'Es gibt noch offene Sendungen an „Versand“. Erst versenden oder auflösen, dann abwählen.', 'There are still open shipments at shipping. Ship or dissolve them first.');
         }
         // 0.26: Sammelformen nie an der Versand-Station (wirksame Werte nach dem Speichern)
         if (\array_key_exists('gangs', $data) || \array_key_exists('shipping', $data)) {
@@ -576,16 +562,6 @@ class StationService
         unset($values['dataCheck'], $values['shipping']);
 
         return $values;
-    }
-
-    /**
-     * 0.12: Station ist „Versand“ geworden – offene Jobs mit Schritt dort in Sendungsgruppen einordnen.
-     */
-    private function groupShipments(Actor $actor, Context $context): void
-    {
-        foreach ($this->shipmentGroupKeeper->groupAll($actor, $context) as $event) {
-            $this->eventDispatcher->dispatch($event, $event->getName());
-        }
     }
 
     /**

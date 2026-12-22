@@ -7,20 +7,18 @@ namespace Lohndruckerei\Opus\Service;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\BlockReason;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
-use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 use Lohndruckerei\Opus\Core\Content\Station\StatusMark;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
 use Lohndruckerei\Opus\Service\Gang\GangReader;
 use Shopware\Core\Framework\Context;
 
 /**
- * Baut Ereignisse in Vertragsform (events.schema.json) für StepService und den Sammelversand (0.12).
- * 0.12: an der Station „Versand“ tragen ready/started/finished die Sendungsgruppe (shipmentGroup).
+ * Baut Ereignisse in Vertragsform (events.schema.json) für StepService, GangService und OrdoPathService.
  */
 class StepEventBuilder
 {
     /** Felder, die ein Aufrufer setzen bzw. überschreiben darf */
-    private const EXTRA = ['blockReason', 'blockReasonCode', 'cancelReason', 'cancelReasonCode', 'haltedStepId', 'reroute', 'statusKey', 'statusLabel', 'shipmentGroup', 'note', 'holdJob', 'text', 'workspaceId', 'eventId', 'gang'];
+    private const EXTRA = ['blockReason', 'blockReasonCode', 'cancelReason', 'cancelReasonCode', 'haltedStepId', 'reroute', 'statusKey', 'statusLabel', 'note', 'holdJob', 'text', 'workspaceId', 'eventId', 'gang'];
 
     /** 0.18: eventId von Ordo für das erste passende Ereignis eines Vorgangs (ordo.position_path.execute) */
     private ?string $claimedEventId = null;
@@ -35,7 +33,6 @@ class StepEventBuilder
     private ?string $jointTriggeredBy = null;
 
     public function __construct(
-        private readonly ShipmentGroupReader $shipmentGroupReader,
         private readonly ?GangReader $gangReader = null,
     ) {
     }
@@ -62,7 +59,7 @@ class StepEventBuilder
     }
 
     /**
-     * @param array<string, mixed> $extra z. B. aufgehobener Halt (unblocked), Abbruchgrund (job.cancelled), shipmentGroup
+     * @param array<string, mixed> $extra z. B. aufgehobener Halt (unblocked), Abbruchgrund (job.cancelled)
      */
     public function build(string $name, OpusJobEntity $job, ?OpusJobStepEntity $step, Context $context, Actor $actor, \DateTimeImmutable $at, array $extra = []): OpusStepEvent
     {
@@ -80,10 +77,6 @@ class StepEventBuilder
         };
         $halt = \in_array($name, [OpusStepEvent::STEP_BLOCKED, OpusStepEvent::STEP_PROBLEM_REPORTED], true);
         $code = $halt ? ($extra['blockReasonCode'] ?? $step?->getBlockReasonCode()) : null;
-        if (!\array_key_exists('shipmentGroup', $extra) && $step !== null && $step->getStation()?->getCode() === StationCode::SHIPPING
-            && \in_array($name, [OpusStepEvent::STEP_READY, OpusStepEvent::STEP_STARTED, OpusStepEvent::STEP_FINISHED], true)) {
-            $extra['shipmentGroup'] = $this->shipmentGroupReader->eventGroupForStep($job->getId(), $step->getId());
-        }
 
         // 0.21: Sammelform eines aktiven Mitglieds
         if (!\array_key_exists('gang', $extra) && $this->gangReader !== null) {
@@ -117,7 +110,6 @@ class StepEventBuilder
             'salesChannelId' => $job->getOrder()?->getSalesChannelId(),
             'customerEmail' => $customer?->getEmail(),
             'customerName' => $customer !== null ? trim($customer->getFirstName() . ' ' . $customer->getLastName()) : null,
-            'shipmentGroup' => null,
             'gang' => null,
             // 0.14
             ...JobNumber::fields($job->getBaseNumber(), $job->getKind(), $job->getCounter(), $job->getComplaintId()),

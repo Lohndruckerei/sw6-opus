@@ -59,8 +59,6 @@ class StepService
         private readonly RoutingEngine $routingEngine,
         private readonly MachineChooser $machineChooser,
         private readonly ChecklistResolver $checklistResolver,
-        private readonly ShipmentGroupKeeper $shipments,
-        private readonly ShipmentGroupReader $shipmentReader,
         private readonly StepEventBuilder $eventBuilder,
     ) {
     }
@@ -78,7 +76,6 @@ class StepService
         [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $actor, $context): array {
             $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING], $actor, $context);
             $this->assertReady($job, $step, $sorted, $actor, $context);
-            $this->assertNotCollecting($job, $step, $actor, $context);
             $this->assertMachine($job, $step, $actor, $context);
 
             $now = $this->jobNow($job);
@@ -123,7 +120,6 @@ class StepService
         $actor = $this->actorResolver->resolve($context);
         $this->stationAccess->assertStep($stepId, $context, $actor->german);
         $note = self::clean($note);
-        $this->groupBeforeFinish($stepId, $actor, $context);
 
         $done = false;
         $jobId = $this->runFinish($stepId, $expectedStatus, $note, $note, $actor, $context, $done, $checklist);
@@ -324,7 +320,7 @@ class StepService
         }
 
         $events = [];
-        $groupEvents = $this->lockedJob($jobId, $actor, $context, function (OpusJobEntity $job, array $sorted) use ($stationId, $position, $note, $expectedRevision, $actor, $context, &$events): void {
+        $this->lockedJob($jobId, $actor, $context, function (OpusJobEntity $job, array $sorted) use ($stationId, $position, $note, $expectedRevision, $actor, $context, &$events): void {
             $this->assertRevision($job, $expectedRevision, $actor, $context);
             if ($job->getStatus() === JobStatus::DONE) {
                 throw OpusException::validationFailed([['path' => 'position', 'message' => $actor->german ? 'Der Arbeitsauftrag ist schon fertig, es lassen sich keine Schritte mehr hinzufügen.' : 'The job is already finished; no more steps can be added.']], $actor->german);
@@ -367,12 +363,7 @@ class StepService
             }
             $events = $this->readyEvents($ready, $job, $actor, $now, $context);
         });
-        // 0.12: ein neuer Versand-Schritt kommt in eine Gruppe; dessen opus.step.ready vergibt der Sammelversand
-        $grouped = $this->shipmentReader->forJobs([$jobId])[$jobId] ?? null;
-        if ($grouped !== null && $grouped['open']) {
-            $events = array_values(array_filter($events, static fn (OpusStepEvent $e) => !($e->getName() === OpusStepEvent::STEP_READY && $e->getStepId() === $grouped['stepId'])));
-        }
-        $this->dispatch([...$events, ...$groupEvents]);
+        $this->dispatch($events);
 
         return $this->jobReader->job($jobId, $context);
     }
@@ -1140,12 +1131,9 @@ class StepService
                 $this->log($job, null, 'job.cancelled', ['status' => $old], ['status' => JobStatus::CANCELLED, 'cancelReasonCode' => $code], $logReason, $actor, $at, $context);
                 $this->bump($job);
 
-                $events = [$this->event(OpusStepEvent::JOB_CANCELLED, $job, null, $context, $actor, $at, [
+                return [$this->event(OpusStepEvent::JOB_CANCELLED, $job, null, $context, $actor, $at, [
                     'cancelReason' => $reason, 'cancelReasonCode' => $code, 'haltedStepId' => $halted,
                 ])];
-
-                // 0.12: Job zählt in seiner Sendungsgruppe nicht mehr mit (die übrigen sind ggf. jetzt dran)
-                return $this->shipments->afterChange($job->getId(), $events, $actor, $context);
             });
         });
         $this->dispatch($events);
@@ -1157,24 +1145,17 @@ class StepService
      * Außerhalb von Opus versendet (Probedurchlauf 09.12., Entscheidung Opus-Entwicklung „Weg b“): Ordo meldet die Position
      * als versendet bzw. zugestellt, der normale Job der Position ist aber noch offen (z. B. „Versandbereit“ von Hand in
      * Ordo und Versand über Vectura). Opus räumt nach: alle offenen Schritte (wartend, in Arbeit, angehalten) werden
-     * übersprungen (step.skipped, Grund mit Akteur), der Job ist damit fertig (job.finished), und der Job verlässt seine
-     * offene Sendungsgruppe (shipment.removed, die Gruppe wird neu bewertet). Steht noch ein Schritt vor der Versand-Station
-     * offen (Produktion nicht abgeschlossen), bekommt sein Grund eine Warnung – geschlossen wird trotzdem, damit nichts in
-     * einer Warteschlange hängen bleibt.
+     * übersprungen (step.skipped, Grund mit Akteur), der Job ist damit fertig (job.finished). Steht noch ein Schritt vor der
+     * Versand-Station offen (Produktion nicht abgeschlossen), bekommt sein Grund eine Warnung – geschlossen wird trotzdem,
+     * damit nichts in einer Warteschlange hängen bleibt.
      *
-     * Idempotent: fertige oder abgebrochene Jobs bleiben unverändert (z. B. nach „Versand fertig“ in Opus). Während Opus die
-     * Position selbst versendet („Versand fertig“/„Abholbereit“ im selben Request), greift der Abschluss nicht.
+     * Idempotent: fertige oder abgebrochene Jobs bleiben unverändert (z. B. nach „Fertig“ an der Verpackung).
      *
      * @return string|null Job-ID, wenn ein offener Job geschlossen wurde
      */
     public function closeShippedElsewhere(string $lineItemId, string $reason, Actor $actor, ?string $logNote, Context $context): ?string
     {
         if (!Uuid::isValid($lineItemId)) {
-            return null;
-        }
-        // Opus versendet die Position gerade selbst („Versand fertig“ meldet an Vectura, Ordo schaltet synchron auf shipped):
-        // kein Versand außerhalb von Opus, der Abschluss läuft über ShipmentActionService (Generalprobe 11.12.)
-        if (ShipmentActionService::isOwnShipping($lineItemId)) {
             return null;
         }
         $jobId = $this->connection->fetchOne(
@@ -1220,8 +1201,7 @@ class StepService
                 $this->bump($job);
                 $closed = true;
 
-                // 0.12: ohne offenen Versand-Schritt raus aus der offenen Gruppe (die übrigen sind ggf. jetzt dran)
-                return $this->shipments->afterChange($job->getId(), $events, $actor, $context);
+                return $events;
             });
         });
         $this->dispatch($events);
@@ -1324,23 +1304,6 @@ class StepService
     }
 
     /**
-     * 0.12: Versand-Schritt beim „Versand fertig“ bzw. „Abholbereit“ der Gruppe erledigen (in deren Transaktion);
-     * ohne Status-, „dran“- und Prüflistenprüfung, Hinweis ins Protokoll. Ereignisse versendet der Aufrufer nach dem Commit.
-     *
-     * 0.13: $checked = schon geprüfte und eingefrorene Prüfliste der (letzten) Teilsendung → step.checklist.
-     *
-     * @param array<string, mixed>|null $checked
-     *
-     * @return list<OpusStepEvent>
-     */
-    public function finishForGroup(string $stepId, ?string $note, Actor $actor, Context $context, ?array $checked = null): array
-    {
-        $done = false;
-
-        return $this->runFinishEvents($stepId, null, null, $note, $actor, $context, $done, null, $checked)[1];
-    }
-
-    /**
      * 0.21: Schritt eines Mitglieds beim gemeinsamen „Fertig“ der Sammelform erledigen, in deren Transaktion. Prüft wie
      * „Fertig“ am Arbeitsplatz (Status, dran, Maschine, Prüfliste); $note geht als Hinweis an den nächsten Schritt,
      * $reason ins Protokoll. Ereignisse versendet der Aufrufer nach dem Commit.
@@ -1357,8 +1320,8 @@ class StepService
     }
 
     /**
-     * 0.13: Schritt an der Sammelstation beim „Verpacken beginnen“ der Gruppe (bzw. vor einer Teilsendung) starten,
-     * in deren Transaktion; nur aus waiting, sonst nichts. Ereignisse versendet der Aufrufer nach dem Commit.
+     * 0.21: Schritt eines Mitglieds beim gemeinsamen „Start“ der Sammelform starten, in deren Transaktion;
+     * nur aus waiting, sonst nichts. Ereignisse versendet der Aufrufer nach dem Commit.
      *
      * @return list<OpusStepEvent>
      */
@@ -1396,16 +1359,11 @@ class StepService
     /**
      * @return array{0: OpusJobEntity, 1: list<OpusStepEvent>}
      */
-    private function runFinishEvents(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false, ?array $ticks = null, ?array $frozen = null): array
+    private function runFinishEvents(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false, ?array $ticks = null): array
     {
-        return $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $handoverNote, $reason, $ticks, $frozen, $actor, $context, &$done): array {
+        return $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $handoverNote, $reason, $ticks, $actor, $context, &$done): array {
             if ($expectedStatus !== null) {
                 $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS], $actor, $context);
-                // 0.12: an „Versand“ nur je Sendungsgruppe
-                $group = $this->shipmentReader->forJobs([$job->getId()])[$job->getId()] ?? null;
-                if ($group !== null && $group['open'] && $group['stepId'] === $step->getId()) {
-                    throw OpusException::shippingViaGroup($step->getId(), $group['groupId'], $actor->german, $step->getStation()?->getName() ?? '');
-                }
                 $this->assertMachine($job, $step, $actor, $context);
             } elseif (!\in_array($step->getStatus(), [StepStatus::WAITING, StepStatus::IN_PROGRESS], true)) {
                 return [];
@@ -1431,10 +1389,6 @@ class StepService
                 if ($checked !== null) {
                     $update['checklist'] = $checked;
                 }
-            } elseif ($frozen !== null) {
-                // 0.13: Prüfliste der letzten Teilsendung, geprüft von ShipmentActionService
-                $checked = $frozen;
-                $update['checklist'] = $frozen;
             }
 
             if ($step->getStatus() === StepStatus::WAITING) {
@@ -1637,8 +1591,6 @@ class StepService
 
             // Context::scope setzt den Scope am selben Objekt: die Aktion schreibt mit $context im System-Scope
             $events = $context->scope(Context::SYSTEM_SCOPE, fn () => $action($job, $step, StepFlow::sorted($job->getSteps())));
-            // 0.12: Sendungsgruppe nachführen (Ankunft an „Versand“, Gruppe vollständig, Job raus)
-            $events = $context->scope(Context::SYSTEM_SCOPE, fn () => $this->shipments->afterChange($jobId, $events, $actor, $context));
 
             return [$job, $events];
         });
@@ -1648,12 +1600,10 @@ class StepService
      * Wie locked(), aber für Aktionen am Job (add).
      *
      * @param callable(OpusJobEntity, list<OpusJobStepEntity>): void $action
-     *
-     * @return list<OpusStepEvent> 0.12: Ereignisse des Sammelversands
      */
-    private function lockedJob(string $jobId, Actor $actor, Context $context, callable $action): array
+    private function lockedJob(string $jobId, Actor $actor, Context $context, callable $action): void
     {
-        return $this->connection->transactional(function () use ($jobId, $actor, $context, $action): array {
+        $this->connection->transactional(function () use ($jobId, $actor, $context, $action): void {
             if (Uuid::isValid($jobId)) {
                 $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
             }
@@ -1665,8 +1615,6 @@ class StepService
                 throw OpusException::jobCancelled($job->getJobNumber(), '', JobStatus::CANCELLED, $this->jobReader->format($job, $context), $actor->german);
             }
             $context->scope(Context::SYSTEM_SCOPE, fn () => $action($job, StepFlow::sorted($job->getSteps() ?? [])));
-
-            return $context->scope(Context::SYSTEM_SCOPE, fn () => $this->shipments->afterChange($job->getId(), [], $actor, $context));
         });
     }
 
@@ -1715,28 +1663,6 @@ class StepService
             $step->getStation()?->getName() ?? '',
             $job->getJobNumber(),
             StepFlow::blockingPrevious($sorted, $step->getId())?->getStation()?->getName(),
-            $this->jobReader->format($job, $context),
-            $actor->german,
-        );
-    }
-
-    /**
-     * 0.12: Versand-Schritt, dessen Sendungsgruppe noch unvollständig ist, ist nicht dran (kein „Start“).
-     */
-    private function assertNotCollecting(OpusJobEntity $job, OpusJobStepEntity $step, Actor $actor, Context $context): void
-    {
-        $group = $this->shipmentReader->forJobs([$job->getId()])[$job->getId()] ?? null;
-        if ($group === null || !$group['held'] || $group['stepId'] !== $step->getId()) {
-            return;
-        }
-        $waiting = array_map(static fn (array $w) => $w['jobNumber'], $group['collect']['waitingFor']);
-
-        throw OpusException::stepNotReady(
-            $step->getId(),
-            $step->getStatus(),
-            $step->getStation()?->getName() ?? '',
-            $job->getJobNumber(),
-            $waiting !== [] ? implode(', ', $waiting) : null,
             $this->jobReader->format($job, $context),
             $actor->german,
         );
@@ -1988,36 +1914,6 @@ class StepService
     private function event(string $name, OpusJobEntity $job, ?OpusJobStepEntity $step, Context $context, Actor $actor, \DateTimeImmutable $at, array $extra = []): OpusStepEvent
     {
         return $this->eventBuilder->build($name, $job, $step, $context, $actor, $at, $extra);
-    }
-
-    /**
-     * 0.20 (0.19 §4 ergänzt): Verpackungs-Schritt (Code shipping) ohne Sendungsgruppe vor „Fertig“ bewerten. Ist Vecturas
-     * Ausgangskorb aus, ordnet der ShipmentGroupKeeper ihn wie N6a einer Gruppe zu; danach gilt der Gruppenweg (runFinish
-     * lehnt mit 409 OPUS__SHIPPING_VIA_GROUP ab). Ist der Korb an, ordnet der Keeper nichts zu, es bleibt der gewöhnliche
-     * Schritt. Eigene Transaktion, damit die Zuordnung auch bei der Ablehnung bestehen bleibt.
-     */
-    private function groupBeforeFinish(string $stepId, Actor $actor, Context $context): void
-    {
-        if (!Uuid::isValid($stepId)) {
-            return;
-        }
-        $row = $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(s.job_id)) AS job_id, s.status, st.code, j.shipment_group_id IS NULL AS without_group
-             FROM ld_opus_job_step s JOIN ld_opus_job j ON j.id = s.job_id LEFT JOIN ld_opus_station st ON st.id = s.station_id
-             WHERE s.id = :id',
-            ['id' => Uuid::fromHexToBytes($stepId)],
-        );
-        if ($row === false || $row['code'] !== StationCode::SHIPPING || !(bool) $row['without_group']
-            || !\in_array($row['status'], [StepStatus::WAITING, StepStatus::IN_PROGRESS], true)) {
-            return;
-        }
-        $jobId = (string) $row['job_id'];
-        $events = $this->connection->transactional(function () use ($jobId, $actor, $context): array {
-            $this->connection->executeQuery('SELECT id FROM ld_opus_job WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($jobId)]);
-
-            return $context->scope(Context::SYSTEM_SCOPE, fn () => $this->shipments->sync($jobId, $actor, $context));
-        });
-        $this->dispatch($events);
     }
 
     /**
