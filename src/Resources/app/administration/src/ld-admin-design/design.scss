@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.19.1 (b919683) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.19.4 (b233f54) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -722,6 +722,24 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         gap: 2px;
         padding: 12px 8px;
         overflow-y: auto;
+    }
+
+    // Platzhalter, bis die Gliederung geladen ist (7.49)
+    &__rail-loading {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 10px;
+
+        span {
+            height: 14px;
+            border-radius: 4px;
+            background: $p-border;
+        }
+
+        span:nth-child(even) {
+            width: 70%;
+        }
     }
 
     &__rail-group {

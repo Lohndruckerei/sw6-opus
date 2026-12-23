@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.19.1 (b919683) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.4 (b233f54) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { isFileWindow, isWindowQuery, openFileWindow, workspaces } from '../../workspace';
 
 /**
@@ -49,7 +49,7 @@ export default {
         </button>
     </template>
     <div ref="page" class="ldd-page-frame__page">
-        <ldd-view-note v-if="page.notice" :subject="$tc('ldd-design.viewNote.page')" :who="$tc('ldd-design.viewNote.admin')" />
+        <ldd-view-note v-if="page.notice" :sentence="$tc('ldd-design.viewNote.adminOnly')" />
         <slot v-else />
     </div>
 </ldd-workspace-frame>`,
@@ -96,8 +96,12 @@ export default {
         },
 
         workspaceTitle() {
-            if (this.page.setup || this.page.notice) {
+            if (this.page.setup) {
                 return this.$tc('ldd-design.workspace.setup');
+            }
+            // „Keine Berechtigung“ (7.48): die Seite muss keine Einrichtung sein, deshalb ein neutraler Titel
+            if (this.page.notice) {
+                return this.$tc('ldd-design.workspace.noAccess');
             }
 
             return this.workspace ? this.$tc(this.workspace.title) : this.label;

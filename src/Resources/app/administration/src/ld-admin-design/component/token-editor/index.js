@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.19.1 (b919683) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.4 (b233f54) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Textbaustein pflegen (4.3, DESIGN.md 7.25): Textfeld mit anklickbaren Platzhalter-Chips, die an der Cursorposition einfügen, und
  * Vorschau mit Beispielwerten. Der Baustein speichert nichts; die Seite bindet `v-model` und sichert selbst.

@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.19.1 (b919683) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.4 (b233f54) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Vollbild-Arbeitsplätze (DESIGN.md 7.12), gemeinsam für alle Lohndruckerei-Plugins.
  *
@@ -30,7 +30,7 @@ const OPEN_ROUTES = /^(sw\.login\.|sw\.inactivity\.login)/;
 /** Nach Anmeldung und Seitenwechsel erneut prüfen: Rechte und Plugin-Bundles kommen nach der Anmeldung verzögert. */
 const RECHECK_MS = [0, 300, 1000, 2500];
 /** Stand der Register-Schnittstelle (2 = loadNav/loadNotices/refresh, ab Vorlage 3.0; 3 = Stationen, ab 4.0). */
-const REGISTRY_VERSION = 5;
+const REGISTRY_VERSION = 6;
 /** Liste der Ordo-Arbeitsplätze so lange im Browser behalten (Zähler laufen trotzdem im 60-s-Takt). */
 const STATION_CACHE_MS = 300000;
 /** Schlüssel der Stationstypen „Liste“ aus `entries`: list:<route>/<eintrag> */
@@ -105,6 +105,18 @@ function createRegistry() {
     }
 
     const belongs = (key) => workspaces.some((workspace) => key.startsWith(workspace.privilegePrefix));
+
+    /** Arbeitsplatz-Rolle (auch Chef), für die Shopwares Einstellungsübersicht keinen einzigen Eintrag hätte (4.19.3). */
+    function emptySettings() {
+        const keys = privilegeKeys();
+        if (!keys?.some(belongs)) {
+            return false;
+        }
+        const items = Object.values(Shopware.Store.get('settingsItems')?.settingsGroups || {}).flat();
+        const acl = Shopware.Service('acl');
+
+        return items.length > 0 && !items.some((item) => !item.privilege || acl.can(item.privilege));
+    }
     // Erlaubte fremde Rechte: genauer Schlüssel ('ld_mensura.viewer') oder Präfix ('ld_mensura.*')
     // Auch „Einrichtung ansehen“ (`<key>.setup_view`, 7.46) macht niemanden zum Shop-Benutzer
     const foreignAllowed = (key) => [...setups.values()].some((setup) => setup.privilege === key && key.endsWith('.setup_view'))
@@ -792,6 +804,10 @@ function createRegistry() {
         /** Ziel des Guards für eine Route: true (bleiben) oder die Route des ersten erlaubten Arbeitsplatzes. */
         target(to) {
             const name = String(to?.name || '');
+            // Leere Einstellungsübersicht („Keine Ergebnisse gefunden“): dieselbe Rechte-Seite wie bei anderen Seiten ohne Recht
+            if ((name === 'sw.settings.index' || name.startsWith('sw.settings.index.')) && !registry.isWorkspaceOnly() && emptySettings()) {
+                return { name: 'sw.privilege.error.index' };
+            }
             // „Keine Berechtigung“ entscheidet frameOf (privilegeNotice): von einer eigenen Seite bleibt sie mit Hinweiszeile stehen
             if (!name || OPEN_ROUTES.test(name) || isOwnRoute(name) || !registry.isWorkspaceOnly()) {
                 return true;

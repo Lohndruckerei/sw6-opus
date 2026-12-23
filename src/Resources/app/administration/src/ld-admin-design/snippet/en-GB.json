@@ -51,6 +51,7 @@
             "noAreaTitle": "No work area enabled",
             "noAreaText": "Your user has no rights for a work area of this workspace yet. Please ask an administrator to assign the matching role.",
             "setup": "Setup",
+            "noAccess": "No access",
             "mine": "My workstation",
             "others": "View others",
             "theme": "Appearance",
@@ -367,7 +368,8 @@
             "generic": "You are only viewing this page.",
             "station": "You are only viewing {station}.",
             "who": "{who} can edit it.",
-            "onlyAction": "Only {who} can {action}."
+            "onlyAction": "Only {who} can {action}.",
+            "adminOnly": "This page is only for administrators."
         },
         "reload": {
             "text": "There is a new version. Please reload the page so everything works again.",

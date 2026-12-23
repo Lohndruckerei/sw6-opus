@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.19.1 (b919683) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.4 (b233f54) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
@@ -73,6 +73,10 @@ export default {
                 <mt-icon name="regular-home" size="16px" />
                 <span class="ldd-workspace-frame__rail-text">{{ rail.home.title }}</span>
             </a>
+
+            <div v-if="rail.loading" class="ldd-workspace-frame__rail-loading" role="status" :aria-label="$tc('ldd-design.emptyState.loading')">
+                <span v-for="line in 5" :key="line"></span>
+            </div>
 
             <template v-for="group in rail.groups" :key="group.key">
                 <button
@@ -513,6 +517,8 @@ export default {
             // Letzter Stand der Leiste (Register), damit sie beim Seitenwechsel nicht leer aufblitzt
             nav: workspaces()?.lastNav || {},
             stationNav: workspaces()?.lastStationNav || null,
+            // Erst nach der ersten Antwort steht fest, ob die Leiste aus Stationen oder Arbeitsplätzen gebaut wird (7.49)
+            navReady: !!workspaces()?.navReady,
             hideEmpty: this.readJson('hideEmpty', false),
             notices: [],
             hidden: this.readHidden(),
@@ -607,6 +613,10 @@ export default {
         rail() {
             if (this.stationNav) {
                 return this.stationRail();
+            }
+            // Quelle für Stationen angemeldet, Antwort noch nicht da: Platzhalter, nie erst die alte Gliederung
+            if (!this.navReady && this.registry?.navSource?.()) {
+                return { home: null, groups: [], loading: true };
             }
 
             return {
@@ -766,17 +776,26 @@ export default {
 
         reload() {
             const registry = this.registry;
+            // Stationen gleich mitholen (zwischengespeichert, loadStationNav nutzt dieselbe Abfrage)
+            registry?.loadStations?.();
+            let nav = null;
             registry?.loadNav()
-                .then((nav) => {
-                    this.nav = nav;
-                    registry.lastNav = nav;
+                .then((result) => {
+                    nav = result;
 
-                    return typeof registry.loadStationNav === 'function' ? registry.loadStationNav(nav) : null;
+                    return typeof registry.loadStationNav === 'function' ? registry.loadStationNav(result) : null;
                 })
                 .catch(() => null)
                 .then((stationNav) => {
+                    // Zusammen setzen, damit die Leiste nicht zwischen zwei Gliederungen springt
+                    if (nav) {
+                        this.nav = nav;
+                        registry.lastNav = nav;
+                    }
                     this.stationNav = stationNav || null;
                     registry.lastStationNav = this.stationNav;
+                    this.navReady = true;
+                    registry.navReady = true;
                     this.$emit('nav', this.stationNav);
                 });
             this.registry?.loadNotices().then((notices) => {
