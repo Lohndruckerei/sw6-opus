@@ -27,7 +27,9 @@ export default {
             ? $tc('ld-opus.finish.textNext', 0, { station: nextStation.name })
             : $tc('ld-opus.finish.textLast') }}
     </p>
+    <!-- W-29 (Volltest 3): beim letzten Schritt kommt keine Maschine mehr, also kein Hinweisfeld -->
     <mt-textarea
+        v-if="nextStation"
         v-model="note"
         :label="$tc('ld-opus.finish.noteLabel')"
         :help-text="$tc('ld-opus.finish.noteHelp')"
@@ -95,7 +97,7 @@ export default {
         confirm() {
             const keys = this.quickCheck && this.checklist ? this.checklist.items.map((i) => i.key) : this.checked;
             const checklist = this.checklist ? keys.map((key) => ({ key, ok: true })) : null;
-            this.$emit('confirm', this.note.trim() || null, checklist);
+            this.$emit('confirm', (this.nextStation && this.note.trim()) || null, checklist);
         },
     },
 };

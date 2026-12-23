@@ -31,7 +31,7 @@ export default {
         </ul>
     </template>
     <mt-textarea
-        v-if="mode === 'finish'"
+        v-if="hasNext"
         v-model="note"
         :label="$tc('ld-opus.finish.noteLabel')"
         :help-text="$tc('ld-opus.bulk.noteHelp')"
@@ -41,7 +41,7 @@ export default {
     <p v-if="progress" class="ldd-muted">{{ $tc('ld-opus.bulk.progress', 0, progress) }}</p>
     <template #modal-footer>
         <mt-button variant="secondary" size="small" :disabled="busy" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
-        <mt-button variant="primary" size="small" :disabled="busy || !items.length" @click="$emit('confirm', note.trim() || null)">
+        <mt-button variant="primary" size="small" :disabled="busy || !items.length" @click="$emit('confirm', (hasNext && note.trim()) || null)">
             {{ $tc(mode === 'start' ? 'ld-opus.bulk.startButton' : 'ld-opus.bulk.finishButton', items.length, { n: items.length }) }}
         </mt-button>
     </template>
@@ -70,6 +70,10 @@ export default {
     },
 
     computed: {
+        /** W-29 (Volltest 3): Hinweisfeld nur, wenn mindestens ein Arbeitsauftrag noch an eine Maschine weitergeht */
+        hasNext() {
+            return this.mode === 'finish' && this.items.some((item) => item.nextStation);
+        },
         title() {
             return this.$tc(this.mode === 'start' ? 'ld-opus.bulk.startTitle' : 'ld-opus.bulk.finishTitle', 0, { station: this.stationName });
         },
