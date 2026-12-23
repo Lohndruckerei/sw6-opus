@@ -1,0 +1,9 @@
+import{s as a}from"./setup-api-DcaEy7dw.js";import"./opus-api-B0-mSVX-.js";import{k as u}from"./ld-opus-B4oM3QlY.js";const f={template:`
+<ldd-timeline
+    class="lu-change-log"
+    :entries="timeline"
+    :loading="isLoading"
+    :error="error"
+    :empty-text="$tc('ld-opus.setup.historyEmpty')"
+    group-by-day
+/>`,props:{kind:{type:String,required:!0,validator:t=>["station","rule","user","process","settingType"].includes(t)},itemId:{type:String,required:!0}},data(){return{entries:[],isLoading:!1,error:null}},computed:{timeline(){return this.entries.map((t,i)=>{var r;return{key:i,at:t.createdAt,who:((r=t.actor)==null?void 0:r.name)||"",text:this.$tc(`ld-opus.setup.logActions.${t.action}`),detail:this.fields(t)||null,state:t.action==="deleted"?"warn":t.action==="created"?"ok":"info"}})}},created(){this.load()},methods:{async load(){this.isLoading=!0;try{const t={station:a.stationLog,rule:a.ruleLog,process:a.processLog,settingType:a.settingTypeLog}[this.kind],i=await t(this.itemId);this.entries=i.entries}catch(t){this.error=u(t).detail||this.$tc("ld-opus.errors.load")}finally{this.isLoading=!1}},fields(t){var d;const i=((d=Shopware.Store.get("session"))==null?void 0:d.currentLocale)||"de-DE",r=Object.keys({...t.oldValue||{},...t.newValue||{}}).filter(e=>e!=="stationIds"),n=e=>Array.isArray(e)&&e.every(o=>typeof o=="string")?e.length?e.join(", "):"–":e&&typeof e=="object"&&typeof e["de-DE"]=="string"?e[i]||e["de-DE"]:e&&typeof e=="object"&&typeof e.label=="string"?e.label:e==null?"–":typeof e=="object"?"…":String(e),l=e=>{const o=`ld-opus.setup.fields.${e}`,s=this.$tc(o);return s===o?e:s};return r.map(e=>{var o,s;return t.action==="updated"||t.action==="reordered"?`${l(e)}: ${n((o=t.oldValue)==null?void 0:o[e])} → ${n((s=t.newValue)==null?void 0:s[e])}`:l(e)}).join(" · ")}}};export{f as default};
