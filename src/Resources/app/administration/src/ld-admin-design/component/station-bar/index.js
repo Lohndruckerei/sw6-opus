@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.19.4 (b233f54) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.5 (1b4f3cd) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Stationsleiste (ab 4.4, DESIGN.md 7.30, Korrektur AD3, Konzept §11.10): **eine** Zeile direkt unter dem Kopf jeder Station.
  * Links Filter und Suche, rechts die Sonderfunktionen der Station. So findet jeder Benutzer sie an jeder Station an derselben Stelle.

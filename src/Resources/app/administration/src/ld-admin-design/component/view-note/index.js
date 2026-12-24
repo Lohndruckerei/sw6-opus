@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.19.4 (b233f54) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.19.5 (1b4f3cd) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Hinweiszeile „Ansehen ohne Recht“ (DESIGN.md 7.46, ab 4.15, Volltest 2 A-5/A-10/A-38): sagt, **dass** man nur ansieht und **wer**
  * bearbeiten darf, ohne technischen Rechtetext und ohne stille Umleitung. Steht oben auf der Seite, unter dem Stationskopf.

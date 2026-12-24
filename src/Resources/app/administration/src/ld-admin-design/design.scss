@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.19.4 (b233f54) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.19.5 (1b4f3cd) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -38,6 +38,24 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     --ldd-c4: #2b2b33;
     // Merkmal ohne Kategorie (p-chip color="neutral", DESIGN.md 7.3)
     --ldd-neutral: #52667a;
+}
+
+// Flächen, Rahmen, Text und Fokus der Arbeitskarten (4.19.5). An :root statt .ldd-design, damit sie auch in Menüs, Suchtreffern und
+// Dialogen gelten, die außerhalb von .ldd-design hängen. Sie folgen den Meteor-Variablen und damit dem Dunkelmodus. Bis 4.19.4 waren
+// diese Namen nirgends gesetzt: Es galten immer die hellen Ersatzwerte (weiße Zeilen im Dunkelmodus).
+:root {
+    --ldd-surface: #{$p-surface};
+    --ldd-surface-selected: #eef6ff;
+    --ldd-border: #{$p-border};
+    --ldd-text-muted: #{$p-text2};
+    --ldd-focus: #189eff;
+    --ldd-critical: #de294c;
+    --ldd-warning: #ff9800;
+}
+
+:root[data-theme='dark'] {
+    --ldd-surface-selected: rgba(24, 158, 255, .2);
+    --ldd-critical: #ff8a8a;
 }
 
 // ---------- Dunkelmodus (ab 3.0) ----------
