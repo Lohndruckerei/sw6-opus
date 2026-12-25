@@ -50,15 +50,14 @@ try {
     $job = $c->get(ReplacementService::class)->manual($row['id'], ['reason' => 'Fehldruck (Test)', 'quantity' => 1], $admin);
     $id = $job['id'];
     echo 'Ersatz ' . $job['jobNumber'] . ' zu ' . $row['job_number'] . PHP_EOL;
-    $cur = fn () => array_values(array_filter($routes->read($id, $admin)['steps'], fn ($x) => $x['state'] === 'current'))[0] ?? null;
+    $cur = function () use (&$id, $routes, $admin): ?array { return array_values(array_filter($routes->read($id, $admin)['steps'], fn ($x) => $x['state'] === 'current'))[0] ?? null; };
     if ($cur()['status'] === 'blocked') { $steps->unblock($cur()['id'], 'blocked', 'Test', $admin); }
     for ($i = 0; $i < 10 && $cur()['process']['label'] !== 'Druck'; ++$i) { $steps->start($cur()['id'], 'waiting', $admin); $steps->finish($cur()['id'], 'in_progress', null, $admin, null); }
-    $shape = fn () => $conn->fetchAllAssociative('SELECT HEX(id) id, status, HEX(station_id) st, position, settings, instruction FROM ld_opus_job_step WHERE job_id = UNHEX(?) ORDER BY position, id', [$id]);
+    $shape = function () use (&$id, $conn): array { return $conn->fetchAllAssociative('SELECT HEX(id) id, status, HEX(station_id) st, position, settings, instruction FROM ld_opus_job_step WHERE job_id = UNHEX(?) ORDER BY position, id', [$id]); };
     $tasks = fn () => $conn->fetchAllAssociative("SELECT LOWER(HEX(id)) id, type, area, status, data FROM ld_ordo_task WHERE position_id = UNHEX(?) AND status = 'open' AND type = 'problem'", [$row['pos']]);
     $x = $cur();
     $before = $shape();
     $t = $moves->targets($id, $admin);
-    file_put_contents('/tmp/opus-move-targets.json', json_encode($t));
     $flat = [];
     foreach ($t['groups'] as $g) { foreach ($g['targets'] as $v) { $flat[$v['stationId']] = $v + ['group' => $g['key']]; } }
     echo 'Ziele: ' . json_encode(array_map(fn ($g) => [$g['label'], array_map(fn ($v) => $v['name'] . ($v['warning'] ? ' ⚠ ' . $v['warning']['text'] : ''), $g['targets'])], $t['groups']), JSON_UNESCAPED_UNICODE) . PHP_EOL;
@@ -95,6 +94,39 @@ try {
     $steps->start($cur()['id'], 'waiting', $admin);
     $check($fail(fn () => $moves->undo($id, $r['moveId'], $admin)) !== null, 'begonnen: kein Rückgängig mehr');
     $check($fail(fn () => $moves->targets($row['id'], $admin)) !== null, 'Auftrag mit Ordo-Position: geht über Ordo');
+
+    // --- REKLA: echte Reklamation in Ordo mit interner Neuproduktion
+    $oc = $c->get(\Lohndruckerei\Ordo\Controller\Api\ComplaintController::class);
+    $complaints = $prop($oc, 'complaints');
+    $execution = $prop($oc, 'execution');
+    $who = ['type' => 'staff', 'userId' => $source->getUserId(), 'name' => 'Test', 'owner' => 'staff-test'];
+    $ordoOrder = $conn->fetchOne('SELECT LOWER(HEX(ordo_order_id)) FROM ld_ordo_position WHERE id = UNHEX(?)', [$row['pos']]);
+    $cid = $complaints->create($ordoOrder, ['positions' => [['positionId' => $row['pos'], 'quantity' => 1]], 'problemType' => 'print_error', 'description' => 'Streifen im Druck (Test)', 'channel' => 'phone', 'visibleToCustomer' => false], $who, $admin);
+    $complaints->review($cid, null, $who, $admin);
+    $execution->decide($cid, ['resolution' => 'reproduction', 'reason' => 'Test', 'startReplacement' => true], $who, $admin);
+    $rk = $conn->fetchAssociative('SELECT LOWER(HEX(id)) id, job_number FROM ld_opus_job WHERE complaint_id = UNHEX(?)', [$cid]);
+    $check($rk !== false, 'REKLA-Auftrag aus Ordos Reklamation angelegt');
+    $id = $rk['id'];
+    echo 'Ersatz ' . $rk['job_number'] . PHP_EOL;
+    if ($cur()['status'] === 'blocked') { $steps->unblock($cur()['id'], 'blocked', 'Test', $admin); }
+    $ctasks = fn () => array_values(array_filter($conn->fetchAllAssociative("SELECT LOWER(HEX(id)) tid, area, data FROM ld_ordo_task WHERE type = 'complaint_execute' AND status = 'open'"), fn ($k) => str_contains((string) $k['data'], $cid)));
+    foreach (['service' => 'Kundenservice', 'artwork' => 'Datenprüfung'] as $key => $name) {
+        $x = $cur();
+        $r = $moves->move($id, ['toStationId' => $key, 'reason' => 'Farbe unklar'], $admin);
+        $task = $ctasks()[0] ?? null;
+        // Ordo schreibt den Satz der Aufgabe in den Verlauf der Bestellung (Eintrag mit der Aufgaben-ID)
+        $text = $task === null ? '' : (string) json_encode(array_map(fn ($l) => array_filter($l, fn ($v) => is_string($v) && mb_check_encoding($v, 'UTF-8')), $conn->fetchAllAssociative("SELECT message FROM ld_ordo_event WHERE payload LIKE ?", ['%' . $task['tid'] . '%'])), JSON_UNESCAPED_UNICODE);
+        $check($cur()['status'] === 'blocked' && $task !== null && $task['area'] === 'service' && str_contains($text, $rk['job_number']) && str_contains($text, 'Farbe unklar'), 'REKLA an ' . $name . ': angehalten, Aufgabe an der Reklamation', [$cur()['status'], $task['area'] ?? null, $text]);
+        $u = $fail(fn () => $moves->undo($id, $r['moveId'], $admin));
+        $check($u === null && $cur()['status'] === 'waiting' && $cur()['id'] === $x['id'] && $ctasks() === [], 'REKLA Rückgängig: frei, Aufgabe erledigt', [$u, $cur()['status'], count($ctasks())]);
+    }
+    for ($i = 0; $i < 10 && $cur()['process']['label'] !== 'Druck'; ++$i) { $steps->start($cur()['id'], 'waiting', $admin); $steps->finish($cur()['id'], 'in_progress', null, $admin, null); }
+    $x = $cur();
+    $before = $shape();
+    $r = $moves->move($id, ['toStationId' => array_values(array_filter($moves->targets($id, $admin)['groups'], fn ($g) => $g['key'] === 'same'))[0]['targets'][0]['stationId'], 'confirmWarnings' => true], $admin);
+    $check($cur()['id'] === $x['id'] && $cur()['station']['id'] !== $x['station']['id'], 'REKLA: andere Maschine');
+    $u = $fail(fn () => $moves->undo($id, $r['moveId'], $admin));
+    $check($u === null && $shape() === $before, 'REKLA Rückgängig: Weg wie davor', $u);
 } catch (\Throwable $e) {
     $check(false, $e::class . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
 }
