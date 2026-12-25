@@ -407,7 +407,8 @@
             "loadFailed": "Destinations could not be loaded.",
             "from": "from {from}",
             "returnToSender": "Return to sender",
-            "where": "Where to?"
+            "where": "Where to?",
+            "more": "More destinations ({count})"
         },
         "route": {
             "instructionAll": "For all:",

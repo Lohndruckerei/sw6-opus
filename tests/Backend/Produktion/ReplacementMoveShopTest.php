@@ -64,6 +64,7 @@ try {
     $by = fn (string $g) => array_values(array_filter($flat, fn ($v) => $v['group'] === $g && strlen($v['stationId']) === 32));
     $check($t['movable'] && $by('same') !== [] && $by('back') !== [] && $by('handover') !== [] && isset($flat['service'], $flat['artwork']), 'Ziele in allen drei Gruppen, dazu Kundenservice und Datenprüfung');
     $check(!isset($flat[$x['station']['id']]), 'die eigene Maschine fehlt');
+    $check(array_unique(array_column($flat, 'more')) === [false], 'alle Ziele direkt sichtbar (more false)');
 
     $to = $by('same')[0];
     $r = $moves->move($id, ['toStationId' => $to['stationId'], 'reason' => 'Test', 'confirmWarnings' => true], $admin);

@@ -18,7 +18,8 @@
           "enabled": true,
           "blocked": null,
           "warning": null,
-          "hint": "Hält den Auftrag an, der Kundenservice bekommt eine Aufgabe."
+          "hint": "Hält den Auftrag an, der Kundenservice bekommt eine Aufgabe.",
+          "more": false
         },
         {
           "stationId": "artwork",
@@ -28,7 +29,8 @@
           "enabled": true,
           "blocked": null,
           "warning": null,
-          "hint": "Hält den Auftrag an und geht als Aufgabe über den Kundenservice."
+          "hint": "Hält den Auftrag an und geht als Aufgabe über den Kundenservice.",
+          "more": false
         },
         {
           "stationId": "01960000000070008000000000005101",
@@ -38,7 +40,8 @@
           "enabled": true,
           "blocked": null,
           "warning": null,
-          "hint": null
+          "hint": null,
+          "more": false
         }
       ]
     },
@@ -54,7 +57,8 @@
           "enabled": true,
           "blocked": null,
           "warning": null,
-          "hint": null
+          "hint": null,
+          "more": false
         }
       ]
     },
@@ -73,7 +77,8 @@
             "code": "skips",
             "text": "Wird übersprungen: Druck"
           },
-          "hint": null
+          "hint": null,
+          "more": false
         }
       ]
     }

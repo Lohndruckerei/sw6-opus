@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.22.0 (a448ef8) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.22.1 (aa50274) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -4007,4 +4007,23 @@ button.ldd-work-card__flag {
 // am Handy unten über die ganze Breite, damit die Erklärung nicht aus dem Bild läuft
 @media (max-width: 600px) {
     .ldd-work-card__tip { position: fixed; top: auto; right: 8px; bottom: 8px; left: 8px; width: auto; max-width: none; }
+}
+
+// 4.22.1: „Weitere Ziele“ aufklappen
+.ldd-move__more {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    margin: 4px 0 8px;
+    padding: 8px;
+    border: 1px dashed var(--color-border-primary-default, #d1d9e0);
+    border-radius: 6px;
+    background: none;
+    color: var(--ldd-brand);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
 }
