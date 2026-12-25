@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.1 (d5937cb) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.2 (4caae21) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Stationskopf (ab 4.9, DESIGN.md 7.37, Testtag A3 / L3): ein Seitenkopf für alle Stationsseiten, damit sie überall gleich aufgebaut sind.
  *

@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.1 (d5937cb) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.2 (4caae21) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Kartenliste (ab 4.12, DESIGN.md 7.41): Liste aus `ldd-work-card`, an jeder Station gleich: Sammelleiste, „Alle auswählen“, Blättern **und**
  * „Mehr laden“, Leerzustand. Das Plugin liefert die Einträge und baut die Karten im Slot `card`.
@@ -89,7 +89,7 @@ export default {
         nextStepOf: { type: Function, default: null },
         /** 4.22: Props für `ldd-move` ({ labels, workspaceId, … }); `positionIds` ist ohne Angabe die Auswahl */
         move: { type: Object, default: null },
-        /** 4.25: (item, key) => ({ moveButton }) je Eintrag; Vorgabe: die Felder des Eintrags. Für den Hinweis bei gemischter Auswahl. */
+        /** 4.25: (item, key) => ({ moveButton }) je Eintrag bzw. Position; Vorgabe: `positions[]`/`rows[]` zum Schlüssel, sonst der Eintrag (4.25.2). Für den Hinweis bei gemischter Auswahl. */
         toolsOf: { type: Function, default: null },
         /**
          * Auswahl je Position (4.14): `(item) => [positionId, …]` für gruppierte Karten. „Alle auswählen“ und der Zähler
@@ -104,9 +104,11 @@ export default {
             if (!this.move || !(Shopware.Service('acl')?.can('ld_ordo.move') ?? true)) {
                 return null;
             }
+            // wie beim „Weiter“: Schlüssel je Karte bzw. je Position (`selection-keys`)
+            const items = new Map(this.items.flatMap((item) => this.keysOf(item).map((key) => [key, item])));
             const picked = this.selected.map((key) => {
-                const item = this.items.find((entry) => entry[this.itemKey] === key);
-                const tools = item ? (this.toolsOf ? this.toolsOf(item, key) : item) : null;
+                const item = items.get(key);
+                const tools = item ? (this.toolsOf ? this.toolsOf(item, key) : this.entryOf(item, key)) : null;
 
                 return { key, button: tools?.moveButton || null };
             });
@@ -179,6 +181,11 @@ export default {
     methods: {
         keysOf(item) {
             return this.selectionKeys ? this.selectionKeys(item) : [item[this.itemKey]];
+        },
+
+        /** Gruppierte Karte: die Position zum Schlüssel (`positions[]` bzw. `rows[]`), sonst der Eintrag selbst */
+        entryOf(item, key) {
+            return (item.positions || item.rows || []).find((row) => row.id === key || row.positionId === key) || item;
         },
 
         /** Karte gilt als gewählt, wenn alle ihre Schlüssel gewählt sind (mindestens einer vorhanden) */

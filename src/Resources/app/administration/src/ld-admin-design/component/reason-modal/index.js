@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.1 (d5937cb) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.2 (4caae21) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Dialog mit Grund (ab 4.4, DESIGN.md 7.27, Korrektur AD2): Zurückgeben, Problem melden, Anhalten, Lieferant wechseln, Stornieren, Notiz.
  * Ersetzt die gleich gebauten Dialoge in Ordo (lo-transition-modal, lo-complaint-action-modal), Opus (lu-reroute-modal, lu-problem-modal,
