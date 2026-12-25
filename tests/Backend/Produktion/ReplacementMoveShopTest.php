@@ -89,6 +89,14 @@ try {
     $check($cur()['station']['id'] === $akte['returnButton']['target']['stationId'], 'Zurückgeben: Auftrag liegt an der Station, von der er kam', $cur());
     $u = $fail(fn () => $moves->undo($id, $r['moveId'], $admin));
     $check($u === null && $shape() === $before, 'Zurückgeben rückgängig: Weg wie davor', $u);
+    // nach vorn verschoben: zurück geht es an die verlassene Station, nicht an eine nur übersprungene
+    $from = $cur()['station']['id'];
+    $far = $by('handover')[array_key_last($by('handover'))];
+    $r = $moves->move($id, ['toStationId' => $far['stationId'], 'confirmWarnings' => true], $admin);
+    $b = $reader->job($id, $admin)['returnButton'];
+    $check($cur()['station']['id'] === $far['stationId'] && $b['enabled'] && $b['target']['stationId'] === $from, 'nach vorn verschoben an ' . $far['name'] . ': Zurückgeben an die verlassene Station', $b);
+    $u = $fail(fn () => $moves->undo($id, $r['moveId'], $admin));
+    $check($u === null && $shape() === $before, 'nach vorn verschoben, rückgängig: Weg wie davor', $u);
     // Laufzettel: Vorschau legt nichts an, Druck merkt sich den Stand
     $tickets = $c->get(\Lohndruckerei\Opus\Document\JobTicketService::class);
     $docs = fn () => (int) $conn->fetchOne('SELECT COUNT(*) FROM document');

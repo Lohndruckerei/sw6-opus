@@ -104,7 +104,7 @@ export default {
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
                 {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
             </mt-button>
-            <lu-job-file ref="jobFile" :job-id="jobId" :can-work="canWork" :can-plan="canPlan" :shipping-station-ids="shippingStationIds" @loaded="onJobLoaded" />
+            <lu-job-file ref="jobFile" :key="jobId" :job-id="jobId" :can-work="canWork" :can-plan="canPlan" :shipping-station-ids="shippingStationIds" @loaded="onJobLoaded" />
         </template>
 
         <template v-else-if="activeStation">

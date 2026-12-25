@@ -43,7 +43,7 @@ final class ReplacementToolbox
     }
 
     /**
-     * Station, von der der Auftrag kam: der letzte erledigte Schritt vor dem jetzigen an einer anderen, aktiven Maschine.
+     * Station, von der der Auftrag kam: der letzte erledigte oder von Hand verlassene Schritt vor dem jetzigen an einer anderen, aktiven Maschine.
      *
      * @param list<OpusJobStepEntity> $sorted
      *
@@ -57,7 +57,9 @@ final class ReplacementToolbox
                 break;
             }
             $station = $step->getStation();
-            if ($step->getStatus() === StepStatus::DONE && $station !== null && $station->isActive() && $station->getCode() !== StationCode::DATA_CHECK
+            // übersprungen zählt nur, wo der Auftrag wirklich lag: von dort wurde er verschoben
+            $left = $step->getStatus() === StepStatus::SKIPPED && $step->getReroute() !== null;
+            if (($step->getStatus() === StepStatus::DONE || $left) && $station !== null && $station->isActive() && $station->getCode() !== StationCode::DATA_CHECK
                 && $step->getStationId() !== $current?->getStationId()) {
                 $found = ['stationId' => $station->getId(), 'stationName' => $station->getName(), 'workspaceName' => null, 'via' => 'path'];
             }
