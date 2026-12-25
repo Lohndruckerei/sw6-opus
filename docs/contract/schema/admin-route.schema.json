@@ -339,7 +339,7 @@
     },
     "moveTarget": {
       "type": "object",
-      "required": ["stationId", "name", "workspaceName", "waiting", "enabled", "blocked", "warning", "hint"],
+      "required": ["stationId", "name", "workspaceName", "waiting", "enabled", "blocked", "warning", "hint", "more"],
       "additionalProperties": false,
       "description": "0.31.2: Ziel in „Verschieben“, Form wie in Ordos move-targets (Ordo-Vertrag 1.52, 5.34.8)",
       "properties": {
@@ -350,7 +350,8 @@
         "enabled": { "type": "boolean" },
         "blocked": { "type": "null" },
         "warning": { "oneOf": [{ "type": "null" }, { "type": "object", "required": ["code", "text"], "additionalProperties": false, "properties": { "code": { "type": "string" }, "text": { "type": "string" } } }] },
-        "hint": { "type": ["string", "null"] }
+        "hint": { "type": ["string", "null"] },
+        "more": { "type": "boolean", "description": "true = selteneres Ziel, die Oberfläche klappt es unter „Weitere Ziele“ ein. Hier immer false: angeboten werden nur Stationen im Weg, gleiche Arbeit auf anderer Maschine, Kundenservice und Datenprüfung" }
       }
     },
     "moveTargets": {

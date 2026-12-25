@@ -17,6 +17,7 @@ derselbe Knopf, dasselbe Fenster und dieselben Worte (Umgebung LD-DEV, 25.12.202
 - **Kundenservice und Datenprüfung** (`service`, `artwork`): „Problem melden“ (`opus.step.problem_reported`) mit der Nummer des Ersatz-Auftrags im Text. Ordo legt daraus
   wie bisher die Aufgabe beim Kundenservice an: bei REKLA an der Reklamation, bei ND an der ursprünglichen Position. Rückgängig gibt den Schritt frei, Ordo erledigt die Aufgabe.
   War der Auftrag schon angehalten, wird nur gemeldet (`undoable: false`).
+- `more` je Ziel wie in Ordo („Weitere Ziele“), hier immer `false`: Die Liste enthält nur Stationen im Weg, gleiche Arbeit, Kundenservice und Datenprüfung.
 - Recht `ld_opus.worker` und Zuordnung zur Station, an der der Auftrag liegt.
 
 ## 0.31.1 (Entwurf, 25.12.2026): Ordo-Position für „Verschieben“

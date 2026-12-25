@@ -198,6 +198,8 @@ class ReplacementMoveService
         $counts = $this->stationReader->counts($all);
         $target = static fn (string $id, string $name, ?int $waiting, ?array $warning, ?string $hint) => [
             'stationId' => $id, 'name' => $name, 'workspaceName' => null, 'waiting' => $waiting, 'enabled' => true, 'blocked' => null, 'warning' => $warning, 'hint' => $hint,
+            // Ordos Regel „Weitere Ziele“: im Weg, gleiche Arbeit und ein Einstieg je Arbeitsplatz sind direkt sichtbar; mehr bietet diese Liste nicht an
+            'more' => false,
         ];
         $labels = $german
             ? ['back' => 'Zurück an', 'same' => 'Gleiche Arbeit, andere Maschine', 'handover' => 'Abgeben an']
