@@ -1130,6 +1130,15 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
             display: inline-flex;
             gap: 4px;
             align-items: center;
+            flex-wrap: wrap;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        // lange Regelnamen umbrechen statt abschneiden
+        .ldd-chip {
+            max-width: 100%;
+            white-space: normal;
         }
     }
 
