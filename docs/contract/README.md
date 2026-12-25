@@ -6,6 +6,13 @@ Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. So
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
+## 0.31.1 (Entwurf, 25.12.2026): Ordo-Position für „Verschieben“
+
+**Nur ergänzt**, betrifft nur Kern ↔ Arbeitsplatz. `ldd-move` (Admin-Design 7.51) braucht die ID der Ordo-Position; Opus kannte bisher nur die Bestellposition.
+- `queueItem.ordoPositionId`: am Schritt, an dem der Auftrag gerade liegt, sonst `null`.
+- `job.ordoPositionId` und `job.moveIn` in der Akte.
+- Beides kommt aus Ordos Lesedienst `ordo.move_info` (Ordo-Vertrag 1.52, 5.34.4). Ersatz-Aufträge (ND, REKLA) haben keine eigene Ordo-Position: `null`, kein Knopf.
+
 ## 0.31 (Entwurf, 25.12.2026): Produktionsweg
 
 Grundlage: `fragenkatalog/BAUPLAN-VERSCHIEBEN-UND-WEG.md` §1, §3 und §7, Benutzer 25.12.2026: „Alles bauen.“ und „Achte dabei, dass die

@@ -458,6 +458,7 @@ class OrdoPathService
         if ($job === null) {
             return;
         }
+        $restart = $this->restartOnRelease($job->getId(), $to, $moveId, $afterArtworkRequest);
         $held = array_values(array_filter(StepFlow::sorted($job->getSteps() ?? []),
             static fn (OpusJobStepEntity $s) => $s->getStatus() === StepStatus::BLOCKED && $s->getBlockReasonCode() === BlockReason::ORDO_HOLD));
         if (\in_array($to, self::ARTWORK_STATES, true)) {
@@ -474,9 +475,35 @@ class OrdoPathService
             $this->stepService->unblockByIntegration($step->getId(), $step->getBlockPreviousStatus() === StepStatus::IN_PROGRESS ? StepStatus::IN_PROGRESS : StepStatus::WAITING,
                 self::actor(), $from === 'on_hold' ? 'In Ordo fortgesetzt' : 'In Ordo freigegeben', $context);
         }
-        if ($to === 'released' && $afterArtworkRequest !== null && $afterArtworkRequest !== '') {
+        if ($restart) {
             $this->restart($job->getId(), $context);
         }
+    }
+
+    /**
+     * Beginnt der Auftrag jetzt beim ersten Schritt neu? Ordo nennt `afterArtworkRequest` bei einer angenommenen Anfrage erst mit der
+     * Freigabe, bei einer Verschiebung an die Datenprüfung (1.52) aber nur mit der Verschiebung. Darum merkt sich Opus diese am Auftrag
+     * bis zur Freigabe; zurück in die Produktion (Rückgängig) oder eine andere Verschiebung löscht den Merker. `moveId` taugt bei
+     * `released` nicht zur Unterscheidung: Solange der Kundenstand eingefroren ist, trägt auch die echte Freigabe eine. Ein Rückgängig
+     * auf `released` schadet nicht: Dann war noch nichts begonnen, der Auftrag steht schon beim ersten Schritt.
+     */
+    private function restartOnRelease(string $jobId, string $to, ?string $moveId, ?string $afterArtworkRequest): bool
+    {
+        $requested = $afterArtworkRequest !== null && $afterArtworkRequest !== '';
+        $id = ['id' => Uuid::fromHexToBytes($jobId)];
+        if (\in_array($to, self::ARTWORK_STATES, true)) {
+            if ($moveId !== null && $requested) {
+                $this->connection->executeStatement('UPDATE ld_opus_job SET restart_on_release = 1 WHERE id = :id', $id);
+            }
+
+            return false;
+        }
+        if ($to !== 'released' && $to !== 'in_production' && $moveId === null) {
+            return false; // z. B. wartet auf Zahlung: Merker bleibt
+        }
+        $marked = $this->connection->executeStatement('UPDATE ld_opus_job SET restart_on_release = 0 WHERE id = :id AND restart_on_release = 1', $id) > 0;
+
+        return $to === 'released' && ($requested || $marked);
     }
 
     /**

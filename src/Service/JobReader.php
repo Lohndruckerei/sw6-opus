@@ -165,7 +165,7 @@ class JobReader
         // 0.21: Sammelformen der Jobs (aktive Mitgliedschaft), je Sammelform einmal aus Sicht dieser Maschine
         $gangs = $this->gangReader?->activeForJobs(array_keys($jobIds)) ?? [];
         $queueGangs = [];
-        $moves = $this->moveIn($jobs, $context);
+        $moves = $this->ordoMoves($jobs->getElements(), $context);
         foreach ($columns as $name => $list) {
             $items = [];
             foreach ($list as $light) {
@@ -193,7 +193,9 @@ class JobReader
                         'instructions' => ['job' => $job->getInstruction(), 'step' => $step->getInstruction()],
                         'orderDeviation' => $job->getOrderDeviations() !== [],
                         // 0.31: „von Produktion, Sepp: Material fehlt“ nur dort, wo der Job gerade liegt
-                        'moveIn' => StepFlow::current($sorted)?->getId() === $step->getId() ? ($moves[$job->getOrderLineItemId() ?? ''] ?? null) : null];
+                        // 0.31.1: dazu die Ordo-Position für „Verschieben“
+                        'moveIn' => ($here = $job->getKind() === null && StepFlow::current($sorted)?->getId() === $step->getId() ? ($moves[$job->getOrderLineItemId() ?? ''] ?? null) : null)['moveIn'] ?? null,
+                        'ordoPositionId' => $here['positionId'] ?? null];
                 $gang = $gangs[$job->getId()] ?? null;
                 if ($gang !== null && $this->gangReader !== null) {
                     $gang = ['share' => $gang['share']] + ($queueGangs[$gang['gangId']] ??= $this->gangReader->queueGang($gang, $stationId, $context));
@@ -215,26 +217,33 @@ class JobReader
     }
 
     /**
-     * 0.31: Kennzeichen „hierher verschoben“ aus Ordo (5.34.4) je Bestellposition; ohne den Dienst leer.
+     * 0.31: Ordo-Position und Kennzeichen „hierher verschoben“ aus Ordo (5.34.4) je Bestellposition; ohne den Dienst leer.
+     * Ersatz-Aufträge (ND, REKLA) lassen sich nicht über die Position verschieben und fehlen.
      *
-     * @return array<string, array<string, mixed>>
+     * @param array<OpusJobEntity> $jobs
+     *
+     * @return array<string, array{positionId: ?string, moveIn: ?array<string, mixed>}>
      */
-    private function moveIn(OpusJobCollection $jobs, Context $context): array
+    private function ordoMoves(array $jobs, Context $context): array
     {
-        $ids = array_values(array_unique(array_filter(array_map(static fn (OpusJobEntity $j) => $j->getKind() === null ? $j->getOrderLineItemId() : null, $jobs->getElements()))));
+        $ids = array_values(array_unique(array_filter(array_map(static fn (OpusJobEntity $j) => $j->getKind() === null ? $j->getOrderLineItemId() : null, $jobs))));
         if ($ids === [] || $this->ordoMoveInfo === null || !method_exists($this->ordoMoveInfo, 'forLineItems')) {
             return [];
         }
         $result = [];
         foreach ((array) $this->ordoMoveInfo->forLineItems($ids, $context) as $lineItemId => $info) {
-            $move = \is_array($info) ? ($info['moveIn'] ?? null) : null;
-            if (\is_array($move) && isset($move['moveId'], $move['at'])) {
-                $result[(string) $lineItemId] = [
+            if (!\is_array($info)) {
+                continue;
+            }
+            $move = $info['moveIn'] ?? null;
+            $result[(string) $lineItemId] = [
+                'positionId' => \is_string($info['positionId'] ?? null) ? $info['positionId'] : null,
+                'moveIn' => \is_array($move) && isset($move['moveId'], $move['at']) ? [
                     'moveId' => $move['moveId'], 'fromWorkspaceName' => $move['fromWorkspaceName'] ?? null, 'fromStationName' => $move['fromStationName'] ?? null,
                     'userName' => $move['userName'] ?? null, 'reason' => $move['reason'] ?? null, 'text' => $move['text'] ?? null, 'at' => $move['at'],
                     'canUndo' => (bool) ($move['canUndo'] ?? false), 'canReturn' => (bool) ($move['canReturn'] ?? false),
-                ];
-            }
+                ] : null,
+            ];
         }
 
         return $result;
@@ -694,6 +703,9 @@ class JobReader
             'instruction' => $job->getInstruction(),
             'orderDeviation' => $job->getOrderDeviations() !== [],
             'orderDeviations' => $job->getOrderDeviations(),
+            // 0.31.1: Ordo-Position für „Verschieben“ und Kennzeichen „hierher verschoben“ (Ersatz-Aufträge: null)
+            'ordoPositionId' => ($ordo = $current !== null ? ($this->ordoMoves([$job], $context)[$job->getOrderLineItemId() ?? ''] ?? null) : null)['positionId'] ?? null,
+            'moveIn' => $ordo['moveIn'] ?? null,
             'ticket' => self::ticket($job->getTicket()),
             // 0.8: verlässt den geplanten Weg (ab dem ersten Umleiten)
             'offRoute' => $job->getOffRoute(),

@@ -1,5 +1,16 @@
 # Changelog LdOpus
 
+## 0.5.0 – 2026-12-25 (production route)
+
+Core ↔ workplace contract: Admin API 0.31, Ordo contract 1.52. Migration 1796002700. “Move” requires Ordo with contract 1.52 or later.
+
+- Read, preview and save the production route of a work order: machine, settings, sequence, omit or add steps.
+- Level per process and station (view, open steps, full route), privileges `ld_opus.route` and `ld_opus.route_all`.
+- Instructions for all stations and per step, also on the job ticket.
+- Move several steps to other machines; a station with open work cannot be deactivated.
+- Report deviations from the order (`opus.order.deviation_changed`) and route changes (`opus.route.changed`).
+- Ordo “Move”: same work, warnings, moving into Opus stations, undo, clearing a station.
+
 ## 0.4.0 – 2026-12-13 (stations stage 2)
 
 Contract core ↔ workspace: Admin API 0.18.0 (`docs/contract/`, 0.17 and 0.18 additions only). Migration 1796002200.

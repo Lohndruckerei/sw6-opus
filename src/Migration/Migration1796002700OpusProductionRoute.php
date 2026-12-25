@@ -43,6 +43,8 @@ SQL);
         $this->add($connection, 'ld_opus_job', 'instruction', 'JSON NULL');
         $this->add($connection, 'ld_opus_job', 'order_deviations', 'JSON NULL');
         $this->add($connection, 'ld_opus_job', 'route_basis', 'JSON NULL');
+        // In Ordo an die Datenprüfung verschoben: nach der nächsten Freigabe beginnt der Auftrag beim ersten Schritt neu
+        $this->add($connection, 'ld_opus_job', 'restart_on_release', 'TINYINT(1) NOT NULL DEFAULT 0');
         $this->add($connection, 'ld_opus_job_step', 'instruction', 'JSON NULL');
         $this->add($connection, 'ld_opus_job_step', 'manual', 'JSON NULL');
         $this->add($connection, 'ld_opus_station', 'route_level', 'VARCHAR(16) NULL');

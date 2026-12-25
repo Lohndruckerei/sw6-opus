@@ -102,7 +102,7 @@ $legacy = function (string $stationId, array $request, Context $context) {
                 // 0.28 settings, 0.21 gang (die Testjobs sind in keiner Sammelform)
                 $columns[$column][] = $item + ['settings' => $this->stepSettings($step->getSettings(), $this->actorResolver->resolve($context)->german),
                     // 0.31: Anweisungen, Abweichung, „hierher verschoben“ (Testjobs haben nichts davon)
-                    'instructions' => ['job' => null, 'step' => null], 'orderDeviation' => false, 'moveIn' => null, 'gang' => null];
+                    'instructions' => ['job' => null, 'step' => null], 'orderDeviation' => false, 'moveIn' => null, 'ordoPositionId' => null, 'gang' => null];
             }
         }
     }
@@ -223,6 +223,16 @@ try {
         $a = $old($station, $request);
         $fresh();
         $b = $new($station, $request);
+        // 0.31.1: Ordo-Position gegen Ordos Tabelle prüfen; der alte Weg kennt sie nicht, danach zählt der Rest der Antwort
+        foreach (['waiting', 'inProgress', 'blocked', 'done'] as $k) {
+            foreach ($b[$k] as $n => $entry) {
+                $expected = $k === 'done' ? null : ($conn->fetchOne('SELECT LOWER(HEX(id)) FROM ld_ordo_position WHERE order_line_item_id = UNHEX(?)', [$entry['job']['lineItem']['id']]) ?: null);
+                if ($entry['ordoPositionId'] !== $expected) {
+                    $check(false, 'Ordo-Position an der Karte: ' . $name . ' ' . $k, [$entry['ordoPositionId'], $expected]);
+                }
+                $b[$k][$n]['ordoPositionId'] = null;
+            }
+        }
         $sizes = fn (array $r) => array_map(fn ($k) => count($r[$k]), ['waiting', 'inProgress', 'blocked', 'done']) + [4 => $r['upcoming']];
         // Vergleich in JSON-Form (so liefert die Route aus): leere Objekte wie defaults {} sind Objekte, === vergleicht sie nach Identität
         $same = json_encode($a) === json_encode($b);
