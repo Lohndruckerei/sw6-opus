@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.30.0
+  version: 0.31.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -88,6 +88,11 @@ info:
     0.13.1, 0.17) und die eigene Zuordnung Mitarbeiter ↔ Station (0.5) sind entfernt, mit Routen, Feldern, Fehlercodes und
     Ereignissen (Liste: README 0.30). Die Verpackung ist ein gewöhnlicher Schritt je Position; die Zuordnung kommt nur aus
     den Ordo-Arbeitsplätzen. Bricht Bestehendes.
+    **0.31 (Entwurf 25.12.2026, Bauplan „Verschieben und Weg“ §3):** Produktionsweg planen – `job/{jobId}/route` lesen, prüfen
+    (`…/preview`) und in einem Vorgang speichern; Anweisungen je Job und je Schritt; Stufe je Station und Prozess; Rechte
+    `ld_opus.route` und `ld_opus.route_all`; Felder je Prozess; Maschine gestört (`station/{stationId}/disturbance`), wartende
+    Schritte gesammelt verlegen (`…/relocate`); Ereignis `opus.route.changed`. Nur erweitert, eine Ausnahme: `active: false` an einer
+    Station mit offenen Schritten wird abgelehnt (409 `OPUS__STATION_HAS_WORK`). README 0.31.
     Dienste: docs/contract/README.md.
 
     **Ungültige Eingaben (400):** Ein Body, der nicht zum Schema passt (falscher Typ, unbekannter Wert in
@@ -124,6 +129,8 @@ info:
     `ld_opus.admin` Stationen und Routing-Regeln pflegen (0.2). Regeln lesen, Bedingungstypen und Simulator gehen mit
     `ld_opus.viewer`, damit auch die Produktionsleitung ohne Pflegerecht nachsehen kann, warum ein Job eine Station hat ·
     `ld_opus.metrics` Kennzahlen lesen (0.5, setzt viewer voraus; statt viewer in 0.4) ·
+    `ld_opus.route` Produktionsweg anpassen (0.31, setzt viewer voraus; wirkt nur mit der Stufe einer eigenen Station) ·
+    `ld_opus.route_all` Produktionsweg jedes Jobs anpassen, ohne eigene Station (0.31, setzt viewer voraus) ·
     0.7: Prozesse und Einstellungsarten lesen mit `ld_opus.viewer`, pflegen mit `ld_opus.admin`; Maschine eines
     Schritts wählen mit `ld_opus.planner`.
     **Zuordnung (0.5, entschieden vom Benutzer am 03.12.2026):** Wer `ld_opus.planner` oder `ld_opus.admin` hat
@@ -703,7 +710,8 @@ paths:
       summary: Station ändern (0.2), nur geänderte Felder
       description: |
         Änderungen an Name, Kürzel, Farbe und Icon wirken sofort überall (Schritte verweisen auf die Station).
-        `active: false` blendet die Station in Auswahl und Regeln aus; laufende Schritte an ihr bleiben sichtbar und bearbeitbar.
+        `active: false` blendet die Station in Auswahl und Regeln aus. **0.31:** Hat sie offene Schritte, wird das abgelehnt (409
+        `OPUS__STATION_HAS_WORK` mit `meta.openWork`): erst über `relocate-preview` und `relocate` verlegen, dann abschalten.
         `inDefaultRoute` und `position` wirken nur auf neue Jobs (laufende behalten ihre Route).
       operationId: opusStationUpdate
       x-acl: ld_opus.admin
@@ -721,6 +729,13 @@ paths:
             application/json:
               schema: { $ref: 'schema/admin-station.schema.json#/$defs/station' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: 0.31, Station mit offenen Schritten abschalten
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                nochArbeit: { externalValue: 'fixtures/admin/v031/station-has-work.json' }
         '422': { $ref: '#/components/responses/Invalid' }
     delete:
       summary: Station löschen (0.2) – nur ohne Arbeitsschritte und ohne Regeln
@@ -1474,6 +1489,208 @@ paths:
               examples:
                 angehalten: { externalValue: 'fixtures/admin/v021/gang-member-blocked.json' }
         '422': { $ref: '#/components/responses/Invalid' }
+  /_action/ld-opus/job/{jobId}/route:
+    get:
+      summary: Produktionsweg lesen (0.31)
+      description: |
+        Ganzer Weg mit allem, was die Karte „Produktionsweg“ braucht: je Schritt Felder, Anweisung, wählbare Maschinen mit
+        Wartenden und Grund, warum eine nicht passt, dazu der Vorschlag nach den heutigen Regeln. `access` und
+        `steps[].allowedChanges` sagen, was der Aufrufer ändern darf (README 0.31 §3). Ändert nichts.
+      operationId: opusJobRoute
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Weg
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-route.schema.json' }
+              examples:
+                amRip: { externalValue: 'fixtures/admin/v031/route-rip.json' }
+                nurAnsehen: { externalValue: 'fixtures/admin/v031/route-view-only.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      summary: Produktionsweg in einem Vorgang speichern (0.31)
+      description: |
+        Alles oder nichts, eine Transaktion, ein Protokolleintrag `route.changed` (alt/neu), danach `opus.route.changed`.
+        `steps` nennt alle noch nicht begonnenen Schritte in neuer Reihenfolge. Ändert sich nichts, bleibt `revision` gleich, ohne
+        Protokoll und Ereignis. Den Schritt, an dem der Job gerade liegt, bewegt Ordo („Verschieben“), nicht diese Route
+        (README 0.31 §2).
+      operationId: opusJobRouteSave
+      x-acl: ld_opus.route (Stufe der Station, README 0.31 §3), ld_opus.route_all oder ld_opus.planner
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-route.schema.json#/$defs/routeWrite' }
+            examples:
+              planen: { externalValue: 'fixtures/admin/v031/route-save-request.json' }
+              schrittNeuUndWeg: { externalValue: 'fixtures/admin/v031/route-add-step-request.json' }
+      responses:
+        '200':
+          description: gespeicherter Weg
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-route.schema.json' }
+              examples:
+                gespeichert: { externalValue: 'fixtures/admin/v031/route-saved.json' }
+        '403':
+          description: Stufe reicht nicht (`OPUS__ROUTE_NOT_ALLOWED`, `meta.access`)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                nichtErlaubt: { externalValue: 'fixtures/admin/v031/route-not-allowed.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`OPUS__JOB_CHANGED` (Job inzwischen geändert, `meta.job`), `OPUS__JOB_CANCELLED`, `OPUS__ROUTE_CONFIRMATION_REQUIRED` (`meta.warnings`), `OPUS__GANG_DECISION_REQUIRED` bzw. `OPUS__GANG_CHANGED` (`meta.gang`)'
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                bestaetigen: { externalValue: 'fixtures/admin/v031/route-confirmation-required.json' }
+                sammelform: { externalValue: 'fixtures/admin/v031/gang-decision-required.json' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /_action/ld-opus/job/{jobId}/route/preview:
+    post:
+      summary: Vorschau des geänderten Wegs (0.31)
+      description: |
+        Gleicher Body und gleiche Prüfungen wie das Speichern, ändert aber nichts und verlangt keine Bestätigung: Warnungen stehen in
+        `warnings`. Für die Oberfläche nach jeder Änderung, z. B. „Weiß“ gesetzt → welche Maschine passt noch?
+      operationId: opusJobRoutePreview
+      x-acl: ld_opus.route (Stufe der Station), ld_opus.route_all oder ld_opus.planner
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-route.schema.json#/$defs/routeWrite' }
+            examples:
+              weissAufB: { externalValue: 'fixtures/admin/v031/route-preview-request.json' }
+      responses:
+        '200':
+          description: Weg, wie er nach dem Speichern wäre; `job.revision` bleibt der aktuelle Stand
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-route.schema.json' }
+              examples:
+                vorschau: { externalValue: 'fixtures/admin/v031/route-preview.json' }
+        '403':
+          description: Stufe reicht nicht (`OPUS__ROUTE_NOT_ALLOWED`, `meta.access`)
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+              examples:
+                nichtErlaubt: { externalValue: 'fixtures/admin/v031/route-not-allowed.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`OPUS__JOB_CHANGED`, `OPUS__JOB_CANCELLED`'
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /_action/ld-opus/station/{stationId}/disturbance:
+    put:
+      summary: Maschine als gestört melden oder die Meldung ändern (0.31)
+      description: |
+        Opus schlägt die Station nicht mehr vor. Schritte, die dort liegen, bleiben und lassen sich weiter bearbeiten oder mit
+        `relocate` verlegen. Erneuter Aufruf ändert Grund und `until`, `since` bleibt. Protokoll der Station.
+      operationId: opusStationDisturbance
+      x-acl: ld_opus.worker (zugeordnete Station), ld_opus.planner oder ld_opus.admin
+      parameters:
+        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-route.schema.json#/$defs/disturbanceWrite' }
+            examples:
+              gestoert: { externalValue: 'fixtures/admin/v031/disturbance-request.json' }
+      responses:
+        '200':
+          description: Station
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-station.schema.json#/$defs/station' }
+              examples:
+                gestoert: { externalValue: 'fixtures/admin/v031/station-disturbed.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      summary: Störung beenden (0.31)
+      description: |
+        Die Station wird wieder vorgeschlagen. Verlegte Schritte kommen nicht zurück. Ohne Störung ohne Wirkung (200).
+      operationId: opusStationDisturbanceEnd
+      x-acl: ld_opus.worker (zugeordnete Station), ld_opus.planner oder ld_opus.admin
+      parameters:
+        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Station
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-station.schema.json#/$defs/station' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /_action/ld-opus/station/{stationId}/relocate-preview:
+    get:
+      summary: Wartende Schritte einer Station mit möglichen Zielen (0.31)
+      description: |
+        Für „Maschine gestört“ und vor dem Abschalten einer Station. Vorschlag je Schritt = nächste passende Station nach den Regeln,
+        bei mehreren gleich guten die mit den wenigsten Wartenden. Ändert nichts.
+      operationId: opusStationRelocatePreview
+      x-acl: wie relocate
+      parameters:
+        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: verlegbare Schritte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-route.schema.json#/$defs/relocatePreview' }
+              examples:
+                gestoert: { externalValue: 'fixtures/admin/v031/relocate-preview.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /_action/ld-opus/station/{stationId}/relocate:
+    post:
+      summary: Wartende Schritte gesammelt verlegen (0.31)
+      description: |
+        Je Job (bzw. Sammelform) eine eigene Transaktion: Was geht, wird verlegt, der Rest steht mit Grund in `results`. Nur Schritte
+        mit Status `waiting`, nur innerhalb des Prozesses. Protokoll `route.changed` je Job, `opus.route.changed`, und für Schritte,
+        die dran sind, wie bei `step/{stepId}/station` auch `opus.step.ready` für die neue Station.
+      operationId: opusStationRelocate
+      x-acl: ld_opus.route mit Stufe open_steps oder full an dieser zugeordneten Station, ld_opus.route_all, ld_opus.planner oder ld_opus.admin
+      parameters:
+        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-route.schema.json#/$defs/relocateRequest' }
+            examples:
+              nachMimakiB: { externalValue: 'fixtures/admin/v031/relocate-request.json' }
+      responses:
+        '200':
+          description: Ergebnis je Schritt
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-route.schema.json#/$defs/relocateResponse' }
+              examples:
+                teilweise: { externalValue: 'fixtures/admin/v031/relocate-response.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
 components:
   schemas:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }

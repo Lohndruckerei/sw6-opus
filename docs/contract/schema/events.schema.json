@@ -11,9 +11,9 @@
       "enum": [
         "opus.job.created", "opus.job.started", "opus.job.finished", "opus.job.cancelled",
         "opus.step.ready", "opus.step.started", "opus.step.finished", "opus.step.skipped", "opus.step.blocked", "opus.step.unblocked",
-        "opus.step.problem_reported", "opus.step.rerouted"
+        "opus.step.problem_reported", "opus.step.rerouted", "opus.route.changed"
       ],
-      "description": "0.6 neu: opus.job.cancelled, opus.step.ready, opus.step.skipped, opus.step.problem_reported (nur „Problem melden“ am Arbeitsplatz, direkt nach dem zugehörigen opus.step.blocked; nicht beim Datentausch und nicht beim Abbruch – darauf hört die Flow-Vorlage „Problem gemeldet → Kundenservice“, entschieden vom Benutzer 03.12.2026). Reihenfolge innerhalb einer Aktion: siehe README 0.6. 0.8 neu: opus.step.rerouted (Umleiten/Verschieben, README 0.8). 0.30: opus.step.collect_waiting und opus.shipment.pickup_ready (0.12) entfallen."
+      "description": "0.6 neu: opus.job.cancelled, opus.step.ready, opus.step.skipped, opus.step.problem_reported (nur „Problem melden“ am Arbeitsplatz, direkt nach dem zugehörigen opus.step.blocked; nicht beim Datentausch und nicht beim Abbruch – darauf hört die Flow-Vorlage „Problem gemeldet → Kundenservice“, entschieden vom Benutzer 03.12.2026). Reihenfolge innerhalb einer Aktion: siehe README 0.6. 0.8 neu: opus.step.rerouted (Umleiten/Verschieben, README 0.8). 0.30: opus.step.collect_waiting und opus.shipment.pickup_ready (0.12) entfallen. 0.31 neu: opus.route.changed (Produktionsweg geplant oder Schritte gesammelt verlegt)."
     },
     "cancelReasonCode": {
       "enum": ["target_changed", "position_cancelled", "complaint_cancelled"],
@@ -30,6 +30,28 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "route": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["changedStepIds", "addedStepIds", "droppedStepIds", "stationChanged", "settingsChanged", "orderChanged", "instructionChanged", "orderDeviation", "revision"],
+              "additionalProperties": false,
+              "properties": {
+                "changedStepIds": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+                "addedStepIds": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "neu oder zurückgeholt" },
+                "droppedStepIds": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+                "stationChanged": { "type": "boolean" },
+                "settingsChanged": { "type": "boolean" },
+                "orderChanged": { "type": "boolean", "description": "Reihenfolge der Schritte" },
+                "instructionChanged": { "type": "boolean", "description": "nur dass, nie der Text: Flows könnten ihn sonst an Kunden schicken" },
+                "orderDeviation": { "type": "boolean", "description": "wie job.orderDeviation nach der Änderung" },
+                "revision": { "type": "integer", "minimum": 0, "description": "neuer Stand des Jobs" }
+              }
+            },
+            { "type": "null" }
+          ],
+          "description": "0.31: nur bei opus.route.changed, sonst null bzw. fehlt; stepId und stationId sind dann null"
+        },
         "name": { "$ref": "#/$defs/name" },
         "occurredAt": { "type": "string", "format": "date-time", "description": "0.6: Zeitpunkt der Änderung, ISO 8601 mit Versatz (Europe/Berlin), gleich dem Eintrag im Protokoll" },
         "actor": { "$ref": "admin-job.schema.json#/$defs/actor", "description": "0.6: wer ausgelöst hat – user (Admin-Benutzer, mit userId), integration (anderes Plugin, z. B. „Proba“, „Ordo“; userId null) oder system („Automatik“, userId null)" },
@@ -88,7 +110,7 @@
           "else": { "properties": { "statusKey": { "type": "null" }, "statusLabel": { "type": "null" } } }
         },
         {
-          "if": { "properties": { "name": { "enum": ["opus.job.created", "opus.job.finished", "opus.job.cancelled"] } } },
+          "if": { "properties": { "name": { "enum": ["opus.job.created", "opus.job.finished", "opus.job.cancelled", "opus.route.changed"] } } },
           "then": { "properties": { "stepId": { "type": "null" }, "stationId": { "type": "null" }, "stationName": { "type": "null" } } },
           "else": { "properties": { "stepId": { "$ref": "#/$defs/id" } } }
         },
@@ -98,6 +120,7 @@
           "then": { "properties": { "stationName": { "type": "string" } } },
           "else": { "properties": { "stationName": { "type": "null" } } }
         },
+        { "description": "0.31: route nur bei opus.route.changed", "if": { "properties": { "name": { "const": "opus.route.changed" } } }, "then": { "required": ["route", "eventId"], "properties": { "route": { "type": "object" } } }, "else": { "properties": { "route": { "type": "null" } } } },
         { "description": "0.8: reroute nur bei opus.step.rerouted", "if": { "properties": { "name": { "const": "opus.step.rerouted" } } }, "then": { "required": ["reroute", "eventId"], "properties": { "reroute": { "type": "object" } } }, "else": { "properties": { "reroute": { "type": "null" } } } },
         { "if": { "properties": { "name": { "const": "opus.step.unblocked" } } }, "then": { "properties": { "customerActionRequired": { "const": false } } } },
         { "if": { "properties": { "name": { "const": "opus.step.problem_reported" } } }, "then": { "properties": { "blockReasonCode": { "enum": ["data_error", "material_missing", "misprint", "machine_defect", "other", "check_failed"] } } } },

@@ -1,0 +1,155 @@
+{
+  "station": {
+    "id": "01960000000070008000000000005111",
+    "name": "Mimaki A",
+    "shortName": "MA",
+    "color": "c2",
+    "icon": "regular-printer"
+  },
+  "openWork": {
+    "waiting": 2,
+    "upcoming": 1,
+    "inProgress": 1,
+    "blocked": 0
+  },
+  "steps": [
+    {
+      "stepId": "0196000000007000800000000000b203",
+      "job": {
+        "id": "0196000000007000800000000000a002",
+        "jobNumber": "270062 - 1",
+        "label": "Folie 500 × 300 mm"
+      },
+      "revision": 2,
+      "ready": true,
+      "gangId": "0196000000007000800000000000f211",
+      "suggestedStationId": "01960000000070008000000000005112",
+      "machines": [
+        {
+          "station": {
+            "id": "01960000000070008000000000005112",
+            "name": "Mimaki B",
+            "shortName": "MB",
+            "color": "c2",
+            "icon": "regular-printer"
+          },
+          "waiting": 1,
+          "upcoming": 0,
+          "inProgress": 0,
+          "suitable": true,
+          "suggested": true,
+          "selected": false,
+          "issues": []
+        },
+        {
+          "station": {
+            "id": "01960000000070008000000000005114",
+            "name": "Mimaki D",
+            "shortName": "MD",
+            "color": "c2",
+            "icon": "regular-printer"
+          },
+          "waiting": 3,
+          "upcoming": 1,
+          "inProgress": 1,
+          "suitable": true,
+          "suggested": false,
+          "selected": false,
+          "issues": []
+        }
+      ]
+    },
+    {
+      "stepId": "0196000000007000800000000000b303",
+      "job": {
+        "id": "0196000000007000800000000000a003",
+        "jobNumber": "270062 - 2",
+        "label": "Folie 500 × 300 mm"
+      },
+      "revision": 2,
+      "ready": true,
+      "gangId": "0196000000007000800000000000f211",
+      "suggestedStationId": "01960000000070008000000000005112",
+      "machines": [
+        {
+          "station": {
+            "id": "01960000000070008000000000005112",
+            "name": "Mimaki B",
+            "shortName": "MB",
+            "color": "c2",
+            "icon": "regular-printer"
+          },
+          "waiting": 1,
+          "upcoming": 0,
+          "inProgress": 0,
+          "suitable": true,
+          "suggested": true,
+          "selected": false,
+          "issues": []
+        },
+        {
+          "station": {
+            "id": "01960000000070008000000000005114",
+            "name": "Mimaki D",
+            "shortName": "MD",
+            "color": "c2",
+            "icon": "regular-printer"
+          },
+          "waiting": 3,
+          "upcoming": 1,
+          "inProgress": 1,
+          "suitable": true,
+          "suggested": false,
+          "selected": false,
+          "issues": []
+        }
+      ]
+    },
+    {
+      "stepId": "0196000000007000800000000000b103",
+      "job": {
+        "id": "0196000000007000800000000000a001",
+        "jobNumber": "270061 - 1",
+        "label": "Folie 500 × 300 mm"
+      },
+      "revision": 3,
+      "ready": false,
+      "gangId": null,
+      "suggestedStationId": "01960000000070008000000000005112",
+      "machines": [
+        {
+          "station": {
+            "id": "01960000000070008000000000005112",
+            "name": "Mimaki B",
+            "shortName": "MB",
+            "color": "c2",
+            "icon": "regular-printer"
+          },
+          "waiting": 1,
+          "upcoming": 0,
+          "inProgress": 0,
+          "suitable": true,
+          "suggested": true,
+          "selected": false,
+          "issues": []
+        },
+        {
+          "station": {
+            "id": "01960000000070008000000000005114",
+            "name": "Mimaki D",
+            "shortName": "MD",
+            "color": "c2",
+            "icon": "regular-printer"
+          },
+          "waiting": 3,
+          "upcoming": 1,
+          "inProgress": 1,
+          "suitable": true,
+          "suggested": false,
+          "selected": false,
+          "issues": []
+        }
+      ]
+    }
+  ]
+}

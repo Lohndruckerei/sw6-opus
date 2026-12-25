@@ -1,0 +1,32 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "OPUS__ROUTE_CONFIRMATION_REQUIRED",
+      "detail": "Bitte die Warnungen prüfen und bestätigen.",
+      "meta": {
+        "jobId": "0196000000007000800000000000a001",
+        "warnings": [
+          {
+            "key": "machine_unsuitable:b103:5112:print_mode=ws_4c",
+            "code": "machine_unsuitable",
+            "message": "Mimaki B kann „Weiß + 4C“ nicht.",
+            "confirm": true,
+            "stepId": "0196000000007000800000000000b103",
+            "ref": null,
+            "settingKey": "print_mode"
+          },
+          {
+            "key": "order_deviation:b104:laminate=3j-laminat-glanz",
+            "code": "order_deviation",
+            "message": "Bestellt ist „3J Laminat matt“, geplant „3J Laminat glänzend“. Der Auftrag wird gekennzeichnet, die Rechnung bleibt unverändert.",
+            "confirm": true,
+            "stepId": "0196000000007000800000000000b104",
+            "ref": null,
+            "settingKey": "laminate"
+          }
+        ]
+      }
+    }
+  ]
+}

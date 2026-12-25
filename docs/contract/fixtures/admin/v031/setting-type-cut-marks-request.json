@@ -1,0 +1,37 @@
+{
+  "key": "cut_marks",
+  "name": {
+    "de-DE": "Schneidmarken",
+    "en-GB": "Cut marks"
+  },
+  "kind": "select",
+  "options": [
+    {
+      "key": "none",
+      "name": {
+        "de-DE": "keine"
+      }
+    },
+    {
+      "key": "wild_dots",
+      "name": {
+        "de-DE": "Wild-Punkte"
+      }
+    },
+    {
+      "key": "mimaki_cut_profile",
+      "name": {
+        "de-DE": "Mimaki mit Cut-Profil"
+      }
+    },
+    {
+      "key": "cut_profile",
+      "name": {
+        "de-DE": "Cut-Profil"
+      }
+    }
+  ],
+  "help": {
+    "de-DE": "Marken, an denen der Schneideplotter ausrichtet. Beispiel: „Wild-Punkte“ für den Flachbettplotter."
+  }
+}

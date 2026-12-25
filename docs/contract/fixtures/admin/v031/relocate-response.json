@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "stepId": "0196000000007000800000000000b203",
+      "result": "moved",
+      "message": null
+    },
+    {
+      "stepId": "0196000000007000800000000000b303",
+      "result": "moved",
+      "message": null
+    },
+    {
+      "stepId": "0196000000007000800000000000b103",
+      "result": "changed",
+      "message": "270061 - 1 wurde gerade geändert, bitte noch einmal versuchen."
+    }
+  ],
+  "openWork": {
+    "waiting": 0,
+    "upcoming": 1,
+    "inProgress": 1,
+    "blocked": 0
+  }
+}

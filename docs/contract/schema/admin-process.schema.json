@@ -36,6 +36,8 @@
       "required": ["id", "name", "label", "position", "mode", "defaultStationId", "active", "stationIds", "inUse", "counts"],
       "additionalProperties": false,
       "properties": {
+        "routeLevel": { "$ref": "admin-route.schema.json#/$defs/routeLevel", "description": "0.31: Vorgabe der Stufe für alle Stationen dieses Prozesses ohne eigene; fehlt vor 0.31" },
+        "fields": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "$ref": "admin-setting.schema.json#/$defs/settingKey" }, "description": "0.31: Einstellungsarten, die im Produktionsweg an Schritten dieses Prozesses als Feld erscheinen, in dieser Reihenfolge. Ein gesetzter Wert außerhalb der Liste erscheint immer; fehlt vor 0.31" },
         "id": { "$ref": "#/$defs/id" },
         "name": { "$ref": "admin-setting.schema.json#/$defs/translated" },
         "label": { "type": "string", "description": "Name in der Sprache des Benutzers, z. B. „Druck“" },
@@ -63,6 +65,8 @@
       "additionalProperties": false,
       "description": "Anlegen (POST). position fehlt → ans Ende",
       "properties": {
+        "routeLevel": { "$ref": "admin-route.schema.json#/$defs/routeLevel", "default": "view", "description": "0.31: Vorgabe der Stufe für alle Stationen dieses Prozesses ohne eigene" },
+        "fields": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "$ref": "admin-setting.schema.json#/$defs/settingKey" }, "description": "0.31: Einstellungsarten, die im Produktionsweg an Schritten dieses Prozesses als Feld erscheinen, in dieser Reihenfolge. Ein gesetzter Wert außerhalb der Liste erscheint immer. Vorgabe leer" },
         "name": { "$ref": "admin-setting.schema.json#/$defs/translated" },
         "position": { "type": "integer", "minimum": 0 },
         "mode": { "$ref": "#/$defs/processMode", "default": "required" },
@@ -78,6 +82,8 @@
       "additionalProperties": false,
       "description": "Ändern (PATCH), nur geänderte Felder; wirkt nur auf neue Jobs",
       "properties": {
+        "routeLevel": { "$ref": "admin-route.schema.json#/$defs/routeLevel", "description": "0.31: Vorgabe der Stufe für alle Stationen dieses Prozesses ohne eigene" },
+        "fields": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "$ref": "admin-setting.schema.json#/$defs/settingKey" }, "description": "0.31: ersetzt die Liste; unbekannter oder inaktiver Schlüssel → 422 (Pfad fields/<i>)" },
         "name": { "$ref": "admin-setting.schema.json#/$defs/translated" },
         "position": { "type": "integer", "minimum": 0 },
         "mode": { "$ref": "#/$defs/processMode" },
@@ -122,8 +128,8 @@
       "properties": {
         "station": { "$ref": "admin-job.schema.json#/$defs/stationBrief" },
         "result": {
-          "enum": ["chosen", "candidate", "inactive", "capability", "excluded", "not_preferred"],
-          "description": "chosen = gewählt; candidate = hätte gepasst, verlor gegen die gewählte; inactive = Station inaktiv; capability = Fähigkeit passt nicht (siehe settingKey); excluded = von einer Regel ausgeschlossen; not_preferred = andere Station bevorzugt"
+          "enum": ["chosen", "candidate", "inactive", "capability", "excluded", "not_preferred", "disturbed"],
+          "description": "chosen = gewählt; candidate = hätte gepasst, verlor gegen die gewählte; inactive = Station inaktiv; capability = Fähigkeit passt nicht (siehe settingKey); excluded = von einer Regel ausgeschlossen; not_preferred = andere Station bevorzugt; 0.31: disturbed = Maschine gestört"
         },
         "settingKey": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingKey" }, { "type": "null" }], "description": "nur bei result capability: die Einstellung, an der es scheitert" },
         "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "bei excluded/not_preferred: die Regel" },

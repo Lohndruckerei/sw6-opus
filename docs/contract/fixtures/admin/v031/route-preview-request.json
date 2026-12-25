@@ -1,0 +1,26 @@
+{
+  "expectedRevision": 3,
+  "instruction": "Kunde holt um 15 Uhr ab.",
+  "steps": [
+    {
+      "id": "0196000000007000800000000000b103",
+      "stationId": "01960000000070008000000000005112",
+      "settings": {
+        "print_mode": "ws_4c",
+        "print_marks": "crop_marks",
+        "cut_marks": "wild_dots"
+      },
+      "instruction": "Weiß zweimal drucken."
+    },
+    {
+      "id": "0196000000007000800000000000b104",
+      "settings": {
+        "laminate": "3j-laminat-glanz"
+      }
+    },
+    {
+      "id": "0196000000007000800000000000b106"
+    }
+  ],
+  "reason": "Mimaki A ist voll"
+}

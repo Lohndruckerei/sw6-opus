@@ -1,0 +1,9 @@
+{
+  "routeLevel": "open_steps",
+  "fields": [
+    "print_mode",
+    "print_marks",
+    "cut_marks",
+    "rip_preset"
+  ]
+}

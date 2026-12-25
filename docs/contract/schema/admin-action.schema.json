@@ -159,9 +159,10 @@
                   "OPUS__PROCESS_NOT_FOUND", "OPUS__PROCESS_IN_USE", "OPUS__SETTING_TYPE_NOT_FOUND", "OPUS__SETTING_TYPE_IN_USE", "OPUS__STEP_STATION_MISSING",
                   "OPUS__CHECKLIST_INCOMPLETE",
                   "OPUS__REPLACEMENT_NOT_ALLOWED", "OPUS__JOB_KIND_NOT_FOUND", "OPUS__JOB_KIND_IN_USE",
-                  "OPUS__STEP_BLOCKED_BY_ORDO", "OPUS__GANG_NOT_FOUND", "OPUS__GANG_CHANGED", "OPUS__GANG_MEMBER_BLOCKED"
+                  "OPUS__STEP_BLOCKED_BY_ORDO", "OPUS__GANG_NOT_FOUND", "OPUS__GANG_CHANGED", "OPUS__GANG_MEMBER_BLOCKED",
+                  "OPUS__ROUTE_NOT_ALLOWED", "OPUS__ROUTE_CONFIRMATION_REQUIRED", "OPUS__GANG_DECISION_REQUIRED", "OPUS__STATION_HAS_WORK"
                 ],
-                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision). 0.5 neu: STATION_NOT_ASSIGNED (403, Station dem Benutzer nicht zugeordnet; meta.stationId). 0.11 neu: CHECKLIST_INCOMPLETE (422, „Fertig“ ohne alle Punkte der Pflicht-Prüfliste; meta.missing, meta.job). 0.14 neu: REPLACEMENT_NOT_ALLOWED (409, „Ersatz produzieren“ an einem abgebrochenen Job bzw. mit kind REKLA; meta.jobId, meta.job), JOB_KIND_NOT_FOUND (404, meta.code), JOB_KIND_IN_USE (409, Job-Art mit Jobs löschen bzw. Kürzel ND/REKLA löschen; meta.code, meta.jobCount)"
+                "description": "0.2 neu: VALIDATION_FAILED (422, meta.errors), RULE_NOT_FOUND (404), RULE_CHANGED (409, meta.rule), STATION_IN_USE (409, Station mit Arbeitsschritten oder in einer Regel löschen; meta.stepCount, meta.rules). 0.3 neu: STEP_BLOCKED_BY_EXCHANGE (409, Datentausch-Halt nicht von Hand freigeben; meta.job), JOB_CHANGED (409, expectedRevision veraltet; meta.job, meta.expectedRevision, meta.currentRevision). 0.5 neu: STATION_NOT_ASSIGNED (403, Station dem Benutzer nicht zugeordnet; meta.stationId). 0.11 neu: CHECKLIST_INCOMPLETE (422, „Fertig“ ohne alle Punkte der Pflicht-Prüfliste; meta.missing, meta.job). 0.14 neu: REPLACEMENT_NOT_ALLOWED (409, „Ersatz produzieren“ an einem abgebrochenen Job bzw. mit kind REKLA; meta.jobId, meta.job), JOB_KIND_NOT_FOUND (404, meta.code), JOB_KIND_IN_USE (409, Job-Art mit Jobs löschen bzw. Kürzel ND/REKLA löschen; meta.code, meta.jobCount). 0.31 neu: ROUTE_NOT_ALLOWED (403, Stufe reicht nicht; meta.access), ROUTE_CONFIRMATION_REQUIRED (409, unbestätigte Warnungen; meta.warnings), GANG_DECISION_REQUIRED (409, gemeinsamer Schritt ohne gang.scope; meta.gang), STATION_HAS_WORK (409, Station mit offenen Schritten abschalten; meta.stationId, meta.openWork)"
               },
               "title": { "type": "string" },
               "detail": { "type": "string", "description": "Satz in der Sprache des Benutzers: was los ist und was zu tun ist" },
@@ -170,6 +171,9 @@
                 "additionalProperties": false,
                 "properties": {
                   "stepId": { "$ref": "admin-job.schema.json#/$defs/id" },
+                  "access": { "$ref": "admin-route.schema.json#/$defs/access", "description": "0.31, ROUTE_NOT_ALLOWED: was der Benutzer an diesem Job darf" },
+                  "warnings": { "type": "array", "items": { "$ref": "admin-route.schema.json#/$defs/warning" }, "description": "0.31, ROUTE_CONFIRMATION_REQUIRED: alle Warnungen, auch die schon bestätigten" },
+                  "openWork": { "$ref": "admin-route.schema.json#/$defs/openWork", "description": "0.31, STATION_HAS_WORK" },
                   "missing": { "type": "array", "items": { "type": "string" }, "description": "0.11, CHECKLIST_INCOMPLETE (422): Schlüssel der Punkte, die nicht abgehakt sind" },
                   "jobId": { "$ref": "admin-job.schema.json#/$defs/id", "description": "0.14: Job, an dem „Ersatz produzieren“ nicht geht" },
                   "code": { "$ref": "admin-job.schema.json#/$defs/jobKindCode", "description": "0.14: Kürzel der Job-Art" },

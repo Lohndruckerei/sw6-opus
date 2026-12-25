@@ -193,6 +193,8 @@
       "additionalProperties": false,
       "description": "Woher eine Einstellung am Schritt kommt: rule = Regel „Einstellung setzen“, default = Vorgabe der gewählten Station, manual = von Hand (ab Stufe 2); 0.9: repeat = vom Vorauftrag übernommen (repeatJobNumber); 0.10: rule mit orderSource = Regel „Einstellung aus der Bestellung“ (setSettingFromOrder)",
       "properties": {
+        "by": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/actor" }, { "type": "null" }], "description": "0.31: nur bei manual: wer den Wert gesetzt hat; fehlt vor 0.31" },
+        "at": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/dateTime" }, { "type": "null" }], "description": "0.31: nur bei manual: wann; fehlt vor 0.31" },
         "type": { "enum": ["rule", "default", "manual", "repeat"] },
         "repeatJobNumber": { "type": ["string", "null"], "description": "0.9: nur bei repeat – Job des Vorauftrags, z. B. „10042-1“" },
         "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
@@ -207,6 +209,7 @@
       "additionalProperties": false,
       "description": "Eine Einstellung an einem Schritt, lesbar (Akte, Simulator, Laufzettel ab Stufe 2)",
       "properties": {
+        "deviation": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/deviation" }, { "type": "null" }], "description": "0.31: weicht von der Bestellung ab (bestellter Wert), sonst null; fehlt vor 0.31" },
         "key": { "$ref": "#/$defs/settingKey" },
         "label": { "type": "string", "description": "Name der Einstellungsart in der Sprache des Benutzers; unbekannter Schlüssel → der Schlüssel" },
         "value": { "$ref": "#/$defs/settingValue" },

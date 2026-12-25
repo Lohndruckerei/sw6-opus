@@ -1,0 +1,466 @@
+{
+  "job": {
+    "id": "0196000000007000800000000000a001",
+    "jobNumber": "270061 - 1",
+    "status": "in_progress",
+    "revision": 3
+  },
+  "access": {
+    "level": "full",
+    "stationName": "Druckdaten (Rip)",
+    "reason": null
+  },
+  "instruction": null,
+  "steps": [
+    {
+      "id": "0196000000007000800000000000b102",
+      "ref": null,
+      "state": "current",
+      "status": "in_progress",
+      "process": {
+        "id": "01960000000070008000000000007001",
+        "label": "RIP"
+      },
+      "station": {
+        "id": "01960000000070008000000000005102",
+        "name": "Druckdaten (Rip)",
+        "shortName": "RIP",
+        "color": "c1",
+        "icon": "regular-file-export"
+      },
+      "origin": "route",
+      "fields": [],
+      "instruction": null,
+      "note": null,
+      "machines": [],
+      "allowedChanges": [
+        "instruction"
+      ],
+      "lockedReason": "Hier liegt der Auftrag gerade. Anderer Arbeitsplatz: „Verschieben“.",
+      "shared": false
+    },
+    {
+      "id": "0196000000007000800000000000b103",
+      "ref": null,
+      "state": "planned",
+      "status": "waiting",
+      "process": {
+        "id": "01960000000070008000000000007002",
+        "label": "Druck"
+      },
+      "station": {
+        "id": "01960000000070008000000000005111",
+        "name": "Mimaki A",
+        "shortName": "MA",
+        "color": "c2",
+        "icon": "regular-printer"
+      },
+      "origin": "route",
+      "fields": [
+        {
+          "key": "print_mode",
+          "label": "Druckmodus",
+          "kind": "select",
+          "options": [
+            {
+              "key": "4c",
+              "name": {
+                "de-DE": "4C"
+              },
+              "label": "4C",
+              "active": true
+            },
+            {
+              "key": "4c_ws",
+              "name": {
+                "de-DE": "4C + Weiß"
+              },
+              "label": "4C + Weiß",
+              "active": true
+            },
+            {
+              "key": "ws_4c",
+              "name": {
+                "de-DE": "Weiß + 4C"
+              },
+              "label": "Weiß + 4C",
+              "active": true
+            }
+          ],
+          "unit": null,
+          "helpText": null,
+          "value": "4c",
+          "valueLabel": "4C",
+          "origin": {
+            "type": "default",
+            "ruleId": null,
+            "ruleName": null
+          },
+          "suggestion": "4c",
+          "deviation": null
+        },
+        {
+          "key": "print_marks",
+          "label": "Druckmarken",
+          "kind": "select",
+          "options": [
+            {
+              "key": "none",
+              "name": {
+                "de-DE": "keine"
+              },
+              "label": "keine",
+              "active": true
+            },
+            {
+              "key": "frame",
+              "name": {
+                "de-DE": "Rahmen"
+              },
+              "label": "Rahmen",
+              "active": true
+            },
+            {
+              "key": "crop_marks",
+              "name": {
+                "de-DE": "Beschnittzeichen"
+              },
+              "label": "Beschnittzeichen",
+              "active": true
+            }
+          ],
+          "unit": null,
+          "helpText": "Marken für die Weiterverarbeitung. Beispiel: Beschnittzeichen für den Handschnitt.",
+          "value": null,
+          "valueLabel": null,
+          "origin": null,
+          "suggestion": null,
+          "deviation": null
+        },
+        {
+          "key": "cut_marks",
+          "label": "Schneidmarken",
+          "kind": "select",
+          "options": [
+            {
+              "key": "none",
+              "name": {
+                "de-DE": "keine"
+              },
+              "label": "keine",
+              "active": true
+            },
+            {
+              "key": "wild_dots",
+              "name": {
+                "de-DE": "Wild-Punkte"
+              },
+              "label": "Wild-Punkte",
+              "active": true
+            },
+            {
+              "key": "mimaki_cut_profile",
+              "name": {
+                "de-DE": "Mimaki mit Cut-Profil"
+              },
+              "label": "Mimaki mit Cut-Profil",
+              "active": true
+            },
+            {
+              "key": "cut_profile",
+              "name": {
+                "de-DE": "Cut-Profil"
+              },
+              "label": "Cut-Profil",
+              "active": true
+            }
+          ],
+          "unit": null,
+          "helpText": "Marken, an denen der Schneideplotter ausrichtet. Beispiel: „Wild-Punkte“ für den Flachbettplotter.",
+          "value": null,
+          "valueLabel": null,
+          "origin": null,
+          "suggestion": null,
+          "deviation": null
+        }
+      ],
+      "instruction": null,
+      "note": null,
+      "machines": [
+        {
+          "station": {
+            "id": "01960000000070008000000000005111",
+            "name": "Mimaki A",
+            "shortName": "MA",
+            "color": "c2",
+            "icon": "regular-printer"
+          },
+          "waiting": 6,
+          "upcoming": 2,
+          "inProgress": 1,
+          "suitable": true,
+          "suggested": true,
+          "selected": true,
+          "issues": []
+        },
+        {
+          "station": {
+            "id": "01960000000070008000000000005112",
+            "name": "Mimaki B",
+            "shortName": "MB",
+            "color": "c2",
+            "icon": "regular-printer"
+          },
+          "waiting": 1,
+          "upcoming": 0,
+          "inProgress": 0,
+          "suitable": true,
+          "suggested": false,
+          "selected": false,
+          "issues": []
+        },
+        {
+          "station": {
+            "id": "01960000000070008000000000005114",
+            "name": "Mimaki D",
+            "shortName": "MD",
+            "color": "c2",
+            "icon": "regular-printer"
+          },
+          "waiting": 3,
+          "upcoming": 1,
+          "inProgress": 1,
+          "suitable": true,
+          "suggested": false,
+          "selected": false,
+          "issues": []
+        }
+      ],
+      "allowedChanges": [
+        "station",
+        "settings",
+        "instruction",
+        "move",
+        "drop"
+      ],
+      "lockedReason": null,
+      "shared": false
+    },
+    {
+      "id": "0196000000007000800000000000b104",
+      "ref": null,
+      "state": "planned",
+      "status": "waiting",
+      "process": {
+        "id": "01960000000070008000000000007003",
+        "label": "Laminieren"
+      },
+      "station": {
+        "id": "01960000000070008000000000005104",
+        "name": "Laminieren",
+        "shortName": "LA",
+        "color": "c3",
+        "icon": "regular-layer-group"
+      },
+      "origin": "rule",
+      "fields": [
+        {
+          "key": "laminate",
+          "label": "Laminat",
+          "kind": "select",
+          "options": [
+            {
+              "key": "3j-laminat-glanz",
+              "name": {
+                "de-DE": "3J Laminat glänzend"
+              },
+              "label": "3J Laminat glänzend",
+              "active": true
+            },
+            {
+              "key": "3j-laminat-matt",
+              "name": {
+                "de-DE": "3J Laminat matt"
+              },
+              "label": "3J Laminat matt",
+              "active": true
+            }
+          ],
+          "unit": null,
+          "helpText": null,
+          "value": "3j-laminat-matt",
+          "valueLabel": "3J Laminat matt",
+          "origin": {
+            "type": "rule",
+            "ruleId": "01960000000070008000000000006006",
+            "ruleName": "Laminieren bei Laminat",
+            "orderSource": {
+              "type": "option",
+              "group": "laminat",
+              "groupLabel": "Laminat",
+              "key": "3j-laminat-matt",
+              "label": "3J Laminat matt"
+            }
+          },
+          "suggestion": "3j-laminat-matt",
+          "deviation": null
+        }
+      ],
+      "instruction": null,
+      "note": null,
+      "machines": [
+        {
+          "station": {
+            "id": "01960000000070008000000000005104",
+            "name": "Laminieren",
+            "shortName": "LA",
+            "color": "c3",
+            "icon": "regular-layer-group"
+          },
+          "waiting": 2,
+          "upcoming": 4,
+          "inProgress": 0,
+          "suitable": true,
+          "suggested": true,
+          "selected": true,
+          "issues": []
+        }
+      ],
+      "allowedChanges": [
+        "station",
+        "settings",
+        "instruction",
+        "move",
+        "drop"
+      ],
+      "lockedReason": null,
+      "shared": false
+    },
+    {
+      "id": "0196000000007000800000000000b106",
+      "ref": null,
+      "state": "planned",
+      "status": "waiting",
+      "process": {
+        "id": "01960000000070008000000000007006",
+        "label": "Verpackung"
+      },
+      "station": {
+        "id": "01960000000070008000000000005106",
+        "name": "Verpackung",
+        "shortName": "VP",
+        "color": "c4",
+        "icon": "regular-box"
+      },
+      "origin": "route",
+      "fields": [],
+      "instruction": null,
+      "note": null,
+      "machines": [
+        {
+          "station": {
+            "id": "01960000000070008000000000005106",
+            "name": "Verpackung",
+            "shortName": "VP",
+            "color": "c4",
+            "icon": "regular-box"
+          },
+          "waiting": 5,
+          "upcoming": 9,
+          "inProgress": 1,
+          "suitable": true,
+          "suggested": true,
+          "selected": true,
+          "issues": []
+        }
+      ],
+      "allowedChanges": [
+        "instruction"
+      ],
+      "lockedReason": "Die Verpackung bleibt immer der letzte Schritt.",
+      "shared": false
+    }
+  ],
+  "addable": [
+    {
+      "process": {
+        "id": "01960000000070008000000000007003",
+        "label": "Laminieren"
+      },
+      "fields": [
+        {
+          "key": "laminate",
+          "label": "Laminat",
+          "kind": "select",
+          "options": [
+            {
+              "key": "3j-laminat-glanz",
+              "name": {
+                "de-DE": "3J Laminat glänzend"
+              },
+              "label": "3J Laminat glänzend",
+              "active": true
+            },
+            {
+              "key": "3j-laminat-matt",
+              "name": {
+                "de-DE": "3J Laminat matt"
+              },
+              "label": "3J Laminat matt",
+              "active": true
+            }
+          ],
+          "unit": null,
+          "helpText": null,
+          "value": null,
+          "valueLabel": null,
+          "origin": null,
+          "suggestion": null,
+          "deviation": null
+        }
+      ],
+      "machines": [
+        {
+          "station": {
+            "id": "01960000000070008000000000005104",
+            "name": "Laminieren",
+            "shortName": "LA",
+            "color": "c3",
+            "icon": "regular-layer-group"
+          },
+          "waiting": 2,
+          "upcoming": 4,
+          "inProgress": 0,
+          "suitable": true,
+          "suggested": true,
+          "selected": false,
+          "issues": []
+        }
+      ]
+    }
+  ],
+  "suggestion": {
+    "matches": true,
+    "steps": [
+      {
+        "id": "0196000000007000800000000000b103",
+        "stationId": "01960000000070008000000000005111",
+        "settings": {
+          "print_mode": "4c"
+        }
+      },
+      {
+        "id": "0196000000007000800000000000b104",
+        "stationId": "01960000000070008000000000005104",
+        "settings": {
+          "laminate": "3j-laminat-matt"
+        }
+      },
+      {
+        "id": "0196000000007000800000000000b106"
+      }
+    ]
+  },
+  "gang": null,
+  "warnings": []
+}

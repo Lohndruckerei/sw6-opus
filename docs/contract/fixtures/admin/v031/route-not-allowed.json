@@ -1,0 +1,18 @@
+{
+  "errors": [
+    {
+      "status": "403",
+      "code": "OPUS__ROUTE_NOT_ALLOWED",
+      "detail": "An „Mimaki D“ lassen sich Maschine, Einstellungen und Anweisungen ändern, aber keine Schritte weglassen.",
+      "meta": {
+        "jobId": "0196000000007000800000000000a001",
+        "stepId": "0196000000007000800000000000b104",
+        "access": {
+          "level": "open_steps",
+          "stationName": "Mimaki D",
+          "reason": "Schritte hinzufügen, weglassen oder umordnen geht hier nicht."
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "expectedRevision": 4,
+  "steps": [
+    {
+      "id": "0196000000007000800000000000b103"
+    },
+    {
+      "id": "0196000000007000800000000000b104",
+      "drop": true
+    },
+    {
+      "ref": "neu-1",
+      "processId": "01960000000070008000000000007003",
+      "stationId": null,
+      "settings": {
+        "laminate": "3j-laminat-matt"
+      }
+    },
+    {
+      "id": "0196000000007000800000000000b106"
+    }
+  ],
+  "gang": {
+    "scope": "leave",
+    "expectedRevision": 2
+  }
+}

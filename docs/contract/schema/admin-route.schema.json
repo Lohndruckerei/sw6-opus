@@ -1,0 +1,347 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contract.ld-opus.local/schema/admin-route.schema.json",
+  "title": "0.31: Produktionsweg eines Jobs planen",
+  "description": "Weg lesen, Vorschau, in einem Vorgang speichern; Anweisungen, Stufen, gestörte Maschine, gesammelt verlegen (README 0.31). Nichts ist an Namen oder Codes von Stationen, Prozessen oder Einstellungsarten gebunden. Keine Beträge.",
+  "$ref": "#/$defs/routeResponse",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "jobRef": {
+      "type": "object",
+      "required": ["id", "jobNumber", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "jobNumber": { "type": "string" },
+        "label": { "type": ["string", "null"], "description": "Bezeichnung der Position" }
+      }
+    },
+    "routeLevel": {
+      "enum": ["view", "open_steps", "full"],
+      "description": "Stufe: view = nur ansehen; open_steps = Maschine, Einstellungen und Anweisungen der offenen Schritte; full = dazu Schritte hinzufügen, weglassen und umordnen"
+    },
+    "access": {
+      "type": "object",
+      "required": ["level", "stationName", "reason"],
+      "additionalProperties": false,
+      "description": "Was der Aufrufer an diesem Job darf. Der Server bestimmt es (README 0.31 §3), der Aufrufer schickt keine Stufe und keine Station mit",
+      "properties": {
+        "level": { "$ref": "#/$defs/routeLevel" },
+        "stationName": { "type": ["string", "null"], "description": "Station, aus der die Stufe kommt; null bei Planer, ld_opus.route_all, Shopware-Administrator oder level view" },
+        "reason": { "type": ["string", "null"], "description": "bei view und open_steps ein Satz, warum nicht mehr geht, z. B. „Hier nur ansehen: An „Verpackung“ lässt sich der Weg nicht ändern.“; bei full null" }
+      }
+    },
+    "instructionText": { "type": ["string", "null"], "maxLength": 1000, "description": "Text der Anweisung; null oder leer = keine" },
+    "instruction": {
+      "type": "object",
+      "required": ["text", "by", "at"],
+      "additionalProperties": false,
+      "description": "Anweisung an die Kollegen. Nur intern: Akte, Karte, Laufzettel; nie in Ereignissen, im Lesedienst für andere Plugins oder in der Store-API",
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "by": { "$ref": "admin-job.schema.json#/$defs/actor" },
+        "at": { "$ref": "admin-job.schema.json#/$defs/dateTime" }
+      }
+    },
+    "disturbance": {
+      "type": "object",
+      "required": ["reason", "since", "until", "by"],
+      "additionalProperties": false,
+      "description": "Maschine gestört. Unabhängig von active: Die Station bleibt eingerichtet und sichtbar, Opus schlägt sie nur nicht mehr vor",
+      "properties": {
+        "reason": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "since": { "$ref": "admin-job.schema.json#/$defs/dateTime" },
+        "until": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/dateTime" }, { "type": "null" }], "description": "voraussichtlich bis, nur Anzeige; die Störung endet nie von selbst" },
+        "by": { "$ref": "admin-job.schema.json#/$defs/actor" }
+      }
+    },
+    "disturbanceWrite": {
+      "type": "object",
+      "required": ["reason"],
+      "additionalProperties": false,
+      "properties": {
+        "reason": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "until": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/dateTime" }, { "type": "null" }], "default": null }
+      }
+    },
+    "machineIssue": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "enum": ["capability", "excluded", "disturbed", "without_workspace"], "description": "capability = kann einen Wert nicht; excluded = von einer Regel ausgeschlossen; disturbed = gestört; without_workspace = in Ordo keinem Arbeitsplatz zugeordnet, niemand sähe den Schritt" },
+        "message": { "type": "string", "description": "Satz in der Sprache des Benutzers, aus den Namen der Einrichtung gebildet, z. B. „Mimaki A kann „Weiß + 4C“ nicht.“" },
+        "settingKey": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingKey" }, { "type": "null" }], "description": "nur bei capability" },
+        "ruleName": { "type": ["string", "null"], "description": "nur bei excluded" }
+      }
+    },
+    "machine": {
+      "type": "object",
+      "required": ["station", "waiting", "upcoming", "inProgress", "suitable", "suggested", "selected", "issues"],
+      "additionalProperties": false,
+      "description": "Eine wählbare Station: jede aktive Station des Prozesses, auch eine gerade erst angelegte",
+      "properties": {
+        "station": { "$ref": "admin-job.schema.json#/$defs/stationBrief" },
+        "waiting": { "type": "integer", "minimum": 0, "description": "Schritte, die dort dran sind und warten (wie stationCounts.waiting)" },
+        "upcoming": { "type": "integer", "minimum": 0, "description": "Schritte, die dort noch kommen (wie stationCounts.upcoming)" },
+        "inProgress": { "type": "integer", "minimum": 0 },
+        "suitable": { "type": "boolean", "description": "false = mindestens ein Eintrag in issues; trotzdem wählbar, dann mit Bestätigung" },
+        "suggested": { "type": "boolean", "description": "true = Vorschlag der heutigen Regeln (höchstens eine)" },
+        "selected": { "type": "boolean", "description": "true = am Schritt gewählt (höchstens eine)" },
+        "issues": { "type": "array", "items": { "$ref": "#/$defs/machineIssue" } }
+      }
+    },
+    "deviation": {
+      "type": "object",
+      "required": ["ordered", "orderedLabel"],
+      "additionalProperties": false,
+      "description": "Weicht von der Bestellung ab: Der Wert ist nicht der, den die Regel „Einstellung aus der Bestellung“ (0.10) liefert. Rein produktionsintern, ohne Wirkung auf Bestellung und Rechnung",
+      "properties": {
+        "ordered": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingValue" }, { "type": "null" }] },
+        "orderedLabel": { "type": "string", "description": "bestellter Wert, lesbar, z. B. „3J Laminat matt“" }
+      }
+    },
+    "routeField": {
+      "type": "object",
+      "required": ["key", "label", "kind", "options", "unit", "helpText", "value", "valueLabel", "origin", "suggestion", "deviation"],
+      "additionalProperties": false,
+      "description": "Ein Feld des Schritts. Kommt aus den Einstellungsarten; welche Felder erscheinen, steht am Prozess (process.fields)",
+      "properties": {
+        "key": { "$ref": "admin-setting.schema.json#/$defs/settingKey" },
+        "label": { "type": "string" },
+        "kind": { "$ref": "admin-setting.schema.json#/$defs/settingKind" },
+        "options": { "type": "array", "items": { "$ref": "admin-setting.schema.json#/$defs/settingOption" }, "description": "nur bei select: aktive Auswahlwerte, dazu der gesetzte, auch wenn er inaktiv ist" },
+        "unit": { "type": ["string", "null"] },
+        "helpText": { "type": ["string", "null"] },
+        "value": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingValue" }, { "type": "null" }], "description": "null = nicht gesetzt" },
+        "valueLabel": { "type": ["string", "null"] },
+        "origin": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingOrigin" }, { "type": "null" }] },
+        "suggestion": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingValue" }, { "type": "null" }], "description": "Wert nach den heutigen Regeln und Vorgaben; null = kein Vorschlag" },
+        "deviation": { "oneOf": [{ "$ref": "#/$defs/deviation" }, { "type": "null" }] }
+      }
+    },
+    "change": {
+      "enum": ["station", "settings", "instruction", "move", "drop", "restore"],
+      "description": "station = Maschine wählen; settings = Einstellungen; instruction = Anweisung; move = umordnen; drop = weglassen; restore = weggelassenen Schritt zurückholen"
+    },
+    "routeStep": {
+      "type": "object",
+      "required": ["id", "ref", "state", "status", "process", "station", "origin", "fields", "instruction", "note", "machines", "allowedChanges", "lockedReason", "shared"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "null nur in der Vorschau bei einem neuen Schritt" },
+        "ref": { "type": ["string", "null"], "maxLength": 32, "description": "Vorschau: Kennung des neuen Schritts aus der Anfrage, sonst null" },
+        "state": { "enum": ["done", "current", "planned", "dropped"], "description": "done = fertig, übersprungen oder umgeleitet; current = hier liegt der Job; planned = kommt noch; dropped = über den Weg weggelassen, zurückholbar" },
+        "status": { "$ref": "admin-job.schema.json#/$defs/stepStatus" },
+        "process": { "oneOf": [{ "$ref": "admin-process.schema.json#/$defs/processBrief" }, { "type": "null" }] },
+        "station": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/stationBrief" }, { "type": "null" }], "description": "null = noch keine Maschine" },
+        "origin": { "enum": ["route", "rule", "manual", "reroute"], "description": "wie job.steps[].origin.type" },
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/routeField" } },
+        "instruction": { "oneOf": [{ "$ref": "#/$defs/instruction" }, { "type": "null" }] },
+        "note": { "type": ["string", "null"], "description": "Hinweis aus einer Regel oder vom Vorgänger (0.1), nur lesen; bleibt getrennt von der Anweisung" },
+        "machines": { "type": "array", "items": { "$ref": "#/$defs/machine" }, "description": "aktive Stationen des Prozesses nach position; leer, wenn station nicht in allowedChanges steht" },
+        "allowedChanges": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/change" }, "description": "was der Aufrufer an diesem Schritt ändern darf; leer = nur ansehen" },
+        "lockedReason": { "type": ["string", "null"], "description": "Satz, warum etwas gesperrt ist, z. B. „Hier liegt der Auftrag gerade. Andere Maschine: „Verschieben“.“" },
+        "shared": { "type": "boolean", "description": "true = gemeinsamer Schritt der Sammelform; Änderungen brauchen gang.scope (README 0.31 §8)" }
+      }
+    },
+    "addable": {
+      "type": "object",
+      "required": ["process", "fields", "machines"],
+      "additionalProperties": false,
+      "description": "Prozess, den man hinzufügen kann, mit leeren Feldern und Maschinen. Damit braucht „Schritt hinzufügen“ keinen weiteren Aufruf",
+      "properties": {
+        "process": { "$ref": "admin-process.schema.json#/$defs/processBrief" },
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/routeField" } },
+        "machines": { "type": "array", "items": { "$ref": "#/$defs/machine" } }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "required": ["key", "code", "message", "confirm", "stepId", "ref", "settingKey"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 190, "description": "undurchsichtige Kennung der Warnung samt Inhalt; ändert sich der Inhalt, ändert sich der key und eine alte Bestätigung gilt nicht mehr" },
+        "code": { "enum": ["machine_unsuitable", "machine_disturbed", "machine_missing", "station_without_workspace", "order_deviation", "step_dropped", "order_unusual", "values_differ"], "description": "machine_missing = Schritt ohne Maschine; step_dropped = Pflicht- oder Regelschritt weggelassen; order_unusual = Reihenfolge anders als in der Einrichtung; values_differ = dieselbe Einstellung hat in zwei offenen Schritten verschiedene Werte. Die Liste kann wachsen: Unbekanntes mit message anzeigen" },
+        "message": { "type": "string" },
+        "confirm": { "type": "boolean", "description": "true = Speichern verlangt die Bestätigung; false = nur Hinweis" },
+        "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "ref": { "type": ["string", "null"] },
+        "settingKey": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingKey" }, { "type": "null" }] }
+      }
+    },
+    "routeGang": {
+      "type": "object",
+      "required": ["id", "number", "revision", "jobs"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "number": { "type": "string" },
+        "revision": { "type": "integer", "minimum": 0 },
+        "jobs": { "type": "array", "items": { "$ref": "#/$defs/jobRef" }, "description": "die anderen aktiven Mitglieder" }
+      }
+    },
+    "routeResponse": {
+      "type": "object",
+      "required": ["job", "access", "instruction", "steps", "addable", "suggestion", "gang", "warnings"],
+      "additionalProperties": false,
+      "properties": {
+        "job": {
+          "type": "object",
+          "required": ["id", "jobNumber", "status", "revision"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "jobNumber": { "type": "string" },
+            "status": { "$ref": "admin-job.schema.json#/$defs/jobStatus" },
+            "revision": { "type": "integer", "minimum": 0, "description": "als expectedRevision zurückschicken" }
+          }
+        },
+        "access": { "$ref": "#/$defs/access" },
+        "instruction": { "oneOf": [{ "$ref": "#/$defs/instruction" }, { "type": "null" }], "description": "Anweisung für alle Stationen" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/routeStep" }, "description": "ganzer Weg in Reihenfolge, auch fertige und weggelassene" },
+        "addable": { "type": "array", "items": { "$ref": "#/$defs/addable" }, "description": "nur bei level full, sonst leer; alle aktiven Prozesse" },
+        "suggestion": {
+          "type": "object",
+          "required": ["matches", "steps"],
+          "additionalProperties": false,
+          "description": "Weg nach den heutigen Regeln für die noch nicht begonnenen Schritte",
+          "properties": {
+            "matches": { "type": "boolean", "description": "true = der Weg entspricht dem Vorschlag („Zurück auf Vorschlag“ ausblenden)" },
+            "steps": { "type": "array", "items": { "$ref": "#/$defs/stepWrite" }, "description": "fertig für routeWrite.steps: „Zurück auf Vorschlag“ übernimmt sie ins Formular, gespeichert wird wie jede Änderung. Anweisungen sind nicht enthalten und bleiben. Leer, wenn die Stufe dafür nicht reicht" }
+          }
+        },
+        "gang": { "oneOf": [{ "$ref": "#/$defs/routeGang" }, { "type": "null" }] },
+        "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" }, "description": "Warnungen des gezeigten Stands (in der Vorschau: des geplanten)" }
+      }
+    },
+    "stepWrite": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Ein Schritt im neuen Weg. Bestehend: id. Neu: ref und processId. Fehlende Felder bleiben unverändert",
+      "oneOf": [{ "required": ["id"] }, { "required": ["ref", "processId"] }],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "ref": { "type": "string", "minLength": 1, "maxLength": 32, "description": "frei vom Aufrufer, in der Anfrage eindeutig; ordnet Vorschau und Warnungen zu" },
+        "processId": { "$ref": "#/$defs/id" },
+        "stationId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "aktive Station des Prozesses; null = Opus wählt nach den Regeln, passt keine, bleibt der Schritt ohne Maschine. Beim neuen Schritt gilt fehlend wie null" },
+        "settings": {
+          "type": "object",
+          "propertyNames": { "$ref": "admin-setting.schema.json#/$defs/settingKey" },
+          "additionalProperties": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingValue" }, { "type": "null" }] },
+          "maxProperties": 50,
+          "description": "nur geänderte Einstellungen; null = Wert entfernen"
+        },
+        "instruction": { "$ref": "#/$defs/instructionText" },
+        "drop": { "type": "boolean", "default": false, "description": "true = Schritt weglassen; false an einem weggelassenen Schritt holt ihn zurück" }
+      }
+    },
+    "routeWrite": {
+      "type": "object",
+      "required": ["expectedRevision"],
+      "additionalProperties": false,
+      "description": "Speichern (PUT) und Vorschau (POST …/preview)",
+      "properties": {
+        "expectedRevision": { "type": "integer", "minimum": 0 },
+        "instruction": { "$ref": "#/$defs/instructionText" },
+        "steps": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/$defs/stepWrite" }, "description": "alle noch nicht begonnenen Schritte in neuer Reihenfolge; einer fehlt → 422 (nie stillschweigend weglassen). Laufende und angehaltene dürfen für die Anweisung dabeistehen, weggelassene zum Zurückholen. Fehlt steps, ändert sich nur die Anweisung für alle" },
+        "reason": { "type": ["string", "null"], "maxLength": 1000, "description": "freiwillig, steht im Protokoll" },
+        "confirmedWarnings": { "type": "array", "uniqueItems": true, "items": { "type": "string", "maxLength": 190 }, "default": [], "description": "key der bestätigten Warnungen" },
+        "gang": {
+          "type": "object",
+          "required": ["scope", "expectedRevision"],
+          "additionalProperties": false,
+          "description": "nur nötig, wenn sich ein gemeinsamer Schritt ändert",
+          "properties": {
+            "scope": { "enum": ["gang", "leave"], "description": "gang = für alle Mitglieder ändern; leave = diesen Job vorher aus der Sammelform lösen" },
+            "expectedRevision": { "type": "integer", "minimum": 0, "description": "Stand der Sammelform" }
+          }
+        }
+      }
+    },
+    "openWork": {
+      "type": "object",
+      "required": ["waiting", "upcoming", "inProgress", "blocked"],
+      "additionalProperties": false,
+      "description": "Offene Schritte an einer Station. waiting und upcoming lassen sich gesammelt verlegen, inProgress und blocked nicht",
+      "properties": {
+        "waiting": { "type": "integer", "minimum": 0 },
+        "upcoming": { "type": "integer", "minimum": 0 },
+        "inProgress": { "type": "integer", "minimum": 0 },
+        "blocked": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "relocatePreview": {
+      "type": "object",
+      "required": ["station", "openWork", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "station": { "$ref": "admin-job.schema.json#/$defs/stationBrief" },
+        "openWork": { "$ref": "#/$defs/openWork" },
+        "steps": {
+          "type": "array",
+          "description": "verlegbare Schritte: erst die dranen, dann die kommenden",
+          "items": {
+            "type": "object",
+            "required": ["stepId", "job", "revision", "ready", "gangId", "suggestedStationId", "machines"],
+            "additionalProperties": false,
+            "properties": {
+              "stepId": { "$ref": "#/$defs/id" },
+              "job": { "$ref": "#/$defs/jobRef" },
+              "revision": { "type": "integer", "minimum": 0 },
+              "ready": { "type": "boolean" },
+              "gangId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Mitglieder derselben Sammelform gehen nur zusammen an dieselbe Station" },
+              "suggestedStationId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "nächste passende Station; null = keine passt" },
+              "machines": { "type": "array", "items": { "$ref": "#/$defs/machine" }, "description": "die anderen aktiven Stationen des Prozesses" }
+            }
+          }
+        }
+      }
+    },
+    "relocateRequest": {
+      "type": "object",
+      "required": ["moves"],
+      "additionalProperties": false,
+      "properties": {
+        "moves": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "required": ["stepId", "toStationId", "expectedRevision"],
+            "additionalProperties": false,
+            "properties": {
+              "stepId": { "$ref": "#/$defs/id" },
+              "toStationId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "null = Maschine später wählen; nur bei kommenden Schritten, nicht wenn der Schritt schon dran ist" },
+              "expectedRevision": { "type": "integer", "minimum": 0, "description": "Stand des Jobs" },
+              "confirmUnsuitable": { "type": "boolean", "default": false, "description": "true = auch auf eine unpassende Station" }
+            }
+          }
+        },
+        "reason": { "type": ["string", "null"], "maxLength": 1000, "description": "fehlt er und ist die Station gestört, gilt der Grund der Störung" }
+      }
+    },
+    "relocateResponse": {
+      "type": "object",
+      "required": ["results", "openWork"],
+      "additionalProperties": false,
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["stepId", "result", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "stepId": { "$ref": "#/$defs/id" },
+              "result": { "enum": ["moved", "changed", "not_waiting", "unsuitable", "gang_split", "invalid_target"], "description": "moved = verlegt; changed = Job inzwischen geändert; not_waiting = läuft schon oder angehalten; unsuitable = Bestätigung fehlt; gang_split = andere Mitglieder der Sammelform fehlen oder haben ein anderes Ziel; invalid_target = Ziel inaktiv, anderer Prozess oder null bei dranem Schritt" },
+              "message": { "type": ["string", "null"], "description": "Satz für den Benutzer; bei moved null" }
+            }
+          }
+        },
+        "openWork": { "$ref": "#/$defs/openWork", "description": "was danach noch an der Station liegt" }
+      }
+    }
+  }
+}

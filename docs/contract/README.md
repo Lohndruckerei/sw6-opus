@@ -6,6 +6,182 @@ Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. So
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
+## 0.31 (Entwurf, 25.12.2026): Produktionsweg
+
+Grundlage: `fragenkatalog/BAUPLAN-VERSCHIEBEN-UND-WEG.md` §1, §3 und §7, Benutzer 25.12.2026: „Alles bauen.“ und „Achte dabei, dass die
+Änderungen sinnvoll und flexibel sind. Es kommt vielleicht mal eine Station dazu oder fällt weg, eine Maschine ändert sich, etc.“
+Beispiel: Sepp plant am RIP den Druck von Mimaki A auf Mimaki D um, setzt Weiß und schreibt eine Anweisung; der Drucker sieht beides.
+
+**Nur erweitert, mit einer Ausnahme:** Eine Station mit offenen Schritten lässt sich nicht mehr einfach abschalten (§7).
+
+### 1. Grundsatz: nichts verdrahtet
+- Der Code kennt keine Namen, Codes oder IDs von Stationen, Prozessen und Einstellungsarten. Er richtet sich nach Daten: Prozess der
+  Station, Fähigkeiten, Regeln, `routeLevel`, `fields`, die Kennzeichen `shipping` und `dataCheck`.
+- Eine neue Station gehört zu ihrem Prozess und ist sofort wählbar, mit Stufe und Feldern des Prozesses.
+- Vorgaben setzt die Migration einmal (§9). Danach gehören sie dem Benutzer; kein Update überschreibt sie.
+- Protokoll und fertige Schritte behalten die damaligen Namen (Schnappschuss).
+
+### 2. Abgrenzung zu Ordo („Verschieben“, Ordo-Vertrag 1.52)
+| Was | Wer |
+|---|---|
+| Der Job liegt am falschen Platz oder soll zurück (**aktueller** Schritt) | Ordo, „Verschieben“ |
+| Maschine, Reihenfolge, Weglassen, Hinzufügen bei **kommenden** Schritten | Opus, Produktionsweg |
+| Einstellungen des aktuellen Schritts, solange er wartet | Opus |
+| Anweisung am aktuellen Schritt, auch wenn er läuft oder angehalten ist | Opus |
+| Alle Wartenden einer gestörten oder abgeschalteten Maschine verlegen | Opus (§7), auch die dranen |
+
+- Einzige Ausnahme am aktuellen Schritt: Hat er noch **keine Maschine**, wählt Opus sie. Er liegt dann an keinem Arbeitsplatz, von dem
+  man verschieben könnte.
+- Beide Wege erhöhen `job.revision`. Wer mit altem Stand speichert, bekommt 409 `OPUS__JOB_CHANGED` mit der neuen Akte.
+- **Umleiten behält den Plan:** Entsteht beim Zurückschieben ein neuer Schritt eines Prozesses, übernimmt er von Hand gesetzte
+  Einstellungen und die Anweisung des letzten Schritts dieses Prozesses. Sonst ginge „Weiß zweimal drucken“ beim Neudruck verloren.
+
+### 3. Wer darf was
+- **Stufe** (`routeLevel`): `view` nur ansehen; `open_steps` Maschine, Einstellungen und Anweisungen der offenen Schritte; `full` dazu
+  Schritte hinzufügen, weglassen, umordnen, zurückholen. Am Prozess steht die Vorgabe, an der Station der eigene Wert oder `null` = wie der
+  Prozess. So wirkt eine Änderung am Prozess auf alle Maschinen ohne eigenen Wert, auch auf neue.
+- **`ld_opus.route`** „Produktionsweg anpassen“: Es gilt die höchste Stufe unter den Stationen, an denen der Mitarbeiter arbeiten darf
+  (`workStationIds`, 0.23) **und** an denen dieser Job einen Schritt hat (offen oder fertig, nicht weggelassen). Am RIP darf man also auch
+  nach dem eigenen „Fertig“ noch umplanen, an fremden Jobs nicht. Der Server bestimmt die Stufe; der Aufrufer schickt keine Station mit.
+- **`ld_opus.route_all`** „Produktionsweg jedes Auftrags anpassen“ (neu, Vorschlag zu Punkt A unten): `full` an jedem Job, ohne eigene Station.
+- `ld_opus.planner` und Shopware-Administratoren: `full` wie bisher. Die Planer-Routen (`step/{id}/station`, `move`, `skip`,
+  `job/{id}/steps`) bleiben unverändert.
+- Ohne passendes Recht liefert `GET …/route` die Stufe `view` mit einem Satz in `access.reason`. Speichern gibt 403 `OPUS__ROUTE_NOT_ALLOWED`.
+- Fertige und abgebrochene Jobs sind immer `view`.
+
+### 4. Lesen, Vorschau, Speichern
+- `GET job/{jobId}/route`: ganzer Weg mit Feldern, Anweisungen, Maschinen, Vorschlag und Warnungen. Die Karte braucht keinen weiteren Aufruf.
+- `POST job/{jobId}/route/preview`: gleicher Body wie das Speichern, ändert nichts. Nach dem Setzen von Weiß zeigt sie, welche Maschine noch passt.
+- `PUT job/{jobId}/route` mit `expectedRevision`: eine Transaktion, alles oder nichts, **ein** Protokolleintrag `route.changed` mit alt/neu,
+  Name, Zeit und freiwilligem Grund. Ohne tatsächliche Änderung bleibt die Revision, kein Protokoll, kein Ereignis.
+- `steps` nennt **alle** noch nicht begonnenen Schritte in neuer Reihenfolge. Fehlt einer, gibt es 422. Weglassen geht nur ausdrücklich mit
+  `drop: true`. Der Schritt wird `skipped`, bleibt sichtbar und lässt sich mit `drop: false` zurückholen.
+- Neue Schritte haben `ref` und `processId`; `origin` ist `manual`. Der aktuelle Schritt bleibt vorn, der Schritt der Verpackung (Station mit `shipping`) bleibt letzter und
+  lässt sich nicht weglassen; der Schritt der Datenprüfung (`dataCheck`) ist gesperrt.
+- **„Zurück auf Vorschlag“** ist kein eigener Aufruf: `suggestion.steps` ist der Weg nach den **heutigen** Regeln und kommt fertig fürs
+  Formular. Gespeichert wird wie jede Änderung. Heutige statt damaliger Regeln, weil die damalige Maschine abgeschaltet oder gestört sein kann.
+- **Herkunft:** Entspricht ein gespeicherter Wert dem Vorschlag, erhält er dessen Herkunft (Regel, Vorgabe, Vorauftrag), sonst `manual` mit Name und
+  Zeit. Von Hand Gesetztes bleibt beim Maschinenwechsel erhalten, Vorgaben der alten Maschine werden ersetzt (0.7).
+- **„Weg bestätigen und weiter an …“** sind zwei Aufrufe: speichern (falls geändert), dann „Fertig“ wie bisher. Scheitert „Fertig“, z. B. an der
+  Prüfliste, ist der Weg trotzdem richtig gespeichert.
+
+### 5. Maschinen, Felder, Warnungen
+- `machines[]`: jede aktive Station des Prozesses mit `waiting`, `upcoming`, `inProgress` und `issues[]`. Die Sätze entstehen aus den Namen der
+  Einrichtung („Mimaki A kann „Weiß + 4C“ nicht.“). Unpassende Maschinen bleiben wählbar, dann mit Bestätigung.
+- `without_workspace`: Die Station ist in Ordo keinem Arbeitsplatz zugeordnet. Ein Schritt dort wäre für niemanden sichtbar. Das trifft vor
+  allem neu angelegte Stationen.
+- **Felder:** `process.fields` nennt die Einstellungsarten in Anzeigereihenfolge. Ein gesetzter Wert außerhalb der Liste erscheint trotzdem.
+  Eine Art, die in `fields` steht, gilt als benutzt (`inUse`).
+- **Warnungen** mit `confirm: true` müssen beim Speichern in `confirmedWarnings` stehen, sonst 409 `OPUS__ROUTE_CONFIRMATION_REQUIRED` mit allen
+  Warnungen. Der `key` hängt am Inhalt: Eine alte Bestätigung deckt keine neue Warnung. Bestätigung verlangen nur Warnungen, die dieses
+  Speichern neu auslöst.
+
+| `code` | Bestätigen | Wann |
+|---|---|---|
+| `machine_unsuitable`, `machine_disturbed`, `station_without_workspace` | ja | gewählte Maschine kann es nicht, ist gestört, hat keinen Arbeitsplatz |
+| `order_deviation` | ja | Wert weicht von der Bestellung ab |
+| `step_dropped` | ja | Pflichtschritt oder Schritt aus einer Regel weggelassen |
+| `machine_missing`, `order_unusual`, `values_differ` | nein | keine Maschine; Reihenfolge anders als eingerichtet; dieselbe Einstellung in zwei offenen Schritten verschieden |
+
+- `values_differ` deckt die Schneidmarken ab, ohne Maschinen zu kennen: Hat die Schneidemaschine die Vorgabe „Wild-Punkte“ und der Druck
+  „keine“, fällt es beim Planen auf.
+- **Abweichung von der Bestellung:** Vergleichswert ist, was die Regel „Einstellung aus der Bestellung“ (0.10, `orderSource`) heute liefert.
+  Kennzeichen: `settings[].deviation`, `job.orderDeviation`, `queueItem.orderDeviation`, dazu eine Zeile auf dem Laufzettel. Weggelassene Schritte
+  zählen mit, wenn die Regel dahinter eine Bedingung auf die Bestellung hat. Bestellung, Preis und Rechnung bleiben unberührt.
+
+### 6. Anweisungen
+- Eine für alle Stationen (`job.instruction`), eine je Schritt (`step.instruction`), je bis 1000 Zeichen, mit Name und Zeit.
+- Sie stehen gut sichtbar auf Karte (`queueItem.instructions`), Akte und Laufzettel (Kasten oben, je Schritt an der Zeile). Ändert sich eine
+  Anweisung nach dem Druck des Laufzettels, zeigt die Akte „Laufzettel ist älter als der Weg“ (`ticket.createdAt` gegen den letzten
+  Eintrag `route.changed`).
+- `note` bleibt, was es ist: Hinweis aus einer Regel oder vom Vorgänger bei „Fertig“. Beides steht getrennt.
+- **Nie beim Kunden:** Der Text steht nicht in Ereignissen (nur `instructionChanged`), nicht im Lesedienst `JobStatusProvider`, nicht in der Store-API.
+
+### 7. Maschine gestört, gesammelt verlegen, Station abschalten
+- `PUT`/`DELETE station/{id}/disturbance`: Grund (Pflicht), Beginn, voraussichtliches Ende (nur Anzeige), Name. Melden darf, wer an der Maschine
+  arbeitet, dazu Planer und Einrichtung. Unabhängig von `active`.
+- Eine gestörte Station wird nicht vorgeschlagen (`candidates[].result` `disturbed`). Ist sie die **einzige** passende, bleibt sie mit Warnung
+  gewählt; sonst läge der Schritt an keinem Platz. Starten dort bleibt erlaubt, die Karte zeigt die Störung.
+- `GET station/{id}/relocate-preview` und `POST station/{id}/relocate`: Vorschlag je Schritt ist die nächste passende Station, bei gleich guten die mit den
+  wenigsten Wartenden. Verlegt wird je Job in eigener Transaktion; `results[]` sagt, was nicht ging. Laufende und angehaltene Schritte bleiben.
+- Kommende Schritte dürfen auch „Maschine später wählen“ bekommen (`toStationId: null`). Schritte, die dran sind, brauchen ein Ziel.
+- **Abschalten mit offener Arbeit → 409 `OPUS__STATION_HAS_WORK`** mit Zahlen. Die Einrichtung fragt dann „N Arbeitsgänge verlegen nach …“, ruft
+  `relocate` und schaltet danach ab. Laufende und angehaltene Schritte müssen vorher fertig oder verschoben sein.
+  **Das ändert Verhalten:** Bisher ging `active: false` immer. Die Zuordnung kennt aber nur aktive Stationen (`StationAccess`), die Schritte wären für
+  Mitarbeiter unsichtbar. Einziger Aufrufer ist die Einrichtung von Opus.
+
+### 8. Sammelformen
+- **Gemeinsam** (`shared`) ist ein Schritt, wenn alle aktiven Mitglieder dort einen offenen Schritt desselben Prozesses an derselben Station haben.
+  Nach dem Trennen (0.27) sind Schritte nicht mehr gemeinsam und frei änderbar.
+- Maschine, Einstellungen, Weglassen oder Umordnen eines gemeinsamen Schritts verlangt `gang.scope`: `gang` ändert ihn bei allen Mitgliedern (eine
+  Transaktion, Protokoll und Ereignis je Job), `leave` löst diesen Job vorher. Fehlt es: 409 `OPUS__GANG_DECISION_REQUIRED` mit klarem Satz.
+- Bei `gang` prüft der Server Stufe und Stand jedes Mitglieds; passt eines nicht, wird nichts geändert.
+- Eine Anweisung gilt nur für den eigenen Job, mit `gang.scope: gang` für alle.
+- Gesammelt verlegen: Mitglieder gehen nur zusammen an dieselbe Station (`gang_split`).
+
+### 9. Migration (Vorgaben, einmalig, ohne Namen)
+- **Stufe je Prozess:** `full` = erster aktiver Pflichtprozess ohne `dataCheck`-Station. `open_steps` = jeder weitere Prozess, für den eine aktive Regel eine
+  Einstellung setzt oder dessen Stationen Fähigkeiten pflegen. Rest `view`. Mit den Daten auf LD-DEV ergibt das genau den Bauplan: RIP ganzer Weg;
+  Druck, Laminieren, Schneiden offene Schritte; Rest ansehen. Stationen bekommen `null` (wie der Prozess).
+- **Einstellungsarten** `print_marks` (Druckmarken: keine, Rahmen, Beschnittzeichen) und `cut_marks` (Schneidmarken: keine, Wild-Punkte, Mimaki mit
+  Cut-Profil, Cut-Profil), nur wenn der Schlüssel fehlt. Danach normale, pflegbare Arten. Abweichung von 0.7 („der Kern legt sie nicht an“), nur für diese zwei.
+- **Felder je Prozess:** alle Arten, die Regeln, Vorgaben oder vorhandene Schritte dieses Prozesses benutzen, dazu Auswahl- und Ja/Nein-Arten aus den
+  Fähigkeiten seiner Stationen. Die zwei neuen Arten kommen zu jedem Prozess mit Stufe `open_steps`, dessen Stationen Fähigkeiten pflegen (hier Druck und Schneiden).
+
+### 10. Ereignis und Lesedienst
+- `opus.route.changed` nach dem Commit, je Job, mit `route` {geänderte, neue, weggelassene Schritte, was sich geändert hat, `orderDeviation`, `revision`}.
+  Ordo erneuert damit Weg, Zähler und Restzeit; `remaining` (0.29) rechnet mit dem neuen Weg.
+- Wechselt ein Schritt, der **dran** ist, die Maschine, kommt wie in 0.7 zusätzlich `opus.step.ready` für die neue Station.
+- Für Weglassen, Hinzufügen und Umordnen über den Weg gibt es nur `opus.route.changed`, kein `opus.step.skipped`.
+
+### 11. Zusammenspiel mit Ordo 1.52 (gelesen: Branch `contract/verschieben`, 44c96a5, Abschnitt 5.34)
+**Das liefert Opus** (wie in 5.34.10 gewünscht)
+- `alternatives` je Schritt: Ordo-Stationen der aktiven Opus-Stationen desselben Prozesses. `warnTarget` aus den Fähigkeiten, `blockTarget`
+  (`machine_down`) für gestörte Maschinen. **Bewusst verschieden:** Jetzt auf eine gestörte Maschine zu verschieben ist gesperrt; einen kommenden Schritt dort
+  einzuplanen ist nach Bestätigung erlaubt (§5), sie kann bis dahin wieder laufen.
+- `move` zwischen Maschinen **desselben Prozesses**, solange der Schritt wartet: derselbe Schritt bekommt die neue Station (wie `step/{id}/station`),
+  kein neuer Schritt, kein `offRoute`. Läuft er schon, wird wie bisher umgeleitet (0.8).
+- `relocate` in eine Opus-Station: früherer Abschnitt wie Umleiten zurück; späterer Abschnitt überspringt offene Schritte, die Verpackung nie. Ist der Job
+  **fertig**, antwortet Opus mit `fail`: „Die Produktion ist abgeschlossen. Bitte „Ersatz produzieren“ nutzen.“ (Punkt F).
+- `ordo.position.state_changed` mit `to = artwork_check` und `moveId`: Job angehalten (`ordo_hold`), Neustart wie bisher über `afterArtworkRequest`.
+  Handänderungen und Anweisungen bleiben (§2). Eine Sammelform verlässt der Job wie in 0.21 §5.
+- `section` je Station: `shipping` für die Station mit Kennzeichen `shipping`, sonst `production`; nie nach Kürzel.
+- `ordo.station.relocate`: dieselbe Verlegung wie §7 mit einem Ziel; was dort nicht passt, steht mit Satz in `failed`.
+- `queueItem.moveIn`: Kennzeichen „von …: Grund“ aus `ordo.move_info`.
+
+**Das braucht Opus von Ordo**
+1. **Rechte verteilen** (fehlt in 1.52): `ld_opus.route` an Rollen, die `ld_opus.worker` bekommen; `ld_opus.route_all` an Rollen mit `ld_ordo.chef` (Punkt A).
+2. **Rückgängig erkennbar machen:** Ordo verschiebt dafür an die alte Station zurück. In Opus wäre das ein weiteres Umleiten: übersprungene Schritte blieben
+   übersprungen, neue blieben stehen, „Weg verlassen“ bliebe gesetzt. Bitte in `ordo.position_path.execute` zusätzlich `getUndoOfMoveId()`. Opus merkt sich zu jeder
+   `moveId` den Weg davor und stellt ihn genau wieder her, oder meldet `fail`, wenn begonnen oder der Weg inzwischen geändert wurde.
+3. **`started` enger fassen (5.34.4 c):** „irgendein `opus.*`-Eintrag“ trifft auch `opus.step.ready` und `opus.step.rerouted`, die das Verschieben selbst auslöst, und
+   `opus.route.changed`. Rückgängig wäre sofort weg. Bitte nur `opus.step.started`, `.finished`, `.blocked`, `.skipped` und `.problem_reported` zählen.
+4. **Abnahme-Beispiel richtigstellen (5.34.13):** „Sepp verschiebt am RIP von Maschine A auf B“ ist Opus' Produktionsweg. Am RIP ist das RIP der aktuelle Schritt;
+   ein `move` zur Mimaki B würde ihn überspringen. Für Ordo gilt das Beispiel erst, wenn der Auftrag an Maschine A liegt.
+5. **Abschalten nicht doppelt ausführen (5.34.11):** Bei Typen mit Relocator nur `ordo.station.relocate` schicken, keine Verschiebung je Position dazu.
+6. **Maschinenwechsel mitgehen:** Bei `opus.step.ready` an einer anderen Station (gesammelt verlegt) die Position dort zeigen und eine offene Verschiebung schließen.
+7. **Arbeitsplatz zur Station:** `ordo.station_access` beantwortet „Welche dieser Opus-Stationen haben mindestens einen aktiven Arbeitsplatz?“, für `without_workspace`.
+   Fehlt die Antwort, entfällt nur diese Warnung.
+8. Ordos Grund „Maschine gestört“ setzt den Schalter in Opus **nicht**: Wer einen Auftrag verschiebt, soll nicht nebenbei die Maschine für alle sperren.
+
+### 12. Abweichungen vom Bauplan und offene Punkte
+- **A Chef:** Laut Bauplan hat der Chef `ld_opus.route`, das aber nur an eigenen Stationen wirkt. Der Chef hat seit Ordo 1.33 nur `ld_opus.viewer` und keine eigene
+  Station, das Recht liefe leer. **Vorschlag:** eigenes Recht `ld_opus.route_all` statt einer versteckten Sonderregel.
+- **B Stufe je Station:** Der Bauplan speichert sie je Station. **Vorschlag:** `null` = wie der Prozess, damit neue Stationen und spätere Änderungen am Prozess richtig wirken.
+- **C Abschalten:** §7 ändert Verhalten. Bitte prüfen, ob das nach Regel 13.12. freigegeben werden kann oder zum Benutzer muss.
+- **D „Schritte weglassen“ und Bestellung:** Lässt jemand das Laminieren weg, ist das gekennzeichnet, aber niemand im Kundenservice erfährt es. Offen, ob Ordo aus
+  `orderDeviation` eine Aufgabe macht. Empfehlung: zunächst nur das Kennzeichen.
+- **E Ersatz-Jobs** (ND, REKLA) entstehen weiter nach den Regeln, ohne die Handänderungen des ursprünglichen Jobs. Empfehlung: so lassen und in der Akte auf den
+  ursprünglichen Weg verweisen; später eigener Schritt.
+- **F Fertiger Job zurück in die Produktion:** Wieder öffnen hieße, dass `opus.job.finished` zweimal käme; Ordo, Vectura und Pecunia müssten das vertragen. Empfehlung für
+  0.31: ablehnen und auf „Ersatz produzieren“ verweisen.
+
+### 13. Umsetzung (nach Freigabe)
+- **Kern** (Worktree `kern`): Migration (Spalten `route_level`, `fields`, `disturbance`, Anweisungen an Job und Schritt, Vorgaben), Dienste zum Lesen, Prüfen und Speichern des
+  Wegs, Verlegen, `MachineChooser` mit Störung, Umleiten mit Übernahme, Laufzettel, Ereignis.
+- **Oberfläche** nach Admin-Design 4.20: Karte „Produktionsweg“, Schalter „Maschine gestört“, Einrichtung (Stufe, Felder, Abschalten mit Verlegen).
+- **Abnahme:** Bauplan §7, dazu Sammelform, gleichzeitiges Speichern und verbotene Direktaufrufe.
+
 ## 0.30 (Entwurf, 22.12.2026): festes Paket, Zweitwege entfallen
 
 Entscheidung des Benutzers vom 22.12.2026 (G-F1/U-2 „festes Paket Ordo/Proba/Opus/Pecunia, Zweitwege entfallen“).

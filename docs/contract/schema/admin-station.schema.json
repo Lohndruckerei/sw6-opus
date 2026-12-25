@@ -39,6 +39,9 @@
       "required": ["id", "name", "shortName", "position", "active", "counts"],
       "additionalProperties": false,
       "properties": {
+        "routeLevel": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/routeLevel" }, { "type": "null" }], "description": "0.31: Stufe für den Produktionsweg an dieser Station; null = wie der Prozess; fehlt vor 0.31" },
+        "effectiveRouteLevel": { "$ref": "admin-route.schema.json#/$defs/routeLevel", "description": "0.31: geltende Stufe (eigene, sonst die des Prozesses); fehlt vor 0.31" },
+        "disturbance": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/disturbance" }, { "type": "null" }], "description": "0.31: Maschine gestört, sonst null; setzen und beenden über station/{stationId}/disturbance; fehlt vor 0.31" },
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string", "description": "Anzeigename, z. B. „Laminieren“ (in 0.1 einsprachig, übersetzbar erst später)" },
         "shortName": { "type": "string", "maxLength": 8, "description": "Kürzel für Laufzettel und Chips, z. B. „LA“" },
@@ -67,6 +70,7 @@
       "additionalProperties": false,
       "description": "0.2: Station anlegen (POST). Der technische Schlüssel (code) erzeugt die Produktion aus shortName (eindeutig gemacht); er steht nicht im Vertrag. position fehlt → ans Ende.",
       "properties": {
+        "routeLevel": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/routeLevel" }, { "type": "null" }], "default": null, "description": "0.31: Stufe für den Produktionsweg an dieser Station; null = wie der Prozess" },
         "name": { "type": "string", "minLength": 1, "maxLength": 255 },
         "shortName": { "type": "string", "minLength": 1, "maxLength": 8, "description": "eindeutig unter den Stationen" },
         "position": { "type": "integer", "minimum": 0 },
@@ -92,12 +96,13 @@
       "additionalProperties": false,
       "description": "0.2: Station ändern (PATCH), nur geänderte Felder",
       "properties": {
+        "routeLevel": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/routeLevel" }, { "type": "null" }], "description": "0.31: Stufe für den Produktionsweg an dieser Station; null = wie der Prozess" },
         "name": { "type": "string", "minLength": 1, "maxLength": 255 },
         "shortName": { "type": "string", "minLength": 1, "maxLength": 8 },
         "position": { "type": "integer", "minimum": 0 },
         "color": { "enum": ["c1", "c2", "c3", "c4", null] },
         "icon": { "type": ["string", "null"], "pattern": "^regular-[a-z0-9-]+$" },
-        "active": { "type": "boolean" },
+        "active": { "type": "boolean", "description": "0.31: false mit offenen Schritten → 409 OPUS__STATION_HAS_WORK (meta.openWork); erst verlegen (station/{stationId}/relocate)" },
         "inDefaultRoute": { "type": "boolean" },
         "capacity": { "type": ["integer", "null"], "minimum": 1 },
         "dataCheck": { "type": "boolean" },
