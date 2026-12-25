@@ -1,6 +1,6 @@
-/* GENERIERT aus ld-admin-design 4.19.5 (1b4f3cd) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.20.0 (e168f86) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Lohndruckerei Admin-Design 4.18.0 (Richtung B · Druckbogen) für LdOpus.
+ * Lohndruckerei Admin-Design 4.20.0 (Richtung B · Druckbogen) für LdOpus.
  *
  * Gemeinsames Präfix `ldd-` für alle Plugins: Der erste geladene Stand richtet Stile, Snippets, Mixins und Bausteine
  * einmal für alle ein (window.ldAdminDesign, Versionsprüfung); jedes Plugin bringt trotzdem seine Kopie mit und
@@ -12,6 +12,7 @@
  * ldd-station-actions, ldd-order-path (Stationen: registerStationType, registerStationNav, workspaceHomeRoutes); ab 4.2 ldd-page-frame
  * (Shopware-Seite im Rahmen, registerFramedPage), ldd-contact (Mail/Anrufen) und Kacheln (registerHomeTile); ab 4.3 ldd-token-editor; ab 4.4
  * ldd-reason-modal, ldd-timeline, ldd-page, ldd-detail-page, ldd-entity-list, ldd-station-bar, ldd-section(s) und die Helfer format.js und api.js; ab 4.5 sandbox-band.js (registerSandboxBand: ein gelbes Band je Seite);
+ * ab 4.20 ldd-move, ldd-move-note (move.js: onMoved), ldd-route, ldd-choice-list (DESIGN.md 7.51/7.52);
  * ab 4.15 ldd-empty-state, ldd-view-note, Hinweis „Neue Version“ nach Neubau (DESIGN.md 7.45–7.49); ab 4.14 mainmenu.js (mainMenuEntry: ein Hauptpunkt „Lohndruckerei“, einmal von der Vorlage registriert); ab 4.12 ldd-work-card/ldd-work-list (Karten je Eintrag, Kartenliste); ab 4.11 ldd-date-field (Datumsfeld mit deutschem Kalender); ab 4.10 ldd-next-step (ein Weiter-Knopf je Station); ab 4.9 ldd-station-head und die Leiste ohne Rauschen (info-Zahlen, ruhige Stationen eingeklappt); ab 4.8 orders.js (registerOrderOpener, orderTarget) und ldd-shopware-order-button; ab 4.7 ldd-urgency-chip und urgency.js (Dringlichkeit, Ampel im Kopf); ab 4.6 ldd-workspace-clock (Kopf: Datum, KW, Uhrzeit, Datenschluss, Kalender; clock.js) und die Widget-Bausteine ldd-widget,
  * ldd-widget-grid, ldd-widget-catalog, ldd-widget-settings (widget.js);
  * Klassen siehe design.scss und DESIGN.md.
@@ -22,7 +23,7 @@ import enGB from './snippet/en-GB.json';
 import registerMarker from './marker';
 import { installNotifyOnce } from './api';
 
-const VERSION = '4.19.5';
+const VERSION = '4.20.0';
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins, jedes Plugin meldet sich an.
 registerMarker();
@@ -148,7 +149,7 @@ if (loaded && !replace) {
             'ldd-picker', 'ldd-workplace-jump', 'ldd-workspace-frame', 'ldd-workspace-home', 'ldd-station-actions', 'ldd-order-path', 'ldd-help-hint',
             'ldd-page-frame', 'ldd-contact', 'ldd-token-editor', 'ldd-reason-modal', 'ldd-timeline', 'ldd-page', 'ldd-detail-page',
             'ldd-entity-list', 'ldd-station-bar', 'ldd-section', 'ldd-sections', 'ldd-workspace-clock', 'ldd-urgency-chip', 'ldd-shopware-order-button', 'ldd-station-head', 'ldd-next-step', 'ldd-work-card', 'ldd-work-card-actions', 'ldd-work-list', 'ldd-date-field', 'ldd-empty-state', 'ldd-view-note', 'ldd-widget', 'ldd-widget-grid',
-            'ldd-widget-catalog', 'ldd-widget-settings'].forEach((name) => registry?.delete(name));
+            'ldd-widget-catalog', 'ldd-widget-settings', 'ldd-move', 'ldd-move-note', 'ldd-route', 'ldd-choice-list'].forEach((name) => registry?.delete(name));
         document.getElementById('ld-admin-design-styles')?.remove();
         console.info(`ld-admin-design: ${loaded.version} (${loaded.plugin}) ersetzt durch ${VERSION} (LdOpus).`);
     }
@@ -305,6 +306,11 @@ if (loaded && !replace) {
     Shopware.Component.register('ldd-work-card-actions', () => import('./component/work-card-actions'));
     Shopware.Component.register('ldd-work-list', () => import('./component/work-list'));
     Shopware.Component.register('ldd-date-field', () => import('./component/date-field'));
+    // 4.20 (Benutzer 25.12., DESIGN.md 7.51/7.52): „Verschieben“, Kennzeichen beim Empfänger, Weg in Schritten
+    Shopware.Component.register('ldd-move', () => import('./component/move'));
+    Shopware.Component.register('ldd-move-note', () => import('./component/move-note'));
+    Shopware.Component.register('ldd-route', () => import('./component/route'));
+    Shopware.Component.register('ldd-choice-list', () => import('./component/choice-list'));
     Shopware.Component.register('ldd-widget', () => import('./component/widget'));
     Shopware.Component.register('ldd-widget-grid', () => import('./component/widget-grid'));
     Shopware.Component.register('ldd-widget-catalog', () => import('./component/widget-catalog'));

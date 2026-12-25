@@ -1,12 +1,21 @@
-/* GENERIERT aus ld-admin-design 4.19.5 (1b4f3cd) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.20.0 (e168f86) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Fuß einer Arbeitskarte (ab 4.12, 7.41): rechts unten Menü „⋯“ (Nebenaktionen) und daneben der Hauptknopf `ldd-next-step`.
+ * Fuß einer Arbeitskarte (ab 4.12, 7.41): rechts unten Hauptknopf `ldd-next-step`, „Verschieben“ und Menü „⋯“ (in dieser Reihenfolge).
  * Nur intern von `ldd-work-card` benutzt; Reihenfolge der Nebenaktionen wie in `ldd-station-actions` (7.20).
  */
 export default {
     template: `
-<div v-if="actions.length || nextStep" class="ldd-work-card-actions">
-    <div v-if="actions.length" class="ldd-work-card-actions__more">
+<div v-if="items.length || nextStep || move" class="ldd-work-card-actions">
+    <ldd-next-step
+        v-if="nextStep"
+        v-bind="nextStep"
+        truncate
+        :busy="busy"
+        @next="$emit('next', $event)"
+        @substep="$emit('substep', $event)"
+    />
+    <ldd-move v-if="move" v-bind="move" :disabled="busy || !!move.disabled" @moved="$emit('moved', $event)" />
+    <div v-if="items.length" class="ldd-work-card-actions__more">
         <mt-button
             size="small"
             variant="secondary"
@@ -33,21 +42,15 @@ export default {
             >{{ item.text }}</button>
         </div>
     </div>
-    <ldd-next-step
-        v-if="nextStep"
-        v-bind="nextStep"
-        compact
-        :busy="busy"
-        @next="$emit('next', $event)"
-        @substep="$emit('substep', $event)"
-    />
 </div>`,
 
-    emits: ['action', 'next', 'substep'],
+    emits: ['action', 'next', 'substep', 'moved'],
 
     props: {
         actions: { type: Array, default: () => [] },
         nextStep: { type: Object, default: null },
+        /** Props für `ldd-move` (4.20); `back`, `move`, `reroute` entfallen dann aus dem Menü */
+        move: { type: Object, default: null },
         busy: { type: Boolean, default: false },
     },
 
@@ -64,7 +67,10 @@ export default {
                 return index === -1 ? order.length : index;
             };
 
+            const canMove = !!this.move && (Shopware.Service('acl')?.can('ld_ordo.move') ?? true);
+
             return this.actions
+                .filter((item) => !canMove || !['back', 'move', 'reroute'].includes(item.key))
                 .map((item, position) => ({ item, position }))
                 .sort((a, b) => (rank(a.item) - rank(b.item)) || (a.position - b.position))
                 .map(({ item }) => ({
