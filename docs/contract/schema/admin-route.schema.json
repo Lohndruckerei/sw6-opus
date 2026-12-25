@@ -86,9 +86,9 @@
       "additionalProperties": false,
       "description": "Eine Abweichung von der Bestellung, zusammengefasst je bestelltem Merkmal (nicht je Schritt). Für andere Plugins, keine Beträge",
       "properties": {
-        "key": { "type": "string", "maxLength": 190, "description": "stabil je Job und Merkmal, z. B. „option:laminat“, „material“, sonst „setting:<Schlüssel>“; undurchsichtig" },
-        "label": { "$ref": "admin-setting.schema.json#/$defs/translated", "description": "Merkmal, z. B. „Laminat“" },
-        "ordered": { "$ref": "admin-setting.schema.json#/$defs/translated", "description": "bestellt, z. B. „3J Laminat matt“; „nicht bestellt“, wenn die Bestellung nichts dazu enthält" },
+        "key": { "type": "string", "maxLength": 190, "description": "stabil je Job und Merkmal, z. B. „option:laminat“, „material“, sonst „setting:<Schlüssel>“ bzw. „step:<Prozess-ID>“; undurchsichtig" },
+        "label": { "$ref": "admin-setting.schema.json#/$defs/translated", "description": "Merkmal, z. B. „Laminat“; bei einem weggelassenen Schritt ohne solche Einstellung der Name des Prozesses, z. B. „Schneiden“" },
+        "ordered": { "$ref": "admin-setting.schema.json#/$defs/translated", "description": "bestellt, z. B. „3J Laminat matt“; „nicht bestellt“, wenn die Bestellung nichts dazu enthält; „bestellt“ bei einem weggelassenen Schritt ohne Einstellung" },
         "changed": { "$ref": "admin-setting.schema.json#/$defs/translated", "description": "geändert auf, z. B. „3J Laminat glänzend“; „entfällt“, wenn der Schritt weggelassen wurde" },
         "by": { "$ref": "admin-job.schema.json#/$defs/actor" },
         "at": { "$ref": "admin-job.schema.json#/$defs/dateTime" }

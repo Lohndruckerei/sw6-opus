@@ -426,6 +426,7 @@
         "source": { "enum": ["manual", "complaint"], "description": "manual = „Ersatz produzieren“ in Opus (kind ND oder eigene Art); complaint = ordo.complaint.replacement_requested (kind REKLA)" },
         "reason": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "Pflicht-Grund (von Hand) bzw. reason aus Ordo" },
         "quantity": { "type": "integer", "minimum": 1, "description": "Menge des Ersatzes in Stück (auch eine Teilmenge), gleich der Menge des Jobs" },
+        "originalRouteChanged": { "type": "boolean", "description": "0.31: true = der Weg des ursprünglichen Jobs wurde von Hand geändert und der Ersatz übernimmt das nicht (Schritte, Einstellungen ohne repeat, Anweisungen); Hinweis in der Akte mit Link auf originalJob. Wird beim Lesen bestimmt; fehlt vor 0.31" },
         "originalJob": {
           "oneOf": [
             { "type": "object", "required": ["jobId", "jobNumber", "status"], "additionalProperties": false, "properties": { "jobId": { "$ref": "#/$defs/id" }, "jobNumber": { "type": "string" }, "status": { "$ref": "#/$defs/jobStatus" } } },

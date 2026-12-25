@@ -161,5 +161,7 @@
     "admin/v031/queue-item-instructions.json": "admin-queue.schema.json#/$defs/queueItem",
     "events/v031/route-changed.json": "events.schema.json",
     "events/v031/deviation-reported.json": "events.schema.json",
-    "events/v031/deviation-cleared.json": "events.schema.json"
+    "events/v031/deviation-cleared.json": "events.schema.json",
+    "admin/v031/job-replacement-original-changed.json": "admin-job.schema.json",
+    "events/v031/deviation-steps-dropped.json": "events.schema.json"
 }

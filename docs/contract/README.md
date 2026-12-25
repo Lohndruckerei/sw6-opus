@@ -43,7 +43,7 @@ Beispiel: Sepp plant am RIP den Druck von Mimaki A auf Mimaki D um, setzt Weiß 
 - **`ld_opus.route`** „Produktionsweg anpassen“: Es gilt die höchste Stufe unter den Stationen, an denen der Mitarbeiter arbeiten darf
   (`workStationIds`, 0.23) **und** an denen dieser Job einen Schritt hat (offen oder fertig, nicht weggelassen). Am RIP darf man also auch
   nach dem eigenen „Fertig“ noch umplanen, an fremden Jobs nicht. Der Server bestimmt die Stufe; der Aufrufer schickt keine Station mit.
-- **`ld_opus.route_all`** „Produktionsweg jedes Auftrags anpassen“ (neu, Vorschlag zu Punkt A unten): `full` an jedem Job, ohne eigene Station.
+- **`ld_opus.route_all`** „Produktionsweg jedes Auftrags anpassen“ (neu, §12 A): `full` an jedem Job, ohne eigene Station.
 - `ld_opus.planner` und Shopware-Administratoren: `full` wie bisher. Die Planer-Routen (`step/{id}/station`, `move`, `skip`,
   `job/{id}/steps`) bleiben unverändert.
 - Ohne passendes Recht liefert `GET …/route` die Stufe `view` mit einem Satz in `access.reason`. Speichern gibt 403 `OPUS__ROUTE_NOT_ALLOWED`.
@@ -89,9 +89,14 @@ Beispiel: Sepp plant am RIP den Druck von Mimaki A auf Mimaki D um, setzt Weiß 
 ### 5a. Abweichung von der Bestellung (Benutzer 25.12.)
 - **Warnen, erlauben, melden.** Der Auftrag läuft weiter. Opus meldet, Ordo (1.53) hält die Entscheidung des Kundenservice (Hinweis auf der Rechnung, Nachberechnung,
   stillschweigend), Pecunia druckt. Opus kennt die Entscheidung nicht und ändert weder Bestellung noch Preis.
-- **Was zählt:** nur Einstellungsarten mit `reportDeviation` und nur von Hand Geändertes. Verglichen wird mit dem Wert aus der Regel „Einstellung aus der Bestellung“
-  (0.10), ohne eine solche Regel mit dem Vorschlag der Regeln. Ein weggelassener Schritt mit einer solchen Einstellung zählt als „entfällt“, ein zusätzlicher als „nicht bestellt“.
-- **Nie eine Abweichung:** Maschine, Reihenfolge, Marken, Anweisungen und alles ohne `reportDeviation`. Die Migration setzt es für die Arten, die heute eine Regel „aus der
+- **Was zählt**, immer nur von Hand Geändertes:
+  - **Geänderte Werte** bei Einstellungsarten mit `reportDeviation`. Verglichen wird mit dem Wert aus der Regel „Einstellung aus der Bestellung“ (0.10), ohne eine solche
+    Regel mit dem Vorschlag der Regeln.
+  - **Weggelassene Schritte, die aus der Bestellung kommen:** Eine Regel mit Bedingung auf die Bestellung hat den Schritt hinzugefügt. Trägt er eine Einstellung mit
+    `reportDeviation`, heißt die Meldung „Laminat: 3J Laminat matt → entfällt“, sonst „Schneiden: bestellt → entfällt“. Pflichtschritte geben nur die Warnung.
+  - **Zusätzliche Schritte** mit einer solchen Einstellung: „Laminat: nicht bestellt → 3J Laminat matt“.
+- Wird ein Schritt weggelassen und derselbe Prozess mit gleichem Wert neu hinzugefügt, ist das keine Abweichung. Verglichen wird das Ergebnis, nicht der Handgriff.
+- **Nie eine Abweichung:** Maschine, Reihenfolge, Marken, Anweisungen und Werte von Arten ohne `reportDeviation`. Die Migration setzt es für die Arten, die heute eine Regel „aus der
   Bestellung“ füllt (auf LD-DEV Material und Laminat). „Weiß“ gehört damit zunächst nicht dazu; ein Häkchen an der Einstellungsart ändert das.
 - **Eine Meldung je Merkmal:** Steht dasselbe Material an RIP, Druck und Laminieren, ist das eine Abweichung, nicht drei.
 - **Ereignis `opus.order.deviation_changed`** nach dem Commit, nur wenn sich der Stand ändert. `deviation.items` ist immer der **volle** Stand mit Merkmal, Bestellt, Geändert
@@ -154,7 +159,7 @@ Beispiel: Sepp plant am RIP den Druck von Mimaki A auf Mimaki D um, setzt Weiß 
 - `move` zwischen Maschinen **desselben Prozesses**, solange der Schritt wartet: derselbe Schritt bekommt die neue Station (wie `step/{id}/station`),
   kein neuer Schritt, kein `offRoute`. Läuft er schon, wird wie bisher umgeleitet (0.8).
 - `relocate` in eine Opus-Station: früherer Abschnitt wie Umleiten zurück; späterer Abschnitt überspringt offene Schritte, die Verpackung nie. Ist der Job
-  **fertig**, antwortet Opus mit `fail`: „Die Produktion ist abgeschlossen. Bitte „Ersatz produzieren“ nutzen.“ (Punkt F).
+  **fertig**, antwortet Opus mit `fail`: „Die Produktion ist abgeschlossen. Bitte „Ersatz produzieren“ nutzen.“ (§12 F).
 - `ordo.position.state_changed` mit `to = artwork_check` und `moveId`: Job angehalten (`ordo_hold`), Neustart wie bisher über `afterArtworkRequest`.
   Handänderungen und Anweisungen bleiben (§2). Eine Sammelform verlässt der Job wie in 0.21 §5.
 - `section` je Station: `shipping` für die Station mit Kennzeichen `shipping`, sonst `production`; nie nach Kürzel.
@@ -162,7 +167,7 @@ Beispiel: Sepp plant am RIP den Druck von Mimaki A auf Mimaki D um, setzt Weiß 
 - `queueItem.moveIn`: Kennzeichen „von …: Grund“ aus `ordo.move_info`.
 
 **Das braucht Opus von Ordo**
-1. **Rechte verteilen** (fehlt in 1.52): `ld_opus.route` an Rollen, die `ld_opus.worker` bekommen; `ld_opus.route_all` an Rollen mit `ld_ordo.chef` (Punkt A).
+1. **Rechte verteilen** (fehlt in 1.52): `ld_opus.route` an Rollen, die `ld_opus.worker` bekommen; `ld_opus.route_all` an Rollen mit `ld_ordo.chef` (§12 A).
 2. **Rückgängig erkennbar machen:** Ordo verschiebt dafür an die alte Station zurück. In Opus wäre das ein weiteres Umleiten: übersprungene Schritte blieben
    übersprungen, neue blieben stehen, „Weg verlassen“ bliebe gesetzt. Bitte in `ordo.position_path.execute` zusätzlich `getUndoOfMoveId()`. Opus merkt sich zu jeder
    `moveId` den Weg davor und stellt ihn genau wieder her, oder meldet `fail`, wenn begonnen oder der Weg inzwischen geändert wurde.
@@ -177,16 +182,15 @@ Beispiel: Sepp plant am RIP den Druck von Mimaki A auf Mimaki D um, setzt Weiß 
 8. **Abweichungen (1.53):** Schlüssel `jobId` + `key`. Ändert sich `changed`, gilt eine frühere Entscheidung nicht mehr; fehlt der Eintrag, ist sie hinfällig. `revision` schützt vor
    vertauschter Reihenfolge, `orderDeviations` im Lesedienst hilft beim Nachlesen.
 
-### 12. Abweichungen vom Bauplan und offene Punkte
-- **A Chef:** Laut Bauplan hat der Chef `ld_opus.route`, das aber nur an eigenen Stationen wirkt. Der Chef hat seit Ordo 1.33 nur `ld_opus.viewer` und keine eigene
-  Station, das Recht liefe leer. **Vorschlag:** eigenes Recht `ld_opus.route_all` statt einer versteckten Sonderregel.
-- **B Stufe je Station:** Der Bauplan speichert sie je Station. **Vorschlag:** `null` = wie der Prozess, damit neue Stationen und spätere Änderungen am Prozess richtig wirken.
-- **C Abschalten:** §7 ändert Verhalten. Bitte prüfen, ob das nach Regel 13.12. freigegeben werden kann oder zum Benutzer muss.
-- **D Was als Abweichung zählt:** zum Start nur Material und Laminat (§5a). Mehr melden hieße mehr Hinweise beim Kundenservice und auf Rechnungen; je Einstellungsart umstellbar.
-- **E Ersatz-Jobs** (ND, REKLA) entstehen weiter nach den Regeln, ohne die Handänderungen des ursprünglichen Jobs. Empfehlung: so lassen und in der Akte auf den
-  ursprünglichen Weg verweisen; später eigener Schritt.
-- **F Fertiger Job zurück in die Produktion:** Wieder öffnen hieße, dass `opus.job.finished` zweimal käme; Ordo, Vectura und Pecunia müssten das vertragen. Empfehlung für
-  0.31: ablehnen und auf „Ersatz produzieren“ verweisen.
+### 12. Abweichungen vom Bauplan, entschieden (Umgebung LD-DEV, 25.12.2026)
+- **A Chef:** eigenes Recht `ld_opus.route_all`. `ld_opus.route` liefe beim Chef leer: Er hat seit Ordo 1.33 nur `ld_opus.viewer` und keine eigene Station.
+- **B Stufe je Station:** leer (`null`) = wie der Prozess, damit neue Stationen und spätere Änderungen am Prozess richtig wirken.
+- **C Abschalten:** §7 gilt; Freigabe nach Regel 13.12. (Bauplan §1.3, kein anderes Plugin schaltet Opus-Stationen ab).
+- **D Abweichungen:** geänderte Werte und weggelassene bestellte Schritte werden gemeldet (§5a), die Aufgabe legt Ordo in 1.53 an.
+- **E Ersatz-Jobs** (ND, REKLA) wie in 0.14: Schritte, Laminat und Material nach den Regeln, Maschine und Einstellungen mit `repeat` (Druckmodus, RIP-Vorlage …) vom
+  ursprünglichen Job, damit auch von Hand geänderte. Weggelassene oder zusätzliche Schritte, andere Handänderungen und Anweisungen kommen nicht mit. Dann ist
+  `replacement.originalRouteChanged` `true`, und die Akte zeigt „Der Weg von 270061 - 1 war von Hand geändert“ mit Link.
+- **F Fertiger Job zurück in die Produktion:** ablehnen und auf „Ersatz produzieren“ verweisen. Wieder öffnen hieße, dass `opus.job.finished` zweimal käme.
 
 ### 13. Umsetzung (nach Freigabe)
 - **Kern** (Worktree `kern`): Migration (Spalten `route_level`, `fields`, `report_deviation`, Anweisungen an Job und Schritt, Vorgaben), Dienste zum Lesen, Prüfen und Speichern des
