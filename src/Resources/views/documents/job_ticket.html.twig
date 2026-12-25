@@ -84,7 +84,7 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
                 <h2>{{ l.configuration }}</h2>
                 <table>
                     {% for row in ldOpus.configuration %}
-                        <tr><th>{{ row.label }}</th><td>{{ row.value }}</td></tr>
+                        <tr><th>{{ row.label }}</th><td>{% if row.changed|default(false) %}<strong>&#9888; {{ row.value }}</strong>{% else %}{{ row.value }}{% endif %}</td></tr>
                     {% endfor %}
                 </table>
             {% endif %}

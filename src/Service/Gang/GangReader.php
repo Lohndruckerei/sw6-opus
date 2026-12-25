@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Service\Gang;
 
+use Lohndruckerei\Opus\Routing\SettingCatalog;
+use Lohndruckerei\Opus\Service\CurrentConfiguration;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
@@ -37,6 +39,8 @@ class GangReader
     /** Schlüssel für „ohne Laminat/Veredelung“ (fehlende Gruppe oder Wert wie kein-laminat, keine, ohne) */
     public const NO_LAMINATE = 'none';
 
+    private readonly CurrentConfiguration $current;
+
     /**
      * @param EntityRepository<OpusJobCollection> $ldOpusJobRepository
      */
@@ -44,7 +48,9 @@ class GangReader
         private readonly Connection $connection,
         private readonly EntityRepository $ldOpusJobRepository,
         private readonly StationAccess $stationAccess,
+        ?CurrentConfiguration $current = null,
     ) {
+        $this->current = $current ?? new CurrentConfiguration($connection, new SettingCatalog($connection));
     }
 
     /**
@@ -487,7 +493,44 @@ class GangReader
     }
 
     /**
-     * @return array{key: string, label: string}|null Material aus dem Schnappschuss am Job (Anzeige)
+     * 0.32: Material und Laminat, wie sie jetzt gelten (am Schritt, an dem der Auftrag liegt), mit Vergleichsschlüssel.
+     *
+     * @return array{material: array{key: string, label: string}|null, match: ?string, laminate: array{key: string, label: string}|null}
+     */
+    public function sheet(OpusJobEntity $job): array
+    {
+        $current = $this->current->material($job, StepFlow::current(StepFlow::sorted($job->getSteps() ?? [])));
+        $changed = $current !== null && $current['ordered'] !== null;
+
+        return [
+            'material' => $current !== null ? ['key' => $current['key'], 'label' => $current['label']] : null,
+            'match' => $changed ? $current['key'] : self::materialMatch($job),
+            'laminate' => $this->current->changedLaminate($job) ?? self::laminate($job),
+        ];
+    }
+
+    /**
+     * 0.32: gleiches Material? Unbekannt passt zu allem (nur Hinweis). Ein im Weg eingetragenes Material hat keine ID aus dem
+     * Konfigurator und zählt als gleich, wenn der Name übereinstimmt.
+     */
+    public static function sameMaterial(?string $matchA, ?string $labelA, ?string $matchB, ?string $labelB): bool
+    {
+        if ($matchA === null || $matchB === null || $matchA === $matchB) {
+            return true;
+        }
+
+        return (str_starts_with($matchA, 'text:') || str_starts_with($matchB, 'text:'))
+            && $labelA !== null && $labelB !== null && mb_strtolower(trim($labelA)) === mb_strtolower(trim($labelB));
+    }
+
+    /** Einrichtung (Regeln) neu lesen */
+    public function resetConfiguration(): void
+    {
+        $this->current->reset();
+    }
+
+    /**
+     * @return array{key: string, label: string}|null bestelltes Material aus dem Schnappschuss am Job
      */
     public static function material(OpusJobEntity $job): ?array
     {

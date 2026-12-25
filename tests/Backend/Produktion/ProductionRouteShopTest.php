@@ -535,6 +535,103 @@ try {
     $x = $at($routes->read($k3, $admin), 'druck');
     $check($machine($x, 'n') !== null && $machine($x, 'a') === null, 'neue Station wählbar, abgeschaltete nicht mehr', array_column(array_column($x['machines'], 'station'), 'name'));
 
+    // --- 13b. 0.32: aktuelle Konfiguration überall gleich
+    $new = 'Folie transparent';
+    $k1 = $job();
+    $conn->executeStatement("UPDATE ld_opus_process SET checklist = ? WHERE id = UNHEX(?)", [json_encode([['key' => 'material', 'type' => 'material', 'label' => null, 'emptyLabel' => null, 'settingKey' => null, 'group' => null, 'hideIfEmpty' => false, 'rerouteProcessId' => null],
+        ['key' => 'lam', 'type' => 'option', 'label' => null, 'emptyLabel' => null, 'settingKey' => null, 'group' => 'laminat', 'hideIfEmpty' => false, 'rerouteProcessId' => null]]), $p['druck']]);
+    $prop($or, 'checklistResolver')->reset();
+    $cardAt = fn (string $st, string $id, Context $ctx) => array_values(array_filter($reader->queue($st, [], $ctx)['waiting'], fn ($q) => $q['job']['id'] === $id))[0] ?? null;
+    $old = $cardAt($s['rip'], $k1, $admin);
+    $check($old['material'] === ['key' => 'zr-folie', 'label' => 'ZR Folie weiß', 'ordered' => null] && preg_match('/^[0-9a-f]{16}$/', $old['configurationVersion']) === 1, 'frischer Auftrag: Karte zeigt das bestellte Material', $old['material']);
+    $check($cardAt($s['rip'], $k1, $admin)['configurationVersion'] === $old['configurationVersion']
+        && array_column($reader->job($k1, $admin)['steps'], 'configurationVersion', 'id')[$old['stepId']] === $old['configurationVersion'], 'Kennwert bleibt gleich und ist in Akte und Karte derselbe');
+    $save = function (string $id, array $changes, array $more = []) use ($routes, $write, $admin): array {
+        $b = $write($routes->read($id, $admin), $changes) + $more;
+        $b['confirmedWarnings'] = array_column($routes->preview($id, array_diff_key($b, ['gang' => 1]), $admin)['warnings'], 'key');
+        try {
+            return $routes->save($id, $b, $admin);
+        } catch (\Lohndruckerei\Opus\Service\OpusException $e) {
+            // Sammelform: Warnungen der anderen Mitglieder kommen erst beim Speichern
+            $b['confirmedWarnings'] = array_column($e->getMeta()['warnings'] ?? throw $e, 'key');
+            return $routes->save($id, $b, $admin);
+        }
+    };
+    // nur am RIP geändert: Druck bekommt es mit, schon in der Vorschau
+    $pv = $routes->preview($k1, $write($routes->read($k1, $admin), ['rip' => ['settings' => ['zr_mat' => $new]]]), $admin);
+    $check($field($at($pv, 'druck'), 'zr_mat')['value'] === $new, 'Material am RIP geändert: Vorschau zeigt es auch am Druck', $field($at($pv, 'druck'), 'zr_mat'));
+    $sv = $save($k1, ['rip' => ['settings' => ['zr_mat' => $new]], 'lam' => ['settings' => ['zr_lam' => 'glanz']]]);
+    $check($field($at($sv, 'druck'), 'zr_mat')['value'] === $new && $field($at($sv, 'druck'), 'zr_mat')['origin']['type'] === 'manual', 'gespeichert: Druck hat das neue Material', $at($sv, 'druck')['fields']);
+    $pr = $at($sv, 'druck')['station']['id'];
+    $assign($pr);
+    // veralteter Stand
+    $err = $fails(fn () => $steps->start($old['stepId'], 'waiting', $admin, $old['configurationVersion']));
+    $check(($err['code'] ?? null) === 'OPUS__CONFIGURATION_CHANGED' && $err['status'] === 409 && ($err['meta']['job']['configuration'] ?? []) !== [], 'Start mit altem Stand → 409 mit neuer Akte', $err['code'] ?? $err);
+    $err = $fails(fn () => $steps->finish($old['stepId'], 'waiting', null, $admin, null, $old['configurationVersion']));
+    $check(($err['code'] ?? null) === 'OPUS__CONFIGURATION_CHANGED', 'direkt „Fertig“ mit altem Stand → 409', $err['code'] ?? $err);
+    $check($conn->fetchOne('SELECT status FROM ld_opus_job_step WHERE id = UNHEX(?)', [$old['stepId']]) === 'waiting', 'nichts gestartet');
+    $now = $cardAt($s['rip'], $k1, $admin);
+    $steps->start($now['stepId'], 'waiting', $admin, $now['configurationVersion']);
+    $steps->finish($now['stepId'], 'in_progress', null, $admin, null, $old['configurationVersion']);
+    $check(true, 'Start mit aktuellem Stand geht; „Fertig“ eines laufenden Schritts fragt nicht nach');
+    // dieselben Werte auf Karte (nur ansehen), Akte, Laufzettel, Prüfliste
+    $card = $cardAt($pr, $k1, $viewer);
+    $dump('queueItem', 'konfiguration', $card);
+    $check(($card['material']['label'] ?? null) === $new && $card['material']['ordered'] === 'ZR Folie weiß', 'Karte am Druck, nur ansehen: neues Material, „bestellt: ZR Folie weiß“', $card['material'] ?? null);
+    $check((array_column($card['settings'], 'deviation', 'key')['zr_mat']['orderedLabel'] ?? null) === 'ZR Folie weiß', 'Einstellung auf der Karte nennt das Bestellte', $card['settings']);
+    $akte = $reader->job($k1, $viewer);
+    $dump('job', 'konfiguration', $akte);
+    $rows = array_column($akte['configuration'], null, 'key');
+    $check($rows['material']['value'] === $new && $rows['material']['ordered'] === 'ZR Folie weiß' && $rows['material']['by'] !== null, 'Akte: Material', $rows['material']);
+    $check($rows['option:laminat']['value'] === '3J glänzend' && $rows['option:laminat']['ordered'] === 'Laminat matt' && !isset($rows['setting:zr_lam']), 'Akte: Laminat in der Zeile der Bestellung', $rows);
+    $check($rows['format']['value'] === '80 × 80 mm' && $rows['quantity']['ordered'] === null && isset($rows['option:schnitt']) && $akte['lineItem']['material']['label'] === 'ZR Folie weiß', 'übrige Werte unverändert, lineItem bleibt die Bestellung', $rows);
+    $ticket = array_column(JobTicketData::build($akte, null, null, 'de-DE', new \DateTimeImmutable())['configuration'], 'value', 'label');
+    $check($ticket['Material'] === $new . ' (bestellt: ZR Folie weiß)' && $ticket['Laminat'] === '3J glänzend (bestellt: Laminat matt)', 'Laufzettel: dieselben Werte', $ticket);
+    $list = array_column(array_values(array_filter($akte['steps'], fn ($x) => $x['id'] === $card['stepId']))[0]['checklist']['items'] ?? [], 'expectedLabel', 'key');
+    $check($list === ['material' => $new, 'lam' => '3J glänzend'], 'Prüfliste: Sollwerte nach dem aktuellen Stand', $list);
+    // Filter und Suche der Liste
+    $in = fn (array $req) => in_array($k1, array_map(fn ($q) => $q['job']['id'], $reader->queue($pr, $req, $admin)['waiting']), true);
+    $check($in(['materials' => [$card['material']['key']]]) && !$in(['materials' => ['zr-folie']]) && $in(['term' => 'transparent']) && !$in(['term' => 'folie weiß']), 'Filter und Suche nach dem aktuellen Material');
+    // Sammelform am Druck: unterschiedliches aktuelles Material nie, gleiches ja
+    $toPrint = function (array $changes) use ($job, $save, $pr, $at, $routes, $steps, $admin): string {
+        $id = $job(); $save($id, array_replace_recursive(['druck' => ['stationId' => $pr]], $changes));
+        $x = $at($routes->read($id, $admin), 'rip'); $steps->start($x['id'], 'waiting', $admin); $steps->finish($x['id'], 'in_progress', null, $admin); return $id; };
+    $plain = $toPrint([]); $same = $toPrint(['rip' => ['settings' => ['zr_mat' => mb_strtoupper($new)]], 'lam' => ['settings' => ['zr_lam' => 'glanz']]]); $onlyMat = $toPrint(['rip' => ['settings' => ['zr_mat' => $new]]]);
+    $err = $fails(fn () => $gangs->create(['stationId' => $pr, 'jobIds' => [$plain, $k1]], $admin));
+    $check(($err['status'] ?? null) === 422 && str_contains(json_encode($err, JSON_UNESCAPED_UNICODE), 'anderes Material (' . $new), 'Sammelform mit verschiedenem aktuellem Material → abgelehnt', $err);
+    $err = $fails(fn () => $gangs->create(['stationId' => $pr, 'jobIds' => [$k1, $onlyMat]], $admin));
+    $check(($err['status'] ?? null) === 422 && str_contains(json_encode($err, JSON_UNESCAPED_UNICODE), 'anderes Laminat'), 'gleiches Material, anderes aktuelles Laminat → abgelehnt', $err);
+    $cand = $gangs->candidates($pr, $admin);
+    $group = array_values(array_filter($cand['suggestions'], fn ($g) => in_array($k1, array_column($g['jobs'], 'jobId'), true)))[0] ?? ['jobs' => []];
+    $check(array_diff([$k1, $same], array_column($group['jobs'], 'jobId')) === [] && !array_intersect([$plain, $onlyMat], array_column($group['jobs'], 'jobId')), 'Vorschlag: nur Aufträge mit gleichem aktuellem Stand', $group);
+    $gg = $gangs->create(['stationId' => $pr, 'jobIds' => [$k1, $same]], $admin)['gang'];
+    $check($gg['material']['label'] === $new && $gg['laminate']['label'] === '3J glänzend', 'Sammelform zeigt das aktuelle Material und Laminat', [$gg['material'], $gg['laminate']]);
+    $check(GangReader::sameMaterial('text:1', 'Folie A', 'id:2', 'folie a ') && !GangReader::sameMaterial('id:1', 'Folie A', 'id:2', 'Folie A') && !GangReader::sameMaterial('text:1', 'Folie A', 'id:2', 'Folie B'), 'eingetragenes Material gilt bei gleichem Namen als gleich');
+    // Sammelform am RIP gemeinsam geändert: Kopf der Sammelform zieht mit, gemeinsamer Start mit altem Stand geht nicht
+    [$h1, $h2] = [$job(), $job()];
+    $hg = $gangs->create(['stationId' => $s['rip'], 'jobIds' => [$h1, $h2]], $admin)['gang'];
+    $save($h1, ['rip' => ['settings' => ['zr_mat' => $new]]], ['gang' => ['scope' => 'gang', 'expectedRevision' => $hg['revision']]]);
+    $check($gangReader->format($hg['id'], $admin)['material']['label'] === $new && $cardAt($s['rip'], $h2, $admin)['material']['label'] === $new
+        && $field($at($routes->read($h2, $admin), 'druck'), 'zr_mat')['value'] === $new, 'für alle geändert: Sammelform und zweites Mitglied haben das neue Material');
+    $err = $fails(fn () => $gangs->start($hg['id'], ['stationId' => $s['rip'], 'expectedRevision' => $hg['revision']], $admin));
+    $check(($err['code'] ?? null) === 'OPUS__GANG_CHANGED', 'gemeinsamer Start mit altem Stand → 409', $err['code'] ?? $err);
+    // Laminieren weggelassen → entfällt; zurück auf bestellt → Hinweis weg
+    $w = $job();
+    $save($w, ['lam' => ['drop' => true]]);
+    $rows = array_column($reader->job($w, $admin)['configuration'], null, 'key');
+    $check($rows['option:laminat']['value'] === 'entfällt' && $rows['option:laminat']['ordered'] === 'Laminat matt' && $gangReader->sheet($reader->load($w, $admin))['laminate']['key'] === GangReader::NO_LAMINATE, 'Laminieren weggelassen: „entfällt“, zählt als ohne Laminat', $rows['option:laminat']);
+    $save($w, ['rip' => ['settings' => ['zr_mat' => $new]]]);
+    $save($w, ['rip' => ['settings' => ['zr_mat' => 'ZR Folie weiß']]]);
+    $back = $cardAt($s['rip'], $w, $admin);
+    $check($back['material']['ordered'] === null && $back['material']['key'] === 'zr-folie' && $field($at($routes->read($w, $admin), 'druck'), 'zr_mat')['value'] === 'ZR Folie weiß', 'zurück auf das bestellte Material: keine Abweichung mehr, auch am Druck', $back['material']);
+    // eigener Wert an einem Schritt gilt
+    $x = $job();
+    $sv = $save($x, ['rip' => ['settings' => ['zr_mat' => $new]], 'druck' => ['settings' => ['zr_mat' => 'Folie grau']]]);
+    $check($field($at($sv, 'druck'), 'zr_mat')['value'] === 'Folie grau', 'nennt der Aufrufer für den Druck einen eigenen Wert, gilt der');
+    $conn->executeStatement('UPDATE ld_opus_process SET checklist = NULL WHERE id = UNHEX(?)', [$p['druck']]);
+    $prop($or, 'checklistResolver')->reset();
+    $events = [];
+
     // --- 14. Ordo „Verschieben“ (Ordo-Vertrag 1.52, 5.34): nachgebaute Ereignisse, nur die Methodennamen zählen
     $dumpEvents();
     $assign($s['rip']);

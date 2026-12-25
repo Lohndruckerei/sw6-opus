@@ -166,8 +166,10 @@ class RouteService
             foreach ($plans as $p) {
                 $events = [...$events, ...$this->persist($p, $data, $input['reason'], $actor, $context)];
             }
-            if ($locked !== null && $scope === 'gang' && \count($plans) > 1) {
+            if ($locked !== null && $scope === 'gang') {
                 $this->gangService->touch($locked['gang']['id']);
+                // 0.32: Kopf der Sammelform zeigt danach das neue Material und Laminat
+                $this->gangService->refreshMaterial($locked['gang']['id'], $context);
             }
 
             return $events;

@@ -6,6 +6,22 @@ Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. So
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
+## 0.32 (25.12.2026): Aktuelle Konfiguration
+
+**Nur ergänzt**, betrifft nur Kern ↔ Arbeitsplatz. Benutzer, 25.12.2026: „Der Produktionsmitarbeiter sollte stets die aktuelle Konfiguration der
+Position sehen. bzw. sich anzeigen lassen können.“ Bisher zeigten Karte, Akte und Laufzettel den Schnappschuss der Bestellung.
+- **Eine Stelle:** `CurrentConfiguration` legt die Änderungen aus dem Produktionsweg über den Schnappschuss. `job.configuration` sind fertige Zeilen;
+  `ordered` ist gesetzt, wenn ein Wert abweicht (Anzeige „bestellt: …“, auch ohne Farbe erkennbar). `job.lineItem` bleibt das Bestellte.
+- `queueItem.material`: Material, das an diesem Schritt gilt. Filter und Suche der Liste, Prüfliste, Laufzettel und Sammelform rechnen damit.
+- **Merkmale der Bestellung gelten für den ganzen Auftrag:** Wer Material oder Laminat an einem Schritt ändert, ändert es an allen offenen Schritten,
+  die bisher denselben Wert hatten (Vorschau und Speichern). Nennt der Aufrufer für einen Schritt selbst einen Wert, gilt der.
+- **Kein stiller Start mit altem Stand:** `configurationVersion` an Karte und Schritt, zurück als `expectedConfiguration` (freiwillig) → sonst 409
+  `OPUS__CONFIGURATION_CHANGED`. `job.revision` taugt dafür nicht: Sie steigt auch bei Handgriffen, die die Karte nicht betreffen, und der Start prüfte sie nie.
+- **Sammelform:** nur gleiches **aktuelles** Material und Laminat. Ein im Weg eingetragenes Material zählt als gleich, wenn der Name übereinstimmt.
+  Der gemeinsame Start ist über die Revision der Sammelform geschützt.
+- Druckangaben der Bestellung (Weiß, Seiten) heißen „Druck laut Bestellung“, weil keine Einstellung im Weg sie ersetzt; wie gedruckt wird, steht am Schritt.
+- Lesen mit `ld_opus.viewer`, ohne `ld_opus.route`.
+
 ## 0.31.2 (Entwurf, 25.12.2026): „Verschieben“ für Ersatz-Aufträge
 
 **Nur ergänzt**, betrifft nur Kern ↔ Arbeitsplatz. Ersatz-Aufträge (ND, REKLA) haben keine Ordo-Position. An der Maschine ist es dieselbe Arbeit, also

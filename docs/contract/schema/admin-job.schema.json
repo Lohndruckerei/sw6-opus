@@ -157,6 +157,9 @@
         }
       }
     },
+    "configurationRow": {"type": "object", "required": ["key", "label", "value", "ordered", "by", "at"], "additionalProperties": false, "description": "0.32: eine Zeile der aktuellen Konfiguration (Bestellung, überlagert mit den Änderungen im Produktionsweg); Karte, Akte und Laufzettel zeigen dieselben Zeilen", "properties": {"key": {"type": "string", "description": "calculation, material, format, quantity, motifs, option:<Gruppe>, print oder das Merkmal der Abweichung (setting:<Einstellungsart>, step:<Prozess>)"}, "label": {"type": "string", "description": "in der Sprache des Benutzers"}, "value": {"type": "string", "description": "was jetzt gilt"}, "ordered": {"type": ["string", "null"], "description": "bestellter Wert, wenn er abweicht, sonst null; Anzeige „bestellt: …“"}, "by": {"type": ["string", "null"], "description": "wer geändert hat"}, "at": {"type": ["string", "null"], "format": "date-time"}}},
+    "currentMaterial": {"type": "object", "required": ["key", "label", "ordered"], "additionalProperties": false, "description": "0.32: Material, das gilt. key = Schlüssel aus Mensura, bei einem im Weg eingetragenen Material „text:…“ (gleicher Name, gleicher Schlüssel)", "properties": {"key": {"type": "string"}, "label": {"type": "string"}, "ordered": {"type": ["string", "null"], "description": "bestelltes Material, wenn abweichend"}}},
+    "configurationVersion": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "0.32: Kennwert für das, was die Karte dieses Schritts zeigt (Konfiguration, Einstellungen, Anweisungen, Maschine). Unverändert an stepStart/stepFinish.expectedConfiguration zurückgeben; Inhalt nicht auswerten" },
     "jobBrief": {
       "type": "object",
       "required": ["id", "jobNumber", "status", "order", "customer", "lineItem", "dueDate", "urgency", "express", "priority"],
@@ -266,6 +269,7 @@
         "blockReasonCode": { "$ref": "#/$defs/blockReasonCode" },
         "blockedAt": { "$ref": "#/$defs/nullableDateTime", "description": "0.3: seit wann angehalten" },
         "blockedBy": { "oneOf": [{ "$ref": "#/$defs/actor" }, { "type": "null" }], "description": "0.3: wer angehalten hat (Benutzer oder integration „Proba“)" },
+        "configurationVersion": { "$ref": "#/$defs/configurationVersion" },
         "skipReason": { "type": ["string", "null"], "description": "0.3: Grund, warum der Schritt übersprungen wurde (status skipped)" },
         "reroute": { "oneOf": [{ "$ref": "#/$defs/rerouteInfo" }, { "type": "null" }], "description": "0.8: gesetzt, wenn von diesem Schritt umgeleitet wurde (status skipped); fehlt vor 0.8" },
         "allowedActions": { "type": "array", "items": { "$ref": "#/$defs/allowedAction" }, "uniqueItems": true }
@@ -295,6 +299,7 @@
       "required": ["id", "jobNumber", "status", "order", "customer", "lineItem", "dueDate", "urgency", "express", "priority", "currentStation", "currentStepId", "createdAt", "steps", "log"],
       "additionalProperties": false,
       "properties": {
+        "configuration": { "type": "array", "items": { "$ref": "#/$defs/configurationRow" }, "description": "0.32: ganze Konfiguration nach dem aktuellen Stand; lineItem bleibt der Schnappschuss der Bestellung. Fehlt vor 0.32, ab 0.32 immer gesetzt" },
         "orderDeviations": { "type": "array", "items": { "$ref": "admin-route.schema.json#/$defs/orderDeviation" }, "description": "0.31: offene Abweichungen von der Bestellung, leer = keine; fehlt vor 0.31" },
         "ordoPositionId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "0.31.1: Position in Ordo für „Verschieben“; null ohne Ordo-Position, bei fertigen, abgebrochenen und Ersatz-Aufträgen; fehlt vor 0.31.1" },
         "moveIn": { "oneOf": [{ "$ref": "#/$defs/moveIn" }, { "type": "null" }], "description": "0.31.1: hierher verschoben, wie queueItem.moveIn; fehlt vor 0.31.1" },

@@ -19,7 +19,7 @@ final class JobTicketData
             'position' => 'Position', 'quantity' => 'Menge', 'due' => 'Termin', 'express' => 'EXPRESS', 'priority' => 'Priorität',
             'configuration' => 'Konfiguration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motive',
             'route' => 'Route', 'station' => 'Station', 'note' => 'Hinweis', 'done' => 'erledigt', 'by' => 'von',
-            'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie %s (Arbeitsauftrag %s)', 'print' => 'Druck',
+            'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie %s (Arbeitsauftrag %s)', 'print' => 'Druck laut Bestellung',
             'repeat_not_found' => '%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag', 'order_setting' => 'aus Bestellung',
             'version' => 'Datenversion',
             'instruction' => 'Anweisung', 'instruction_all' => 'Anweisung für alle Stationen', 'deviation' => 'bestellt: %s', 'deviations' => 'Weicht von der Bestellung ab', 'no_machine' => 'Maschine noch offen',
@@ -33,7 +33,7 @@ final class JobTicketData
             'position' => 'Item', 'quantity' => 'Quantity', 'due' => 'Due', 'express' => 'EXPRESS', 'priority' => 'Priority',
             'configuration' => 'Configuration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motifs',
             'route' => 'Route', 'station' => 'Station', 'note' => 'Note', 'done' => 'done', 'by' => 'by',
-            'repeat' => 'Previous order', 'repeat_line' => 'As %s (work order %s)', 'print' => 'Print',
+            'repeat' => 'Previous order', 'repeat_line' => 'As %s (work order %s)', 'print' => 'Print as ordered',
             'repeat_not_found' => '%s not produced in-house', 'repeat_setting' => 'as previous order', 'order_setting' => 'from order',
             'version' => 'Artwork version',
             'instruction' => 'Instruction', 'instruction_all' => 'Instruction for all stations', 'deviation' => 'ordered: %s', 'deviations' => 'Differs from the order', 'no_machine' => 'Machine not chosen yet',
@@ -78,21 +78,11 @@ final class JobTicketData
         if (($job['version'] ?? null) !== null) {
             $configuration[] = ['label' => $labels['version'], 'value' => (string) $job['version']];
         }
-        if (($li['material']['label'] ?? null) !== null) {
-            $configuration[] = ['label' => $labels['material'], 'value' => $li['material']['label']];
-        }
-        if (($li['format'] ?? null) !== null) {
-            $configuration[] = ['label' => $labels['format'], 'value' => self::number($li['format']['widthMm']) . ' × ' . self::number($li['format']['heightMm']) . ' mm'];
-        }
-        if (($li['motifs'] ?? null) !== null) {
-            $configuration[] = ['label' => $labels['motifs'], 'value' => (string) $li['motifs']];
-        }
-        // 0.15: Druckangaben, ohne print keine Zeile
-        if (($li['printLabel'] ?? null) !== null) {
-            $configuration[] = ['label' => $labels['print'], 'value' => $li['printLabel']];
-        }
-        foreach ($li['options'] ?? [] as $option) {
-            $configuration[] = ['label' => $option['groupLabel'], 'value' => $option['valueLabel']];
+        // 0.32: aktueller Stand (JobReader, CurrentConfiguration); Menge und Kalkulation stehen im Kopf bzw. interessieren hier nicht
+        foreach ($job['configuration'] ?? [] as $row) {
+            if (!\in_array($row['key'], ['calculation', 'quantity'], true)) {
+                $configuration[] = ['label' => $labels[$row['key']] ?? $row['label'], 'value' => $row['value'] . ($row['ordered'] !== null ? ' (' . \sprintf($labels['deviation'], $row['ordered']) . ')' : ''), 'changed' => $row['ordered'] !== null];
+            }
         }
 
         $route = [];

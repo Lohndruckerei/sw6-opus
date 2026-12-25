@@ -81,6 +81,21 @@
             "doneNext": "weiter an {station}",
             "doneLast": "Arbeitsauftrag abgeschlossen"
         },
+        "configuration": {
+            "button": "Konfiguration",
+            "title": "Konfiguration von {number}",
+            "ordered": "(bestellt: {value})",
+            "changedBy": "Geändert von {name}",
+            "steps": "Alle Schritte",
+            "here": "dieser Schritt",
+            "changedTitle": "Konfiguration wurde geändert",
+            "changedText": "Hier stand noch der alte Stand, deshalb ist nichts gestartet. Prüfe die neuen Werte, z. B. ob das richtige Material eingelegt ist.",
+            "changedGone": "Hier stand noch der alte Stand, deshalb ist nichts gestartet. Der Schritt ist hier nicht mehr dran.",
+            "retry": {
+                "start": "Geprüft, starten",
+                "finish": "Geprüft, weiter mit Fertig"
+            }
+        },
         "job": {
             "order": "Bestellung {number}",
             "orderInOrdo": "Bestellung in Ordo öffnen",

@@ -8,7 +8,8 @@
       "required": ["expectedStatus"],
       "additionalProperties": false,
       "properties": {
-        "expectedStatus": { "const": "waiting", "description": "Status, den der Mitarbeiter sieht. Weicht er ab → 409 OPUS__STEP_STATUS_CHANGED" }
+        "expectedStatus": { "const": "waiting", "description": "Status, den der Mitarbeiter sieht. Weicht er ab → 409 OPUS__STEP_STATUS_CHANGED" },
+        "expectedConfiguration": { "$ref": "admin-job.schema.json#/$defs/configurationVersion" }
       }
     },
     "stepFinish": {
@@ -16,6 +17,7 @@
       "required": ["expectedStatus"],
       "additionalProperties": false,
       "properties": {
+        "expectedConfiguration": { "$ref": "admin-job.schema.json#/$defs/configurationVersion" },
         "expectedStatus": {
           "enum": ["waiting", "in_progress"],
           "description": "in_progress: normaler Fall. waiting: „Fertig“ ohne vorheriges „Start“ – Start und Ende werden mit derselben Zeit protokolliert (Schritt muss ready sein)"
@@ -154,7 +156,7 @@
                 "enum": [
                   "OPUS__STEP_STATUS_CHANGED", "OPUS__STEP_NOT_READY", "OPUS__STEP_NOT_FOUND", "OPUS__JOB_NOT_FOUND", "OPUS__STATION_NOT_FOUND", "OPUS__JOB_CANCELLED",
                   "OPUS__VALIDATION_FAILED", "OPUS__RULE_NOT_FOUND", "OPUS__RULE_CHANGED", "OPUS__STATION_IN_USE",
-                  "OPUS__STEP_BLOCKED_BY_EXCHANGE", "OPUS__JOB_CHANGED",
+                  "OPUS__STEP_BLOCKED_BY_EXCHANGE", "OPUS__JOB_CHANGED", "OPUS__CONFIGURATION_CHANGED",
                   "OPUS__STATION_NOT_ASSIGNED",
                   "OPUS__PROCESS_NOT_FOUND", "OPUS__PROCESS_IN_USE", "OPUS__SETTING_TYPE_NOT_FOUND", "OPUS__SETTING_TYPE_IN_USE", "OPUS__STEP_STATION_MISSING",
                   "OPUS__CHECKLIST_INCOMPLETE",

@@ -87,6 +87,8 @@
         <service id="Lohndruckerei\Opus\Routing\SettingCatalog" public="true"/>
         <service id="Lohndruckerei\Opus\Routing\MachineChooser"/>
         <service id="Lohndruckerei\Opus\Service\ProcessService" public="true"/>
+        <!-- 0.32: aktueller Stand der Konfiguration (Bestellung + Änderungen im Weg) für Karte, Akte, Laufzettel, Prüfliste, Sammelform -->
+        <service id="Lohndruckerei\Opus\Service\CurrentConfiguration" public="true"/>
         <service id="Lohndruckerei\Opus\Service\ChecklistResolver" public="true"/>
         <service id="Lohndruckerei\Opus\Service\StepEventBuilder"/>
         <!-- 0.21: Sammelformen (E7) -->

@@ -292,6 +292,7 @@ class RoutePlanner
         $changes = [];
         $listed = [];
         $seen = [];
+        $steps = self::carry($steps, $byId, $data);
         foreach ($steps as $i => $write) {
             $path = 'steps/' . $i;
             if (isset($write['id'])) {
@@ -441,6 +442,64 @@ class RoutePlanner
         }
 
         return ['items' => self::merge($items, $listed), 'changes' => $changes, 'orderChanged' => $moved !== [], 'movedIds' => $moved];
+    }
+
+    /**
+     * 0.32: Merkmale der Bestellung (Material, Laminat …) gelten für den ganzen Auftrag. Ändert jemand den Wert an einem
+     * Schritt, bekommen ihn alle offenen Schritte, die bisher denselben Wert hatten – sonst stünde am Druck noch das alte
+     * Material. Nennt der Aufrufer für einen Schritt selbst einen Wert, gilt der.
+     *
+     * @param list<array<string, mixed>>          $steps
+     * @param array<string, array<string, mixed>> $byId
+     * @param array<string, mixed>                $data
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function carry(array $steps, array $byId, array $data): array
+    {
+        $values = static fn (array $item): array => array_column($item['settings'], 'value', 'key');
+        $carried = [];
+        foreach ($steps as $write) {
+            $item = $byId[$write['id'] ?? ''] ?? null;
+            if ($item === null || $item['dropped'] || $write['drop']) {
+                continue;
+            }
+            $old = $values($item);
+            foreach ($write['settings'] as $key => $value) {
+                if ($value !== null && isset($old[$key]) && (isset($data['features'][$key]) || ($data['settingTypes'][$key]['reportDeviation'] ?? false)) && !OrderDeviations::same($old[$key], $value)) {
+                    $carried[$key][] = [$old[$key], $value];
+                }
+            }
+        }
+        foreach ($steps as &$write) {
+            $item = $byId[$write['id'] ?? ''] ?? null;
+            if ($item !== null && $item['dropped'] && !$write['drop']) {
+                // zurückgeholter Schritt: Werte, die inzwischen von Hand für den Auftrag gelten
+                foreach ($values($item) as $key => $value) {
+                    foreach ($byId as $other) {
+                        $setting = array_column($other['settings'], null, 'key')[$key] ?? null;
+                        if (!$other['dropped'] && ($setting['origin']['type'] ?? null) === 'manual' && !\array_key_exists($key, $write['settings'])
+                            && (isset($data['features'][$key]) || ($data['settingTypes'][$key]['reportDeviation'] ?? false))) {
+                            $write['settings'][$key] = $setting['value'];
+                        }
+                    }
+                }
+                continue;
+            }
+            if ($item === null || $item['status'] !== StepStatus::WAITING || $item['shipping'] || $item['dataCheck'] || $write['drop']) {
+                continue;
+            }
+            $old = $values($item);
+            foreach ($carried as $key => $pairs) {
+                foreach ($pairs as [$from, $to]) {
+                    if (isset($old[$key]) && !\array_key_exists($key, $write['settings']) && OrderDeviations::same($old[$key], $from)) {
+                        $write['settings'][$key] = $to;
+                    }
+                }
+            }
+        }
+
+        return $steps;
     }
 
     /**

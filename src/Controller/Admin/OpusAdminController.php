@@ -178,7 +178,7 @@ class OpusAdminController extends AbstractController
         $stepId = $this->stepId($stepId, $context);
         $expected = $this->expectedStatus($request, ['waiting']);
 
-        return new JsonResponse($this->stepService->start($stepId, $expected, $context));
+        return new JsonResponse($this->stepService->start($stepId, $expected, $context, $this->expectedConfiguration($request)));
     }
 
     #[Route(
@@ -203,7 +203,7 @@ class OpusAdminController extends AbstractController
             throw RoutingException::invalidRequestParameter('checklist');
         }
 
-        return new JsonResponse($this->stepService->finish($stepId, $expected, $note, $context, $checklist));
+        return new JsonResponse($this->stepService->finish($stepId, $expected, $note, $context, $checklist, $this->expectedConfiguration($request)));
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -231,6 +231,17 @@ class OpusAdminController extends AbstractController
         }
 
         return $clean;
+    }
+
+    /** 0.32: Kennwert der Karte (queueItem.configurationVersion), freiwillig */
+    private function expectedConfiguration(Request $request): ?string
+    {
+        $value = $request->request->all()['expectedConfiguration'] ?? null;
+        if ($value !== null && (!\is_string($value) || preg_match('/^[0-9a-f]{16}$/', $value) !== 1)) {
+            throw RoutingException::invalidRequestParameter('expectedConfiguration');
+        }
+
+        return $value;
     }
 
     /**
