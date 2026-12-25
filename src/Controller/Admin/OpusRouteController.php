@@ -77,6 +77,13 @@ class OpusRouteController extends AbstractController
         return new JsonResponse($this->replacementMoveService->move($jobId, $request->request->all(), $context));
     }
 
+    /** 0.33: „Zurückgeben“, das Ziel wählt der Server */
+    #[Route(path: self::PREFIX . '/job/{jobId}/return', name: 'api.action.ld-opus.job.return', defaults: self::WORKER, methods: ['POST'])]
+    public function giveBack(string $jobId, Request $request, Context $context): JsonResponse
+    {
+        return new JsonResponse($this->replacementMoveService->giveBack($jobId, $request->request->all(), $context));
+    }
+
     #[Route(path: self::PREFIX . '/job/{jobId}/move/{moveId}/undo', name: 'api.action.ld-opus.job.move.undo', defaults: self::WORKER, methods: ['POST'])]
     public function undoMove(string $jobId, string $moveId, Context $context): JsonResponse
     {

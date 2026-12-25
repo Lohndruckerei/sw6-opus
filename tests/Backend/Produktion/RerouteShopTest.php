@@ -180,7 +180,7 @@ try {
     $job = $steps->reroute($a3, 'waiting', 0, $st['DB'], 'reprint', 'Laminat wellt', 'recommended', $admin);
     $from = $stepOf($job, $a3);
     $n1 = $at($job, 4); $n2 = $at($job, 5);
-    $check($from['status'] === 'skipped' && $from['skipReason'] === 'Umgeleitet nach ZR Drucker B: Neu drucken: Laminat wellt' && ($from['reroute']['toStepId'] ?? null) === $n1['id']
+    $check($from['status'] === 'skipped' && $from['skipReason'] === 'Verschoben an ZR Drucker B: Neu drucken: Laminat wellt' && ($from['reroute']['toStepId'] ?? null) === $n1['id']
         && $from['reroute']['reasonCode'] === 'reprint' && $from['reroute']['reason'] === 'Neu drucken: Laminat wellt' && $from['reroute']['toStation']['id'] === $st['DB'] && ($from['reroute']['by']['type'] ?? null) === 'user',
         'Ausgangsschritt skipped mit reroute und Grund als Satz', $from);
     $check($n1['station']['id'] === $st['DB'] && $n1['origin'] === ['type' => 'reroute', 'ruleId' => null, 'ruleName' => null, 'fromStepId' => $a3, 'followUp' => false] && $n1['ready'] && $n1['status'] === 'waiting'
@@ -231,13 +231,13 @@ try {
     $job = $steps->reroute($n1['id'], 'in_progress', 2, $st['DA'], 'other_machine', null, 'recommended', $admin);
     $n3 = $at($job, 5);
     $check($stepOf($job, $n1['id'])['status'] === 'skipped' && $n3['station']['id'] === $st['DA'] && $n3['origin']['followUp'] === false && $n3['ready'] && $at($job, 6)['id'] === $n2['id']
-        && ($n3['settings'][0]['value'] ?? null) === 'aus Regel DA' && $job['offRoute']['count'] === 2 && $job['offRoute']['lastReason'] === 'Andere Maschine nötig', 'andere Maschine: neuer Schritt an Drucker A, Einstellungen übernommen, offRoute count 2', [$n3, $job['offRoute']]);
+        && ($n3['settings'][0]['value'] ?? null) === 'aus Regel DA' && $job['offRoute']['count'] === 2 && $job['offRoute']['lastReason'] === 'Maschine passt nicht oder fällt aus', 'andere Maschine: neuer Schritt an Drucker A, Einstellungen übernommen, offRoute count 2', [$n3, $job['offRoute']]);
     $ev3 = $take();
     $check($names($ev3) === ['opus.step.rerouted', 'opus.step.ready'] && $ts($ev3[0]) > $ts($ev2[0]), 'Ereignisse andere Maschine, Zeit streng später', [$names($ev3), $ev3[0]['occurredAt'] ?? null]);
 
     // --- 6. Nach vorn: von Drucker A direkt zum Packtisch (Laminieren und Plotter übersprungen)
     $job = $steps->reroute($n3['id'], 'waiting', 3, $st['VP'], 'other', 'Kunde will ohne Laminat', 'recommended', $admin);
-    $check($stepOf($job, $n2['id'])['status'] === 'skipped' && $stepOf($job, $a4)['status'] === 'skipped' && str_starts_with((string) $stepOf($job, $a4)['skipReason'], 'Übersprungen beim Umleiten nach ZR Packtisch')
+    $check($stepOf($job, $n2['id'])['status'] === 'skipped' && $stepOf($job, $a4)['status'] === 'skipped' && str_starts_with((string) $stepOf($job, $a4)['skipReason'], 'Übersprungen beim Verschieben an ZR Packtisch')
         && $stepOf($job, $a5)['ready'] && count($job['steps']) === 8 && $stepOf($job, $n3['id'])['reroute']['toStepId'] === $a5, 'nach vorn: dazwischen übersprungen, Packtisch dran, kein neuer Schritt', array_map(fn ($s) => [$s['position'], $s['status'], $s['ready']], $job['steps']));
     $ev4 = $take();
     $check($names($ev4) === ['opus.step.rerouted', 'opus.step.skipped', 'opus.step.skipped', 'opus.step.ready'] && ($ev4[0]['reroute']['skippedStepIds'] ?? null) === [$n2['id'], $a4] && $ev4[0]['reroute']['newStepIds'] === []

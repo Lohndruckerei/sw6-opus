@@ -64,7 +64,7 @@
             <argument key="$ordoStationAccess" type="service" id="ordo.station_access" on-invalid="null"/>
         </service>
 
-        <!-- 0.31: Produktionsweg planen, mehrere Arbeitsgänge verlegen -->
+        <!-- 0.31: Produktionsweg planen, mehrere Arbeitsgänge verschieben -->
         <service id="Lohndruckerei\Opus\Service\Route\RouteAccess"/>
         <service id="Lohndruckerei\Opus\Service\Route\RoutePlanner"/>
         <service id="Lohndruckerei\Opus\Service\Route\RouteService" public="true">

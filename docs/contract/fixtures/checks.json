@@ -1,4 +1,6 @@
 {
+    "admin/v033/queue-werkzeugkasten.json": "admin-queue.schema.json#/$defs/queueResponse",
+    "admin/v033/ticket-preview.json": "admin-job.schema.json#/$defs/ticketPreview",
     "admin/v032/step-start-request.json": "admin-action.schema.json#/$defs/stepStart",
     "admin/v032/conflict-configuration-changed.json": "admin-action.schema.json#/$defs/errors",
     "admin/v032/queue-material-geaendert.json": "admin-queue.schema.json#/$defs/queueResponse",

@@ -188,6 +188,13 @@ class OpusStepController extends AbstractController
         ), $context);
     }
 
+    /** 0.33: Laufzettel ansehen (HTML, frisch, ohne Dokument); für jeden, der die Akte sehen darf */
+    #[Route(path: self::PREFIX . '/job/{jobId}/ticket-preview', name: 'api.action.ld-opus.job.ticket-preview', defaults: ['_acl' => ['ld_opus.viewer']], methods: ['GET'])]
+    public function ticketPreview(string $jobId, Context $context): JsonResponse
+    {
+        return new JsonResponse($this->jobTicketService->preview(strtolower($jobId), $context));
+    }
+
     #[Route(path: self::PREFIX . '/job/{jobId}/ticket', name: 'api.action.ld-opus.job.ticket', defaults: ['_acl' => ['ld_opus.worker']], methods: ['POST'])]
     public function ticket(string $jobId, Context $context): JsonResponse
     {

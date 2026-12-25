@@ -27,7 +27,7 @@
             "bottleneckHelp": "„Engpass“ steht an einem Arbeitsgang, wenn eine seiner Maschinen Überfälliges oder Angehaltenes hat oder mehr offen als ihre Kapazität, z. B. 7 offene Arbeitsaufträge bei Kapazität 5. Die Zahl je Kachel ist alles Offene: wartet, in Arbeit und angehalten.",
             "overCapacity": "über Kapazität {n}",
             "tileMeta": "{active} in Arbeit · {done} fertig",
-            "tileOffRoute": "keiner umgeleitet | 1 umgeleitet | {n} umgeleitet",
+            "tileOffRoute": "keiner verschoben | 1 verschoben | {n} verschoben",
             "orderPanel": "Bestellung",
             "setupTitle": "Produktion",
             "stationHiddenTitle": "Diese Maschine ist dir nicht zugeordnet",
@@ -35,7 +35,7 @@
         },
         "station": {
             "infoTitle": "Maschinenansicht",
-            "infoText": "Oben in „Wartet“ steht, was als Nächstes dran ist: zuerst Überfälliges, dann heute Fälliges und Express. „Start“ zeigt den Kollegen, dass du den Arbeitsauftrag übernommen hast. „Fertig“ gibt ihn an die nächste Maschine weiter; ein Hinweis, z. B. „Rolle 2 m Rest“, geht mit. Die Liste lädt alle 30 Sekunden neu. „Umleiten“ schickt einen Arbeitsauftrag auf eine andere Maschine, z. B. zurück zum Druck, wenn das Laminat wellt. Mit dem Scan-Feld startest du einen Arbeitsauftrag per Laufzettel, der zweite Scan meldet ihn fertig. Filterst du die Liste, z. B. nach Material, kannst du alle gezeigten Arbeitsaufträge auf einmal starten oder fertig melden.",
+            "infoText": "Oben in „Wartet“ steht, was als Nächstes dran ist: zuerst Überfälliges, dann heute Fälliges und Express. „Start“ zeigt den Kollegen, dass du den Arbeitsauftrag übernommen hast. „Fertig“ gibt ihn an die nächste Maschine weiter; ein Hinweis, z. B. „Rolle 2 m Rest“, geht mit. Die Liste lädt alle 30 Sekunden neu. „Verschieben“ gibt einen Arbeitsauftrag an eine Maschine oder Station deiner Wahl, „Zurückgeben“ an die, von der er kam. „Laufzettel“ zeigt, was gerade gilt und was geändert wurde. Ein Scan des Laufzettels meldet den Arbeitsauftrag fertig. Filterst du die Liste, z. B. nach Material, kannst du alle gezeigten Arbeitsaufträge auf einmal starten oder fertig melden.",
             "filterLabel": "Liste filtern",
             "filterHelp": "Zeigt nur Arbeitsaufträge, deren Nummer, Kunde oder Material den Text enthält, z. B. „10061“, „Beispiel GmbH“ oder „monomer“.",
             "filterPlaceholder": "Nummer, Kunde, Material …",
@@ -82,12 +82,8 @@
             "doneLast": "Arbeitsauftrag abgeschlossen"
         },
         "configuration": {
-            "button": "Konfiguration",
-            "title": "Konfiguration von {number}",
             "ordered": "(bestellt: {value})",
             "changedBy": "Geändert von {name}",
-            "steps": "Alle Schritte",
-            "here": "dieser Schritt",
             "changedTitle": "Konfiguration wurde geändert",
             "changedText": "Hier stand noch der alte Stand, deshalb ist nichts gestartet. Prüfe die neuen Werte, z. B. ob das richtige Material eingelegt ist.",
             "changedGone": "Hier stand noch der alte Stand, deshalb ist nichts gestartet. Der Schritt ist hier nicht mehr dran.",
@@ -118,7 +114,7 @@
                 "route": "aus dem Standardweg",
                 "rule": "durch eine Regel hinzugefügt",
                 "manual": "von Hand hinzugefügt",
-                "reroute": "beim Umleiten angelegt"
+                "reroute": "beim Verschieben angelegt"
             },
             "notFoundTitle": "Arbeitsauftrag nicht gefunden",
             "notFoundText": "Den Arbeitsauftrag gibt es nicht oder nicht mehr. Suche oben nach der Bestell- oder Arbeitsauftragsnummer, z. B. 10061 - 1.",
@@ -156,7 +152,7 @@
             "skip": "Überspringen",
             "moveUp": "{station} nach vorn",
             "moveDown": "{station} nach hinten",
-            "reroute": "Umleiten"
+            "reroute": "Verschieben"
         },
         "finish": {
             "title": "{number} an {station} fertig",
@@ -225,9 +221,8 @@
             "unblocked": "{number} an {station} freigegeben.",
             "skipped": "{station} für {number} übersprungen.",
             "stepAdded": "Schritt zu {number} hinzugefügt.",
-            "ticket": "Laufzettel {number} erzeugt.",
             "stationAssigned": "{number}: Maschine {station} gewählt.",
-            "rerouted": "{number} ist umgeleitet nach {station}.",
+            "rerouted": "{number} ist verschoben an {station}.",
             "replacementCreated": "{number} als Ersatz für {original} angelegt.",
             "problemReported": "Problem zu {number} an {station} gemeldet, der Arbeitsauftrag läuft weiter."
         },
@@ -257,7 +252,7 @@
                 "added": "Schritt hinzugefügt",
                 "moved": "Reihenfolge geändert",
                 "station_assigned": "Maschine gewählt",
-                "rerouted": "Umgeleitet"
+                "rerouted": "Verschoben"
             },
             "exchange": {
                 "requested": "Datentausch angefragt",
@@ -417,7 +412,7 @@
                 "capabilitiesIntro": "Fähigkeit: Was die Maschine kann. Opus wählt danach die Maschine; pflegt keine Maschine des Arbeitsgangs eine Einstellung, schränkt sie nicht ein. Vorgabe: Wert, wenn keine Regel etwas setzt.",
                 "noSettingTypes": "Noch keine Einstellungsarten – im Reiter „Einstellungsarten“ anlegen.",
                 "columnCapability": "Fähigkeit",
-                "helpCapability": "Leer = nicht eingeschränkt (solange keine andere Maschine des Arbeitsgangs es pflegt). Beispiel: Mimaki D kann 4C, 4C+WS, WS+4C und Lack.",
+                "helpCapability": "Leer = nicht eingeschränkt (solange es an keiner Maschine des Arbeitsgangs gepflegt ist). Beispiel: Mimaki D kann 4C, 4C+WS, WS+4C und Lack.",
                 "columnDefault": "Vorgabe",
                 "helpDefault": "Gilt am Schritt, wenn keine Regel den Wert setzt, z. B. Plot Summa: Plotter/Handschnitt = Plotter.",
                 "helpCapabilityValue": "{station} kann „{value}“. Haken weg bei allen = nicht eingeschränkt.",
@@ -451,7 +446,7 @@
                 "warnPresetEmpty": "Eine Vorlage ohne Werte bewirkt nichts (Reiter Vorlagen).",
                 "warnDefaultCapability": "Die Vorgabe passt nicht zur eigenen Fähigkeit: {names}. Bitte Vorgabe oder Fähigkeit anpassen (Reiter Fähigkeiten und Vorgaben).",
                 "isDefault": "Standard",
-                "isDefaultTitle": "Standardmaschine des Arbeitsgangs: Die Automatik wählt sie, wenn keine Regel und keine Einstellung eine andere Maschine verlangt.",
+                "isDefaultTitle": "Standardmaschine des Arbeitsgangs: Die Automatik wählt sie, wenn keine Regel und keine Einstellung etwas anderes verlangt.",
                 "requiredTitle": "Pflicht-Arbeitsgang: Jeder neue Arbeitsauftrag durchläuft ihn. Die Maschine wählt die Automatik aus den aktiven Maschinen des Arbeitsgangs.",
                 "ruleTitle": "Nur per Regel: Der Arbeitsgang kommt nur in einen Arbeitsauftrag, wenn eine Regel ihn hinzufügt, z. B. Laminieren.",
                 "fieldShipping": "Verpackung",
@@ -993,16 +988,16 @@
         },
         "ticket": {
             "title": "Laufzettel",
-            "last": "Zuletzt erzeugt: {number}, {time}",
-            "none": "Noch kein Laufzettel erzeugt.",
+            "last": "Zuletzt gedruckt: {number}, {time}",
+            "none": "Noch nicht gedruckt.",
             "noQr": "Ohne QR-Code erzeugt (QR-Bibliothek fehlt im Shop). Suche per Arbeitsauftragsnummer funktioniert trotzdem.",
-            "open": "Laufzettel öffnen",
             "openSheet": "Auftragsblatt öffnen",
-            "create": "Laufzettel erzeugen",
-            "reprint": "Neu drucken",
-            "noPermission": "Keine Berechtigung: Laufzettel erzeugt, wer Schritte starten und fertig melden darf.",
-            "demo": "Testdaten: Ein PDF gibt es erst mit der Produktion.",
-            "openFailed": "Der Laufzettel konnte nicht geöffnet werden. Bitte neu laden und noch einmal versuchen."
+            "demo": "Testdaten: Den Laufzettel gibt es erst mit der Produktion.",
+            "openFailed": "Der Laufzettel konnte nicht geöffnet werden. Bitte neu laden und noch einmal versuchen.",
+            "windowTitle": "Laufzettel {number}",
+            "outdated": "Laufzettel veraltet, bitte neu drucken",
+            "print": "Drucken",
+            "printing": "PDF wird erstellt, das kann bis zu einer Minute dauern."
         },
         "machine": {
             "settingsTitle": "Einstellungen",
@@ -1060,8 +1055,8 @@
             "demo": "In den Testdaten lässt sich keine Maschine wählen."
         },
         "reroute": {
-            "title": "{number} von {station} umleiten",
-            "text": "Leitet den Arbeitsauftrag von hier auf eine andere Maschine um, z. B. zurück zum Druck, wenn das Laminat wellt, oder nach vorn, wenn ein Schritt entfällt. Dieser Schritt wird übersprungen, erledigte Schritte bleiben, wie sie sind. Erst siehst du die Vorschau, dann bestätigst du mit dem Häkchen.",
+            "title": "{number} von {station} verschieben",
+            "text": "Verschiebt den Arbeitsauftrag von hier an ein anderes Ziel, z. B. zurück zum Druck, wenn das Laminat wellt, oder nach vorn, wenn ein Schritt entfällt. Dieser Schritt wird übersprungen, erledigte Schritte bleiben, wie sie sind. Erst siehst du die Vorschau, dann bestätigst du mit dem Häkchen.",
             "target": "Ziel",
             "targetPlaceholder": "Maschine wählen …",
             "targetHelp": "Maschine, an der es weitergeht. Jede aktive Maschine ist möglich, auch eine außerhalb des Wegs, z. B. Entgittern. Gegliedert nach Arbeitsgang; die Suche findet z. B. „Mimaki“.",
@@ -1071,7 +1066,7 @@
             "reasons": {
                 "reprint": "Neu drucken",
                 "data_error": "Daten fehlerhaft",
-                "other_machine": "Andere Maschine nötig",
+                "other_machine": "Maschine passt nicht oder fällt aus",
                 "packing_error": "Fehler beim Verpacken",
                 "other": "Sonstiges"
             },
@@ -1090,14 +1085,14 @@
             "cases": {
                 "back": "Rücksprung",
                 "data_check": "Zurück zur Prüfung",
-                "other_machine": "Andere Maschine",
+                "other_machine": "Gleiche Arbeit, anderes Gerät",
                 "forward": "Nach vorn",
                 "outside": "Außerhalb des Wegs"
             },
             "caseHelp": {
                 "back": "Der Arbeitsgang des Ziels kam schon vor: neuer Schritt am Ziel, auf Wunsch mit den Schritten dazwischen.",
                 "data_check": "Zurück zur Datenprüfung: Proba prüft neu, danach geht es wieder durch die Produktion.",
-                "other_machine": "Gleicher Arbeitsgang, andere Maschine: neuer Schritt mit denselben Einstellungen.",
+                "other_machine": "Gleicher Arbeitsgang an einem anderen Gerät: neuer Schritt mit denselben Einstellungen.",
                 "forward": "Nach vorn: die Schritte dazwischen werden übersprungen, kein neuer Schritt.",
                 "outside": "Maschine außerhalb des Wegs: neuer Schritt, danach weiter wie geplant."
             },
@@ -1114,19 +1109,19 @@
             "followUpHelp": "„Vorschlag übernehmen“ legt die Schritte dazwischen neu an, z. B. nach dem Neudruck wieder Laminieren. Die Maschine wählt Opus nach den Regeln. „Keiner“ legt nur den Schritt am Ziel an.",
             "followUpRecommended": "Vorschlag übernehmen",
             "followUpNone": "Keiner",
-            "warnInProgress": "Der Arbeitsauftrag ist hier gerade in Arbeit. Nach dem Umleiten ist er an dieser Maschine nicht mehr dran.",
+            "warnInProgress": "Der Arbeitsauftrag ist hier gerade in Arbeit. Nach dem Verschieben ist er an dieser Maschine nicht mehr dran.",
             "infoDataCheck": "Die Prüfung in Proba wird zurückgesetzt, wenn die Version noch aktuell ist. Der Kunde erfährt davon nicht automatisch.",
-            "confirm": "Ich habe die Vorschau geprüft und will umleiten",
-            "confirmHelp": "Erst mit dem Häkchen lässt sich umleiten. Änderst du Ziel oder Folgeschritte, muss es neu gesetzt werden.",
-            "button": "Umleiten",
-            "demo": "In den Testdaten kann nicht umgeleitet werden – die Vorschau zeigt nur das Beispiel aus dem Vertrag.",
+            "confirm": "Ich habe die Vorschau geprüft und will verschieben",
+            "confirmHelp": "Erst mit dem Häkchen lässt sich verschieben. Änderst du Ziel oder Folgeschritte, muss es neu gesetzt werden.",
+            "button": "Verschieben",
+            "demo": "In den Testdaten kann nicht verschoben werden – die Vorschau zeigt nur das Beispiel aus dem Vertrag.",
             "offRoute": "verlässt den geplanten Weg",
-            "offRouteHelp": "Der Arbeitsauftrag wurde mindestens einmal umgeleitet. Das Kennzeichen bleibt bis zum Ende des Arbeitsauftrags.",
-            "offRouteLast": "Umgeleitet: von {from} nach {to} – {reason} | Umgeleitet: von {from} nach {to} – {reason} | {n}× umgeleitet, zuletzt von {from} nach {to} – {reason}",
-            "originFrom": "umgeleitet von {station}",
+            "offRouteHelp": "Der Arbeitsauftrag wurde mindestens einmal verschoben. Das Kennzeichen bleibt bis zum Ende des Arbeitsauftrags.",
+            "offRouteLast": "Verschoben: von {from} nach {to} – {reason} | Verschoben: von {from} nach {to} – {reason} | {n}× verschoben, zuletzt von {from} nach {to} – {reason}",
+            "originFrom": "verschoben von {station}",
             "originFollowUp": "Vorschlag",
-            "originFollowUpHelp": "Von Opus beim Umleiten vorgeschlagener Folgeschritt, z. B. neu Laminieren nach dem Neudruck.",
-            "stepRerouted": "Umgeleitet nach {station}: {reason}"
+            "originFollowUpHelp": "Von Opus beim Verschieben vorgeschlagener Folgeschritt, z. B. neu Laminieren nach dem Neudruck.",
+            "stepRerouted": "Verschoben an {station}: {reason}"
         },
         "repeat": {
             "title": "Wie Vorauftrag",
@@ -1182,7 +1177,7 @@
                 "failed": "abweichend",
                 "open": "offen"
             },
-            "rerouteTo": "Umleiten nach {target}",
+            "rerouteTo": "Verschieben an {target}",
             "source": "Sollwert aus {process} · {station}",
             "hint": "Bei Abweichung zurück zu {target}",
             "requiredChip": "Pflicht",
@@ -1190,7 +1185,7 @@
             "finishBlocked": "Erst alle Punkte der Prüfliste abhaken – oder „Abweichung melden“.",
             "deviateWhich": "Welche Punkte weichen ab?",
             "deviateWhichHelp": "Alle Punkte wählen, die nicht zur Bestellung passen, z. B. Laminat und Stückzahl Motiv 2. Sie stehen dann als „abweichend“ in der Akte.",
-            "hintAfterBlock": "Nach dem Anhalten wird das Umleiten nach {target} angeboten.",
+            "hintAfterBlock": "Nach dem Anhalten wird das Verschieben an {target} angeboten.",
             "noteHelp": "Was genau abweicht, z. B. „glänzend statt matt laminiert, 3 Stück betroffen“.",
             "notePlaceholder": "z. B. Motiv 2 nur 4 statt 5 Stück",
             "chip": "Prüfliste ({n}) | Prüfliste ({n})",
@@ -1234,9 +1229,9 @@
                 "emptyHelp": "Steht als Sollwert, wenn der Arbeitsauftrag keinen Wert hat, z. B. „kein Laminat“. Leer = „–“.",
                 "hideIfEmpty": "ohne Wert ausblenden",
                 "hideIfEmptyHelp": "Der Punkt entfällt, wenn der Arbeitsauftrag keinen Wert hat, z. B. Schnitt bei Rollenware.",
-                "reroute": "Bei Abweichung umleiten nach",
-                "rerouteHelp": "Vorschlag für das Umleiten nach einer Abweichung, z. B. Stückzahl → Druck. Der Mitarbeiter kann ein anderes Ziel wählen.",
-                "rerouteHelpSetting": "Vorschlag für das Umleiten nach einer Abweichung. Leer = zurück zu dem Schritt, von dem der Wert stammt, z. B. Laminat → Laminieren.",
+                "reroute": "Bei Abweichung verschieben an",
+                "rerouteHelp": "Vorschlag für das Verschieben nach einer Abweichung, z. B. Stückzahl → Druck. Der Mitarbeiter kann ein anderes Ziel wählen.",
+                "rerouteHelpSetting": "Vorschlag für das Verschieben nach einer Abweichung. Leer = zurück zu dem Schritt, von dem der Wert stammt, z. B. Laminat → Laminieren.",
                 "rerouteNone": "kein eigener Vorschlag",
                 "up": "Punkt nach oben",
                 "down": "Punkt nach unten",
@@ -1419,17 +1414,16 @@
             "loadFailed": "Der Produktionsweg lässt sich gerade nicht laden.",
             "changedElsewhere": "Der Auftrag wurde inzwischen weiterbearbeitet. Hier steht der neue Stand, deine Änderungen wurden nicht gespeichert.",
             "confirmTitle": "Bitte kurz prüfen",
-            "confirmBack": "Zurück",
+            "confirmBack": "Abbrechen",
             "confirmSave": "Trotzdem speichern",
             "gangTitle": "Sammelform {number}",
             "gangAll": "Für alle ändern",
             "gangLeave": "Auftrag lösen",
             "deviationChip": "weicht von der Bestellung ab",
-            "deviationHelp": "Material, Laminat oder ein Schritt ist anders als bestellt. Der Kundenservice bekommt dazu eine Aufgabe.",
-            "ticketOutdated": "Der Laufzettel ist älter als der Weg. Bitte neu drucken."
+            "deviationHelp": "Material, Laminat oder ein Schritt ist anders als bestellt. Der Kundenservice bekommt dazu eine Aufgabe."
         },
         "relocate": {
-            "title": "Arbeit von {station} verlegen",
+            "title": "Aufträge von {station} verschieben",
             "where": "Wohin mit dem Arbeitsgang? | Wohin mit dem Arbeitsgang? | Wohin mit den {n} Arbeitsgängen?",
             "list": "Was wohin geht",
             "auto": "Automatisch: je Auftrag die nächste passende Maschine",
@@ -1439,19 +1433,27 @@
             "notForAll": "Geht nur für {n} von {all}, der Rest bleibt hier.",
             "gangAdded": "1 weiterer Auftrag geht mit, weil er in derselben Sammelform liegt. | 1 weiterer Auftrag geht mit, weil er in derselben Sammelform liegt. | {n} weitere Aufträge gehen mit, weil sie in derselben Sammelform liegen.",
             "noMachine": "1 Arbeitsgang bleibt hier, dafür passt das Ziel nicht. | 1 Arbeitsgang bleibt hier, dafür passt das Ziel nicht. | {n} Arbeitsgänge bleiben hier, dafür passt das Ziel nicht.",
-            "nothing": "Hier liegt gerade nichts, was sich verlegen lässt.",
-            "noOther": "Für diese Arbeit gibt es keine andere Maschine. Mit „Verschieben“ gibst du sie an eine andere Station.",
-            "button": "Verlegen | 1 verlegen | {n} verlegen",
-            "buttonDeactivate": "Verlegen und abschalten | 1 verlegen und abschalten | {n} verlegen und abschalten",
-            "done": "1 Arbeitsgang verlegt. | 1 Arbeitsgang verlegt. | {n} Arbeitsgänge verlegt.",
-            "partial": "{done} verlegt. Einer ging nicht: | {done} verlegt. Einer ging nicht: | {done} verlegt. {n} gingen nicht:",
-            "again": "Andere Maschine wählen"
+            "nothing": "Hier liegt gerade nichts, was sich verschieben lässt.",
+            "noOther": "Für diese Arbeit gibt es kein anderes Ziel im selben Arbeitsgang.",
+            "button": "Verschieben | 1 verschieben | {n} verschieben",
+            "buttonDeactivate": "Aufträge verschieben und abschalten | Auftrag verschieben und abschalten | {n} Aufträge verschieben und abschalten",
+            "done": "1 Arbeitsgang verschoben. | 1 Arbeitsgang verschoben. | {n} Arbeitsgänge verschoben.",
+            "partial": "{done} verschoben. Einer ging nicht: | {done} verschoben. Einer ging nicht: | {done} verschoben. {n} gingen nicht:",
+            "again": "Anderes Ziel wählen",
+            "group": "Gleicher Arbeitsgang",
+            "undoGone": "Ein Auftrag ist schon weiter und bleibt, wo er ist."
         },
         "mark": {
             "card": "{number} markieren",
             "count": "1 markiert | 1 markiert | {n} markiert",
-            "relocate": "Andere Maschine",
-            "clear": "Markierung aufheben"
+            "clear": "Markierung aufheben",
+            "finish": "Fertig ({n})",
+            "partly": "{n} von {all} lassen sich verschieben. {reason}",
+            "single": "Ersatz-Aufträge bitte einzeln verschieben."
+        },
+        "moveOut": {
+            "fetched": "{name} hat den Auftrag zu sich geholt ({station})",
+            "moved": "{name} hat den Auftrag verschoben an {station}"
         }
     },
     "sw-privileges": {
@@ -1486,7 +1488,7 @@
             "ready": "dran",
             "skipped": "übersprungen",
             "problemReported": "Problem gemeldet",
-            "rerouted": "umgeleitet"
+            "rerouted": "verschoben"
         }
     },
     "global": {

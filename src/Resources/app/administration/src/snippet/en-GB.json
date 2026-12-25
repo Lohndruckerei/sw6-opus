@@ -27,7 +27,7 @@
             "bottleneckHelp": "An operation shows “Bottleneck” when one of its machines has overdue or blocked work or more open than its capacity, e.g. 7 open work orders at capacity 5. The number on each tile is everything open: waiting, in progress and blocked.",
             "overCapacity": "over capacity {n}",
             "tileMeta": "{active} in progress · {done} done",
-            "tileOffRoute": "none rerouted | 1 rerouted | {n} rerouted",
+            "tileOffRoute": "none moved | 1 moved | {n} moved",
             "orderPanel": "Order",
             "setupTitle": "Production",
             "stationHiddenTitle": "This machine is not assigned to you",
@@ -35,7 +35,7 @@
         },
         "station": {
             "infoTitle": "Machine view",
-            "infoText": "“Waiting” shows what is next: overdue first, then due today and express. “Start” tells your colleagues that you have taken over the work order. “Done” passes it on to the next machine; a note such as “2 m left on the roll” goes with it. The list reloads every 30 seconds. “Reroute” sends a work order to another machine, e.g. back to printing when the laminate ripples. With the scan field you start a work order from its ticket; the second scan finishes it. Filter the list, e.g. by material, to start or finish all shown work orders at once.",
+            "infoText": "“Waiting” shows what is next: overdue first, then due today and express. “Start” tells your colleagues that you have taken over the work order. “Done” passes it on to the next machine; a note such as “2 m left on the roll” goes with it. The list reloads every 30 seconds. “Move” gives a work order to a machine or station of your choice, “Return” to the one it came from. “Job ticket” shows what is valid now and what was changed. Scanning the ticket finishes the work order. Filter the list, e.g. by material, to start or finish all shown work orders at once.",
             "filterLabel": "Filter list",
             "filterHelp": "Shows only work orders whose number, customer or material contains the text, e.g. “10061”, “Beispiel GmbH” or “monomer”.",
             "filterPlaceholder": "Number, customer, material …",
@@ -82,12 +82,8 @@
             "doneLast": "work order closed"
         },
         "configuration": {
-            "button": "Configuration",
-            "title": "Configuration of {number}",
             "ordered": "(ordered: {value})",
             "changedBy": "Changed by {name}",
-            "steps": "All steps",
-            "here": "this step",
             "changedTitle": "Configuration was changed",
             "changedText": "The old values were still shown here, so nothing was started. Check the new values, e.g. whether the right material is loaded.",
             "changedGone": "The old values were still shown here, so nothing was started. The step is no longer due here.",
@@ -118,7 +114,7 @@
                 "route": "from the standard route",
                 "rule": "added by a route rule",
                 "manual": "added manually",
-                "reroute": "created when rerouting"
+                "reroute": "created when moving"
             },
             "notFoundTitle": "Work order not found",
             "notFoundText": "This work order does not exist (any more). Search at the top for the order or work order number, e.g. 10061 - 1.",
@@ -154,9 +150,9 @@
             "block": "Report problem",
             "unblock": "Release",
             "skip": "Skip",
-            "moveUp": "Move {station} forward",
+            "moveUp": "Move {station} up",
             "moveDown": "Move {station} back",
-            "reroute": "Reroute"
+            "reroute": "Move"
         },
         "finish": {
             "title": "{number} done at {station}",
@@ -225,9 +221,8 @@
             "unblocked": "{number} at {station} released.",
             "skipped": "{station} skipped for {number}.",
             "stepAdded": "Step added to {number}.",
-            "ticket": "Job ticket {number} created.",
             "stationAssigned": "{number}: machine {station} chosen.",
-            "rerouted": "{number} has been rerouted to {station}.",
+            "rerouted": "{number} has been moved to {station}.",
             "replacementCreated": "{number} created as replacement for {original}.",
             "problemReported": "Problem reported for {number} at {station}; the work order continues."
         },
@@ -257,7 +252,7 @@
                 "added": "Step added",
                 "moved": "Order changed",
                 "station_assigned": "Machine chosen",
-                "rerouted": "Rerouted"
+                "rerouted": "Moved"
             },
             "exchange": {
                 "requested": "Artwork exchange requested",
@@ -993,16 +988,16 @@
         },
         "ticket": {
             "title": "Job ticket",
-            "last": "Last created: {number}, {time}",
-            "none": "No job ticket created yet.",
+            "last": "Last printed: {number}, {time}",
+            "none": "Not printed yet.",
             "noQr": "Created without QR code (QR library missing in the shop). Searching by work order number still works.",
-            "open": "Open job ticket",
             "openSheet": "Open order sheet",
-            "create": "Create job ticket",
-            "reprint": "Reprint",
-            "noPermission": "No permission: job tickets are created by users who may start and finish steps.",
-            "demo": "Test data: a PDF is only available with production.",
-            "openFailed": "The job ticket could not be opened. Please reload and try again."
+            "demo": "Test data: the job ticket is only available with production.",
+            "openFailed": "The job ticket could not be opened. Please reload and try again.",
+            "windowTitle": "Job ticket {number}",
+            "outdated": "Job ticket is outdated, please print again",
+            "print": "Print",
+            "printing": "Creating the PDF, this can take up to a minute."
         },
         "machine": {
             "settingsTitle": "Settings",
@@ -1060,8 +1055,8 @@
             "demo": "No machine can be chosen in the test data."
         },
         "reroute": {
-            "title": "Reroute {number} from {station}",
-            "text": "Sends the work order from here to another machine, e.g. back to printing when the laminate ripples, or forward when a step is not needed. This step is skipped; finished steps stay as they are. You see the preview first, then confirm with the checkbox.",
+            "title": "Move {number} from {station}",
+            "text": "Sends the work order from here to another machine, e.g. back to printing when the laminate ripples, or further along when a step is not needed. This step is skipped; finished steps stay as they are. You see the preview first, then confirm with the checkbox.",
             "target": "Target",
             "targetPlaceholder": "Choose machine …",
             "targetHelp": "Machine where work continues. Any active machine is possible, even one outside the route, e.g. weeding. Grouped by operation; search finds e.g. “Mimaki”.",
@@ -1071,7 +1066,7 @@
             "reasons": {
                 "reprint": "Reprint",
                 "data_error": "Data faulty",
-                "other_machine": "Other machine needed",
+                "other_machine": "Machine not suitable or out of order",
                 "packing_error": "Packing error",
                 "other": "Other"
             },
@@ -1090,15 +1085,15 @@
             "cases": {
                 "back": "Step back",
                 "data_check": "Back to data check",
-                "other_machine": "Other machine",
-                "forward": "Forward",
+                "other_machine": "Same work, other device",
+                "forward": "Skip ahead",
                 "outside": "Outside the route"
             },
             "caseHelp": {
                 "back": "The target operation already came up: new step at the target, optionally with the steps in between.",
                 "data_check": "Back to data check: Proba checks again, then the work order goes through production again.",
-                "other_machine": "Same operation, other machine: new step with the same settings.",
-                "forward": "Forward: the steps in between are skipped, no new step.",
+                "other_machine": "Same operation on another device: new step with the same settings.",
+                "forward": "Skip ahead: the steps in between are skipped, no new step.",
                 "outside": "Machine outside the route: new step, then on as planned."
             },
             "kinds": {
@@ -1114,19 +1109,19 @@
             "followUpHelp": "“Accept suggestion” recreates the steps in between, e.g. laminating again after the reprint. Opus picks the machine by the rules. “None” only creates the step at the target.",
             "followUpRecommended": "Accept suggestion",
             "followUpNone": "None",
-            "warnInProgress": "The work order is in progress here. After rerouting it is no longer due at this machine.",
+            "warnInProgress": "The work order is in progress here. After moving it is no longer due at this machine.",
             "infoDataCheck": "The check in Proba is reset if the version is still current. The customer is not informed automatically.",
-            "confirm": "I have checked the preview and want to reroute",
-            "confirmHelp": "Rerouting is only possible with the checkbox. If you change the target or follow-up steps, tick it again.",
-            "button": "Reroute",
-            "demo": "Rerouting is not possible with the test data – the preview only shows the example from the contract.",
+            "confirm": "I have checked the preview and want to move it",
+            "confirmHelp": "Moving is only possible with the checkbox. If you change the target or follow-up steps, tick it again.",
+            "button": "Move",
+            "demo": "Moving is not possible with the test data – the preview only shows the example from the contract.",
             "offRoute": "leaves the planned route",
-            "offRouteHelp": "The work order has been rerouted at least once. The flag stays until the work order is finished.",
-            "offRouteLast": "Rerouted: from {from} to {to} – {reason} | Rerouted: from {from} to {to} – {reason} | Rerouted {n} times, last from {from} to {to} – {reason}",
-            "originFrom": "rerouted from {station}",
+            "offRouteHelp": "The work order has been moved at least once. The flag stays until the work order is finished.",
+            "offRouteLast": "Moved: from {from} to {to} – {reason} | Moved: from {from} to {to} – {reason} | Moved {n} times, last from {from} to {to} – {reason}",
+            "originFrom": "moved from {station}",
             "originFollowUp": "Suggestion",
-            "originFollowUpHelp": "Follow-up step suggested by Opus when rerouting, e.g. laminating again after the reprint.",
-            "stepRerouted": "Rerouted to {station}: {reason}"
+            "originFollowUpHelp": "Follow-up step suggested by Opus when moving, e.g. laminating again after the reprint.",
+            "stepRerouted": "Moved to {station}: {reason}"
         },
         "repeat": {
             "title": "Like previous order",
@@ -1182,7 +1177,7 @@
                 "failed": "deviating",
                 "open": "open"
             },
-            "rerouteTo": "Reroute to {target}",
+            "rerouteTo": "Move to {target}",
             "source": "Target value from {process} · {station}",
             "hint": "On deviation back to {target}",
             "requiredChip": "Required",
@@ -1190,7 +1185,7 @@
             "finishBlocked": "Tick all checklist items first – or “Report deviation”.",
             "deviateWhich": "Which items deviate?",
             "deviateWhichHelp": "Choose all items that do not match the order, e.g. laminate and quantity motif 2. They are then shown as “deviating” in the work order file.",
-            "hintAfterBlock": "After the hold, rerouting to {target} is offered.",
+            "hintAfterBlock": "After the hold, moving to {target} is offered.",
             "noteHelp": "What exactly deviates, e.g. “gloss instead of matt laminate, 3 pieces affected”.",
             "notePlaceholder": "e.g. motif 2 only 4 instead of 5 pieces",
             "chip": "Checklist ({n}) | Checklist ({n})",
@@ -1234,9 +1229,9 @@
                 "emptyHelp": "Shown as target value when the work order has no value, e.g. “no laminate”. Empty = “–”.",
                 "hideIfEmpty": "hide without value",
                 "hideIfEmptyHelp": "The item is left out when the work order has no value, e.g. cut for roll goods.",
-                "reroute": "On deviation reroute to",
-                "rerouteHelp": "Suggestion for rerouting after a deviation, e.g. quantity → printing. The worker can choose another target.",
-                "rerouteHelpSetting": "Suggestion for rerouting after a deviation. Empty = back to the step the value comes from, e.g. laminate → laminating.",
+                "reroute": "On deviation move to",
+                "rerouteHelp": "Suggestion for moving after a deviation, e.g. quantity → printing. The worker can choose another target.",
+                "rerouteHelpSetting": "Suggestion for moving after a deviation. Empty = back to the step the value comes from, e.g. laminate → laminating.",
                 "rerouteNone": "no own suggestion",
                 "up": "Move item up",
                 "down": "Move item down",
@@ -1419,17 +1414,16 @@
             "loadFailed": "The production route cannot be loaded right now.",
             "changedElsewhere": "The work order has moved on in the meantime. This is the new state, your changes were not saved.",
             "confirmTitle": "Please check",
-            "confirmBack": "Back",
+            "confirmBack": "Cancel",
             "confirmSave": "Save anyway",
             "gangTitle": "Gang form {number}",
             "gangAll": "Change for all",
             "gangLeave": "Release work order",
             "deviationChip": "differs from the order",
-            "deviationHelp": "Material, laminate or a step differs from the order. Customer service receives a task for it.",
-            "ticketOutdated": "The job ticket is older than the route. Please print it again."
+            "deviationHelp": "Material, laminate or a step differs from the order. Customer service receives a task for it."
         },
         "relocate": {
-            "title": "Move work from {station}",
+            "title": "Move work orders from {station}",
             "where": "Where should the operation go? | Where should the operation go? | Where should the {n} operations go?",
             "list": "What goes where",
             "auto": "Automatic: the next suitable machine per work order",
@@ -1439,19 +1433,27 @@
             "notForAll": "Only possible for {n} of {all}, the rest stays here.",
             "gangAdded": "1 more work order goes along because it is in the same gang form. | 1 more work order goes along because it is in the same gang form. | {n} more work orders go along because they are in the same gang form.",
             "noMachine": "1 operation stays here, the target does not fit. | 1 operation stays here, the target does not fit. | {n} operations stay here, the target does not fit.",
-            "nothing": "There is nothing here that can be moved right now.",
-            "noOther": "There is no other machine for this work. Use “Move” to hand it to another station.",
+            "nothing": "There is nothing here that can be moved.",
+            "noOther": "There is no other target for the same operation.",
             "button": "Move | Move 1 | Move {n}",
-            "buttonDeactivate": "Move and deactivate | Move 1 and deactivate | Move {n} and deactivate",
+            "buttonDeactivate": "Move work orders and deactivate | Move work order and deactivate | Move {n} work orders and deactivate",
             "done": "1 operation moved. | 1 operation moved. | {n} operations moved.",
-            "partial": "{done} moved. One did not work: | {done} moved. One did not work: | {done} moved. {n} did not work:",
-            "again": "Choose another machine"
+            "partial": "{done} moved. One could not be moved: | {done} moved. One could not be moved: | {done} moved. {n} could not be moved:",
+            "again": "Choose another target",
+            "group": "Same operation",
+            "undoGone": "One work order has already moved on and stays where it is."
         },
         "mark": {
             "card": "Select {number}",
             "count": "1 selected | 1 selected | {n} selected",
-            "relocate": "Other machine",
-            "clear": "Clear selection"
+            "clear": "Clear selection",
+            "finish": "Done ({n})",
+            "partly": "{n} of {all} can be moved. {reason}",
+            "single": "Please move replacement orders one by one."
+        },
+        "moveOut": {
+            "fetched": "{name} brought the work order to their station ({station})",
+            "moved": "{name} moved the work order to {station}"
         }
     },
     "sw-privileges": {
@@ -1486,7 +1488,7 @@
             "ready": "ready",
             "skipped": "skipped",
             "problemReported": "problem reported",
-            "rerouted": "rerouted"
+            "rerouted": "moved"
         }
     },
     "global": {

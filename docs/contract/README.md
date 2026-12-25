@@ -6,6 +6,20 @@ Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. So
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
+## 0.33 (25.12.2026): Laufzettel ansehen, Werkzeugkasten „Position bewegen“
+
+**Nur ergänzt**, betrifft nur Kern ↔ Arbeitsplatz. Benutzer, 25.12.2026: „Bzw. sollte der Laufzettel mit der aktuellen Konfiguration angezeigt werden
+können. Bei Änderungen oder Abweichungen zur Bestellung sollte dies auf dem Laufzettel vermerkt werden, aber auch die bestellte, ursprüngliche Konfiguration.“
+- `GET job/{id}/ticket-preview` (`ld_opus.viewer`): Laufzettel als HTML, bei jedem Aufruf frisch, ohne Dokument. Er ersetzt an Karte und Akte das Fenster
+  „Konfiguration“; gedruckt wird aus dem Fenster über `POST job/{id}/ticket`. Auch der Hinweis nach 409 `OPUS__CONFIGURATION_CHANGED` steht darin.
+- **Auf dem Laufzettel:** Kasten „GEÄNDERT“ (gilt jetzt, bestellt, wer, wann, Anweisung), Block „Bestellt“ mit der ganzen bestellten Konfiguration, sonst
+  „wie bestellt“; Druckdatum und Revision. Mit Wort und Rahmen, also auch schwarzweiß erkennbar.
+- `queueItem.ticketOutdated`, `job.ticket.outdated`: Beim Drucken merkt sich Opus den Inhalt; Start und Fertig machen den Zettel nicht veraltet.
+- `moveButton`, `returnButton`, `moveOut` an Karte und Akte: von Ordo unverändert (Ordo-Vertrag 1.53.7, 5.34.15), für Ersatz-Aufträge (ND, REKLA) von Opus in
+  derselben Form. `POST job/{id}/return` gibt einen Ersatz-Auftrag zurück.
+- **Feste Wörter** (`fragenkatalog/BEGRIFFE-VERSCHIEBEN.md`): „Verschieben“ ersetzt „Umleiten“, „Verlegen“, „Andere Maschine“. Schlüssel, Routen und
+  Fehlercodes heißen weiter `reroute`/`relocate`; alte Protokolleinträge bleiben, wie sie sind.
+
 ## 0.32 (25.12.2026): Aktuelle Konfiguration
 
 **Nur ergänzt**, betrifft nur Kern ↔ Arbeitsplatz. Benutzer, 25.12.2026: „Der Produktionsmitarbeiter sollte stets die aktuelle Konfiguration der

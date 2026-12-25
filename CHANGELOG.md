@@ -1,5 +1,14 @@
 # Changelog LdOpus
 
+## Unreleased
+
+Core ↔ workplace contract: Admin API 0.33.
+
+- Current configuration on card, file, job ticket, checklist and gang form; no silent start with an outdated state.
+- View and print the job ticket at every station, with a “CHANGED” box and an “Ordered” block; note when the printed one is outdated.
+- Toolbox for moving work on card, file and for all marked cards, also for replacement orders (ND, REKLA) including “Return”.
+- Fixed wording: “Move” instead of “Reroute” and “Other machine”.
+
 ## 0.5.0 – 2026-12-25 (production route)
 
 Core ↔ workplace contract: Admin API 0.31, Ordo contract 1.52. Migration 1796002700. “Move” requires Ordo with contract 1.52 or later.

@@ -121,6 +121,7 @@ export default {
             <div class="lu-job-file__main">
             <mt-card :title="$tc('ld-opus.route.title')" position-identifier="lu-job-file-route">
                 <ldd-move-note v-if="job.moveIn" :move-in="job.moveIn" @changed="load" />
+                <lu-move-out :move-out="job.moveOut || null" />
                 <div v-if="current" class="lu-job-file__current">
                     <p class="lu-job-file__here">
                         <span class="ldd-muted">{{ $tc('ld-opus.route.here') }}</span> <strong>{{ stepName(current) }}</strong>
@@ -129,7 +130,7 @@ export default {
                     <p v-if="current.status === 'blocked'" class="lu-job-file__blocked">
                         <mt-icon name="regular-ban" size="12px" /> <span>{{ current.blockReason || $tc('ld-opus.station.blockedNoReason') }}</span>
                     </p>
-                    <ldd-station-actions v-if="currentActions.length || move" :actions="currentActions" :move="move" :busy="busy" @action="onAction" />
+                    <ldd-station-actions v-if="currentActions.length || move || (rights.canWork && job.moveButton)" :actions="currentActions" :move="move" :move-button="job.moveButton || null" :return-button="job.returnButton || null" :move-in="job.moveIn || null" :busy="busy" @action="onAction" />
                 </div>
                 <lu-route
                     :job-id="job.id"
@@ -239,24 +240,14 @@ export default {
                         <template v-if="job.ticket.createdBy"> · {{ job.ticket.createdBy.name }}</template>
                     </p>
                     <p v-else class="ldd-muted">{{ $tc('ld-opus.ticket.none') }}</p>
-                    <mt-banner v-if="ticketOutdated" variant="attention">{{ $tc('ld-opus.route.ticketOutdated') }}</mt-banner>
+                    <mt-banner v-if="job.ticket && job.ticket.outdated" variant="attention">{{ $tc('ld-opus.ticket.outdated') }}</mt-banner>
                     <mt-banner v-if="job.ticket && !job.ticket.qr" variant="attention">{{ $tc('ld-opus.ticket.noQr') }}</mt-banner>
-                    <div v-if="rights.canWork" class="lu-job-file__actions">
-                        <mt-button v-if="job.ticket" variant="secondary" size="small" @click="openDocument(job.ticket)">
-                            <mt-icon name="regular-external-link" size="14px" /> {{ $tc('ld-opus.ticket.open') }}
-                        </mt-button>
-                        <mt-button v-if="job.ticket && job.ticket.jobSheet" variant="secondary" size="small" @click="openDocument(job.ticket.jobSheet)">
+                    <div class="lu-job-file__actions">
+                        <mt-button v-if="rights.canWork && job.ticket && job.ticket.jobSheet" variant="secondary" size="small" @click="openDocument(job.ticket.jobSheet)">
                             <mt-icon name="regular-external-link" size="14px" /> {{ $tc('ld-opus.ticket.openSheet') }}
                         </mt-button>
-                        <mt-button
-                            v-tooltip="{ message: $tc('ld-opus.ticket.noPermission'), disabled: jobActions.includes('ticket') }"
-                            variant="primary"
-                            size="small"
-                            :disabled="busy || !jobActions.includes('ticket')"
-                            @click="createTicket"
-                        >
-                            <mt-icon name="regular-printer" size="14px" />
-                            {{ $tc(job.ticket ? 'ld-opus.ticket.reprint' : 'ld-opus.ticket.create') }}
+                        <mt-button variant="primary" size="small" aria-haspopup="dialog" @click="ticketOpen = true">
+                            <mt-icon name="regular-file-text" size="14px" /> {{ $tc('ld-opus.ticket.title') }}
                         </mt-button>
                     </div>
                 </mt-card>
@@ -314,15 +305,19 @@ export default {
         />
     </div>
 
-    <div v-if="changed">
-        <lu-configuration-modal
+    <div v-if="changed || ticketOpen">
+        <lu-ticket-modal
             :job-id="job.id"
             :job-number="job.jobNumber"
-            :step-id="changed.stepId"
-            :changed-job="changed.job"
-            :action="changed.action"
-            @close="changed = null"
+            :step-id="changed ? changed.stepId : null"
+            :version="job.revision || null"
+            :outdated="!!(job.ticket && job.ticket.outdated)"
+            :can-print="jobActions.includes('ticket')"
+            :changed-job="changed ? changed.job : null"
+            :action="changed ? changed.action : 'start'"
+            @close="changed = null; ticketOpen = false"
             @retry="retryChanged"
+            @printed="load"
         />
     </div>
 
@@ -397,6 +392,7 @@ export default {
         return {
             /** 0.32: abgelehnte Aktion, weil die Konfiguration inzwischen anders ist { stepId, job, action } */
             changed: null,
+            ticketOpen: false,
             job: null, isLoading: false, busy: false, finishing: null,
             blocking: null, unblocking: null,
             modalError: null, rerouting: null,
@@ -478,18 +474,13 @@ export default {
             if (has('block')) {
                 list.push({ key: 'problem', reason: false });
             }
-            if (has('reroute')) {
-                list.push({ key: 'reroute', reason: false });
+            if (has('reroute') && !this.move && !this.job.moveButton) {
+                list.push({ key: 'reroute', label: this.$tc('ld-opus.actions.reroute'), icon: 'regular-arrows', reason: false });
             }
             return list;
         },
         move() {
             return moveProps(this.job.ordoPositionId, this.job, this.rights.canWork, !!this.current);
-        },
-        /** Vertrag 0.31 §6: nach dem Druck des Laufzettels wurde der Weg geändert. */
-        ticketOutdated() {
-            const changed = this.logEntries.find((entry) => entry.action === 'route.changed');
-            return !!this.job.ticket && !!changed && new Date(changed.createdAt) > new Date(this.job.ticket.createdAt);
         },
         /** 0.14: Ordo hat den Ersatz zurückgenommen, der Job lief aber schon (result warning) */
         cancelWarning() {
@@ -509,7 +500,7 @@ export default {
 
     created() {
         this.load();
-        // auch nach „Rückgängig“ und „Zurück an Absender“, dafür gibt es kein Ereignis an der Komponente
+        // auch nach „Rückgängig“ und „Zurückgeben“, dafür gibt es kein Ereignis an der Komponente
         this.offMoved = onMoved(() => this.load());
     },
 
@@ -647,20 +638,6 @@ export default {
             this.unblocking = null;
             if (await this.run(() => opusApi.unblock(step.id, note)) === true) {
                 this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.unblocked', 0, { number: this.job.jobNumber, station: this.stepName(step) }) });
-            }
-        },
-
-        async createTicket() {
-            this.busy = true;
-            try {
-                const ticket = await opusApi.ticket(this.job.id);
-                this.job = { ...this.job, ticket };
-                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.ticket', 0, { number: ticket.documentNumber || this.job.jobNumber }) });
-                await this.openDocument(ticket);
-            } catch (error) {
-                this.handleError(error);
-            } finally {
-                this.busy = false;
             }
         },
 

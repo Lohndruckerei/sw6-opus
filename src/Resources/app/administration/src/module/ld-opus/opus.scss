@@ -1976,7 +1976,7 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     }
 }
 
-// 0.32: aktuelle Konfiguration (Akte und Fenster an der Karte)
+// 0.32: aktuelle Konfiguration (Akte)
 .lu-configuration {
     display: grid;
     grid-template-columns: max-content 1fr;
@@ -1995,28 +1995,6 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     .is--changed > span:not(.lu-ordered) {
         font-weight: 600;
     }
-
-    &__title {
-        margin: 20px 0 8px;
-        font-size: 14px;
-        font-weight: 600;
-    }
-
-    &__steps {
-        display: grid;
-        gap: 8px;
-        margin: 0;
-        padding-left: 20px;
-
-        p {
-            margin: 0;
-        }
-    }
-
-    &__setting {
-        font-size: 13px;
-        color: $lu-text2;
-    }
 }
 
 // „bestellt: …“ hinter einem geänderten Wert
@@ -2025,7 +2003,42 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     font-weight: 400;
 }
 
-.lu-job-card__configuration {
+.lu-ticket-modal {
+    &__paper {
+        display: block;
+        width: 100%;
+        margin-top: 12px;
+        border: 1px solid $lu-border;
+        border-radius: 4px;
+        background: #fff;
+    }
+
+    &__wait {
+        margin-right: auto;
+    }
+}
+
+.lu-move-out,
+.lu-job-card__outdated {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0;
+    font-size: 13px;
+}
+
+.lu-job-card__outdated {
+    font-weight: 600;
+}
+
+.lu-job-card__ticket {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+}
+
+.lu-job-card__ticket-button {
     display: inline-flex;
     align-items: center;
     justify-self: start;

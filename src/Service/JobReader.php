@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Service;
 
+use Lohndruckerei\Opus\Service\Route\ReplacementToolbox;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
@@ -210,7 +211,10 @@ class JobReader
                         // 0.31: „von Produktion, Sepp: Material fehlt“ nur dort, wo der Job gerade liegt
                         // 0.31.1: dazu die Ordo-Position für „Verschieben“
                         'moveIn' => ($here = $job->getKind() === null && StepFlow::current($sorted)?->getId() === $step->getId() ? ($moves[$job->getOrderLineItemId() ?? ''] ?? null) : null)['moveIn'] ?? null,
-                        'ordoPositionId' => $here['positionId'] ?? null];
+                        'ordoPositionId' => $here['positionId'] ?? null]
+                    // 0.33: Werkzeugkasten „Position bewegen“, wer die Position geholt hat, gedruckter Laufzettel noch gültig?
+                    + $this->toolbox($job, $sorted, $here, StepFlow::current($sorted)?->getId() === $step->getId(), $context)
+                    + ['ticketOutdated' => $this->ticketOutdated($job)];
                 $gang = $gangs[$job->getId()] ?? null;
                 if ($gang !== null && $this->gangReader !== null) {
                     $gang = ['share' => $gang['share']] + ($queueGangs[$gang['gangId']] ??= $this->gangReader->queueGang($gang, $stationId, $context));
@@ -237,7 +241,7 @@ class JobReader
      *
      * @param array<OpusJobEntity> $jobs
      *
-     * @return array<string, array{positionId: ?string, moveIn: ?array<string, mixed>}>
+     * @return array<string, array<string, mixed>> positionId, moveIn, 0.33: moveButton, returnButton, moveOut
      */
     private function ordoMoves(array $jobs, Context $context): array
     {
@@ -251,6 +255,7 @@ class JobReader
                 continue;
             }
             $move = $info['moveIn'] ?? null;
+            $out = $info['moveOut'] ?? null;
             $result[(string) $lineItemId] = [
                 'positionId' => \is_string($info['positionId'] ?? null) ? $info['positionId'] : null,
                 'moveIn' => \is_array($move) && isset($move['moveId'], $move['at']) ? [
@@ -258,10 +263,52 @@ class JobReader
                     'userName' => $move['userName'] ?? null, 'reason' => $move['reason'] ?? null, 'text' => $move['text'] ?? null, 'at' => $move['at'],
                     'canUndo' => (bool) ($move['canUndo'] ?? false), 'canReturn' => (bool) ($move['canReturn'] ?? false),
                 ] : null,
+                // 0.33: Werkzeugkasten von Ordo (1.53.7) unverändert, Texte sind übersetzt
+                'moveButton' => \is_array($info['moveButton'] ?? null) ? $info['moveButton'] : null,
+                'returnButton' => \is_array($info['returnButton'] ?? null) ? $info['returnButton'] : null,
+                'moveOut' => \is_array($out) && isset($out['moveId']) ? [
+                    'moveId' => $out['moveId'], 'kind' => $out['kind'] ?? null, 'byUserName' => $out['byUserName'] ?? null, 'workspaceName' => $out['workspaceName'] ?? null,
+                    'toStationName' => $out['toStationName'] ?? null, 'reason' => $out['reason'] ?? null, 'at' => $out['at'] ?? null,
+                ] : null,
             ];
         }
 
         return $result;
+    }
+
+    /**
+     * 0.33: Felder für den Werkzeugkasten, nur wo der Auftrag gerade liegt. Mit Ordo-Position von Ordo, für Ersatz-Aufträge von Opus.
+     *
+     * @param list<OpusJobStepEntity>   $sorted
+     * @param array<string, mixed>|null $ordo
+     *
+     * @return array{moveButton: ?array<string, mixed>, returnButton: ?array<string, mixed>, moveOut: ?array<string, mixed>}
+     */
+    private function toolbox(OpusJobEntity $job, array $sorted, ?array $ordo, bool $here, Context $context): array
+    {
+        if ($here && $job->getKind() !== null) {
+            $stations = $this->stationAccess->workStationIds($context);
+            $station = ReplacementToolbox::current($job, $sorted)?->getStationId();
+
+            return ReplacementToolbox::buttons($job, $sorted, $stations === null || ($station !== null && \in_array(strtolower($station), $stations, true)),
+                $this->actorResolver->resolve($context)->german) + ['moveOut' => null];
+        }
+
+        return ['moveButton' => $ordo['moveButton'] ?? null, 'returnButton' => $ordo['returnButton'] ?? null, 'moveOut' => $ordo['moveOut'] ?? null];
+    }
+
+    /** 0.33: Seit dem letzten Druck des Laufzettels hat sich etwas geändert (Drucke vor 0.33 kennen ihren Stand nicht). */
+    private function ticketOutdated(OpusJobEntity $job): bool
+    {
+        $printed = $job->getTicket()['version'] ?? null;
+
+        return \is_string($printed) && $printed !== $this->current->ticketVersion($job);
+    }
+
+    /** 0.33: Kennwert des Laufzettels, beim Drucken gemerkt */
+    public function ticketVersion(OpusJobEntity $job): string
+    {
+        return $this->current->ticketVersion($job);
     }
 
     /**
@@ -727,7 +774,8 @@ class JobReader
             // 0.31.1: Ordo-Position für „Verschieben“ und Kennzeichen „hierher verschoben“ (Ersatz-Aufträge: null)
             'ordoPositionId' => ($ordo = $current !== null ? ($this->ordoMoves([$job], $context)[$job->getOrderLineItemId() ?? ''] ?? null) : null)['positionId'] ?? null,
             'moveIn' => $ordo['moveIn'] ?? null,
-            'ticket' => self::ticket($job->getTicket()),
+            ...$this->toolbox($job, $sorted, $ordo, $current !== null, $context),
+            'ticket' => ($ticket = self::ticket($job->getTicket())) !== null ? $ticket + ['outdated' => $this->ticketOutdated($job)] : null,
             // 0.8: verlässt den geplanten Weg (ab dem ersten Umleiten)
             'offRoute' => $job->getOffRoute(),
             // 0.9: Folgeauftrag (Schnappschuss beim Anlegen); null = kein Bezug

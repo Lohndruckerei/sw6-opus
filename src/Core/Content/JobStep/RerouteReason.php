@@ -22,7 +22,7 @@ final class RerouteReason
     private const LABELS = [
         self::REPRINT => ['Neu drucken', 'Reprint'],
         self::DATA_ERROR => ['Daten fehlerhaft', 'Data error'],
-        self::OTHER_MACHINE => ['Andere Maschine nötig', 'Other machine needed'],
+        self::OTHER_MACHINE => ['Maschine passt nicht oder fällt aus', 'Machine not suitable or out of order'],
         self::PACKING_ERROR => ['Fehler beim Verpacken', 'Packing error'],
         self::OTHER => ['Sonstiges', 'Other'],
     ];

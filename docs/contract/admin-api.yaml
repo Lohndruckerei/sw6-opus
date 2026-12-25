@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.32.0
+  version: 0.33.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -651,6 +651,24 @@ paths:
                 laufzettel: { externalValue: 'fixtures/admin/v03/ticket.json' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+
+  /_action/ld-opus/job/{jobId}/ticket-preview:
+    get:
+      summary: Laufzettel ansehen (0.33)
+      description: Immer frisch aus dem aktuellen Stand, legt kein Dokument an und schreibt kein Protokoll. Sprache des Benutzers.
+      operationId: opusJobTicketPreview
+      x-acl: ld_opus.viewer
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Laufzettel als HTML
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-job.schema.json#/$defs/ticketPreview' }
+              examples:
+                beispiel: { externalValue: 'fixtures/admin/v033/ticket-preview.json' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ---------------------------------------------------------------- 0.4: Kennzahlen
   /_action/ld-opus/metrics:
@@ -1688,6 +1706,31 @@ paths:
       responses:
         '200':
           description: verschoben
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-route.schema.json#/$defs/moveResponse' }
+              examples:
+                beispiel: { externalValue: 'fixtures/admin/v031/move-response.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MoveConflict' }
+
+  /_action/ld-opus/job/{jobId}/return:
+    post:
+      summary: Ersatz-Auftrag zurückgeben (0.33)
+      description: An die Station des letzten erledigten Schritts, das Ziel wählt der Server (`returnButton.target`). Sonst wie `move`, auch Rückgängig.
+      operationId: opusJobReturn
+      x-acl: wie move-targets
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { confirmWarnings: { type: boolean } } }
+      responses:
+        '200':
+          description: zurückgegeben
           content:
             application/json:
               schema: { $ref: 'schema/admin-route.schema.json#/$defs/moveResponse' }

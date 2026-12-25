@@ -82,7 +82,7 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
         $this->run(self::TARGET_CHANGED, $target, function () use ($target, $context): void {
             $supplier = self::text($target['supplierName'] ?? null) ?? 'anderen Lieferanten';
             $why = self::text($target['reason'] ?? null);
-            $reason = 'Umgeleitet an ' . $supplier . ($why !== null && !\in_array($why, ['automatic', 'manual'], true) ? ': ' . $why : '');
+            $reason = 'Lieferant gewechselt: ' . $supplier . ($why !== null && !\in_array($why, ['automatic', 'manual'], true) ? ': ' . $why : '');
             $this->stepService->cancelForLineItem((string) $target['lineItemId'], CancelReason::TARGET_CHANGED, $reason, self::actor(), self::note($target), $context);
         });
     }

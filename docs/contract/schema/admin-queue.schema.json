@@ -36,6 +36,10 @@
       "required": ["stepId", "status", "ready", "job", "waitingSince", "startedAt", "startedBy", "finishedAt", "finishedBy", "note", "previousStation", "nextStation", "allowedActions"],
       "additionalProperties": false,
       "properties": {
+        "moveButton": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/moveButton" }, { "type": "null" }], "description": "0.33: Werkzeugkasten, nur wo der Auftrag gerade liegt; fehlt vor 0.33" },
+        "returnButton": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/returnButton" }, { "type": "null" }], "description": "0.33: Werkzeugkasten, nur wo der Auftrag gerade liegt; fehlt vor 0.33" },
+        "moveOut": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/moveOut" }, { "type": "null" }], "description": "0.33: weggeholt oder verschoben; fehlt vor 0.33" },
+        "ticketOutdated": { "type": "boolean", "description": "0.33: gedruckter Laufzettel ist veraltet, wie job.ticket.outdated; false auch ohne Druck. Fehlt vor 0.33" },
         "moveIn": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/moveIn" }, { "type": "null" }], "description": "0.31: hierher verschoben („von Produktion, Sepp: Material fehlt“), aus Ordos Lesedienst ordo.move_info (Ordo-Vertrag 1.52, 5.34.4) unverändert durchgereicht; null = nicht verschoben oder Dienst fehlt; fehlt vor 0.31" },
         "ordoPositionId": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/id" }, { "type": "null" }], "description": "0.31.1: Position in Ordo für „Verschieben“, aus ordo.move_info; nur an dem Schritt, an dem der Auftrag gerade liegt, sonst null (auch ohne Ordo-Position und bei Ersatz-Aufträgen); fehlt vor 0.31.1" },
         "instructions": { "type": "object", "required": ["job", "step"], "additionalProperties": false, "description": "0.31: Anweisungen auf der Karte: für alle Stationen und für diesen Schritt; fehlt vor 0.31", "properties": { "job": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/instruction" }, { "type": "null" }] }, "step": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/instruction" }, { "type": "null" }] } } },

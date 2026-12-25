@@ -15,6 +15,7 @@ final class JobTicketData
 {
     private const LABELS = [
         'de' => [
+            'changed_title' => 'GEÄNDERT', 'now' => 'gilt jetzt', 'ordered_value' => 'bestellt', 'changed_by' => 'geändert von', 'ordered_title' => 'Bestellt', 'ordered_help' => 'So war die Position bestellt. Produziert wird nach „Konfiguration“.', 'as_ordered' => 'wie bestellt', 'by_hand' => 'keine Angabe in der Bestellung', 'state' => 'Stand', 'revision' => 'Revision', 'preview' => 'Vorschau',
             'title' => 'Laufzettel', 'job' => 'Arbeitsauftrag', 'order' => 'Bestellung', 'order_date' => 'vom', 'customer' => 'Kunde',
             'position' => 'Position', 'quantity' => 'Menge', 'due' => 'Termin', 'express' => 'EXPRESS', 'priority' => 'Priorität',
             'configuration' => 'Konfiguration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motive',
@@ -29,6 +30,7 @@ final class JobTicketData
             'status' => ['waiting' => 'offen', 'in_progress' => 'in Arbeit', 'done' => 'fertig', 'blocked' => 'gesperrt', 'skipped' => 'übersprungen'],
         ],
         'en' => [
+            'changed_title' => 'CHANGED', 'now' => 'valid now', 'ordered_value' => 'ordered', 'changed_by' => 'changed by', 'ordered_title' => 'Ordered', 'ordered_help' => 'This is how the item was ordered. Production follows “Configuration”.', 'as_ordered' => 'as ordered', 'by_hand' => 'not specified in the order', 'state' => 'State', 'revision' => 'revision', 'preview' => 'Preview',
             'title' => 'Job ticket', 'job' => 'Work order', 'order' => 'Order', 'order_date' => 'of', 'customer' => 'Customer',
             'position' => 'Item', 'quantity' => 'Quantity', 'due' => 'Due', 'express' => 'EXPRESS', 'priority' => 'Priority',
             'configuration' => 'Configuration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motifs',
@@ -82,6 +84,13 @@ final class JobTicketData
         foreach ($job['configuration'] ?? [] as $row) {
             if (!\in_array($row['key'], ['calculation', 'quantity'], true)) {
                 $configuration[] = ['label' => $labels[$row['key']] ?? $row['label'], 'value' => $row['value'] . ($row['ordered'] !== null ? ' (' . \sprintf($labels['deviation'], $row['ordered']) . ')' : ''), 'changed' => $row['ordered'] !== null];
+            }
+        }
+
+        $ordered = [];
+        if (array_filter($job['configuration'] ?? [], static fn (array $row) => $row['ordered'] !== null) !== []) {
+            foreach ($job['configuration'] as $row) {
+                $ordered[] = ['label' => $labels[$row['key']] ?? $row['label'], 'value' => $row['ordered'] ?? $row['value'], 'changed' => $row['ordered'] !== null];
             }
         }
 
@@ -141,6 +150,10 @@ final class JobTicketData
             'instruction' => self::instruction($job['instruction'] ?? null),
             'deviations' => array_map(static fn (array $d) => $d['label'][$de ? 'de-DE' : 'en-GB'] . ': ' . $d['ordered'][$de ? 'de-DE' : 'en-GB'] . ' → ' . $d['changed'][$de ? 'de-DE' : 'en-GB'], $job['orderDeviations'] ?? []),
             'configuration' => $configuration,
+            // 0.33: Änderungen mit Wert jetzt, bestellt, wer, wann, Anweisung; dazu die ganze bestellte Konfiguration ([] = wie bestellt)
+            'changes' => self::changes($job, $labels, $date),
+            'ordered' => $ordered,
+            'revision' => (int) ($job['revision'] ?? 0),
             'route' => $route,
             // 0.21: Sammelform mit allen aktiven Positionen
             'gang' => self::gang($job, $de, $gangOrders),
@@ -202,6 +215,52 @@ final class JobTicketData
                 : null,
             'express' => $info['express'],
         ];
+    }
+
+    /**
+     * Alles, was von Hand anders ist: Abweichungen von der Bestellung und Einstellungen, zu denen die Bestellung nichts sagt (z. B. Weiß).
+     *
+     * @param array<string, mixed>                 $job
+     * @param array<string, mixed>                 $labels
+     * @param \Closure(?string, bool=): ?string    $date
+     *
+     * @return list<array{label: string, value: string, ordered: string, by: string, at: ?string, instruction: ?string}>
+     */
+    private static function changes(array $job, array $labels, \Closure $date): array
+    {
+        $steps = array_values(array_filter($job['steps'] ?? [], static fn (array $s) => $s['status'] !== 'skipped'));
+        $rows = $job['configuration'] ?? [];
+        $changes = [];
+        // die Zeilen enthalten jede Abweichung, auch weggelassene und zusätzliche Schritte (CurrentConfiguration::rows)
+        foreach ($rows as $row) {
+            if ($row['ordered'] === null) {
+                continue;
+            }
+            $texts = [];
+            foreach ($steps as $step) {
+                foreach ($step['settings'] ?? [] as $setting) {
+                    if (\is_array($setting['deviation'] ?? null) && self::settingValue($setting['valueLabel'] ?? $setting['value']) === $row['value'] && ($step['instruction']['text'] ?? '') !== '') {
+                        $texts[$step['id']] = (string) $step['instruction']['text'];
+                    }
+                }
+            }
+            $changes[] = ['label' => $labels[$row['key']] ?? $row['label'], 'value' => $row['value'], 'ordered' => $row['ordered'], 'by' => (string) ($row['by'] ?? ''),
+                'at' => $date($row['at'] ?? null, true), 'instruction' => $texts === [] ? null : implode(' · ', array_unique($texts))];
+        }
+        $known = array_merge(array_column($rows, 'value'), array_column($rows, 'ordered'));
+        foreach ($steps as $step) {
+            foreach ($step['settings'] ?? [] as $setting) {
+                $value = self::settingValue($setting['valueLabel'] ?? $setting['value']);
+                if (($setting['origin']['type'] ?? null) !== 'manual' || \is_array($setting['deviation'] ?? null) || \in_array($value, $known, true)) {
+                    continue;
+                }
+                $changes[] = ['label' => trim(($step['process']['label'] ?? '') . ' – ' . $setting['label'], ' –'), 'value' => $value, 'ordered' => $labels['by_hand'],
+                    'by' => (string) ($setting['origin']['by']['name'] ?? ''), 'at' => $date($setting['origin']['at'] ?? null, true),
+                    'instruction' => ($step['instruction']['text'] ?? '') !== '' ? (string) $step['instruction']['text'] : null];
+            }
+        }
+
+        return $changes;
     }
 
     /**

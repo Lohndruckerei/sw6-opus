@@ -102,7 +102,7 @@ $legacy = function (string $stationId, array $request, Context $context) {
                 // 0.28 settings, 0.21 gang (die Testjobs sind in keiner Sammelform)
                 $columns[$column][] = $item + ['settings' => $this->stepSettings($step->getSettings(), $this->actorResolver->resolve($context)->german),
                     // 0.31: Anweisungen, Abweichung, „hierher verschoben“ (Testjobs haben nichts davon)
-                    'instructions' => ['job' => null, 'step' => null], 'orderDeviation' => false, 'material' => $this->current->material($job, $step), 'configurationVersion' => $this->current->version($job, $step), 'moveIn' => null, 'ordoPositionId' => null, 'gang' => null];
+                    'instructions' => ['job' => null, 'step' => null], 'orderDeviation' => false, 'material' => $this->current->material($job, $step), 'configurationVersion' => $this->current->version($job, $step), 'moveIn' => null, 'ordoPositionId' => null, 'moveButton' => null, 'returnButton' => null, 'moveOut' => null, 'ticketOutdated' => false, 'gang' => null];
             }
         }
     }
@@ -230,6 +230,11 @@ try {
                 if ($entry['ordoPositionId'] !== $expected) {
                     $check(false, 'Ordo-Position an der Karte: ' . $name . ' ' . $k, [$entry['ordoPositionId'], $expected]);
                 }
+                // 0.33: Werkzeugkasten genau dort, wo auch die Ordo-Position steht
+                if (is_array($entry['moveButton']) !== ($expected !== null) || is_array($entry['returnButton']) !== ($expected !== null)) {
+                    $check(false, 'Werkzeugkasten an der Karte: ' . $name . ' ' . $k, [$entry['moveButton'], $entry['returnButton'], $expected]);
+                }
+                $b[$k][$n]['moveButton'] = $b[$k][$n]['returnButton'] = null;
                 $b[$k][$n]['ordoPositionId'] = null;
             }
         }
