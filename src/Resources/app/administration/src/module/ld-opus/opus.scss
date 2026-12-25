@@ -412,6 +412,7 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
     &__step-main {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         flex: 1;
         gap: 4px;
         min-width: 0;
