@@ -1,5 +1,16 @@
 # Changelog LdOpus
 
+## 0.5.0 – 2026-12-25 (Produktionsweg)
+
+Vertrag Kern ↔ Arbeitsplatz: Admin-API 0.31, Ordo-Vertrag 1.52. Migration 1796002700. Braucht Ordo ab Vertrag 1.52 für „Verschieben“.
+
+- Produktionsweg je Arbeitsauftrag lesen, als Vorschau rechnen und speichern: Maschine, Einstellungen, Reihenfolge, Schritte weglassen oder hinzufügen.
+- Stufe je Prozess und Station (ansehen, offene Schritte, ganzer Weg), Rechte `ld_opus.route` und `ld_opus.route_all`.
+- Anweisungen für alle Stationen und je Schritt, auch auf dem Laufzettel.
+- Mehrere Arbeitsgänge auf andere Maschinen legen; eine Station mit offener Arbeit lässt sich nicht abschalten.
+- Abweichungen von der Bestellung melden (`opus.order.deviation_changed`), Änderungen am Weg als `opus.route.changed`.
+- Ordo „Verschieben“: gleiche Arbeit, Warnungen, Verschieben in Opus-Stationen, Rückgängig, Station leeren.
+
 ## 0.4.0 – 2026-12-13 (Stationen Stufe 2)
 
 Vertrag Kern ↔ Arbeitsplatz: Admin-API 0.18.0 (`docs/contract/`, 0.17 und 0.18 nur ergänzt). Migration 1796002200.

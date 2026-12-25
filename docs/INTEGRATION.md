@@ -73,6 +73,19 @@ Kacheln (`format` number, wenn nicht anders angegeben; Texte als Snippet-Schlüs
 
 `opus.station_load` (frühere zweite Kachel „Auslastung“ an der Ordo-Station) entfällt seit U1 (Korrekturen vor Neuaufbau, 15.12.): Sie wiederholte `opus.load`; die Station trägt ihren Zähler selbst. Test: `tests/Backend/Arbeitsplatz/HomeTilesShopTest.php`.
 
+## Ordo ↔ Opus: „Verschieben“ (Opus-Vertrag 0.31 §11, Ordo-Vertrag 1.52, `admin-api.md` 5.34)
+Umsetzung in `OrdoPathService`, `Route/OrdoMoveService` und `Route/RelocateService`. Ordo vor 1.52 kennt die neuen Methoden nicht, dann entfällt nur das Neue.
+
+| Ordo | Opus |
+|---|---|
+| `ordo.position_path.collect` | `alternatives` je Schritt (Stationen mit einer Maschine desselben Prozesses), `setStationSection` (`shipping`, wenn alle Maschinen der Station Verpackung oder Versand sind), `warnTarget` mit Code `unsuitable` (Fähigkeiten) und `skips` („Wird übersprungen: …“) |
+| `ordo.position_path.execute` `move`/`back` mit `station:<id>`, `relocate` | Hat die Ordo-Station mehrere Maschinen, zählt zuerst dieselbe Arbeit, dann ein kommender, dann ein früherer Schritt, darin die Maschine, die den Schritt kann. Gleiche Arbeit und wartend: derselbe Schritt, `opus.route.changed`. Sonst Umleiten, `opus.step.rerouted`. Liegt der Auftrag schon dort: nur `handled` |
+| `getMoveId()` / `getUndoOfMoveId()` | Tabelle `ld_opus_ordo_move`, je Job der Weg vor der letzten Verschiebung. Rückgängig stellt ihn genau wieder her. `fail`, wenn begonnen oder geändert wurde, und wenn der Auftrag dabei eine Sammelform verlassen hat |
+| `ordo.position.state_changed` nach `artwork_check` mit `moveId` | Auftrag angehalten (`ordo_hold`), Neustart über `afterArtworkRequest` |
+| `ordo.station.relocate` | legt alle offenen Arbeitsgänge auf die Maschinen der Zielstation, `failed` mit `lineItemId` und `error` |
+| `ordo.station_types.collect` | `section`, `acceptsMove`, `addRelocator`, `addStartEvents` |
+| `ordo.move_info` | `queueItem.moveIn` auf der Karte des Schritts, an dem der Auftrag liegt |
+
 ## Sammelformen (E7, Opus-Vertrag 0.21, Stationen Stufe 6)
 Opus fasst Jobs **derselben Bestellung** mit gleichem Material und Laminat zu einer Sammelform `SF[n]_<Best.-Nr.>` zusammen,
 die RIP, Druck, Laminieren … gemeinsam durchläuft (README 0.21). Jeder Job bleibt ein eigener Job.

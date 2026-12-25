@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Core\Content\Process\OpusProcessDefinition;
+use Lohndruckerei\Opus\Core\Content\Process\RouteLevel;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -24,7 +25,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class ProcessService
 {
-    private const FIELDS = ['name', 'position', 'mode', 'defaultStationId', 'active', 'checklist', 'checklistRequired'];
+    private const FIELDS = ['name', 'position', 'mode', 'defaultStationId', 'active', 'checklist', 'checklistRequired', 'routeLevel', 'fields'];
 
     /** 0.11: Arten der Prüfpunkte (admin-process.schema.json#/$defs/checklistItemDef) */
     public const CHECK_TYPES = ['quantity', 'setting', 'option', 'material', 'text'];
@@ -45,7 +46,7 @@ class ProcessService
     {
         $german = $this->actorResolver->resolve($context)->german;
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, name_en, position, mode, LOWER(HEX(default_station_id)) AS default_station_id, active, checklist, checklist_required
+            'SELECT LOWER(HEX(id)) AS id, name, name_en, position, mode, LOWER(HEX(default_station_id)) AS default_station_id, active, checklist, checklist_required, route_level, fields
              FROM ld_opus_process' . ($includeInactive ? '' : ' WHERE active = 1') . ' ORDER BY position, name'
         );
 
@@ -70,7 +71,7 @@ class ProcessService
     public function create(array $data, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $data += ['mode' => OpusProcessDefinition::MODE_REQUIRED, 'defaultStationId' => null, 'active' => true, 'checklist' => [], 'checklistRequired' => true];
+        $data += ['mode' => OpusProcessDefinition::MODE_REQUIRED, 'defaultStationId' => null, 'active' => true, 'checklist' => [], 'checklistRequired' => true, 'routeLevel' => RouteLevel::VIEW, 'fields' => []];
         $errors = $this->validate($data, null, true, $actor->german);
         if ($errors !== []) {
             throw OpusException::validationFailed($errors, $actor->german);
@@ -84,6 +85,8 @@ class ProcessService
             'active' => (bool) $data['active'],
             'checklist' => self::checklist($data['checklist']),
             'checklistRequired' => (bool) $data['checklistRequired'],
+            'routeLevel' => $data['routeLevel'],
+            'fields' => array_values($data['fields']),
         ];
         $this->connection->transactional(function () use ($id, $values, $actor): void {
             $this->connection->insert('ld_opus_process', self::columns($values) + ['id' => Uuid::fromHexToBytes($id), 'created_at' => self::now()]);
@@ -105,7 +108,7 @@ class ProcessService
             $unique = mb_substr($base, 0, 250) . ' ' . $i;
         }
         $id = Uuid::randomHex();
-        $values = ['name' => ['de-DE' => $unique, 'en-GB' => null], 'position' => max(0, $position), 'mode' => $required ? OpusProcessDefinition::MODE_REQUIRED : OpusProcessDefinition::MODE_RULE, 'defaultStationId' => null, 'active' => $active, 'checklist' => [], 'checklistRequired' => true];
+        $values = ['name' => ['de-DE' => $unique, 'en-GB' => null], 'position' => max(0, $position), 'mode' => $required ? OpusProcessDefinition::MODE_REQUIRED : OpusProcessDefinition::MODE_RULE, 'defaultStationId' => null, 'active' => $active, 'checklist' => [], 'checklistRequired' => true, 'routeLevel' => RouteLevel::VIEW, 'fields' => []];
         $this->connection->insert('ld_opus_process', self::columns($values) + ['id' => Uuid::fromHexToBytes($id), 'created_at' => self::now()]);
         $this->changeLog->record(ChangeLog::PROCESS, $id, 'created', null, $values, $actor);
 
@@ -153,6 +156,7 @@ class ProcessService
                     'name' => self::translated($data['name']),
                     'defaultStationId' => \is_string($data['defaultStationId']) ? strtolower($data['defaultStationId']) : null,
                     'checklist' => self::checklist($data['checklist']),
+                    'fields' => array_values($data['fields']),
                     default => $data[$field],
                 };
             }
@@ -314,6 +318,8 @@ class ProcessService
                 'inUse' => $u['stationCount'] > 0 || $u['stepCount'] > 0 || $u['rules'] !== [],
                 'checklist' => self::decodeChecklist($row['checklist'] ?? null),
                 'checklistRequired' => (bool) ($row['checklist_required'] ?? true),
+                'routeLevel' => RouteLevel::effective(null, $row['route_level'] ?? null), // 0.31
+                'fields' => self::fields($row['fields'] ?? null),
                 'counts' => ['withoutStation' => $u['withoutStation']],
             ];
         }, $rows);
@@ -372,6 +378,13 @@ class ProcessService
         }
         if (\array_key_exists('checklist', $data)) {
             $this->validateChecklist($data['checklist'], $add);
+        }
+        // 0.31: Stufe und Felder des Produktionswegs
+        if (\array_key_exists('routeLevel', $data) && !\in_array($data['routeLevel'], RouteLevel::ALL, true)) {
+            $add('routeLevel', 'Stufe: nur ansehen (view), offene Schritte (open_steps) oder ganzer Weg (full).', 'Level: view, open_steps or full.');
+        }
+        if (\array_key_exists('fields', $data)) {
+            $this->validateFields($data['fields'], $add);
         }
 
         return $errors;
@@ -492,6 +505,39 @@ class ProcessService
         return \is_array($list) && array_is_list($list) ? self::checklist(array_values(array_filter($list, static fn ($i) => \is_array($i) && isset($i['key'], $i['type'])))) : [];
     }
 
+    /**
+     * 0.31: Felder im Produktionsweg – aktive Einstellungsarten, jede nur einmal.
+     *
+     * @param callable(string, string, string): void $add
+     */
+    private function validateFields(mixed $fields, callable $add): void
+    {
+        if (!\is_array($fields) || !array_is_list($fields) || \count($fields) > 50) {
+            $add('fields', 'Felder als Liste (höchstens 50).', 'Fields as a list (at most 50).');
+
+            return;
+        }
+        $active = array_flip($this->connection->fetchFirstColumn('SELECT `key` FROM ld_opus_setting_type WHERE active = 1'));
+        $seen = [];
+        foreach ($fields as $i => $key) {
+            if (!\is_string($key) || !isset($active[$key])) {
+                $add('fields/' . $i, 'Diese Einstellungsart gibt es nicht oder sie ist inaktiv.', 'This setting type does not exist or is inactive.');
+            } elseif (isset($seen[$key])) {
+                $add('fields/' . $i, 'Diese Einstellungsart ist doppelt.', 'This setting type appears twice.');
+            } else {
+                $seen[$key] = true;
+            }
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function fields(mixed $json): array
+    {
+        return array_values(array_filter(StationReader::jsonList($json), 'is_string'));
+    }
+
     private function nameTaken(string $name, ?string $ownId): bool
     {
         return $this->connection->fetchOne(
@@ -509,7 +555,7 @@ class ProcessService
             return null;
         }
         $row = $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, name_en, position, mode, LOWER(HEX(default_station_id)) AS default_station_id, active, checklist, checklist_required FROM ld_opus_process WHERE id = :id',
+            'SELECT LOWER(HEX(id)) AS id, name, name_en, position, mode, LOWER(HEX(default_station_id)) AS default_station_id, active, checklist, checklist_required, route_level, fields FROM ld_opus_process WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($processId)],
         );
 
@@ -531,6 +577,8 @@ class ProcessService
             'active' => (bool) $row['active'],
             'checklist' => self::decodeChecklist($row['checklist'] ?? null),
             'checklistRequired' => (bool) ($row['checklist_required'] ?? true),
+            'routeLevel' => RouteLevel::effective(null, $row['route_level'] ?? null),
+            'fields' => self::fields($row['fields'] ?? null),
         ];
     }
 
@@ -550,6 +598,8 @@ class ProcessService
             'active' => (int) (bool) $values['active'],
             'checklist' => ($values['checklist'] ?? []) === [] ? null : json_encode($values['checklist'], \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR),
             'checklist_required' => (int) (bool) ($values['checklistRequired'] ?? true),
+            'route_level' => RouteLevel::effective(null, $values['routeLevel'] ?? null),
+            'fields' => ($values['fields'] ?? []) === [] ? null : json_encode(array_values($values['fields']), \JSON_THROW_ON_ERROR),
         ];
     }
 

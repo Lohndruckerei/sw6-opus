@@ -17,6 +17,9 @@ class OpusProcessEntity extends Entity
     protected string $mode = OpusProcessDefinition::MODE_REQUIRED;
     protected ?string $defaultStationId = null;
     protected bool $active = true;
+    protected ?string $routeLevel = RouteLevel::VIEW;
+    /** @var list<string>|null */
+    protected ?array $fields = null;
 
     public function getName(): string { return $this->name; }
     public function getNameEn(): ?string { return $this->nameEn; }
@@ -24,6 +27,9 @@ class OpusProcessEntity extends Entity
     public function getMode(): string { return $this->mode; }
     public function getDefaultStationId(): ?string { return $this->defaultStationId; }
     public function isActive(): bool { return $this->active; }
+    public function getRouteLevel(): string { return $this->routeLevel ?? RouteLevel::VIEW; }
+    /** @return list<string> */
+    public function getRouteFields(): array { return $this->fields ?? []; }
 
     public function label(bool $german): string
     {

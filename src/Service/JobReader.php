@@ -6,16 +6,18 @@ namespace Lohndruckerei\Opus\Service;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Lohndruckerei\Opus\Service\Gang\GangReader;
-use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
-use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
-use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepOrigin;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
+use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
+use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
+use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
+use Lohndruckerei\Opus\Core\Content\Process\RouteLevel;
 use Lohndruckerei\Opus\Core\Content\Station\OpusStationEntity;
 use Lohndruckerei\Opus\Routing\RoutingEngine;
 use Lohndruckerei\Opus\Routing\SettingCatalog;
+use Lohndruckerei\Opus\Service\Gang\GangReader;
+use Lohndruckerei\Opus\Service\Route\RouteAccess;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -42,6 +44,9 @@ class JobReader
         private readonly SettingCatalog $settingCatalog,
         private readonly ChecklistResolver $checklistResolver,
         private readonly ?GangReader $gangReader = null,
+        private readonly ?RouteAccess $routeAccess = null,
+        /** Ordos Lesedienst `ordo.move_info` (Ordo-Vertrag 1.52), nur über seine Methoden genutzt */
+        private readonly ?object $ordoMoveInfo = null,
     ) {
     }
 
@@ -160,6 +165,7 @@ class JobReader
         // 0.21: Sammelformen der Jobs (aktive Mitgliedschaft), je Sammelform einmal aus Sicht dieser Maschine
         $gangs = $this->gangReader?->activeForJobs(array_keys($jobIds)) ?? [];
         $queueGangs = [];
+        $moves = $this->ordoMoves($jobs->getElements(), $context);
         foreach ($columns as $name => $list) {
             $items = [];
             foreach ($list as $light) {
@@ -182,7 +188,14 @@ class JobReader
                 $isReady = StepFlow::readiness($sorted)[$step->getId()];
                 $brief = $briefs[$job->getId()] ??= $this->brief($job, $context, $light['ref']);
                 $item = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted))
-                    + ['settings' => $this->stepSettings($step->getSettings(), $this->actorResolver->resolve($context)->german)]; // 0.28: z. B. Schnittart am Plotter
+                    + ['settings' => $this->stepSettings($step->getSettings(), $this->actorResolver->resolve($context)->german), // 0.28: z. B. Schnittart am Plotter
+                        // 0.31: Anweisungen (für alle Stationen und für diesen Schritt), Kennzeichen „weicht von der Bestellung ab“
+                        'instructions' => ['job' => $job->getInstruction(), 'step' => $step->getInstruction()],
+                        'orderDeviation' => $job->getOrderDeviations() !== [],
+                        // 0.31: „von Produktion, Sepp: Material fehlt“ nur dort, wo der Job gerade liegt
+                        // 0.31.1: dazu die Ordo-Position für „Verschieben“
+                        'moveIn' => ($here = $job->getKind() === null && StepFlow::current($sorted)?->getId() === $step->getId() ? ($moves[$job->getOrderLineItemId() ?? ''] ?? null) : null)['moveIn'] ?? null,
+                        'ordoPositionId' => $here['positionId'] ?? null];
                 $gang = $gangs[$job->getId()] ?? null;
                 if ($gang !== null && $this->gangReader !== null) {
                     $gang = ['share' => $gang['share']] + ($queueGangs[$gang['gangId']] ??= $this->gangReader->queueGang($gang, $stationId, $context));
@@ -201,6 +214,39 @@ class JobReader
             'done' => $columns['done'],
             'upcoming' => $upcoming,
         ];
+    }
+
+    /**
+     * 0.31: Ordo-Position und Kennzeichen „hierher verschoben“ aus Ordo (5.34.4) je Bestellposition; ohne den Dienst leer.
+     * Ersatz-Aufträge (ND, REKLA) lassen sich nicht über die Position verschieben und fehlen.
+     *
+     * @param array<OpusJobEntity> $jobs
+     *
+     * @return array<string, array{positionId: ?string, moveIn: ?array<string, mixed>}>
+     */
+    private function ordoMoves(array $jobs, Context $context): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map(static fn (OpusJobEntity $j) => $j->getKind() === null ? $j->getOrderLineItemId() : null, $jobs))));
+        if ($ids === [] || $this->ordoMoveInfo === null || !method_exists($this->ordoMoveInfo, 'forLineItems')) {
+            return [];
+        }
+        $result = [];
+        foreach ((array) $this->ordoMoveInfo->forLineItems($ids, $context) as $lineItemId => $info) {
+            if (!\is_array($info)) {
+                continue;
+            }
+            $move = $info['moveIn'] ?? null;
+            $result[(string) $lineItemId] = [
+                'positionId' => \is_string($info['positionId'] ?? null) ? $info['positionId'] : null,
+                'moveIn' => \is_array($move) && isset($move['moveId'], $move['at']) ? [
+                    'moveId' => $move['moveId'], 'fromWorkspaceName' => $move['fromWorkspaceName'] ?? null, 'fromStationName' => $move['fromStationName'] ?? null,
+                    'userName' => $move['userName'] ?? null, 'reason' => $move['reason'] ?? null, 'text' => $move['text'] ?? null, 'at' => $move['at'],
+                    'canUndo' => (bool) ($move['canUndo'] ?? false), 'canReturn' => (bool) ($move['canReturn'] ?? false),
+                ] : null,
+            ];
+        }
+
+        return $result;
     }
 
     /**
@@ -340,6 +386,50 @@ class JobReader
                     : null,
             ] : null,
         ];
+    }
+
+    /**
+     * 0.31: Darf der Aufrufer den Produktionsweg ändern (Stufe open_steps oder full)?
+     */
+    private function mayEditRoute(OpusJobEntity $job, Context $context, bool $german): bool
+    {
+        return $this->routeAccess !== null && RouteLevel::atLeast($this->routeAccess->access($job, $context, $german)['level'], RouteLevel::OPEN_STEPS);
+    }
+
+    /**
+     * 0.31 (README §12 E): Ersatz mit Hinweis, ob der Weg des ursprünglichen Jobs von Hand geändert war und der Ersatz das
+     * nicht übernimmt: Schritte, Reihenfolge, Anweisungen, Einstellungen ohne „vom Vorauftrag übernehmen“.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function replacementWithRoute(OpusJobEntity $job, bool $german): ?array
+    {
+        $replacement = self::replacement($job->getReplacement(), $job->getBaseNumber(), $german);
+        if ($replacement === null) {
+            return null;
+        }
+        $changed = false;
+        $originalId = $replacement['originalJob']['jobId'] ?? null;
+        if (\is_string($originalId) && Uuid::isValid($originalId)) {
+            $id = Uuid::fromHexToBytes($originalId);
+            $changed = (bool) $this->connection->fetchOne(
+                "SELECT EXISTS (SELECT 1 FROM ld_opus_job WHERE id = :id AND JSON_TYPE(instruction) = 'OBJECT')
+                     OR EXISTS (SELECT 1 FROM ld_opus_log WHERE job_id = :id AND action = 'route.changed' AND JSON_EXTRACT(new_value, '$.steps[*].position') IS NOT NULL)",
+                ['id' => $id],
+            );
+            $types = $this->types ?? $this->settingCatalog->types();
+            foreach ($changed ? [] : $this->connection->fetchAllAssociative('SELECT settings, instruction, manual FROM ld_opus_job_step WHERE job_id = :id', ['id' => $id]) as $row) {
+                $manual = \is_string($row['manual']) ? json_decode($row['manual'], true) : null;
+                $byHand = array_filter(\is_string($row['settings']) ? (json_decode($row['settings'], true) ?: []) : [],
+                    static fn ($s) => \is_array($s) && ($s['origin']['type'] ?? null) === 'manual' && !($types[$s['key'] ?? '']['repeat'] ?? false));
+                if (($manual ?? []) !== [] || $byHand !== [] || (\is_string($row['instruction']) && $row['instruction'] !== 'null')) {
+                    $changed = true;
+                    break;
+                }
+            }
+        }
+
+        return $replacement + ['originalRouteChanged' => $changed];
     }
 
     /**
@@ -608,7 +698,14 @@ class JobReader
             'createdAt' => OpusTime::dateTime($job->getCreatedAt()),
             'finishedAt' => OpusTime::dateTime($job->getFinishedAt()),
             'revision' => $job->getRevision(),
-            'allowedActions' => StepFlow::jobActions($job->getStatus()),
+            'allowedActions' => [...StepFlow::jobActions($job->getStatus()), ...($this->mayEditRoute($job, $context, $german) ? ['editRoute'] : [])],
+            // 0.31: Anweisung für alle Stationen; Abweichungen von der Bestellung
+            'instruction' => $job->getInstruction(),
+            'orderDeviation' => $job->getOrderDeviations() !== [],
+            'orderDeviations' => $job->getOrderDeviations(),
+            // 0.31.1: Ordo-Position für „Verschieben“ und Kennzeichen „hierher verschoben“ (Ersatz-Aufträge: null)
+            'ordoPositionId' => ($ordo = $current !== null ? ($this->ordoMoves([$job], $context)[$job->getOrderLineItemId() ?? ''] ?? null) : null)['positionId'] ?? null,
+            'moveIn' => $ordo['moveIn'] ?? null,
             'ticket' => self::ticket($job->getTicket()),
             // 0.8: verlässt den geplanten Weg (ab dem ersten Umleiten)
             'offRoute' => $job->getOffRoute(),
@@ -617,7 +714,7 @@ class JobReader
             // 0.14: Nummernschema, Datenversion, Ersatz
             ...JobNumber::fields($job->getBaseNumber(), $job->getKind(), $job->getCounter(), $job->getComplaintId()),
             'version' => $job->getVersion(),
-            'replacement' => self::replacement($job->getReplacement(), $job->getBaseNumber(), $german),
+            'replacement' => $this->replacementWithRoute($job, $german),
             // 0.21: Sammelform (aktiv, sonst die zuletzt verlassene)
             'gang' => ($gangId = $this->gangReader?->gangIdForJob($job->getId())) !== null ? $this->gangReader->format($gangId, $context) : null,
             'steps' => $steps,
@@ -675,7 +772,13 @@ class JobReader
                     'ruleName' => $origin['ruleName'] ?? null,
                 ] + (isset($origin['draft']) ? ['draft' => (bool) $origin['draft']] : [])
                   + (($origin['type'] ?? null) === 'repeat' ? ['repeatJobNumber' => \is_string($origin['repeatJobNumber'] ?? null) ? $origin['repeatJobNumber'] : null] : [])
-                  + ((($origin['type'] ?? 'rule') === 'rule') && \is_array($origin['orderSource'] ?? null) ? ['orderSource' => self::orderSource($origin['orderSource'])] : []),
+                  + ((($origin['type'] ?? 'rule') === 'rule') && \is_array($origin['orderSource'] ?? null) ? ['orderSource' => self::orderSource($origin['orderSource'])] : [])
+                  // 0.31: wer den Wert von Hand gesetzt hat
+                  + (($origin['type'] ?? null) === 'manual' ? ['by' => \is_array($origin['by'] ?? null) ? $origin['by'] : null, 'at' => $origin['at'] ?? null] : []),
+                'deviation' => \is_array($s['deviation'] ?? null) ? [
+                    'ordered' => $s['deviation']['ordered'] ?? null,
+                    'orderedLabel' => (string) ($s['deviation']['orderedLabel'][$german ? 'de-DE' : 'en-GB'] ?? ''),
+                ] : null,
             ];
         }
 
@@ -863,7 +966,7 @@ class JobReader
     /**
      * @return array<string, array<string, mixed>>
      */
-    private function stationBriefs(): array
+    public function stationBriefs(): array
     {
         return array_column(array_map(static fn (array $r) => [
             'id' => $r['id'], 'name' => (string) $r['name'], 'shortName' => (string) $r['short_name'],
@@ -914,6 +1017,7 @@ class JobReader
             'finishedAt' => OpusTime::dateTime($step->getFinishedAt()),
             'finishedBy' => self::actor($step->getFinishedByType(), $step->getFinishedByName(), $step->getFinishedById()),
             'note' => $step->getNote(),
+            'instruction' => $step->getInstruction(), // 0.31
             'blockReason' => $step->getBlockReason(),
             'blockReasonCode' => $step->getBlockReasonCode(),
             'blockedAt' => OpusTime::dateTime($step->getBlockedAt()),

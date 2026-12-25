@@ -57,6 +57,7 @@ class OpusSettingTypeDefinition extends EntityDefinition
             new StringField('help_en', 'helpEn', 1000),
             (new IntField('position', 'position', 0))->addFlags(new Required()),
             (new BoolField('active', 'active'))->addFlags(new Required()),
+            new BoolField('report_deviation', 'reportDeviation'), // 0.31: Abweichung von der Bestellung melden
             new BoolField('repeat', 'repeat'), // 0.9: bei Folgeaufträgen vom Vorauftrag übernehmen
         ]);
     }

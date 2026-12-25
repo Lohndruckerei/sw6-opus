@@ -22,6 +22,7 @@ final class JobTicketData
             'repeat' => 'Vorauftrag', 'repeat_line' => 'Wie %s (Arbeitsauftrag %s)', 'print' => 'Druck',
             'repeat_not_found' => '%s nicht intern gefertigt', 'repeat_setting' => 'wie Vorauftrag', 'order_setting' => 'aus Bestellung',
             'version' => 'Datenversion',
+            'instruction' => 'Anweisung', 'instruction_all' => 'Anweisung für alle Stationen', 'deviation' => 'bestellt: %s', 'deviations' => 'Weicht von der Bestellung ab', 'no_machine' => 'Maschine noch offen',
             'gang' => 'Sammelform', 'gang_text' => 'Diese Positionen werden zusammen gerippt und gedruckt (gleiche Folie, gleiches Laminat).', 'share' => 'Anteil', 'gang_this' => 'dieser Arbeitsauftrag', 'gang_orders' => 'Aus mehreren Bestellungen – je Arbeitsauftrag Bestellung, Kunde und Termin.',
             'attachment' => 'Anlage', 'job_sheet' => 'Auftragsblatt Druckdaten', 'no_job_sheet' => 'kein Auftragsblatt aus Proba',
             'scan' => 'QR-Code = Arbeitsauftrags-ID (Suche im Arbeitsplatz)', 'scanBar' => 'Scannen an der Station = Arbeitsgang fertig', 'printed' => 'gedruckt', 'pieces' => 'Stück',
@@ -35,6 +36,7 @@ final class JobTicketData
             'repeat' => 'Previous order', 'repeat_line' => 'As %s (work order %s)', 'print' => 'Print',
             'repeat_not_found' => '%s not produced in-house', 'repeat_setting' => 'as previous order', 'order_setting' => 'from order',
             'version' => 'Artwork version',
+            'instruction' => 'Instruction', 'instruction_all' => 'Instruction for all stations', 'deviation' => 'ordered: %s', 'deviations' => 'Differs from the order', 'no_machine' => 'Machine not chosen yet',
             'gang' => 'Gang form', 'gang_text' => 'These items are ripped and printed together (same film, same laminate).', 'share' => 'Share', 'gang_this' => 'this work order', 'gang_orders' => 'From several orders – order, customer and due date per work order.',
             'attachment' => 'Attachment', 'job_sheet' => 'Artwork job sheet', 'no_job_sheet' => 'no job sheet from Proba',
             'scan' => 'QR code = job ID (search in the workplace)', 'scanBar' => 'Scan at the station = step done', 'printed' => 'printed', 'pieces' => 'pcs',
@@ -97,13 +99,16 @@ final class JobTicketData
         foreach ($job['steps'] ?? [] as $step) {
             $route[] = [
                 'position' => $step['position'],
-                'shortName' => $step['station']['shortName'],
-                'name' => $step['station']['name'],
+                'shortName' => $step['station']['shortName'] ?? '',
+                'name' => $step['station']['name'] ?? trim(($step['process']['label'] ?? '') . ' (' . $labels['no_machine'] . ')'),
                 'note' => $step['note'],
+                // 0.31: Anweisung der Kollegen für diesen Schritt
+                'instruction' => self::instruction($step['instruction'] ?? null),
                 // 0.9: Einstellungen am Schritt, übernommene mit „wie Vorauftrag“
                 'settings' => array_map(static fn (array $setting) => $setting['label'] . ': ' . self::settingValue($setting['valueLabel'] ?? $setting['value'])
                     . (($setting['origin']['type'] ?? null) === 'repeat' ? ' (' . $labels['repeat_setting'] . ')' : '')
-                    . (\is_array($setting['origin']['orderSource'] ?? null) ? ' (' . $labels['order_setting'] . ')' : ''), $step['settings'] ?? []),
+                    . (\is_array($setting['origin']['orderSource'] ?? null) ? ' (' . $labels['order_setting'] . ')' : '')
+                    . (\is_array($setting['deviation'] ?? null) ? ' (' . \sprintf($labels['deviation'], $setting['deviation']['orderedLabel']) . ')' : ''), $step['settings'] ?? []),
                 // 0.11: Prüfliste – je Punkt ein Kästchen mit Sollwert (je Motiv eine Zeile)
                 'checks' => array_map(static fn (array $item) => [
                     'label' => (string) $item['label'],
@@ -142,6 +147,9 @@ final class JobTicketData
             'dueDate' => $date($job['dueDate'] ?? null),
             'express' => (bool) ($job['express'] ?? false),
             'priority' => (int) ($job['priority'] ?? 0),
+            // 0.31: Anweisung für alle Stationen (Kasten oben) und Abweichungen von der Bestellung
+            'instruction' => self::instruction($job['instruction'] ?? null),
+            'deviations' => array_map(static fn (array $d) => $d['label'][$de ? 'de-DE' : 'en-GB'] . ': ' . $d['ordered'][$de ? 'de-DE' : 'en-GB'] . ' → ' . $d['changed'][$de ? 'de-DE' : 'en-GB'], $job['orderDeviations'] ?? []),
             'configuration' => $configuration,
             'route' => $route,
             // 0.21: Sammelform mit allen aktiven Positionen
@@ -204,6 +212,15 @@ final class JobTicketData
                 : null,
             'express' => $info['express'],
         ];
+    }
+
+    /**
+     * @return array{text: string, by: string}|null
+     */
+    private static function instruction(mixed $instruction): ?array
+    {
+        return \is_array($instruction) && ($instruction['text'] ?? '') !== ''
+            ? ['text' => (string) $instruction['text'], 'by' => (string) ($instruction['by']['name'] ?? '')] : null;
     }
 
     private static function settingValue(mixed $value): string

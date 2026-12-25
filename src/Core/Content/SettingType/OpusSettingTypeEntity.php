@@ -23,6 +23,7 @@ class OpusSettingTypeEntity extends Entity
     protected int $position = 0;
     protected bool $active = true;
     protected bool $repeat = false;
+    protected ?bool $reportDeviation = false;
 
     public function getKey(): string { return $this->key; }
     public function getName(): string { return $this->name; }
@@ -36,4 +37,5 @@ class OpusSettingTypeEntity extends Entity
     public function getPosition(): int { return $this->position; }
     public function isActive(): bool { return $this->active; }
     public function isRepeat(): bool { return $this->repeat; }
+    public function isReportDeviation(): bool { return (bool) $this->reportDeviation; }
 }

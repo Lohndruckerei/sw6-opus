@@ -151,6 +151,7 @@ class JobService
                 'express' => $express,
                 'configuration' => $configuration,
                 'repeatOf' => $repeatOf,
+                'routeBasis' => $withoutPrint ? ['processes' => array_values($processIds ?? [])] : null, // 0.31
             ], $route, self::withRules($reason, $route, $actor->german), ['status' => JobStatus::WAITING], $actor, $now, $repeatOf !== null ? [self::repeatLog($repeatOf, $actor, $now)] : []);
             $created = $now;
 
@@ -634,6 +635,22 @@ class JobService
         }
 
         return ['jobNumber' => (string) $job['job_number'], 'processes' => $processes];
+    }
+
+    /**
+     * 0.31: Einstellungen und Stationen des Jobs, von dem dieser übernommen hat (Vorauftrag bzw. ursprünglicher Job beim
+     * Ersatz) – damit der Vorschlag im Produktionsweg dieselben Übernahmen enthält wie das Anlegen.
+     *
+     * @return array{jobNumber: string, processes: array<string, array<string, mixed>>}|null
+     */
+    public function repeatRouting(?string $jobId): ?array
+    {
+        if ($jobId === null || !Uuid::isValid($jobId)) {
+            return null;
+        }
+        $job = $this->connection->fetchAssociative('SELECT LOWER(HEX(id)) AS id, job_number FROM ld_opus_job WHERE id = :id', ['id' => Uuid::fromHexToBytes($jobId)]);
+
+        return $job === false ? null : $this->routingOf($job);
     }
 
     /**

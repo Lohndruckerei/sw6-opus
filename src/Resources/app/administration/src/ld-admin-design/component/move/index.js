@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.20.0 (e168f86) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.21.0 (e6dfe96) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { apiError, apiErrorText } from '../../api';
 import { announceMoved, moveClient, showMoveBar } from '../../move';
 
@@ -9,6 +9,7 @@ import { announceMoved, moveClient, showMoveBar } from '../../move';
  *   <ldd-move :position-ids="[item.id]" :labels="{ [item.id]: item.number }" :workspace-id="wsId" @moved="load()" />
  *   <ldd-move :position-ids="selected" :labels="numbers" />                      <!-- Mehrfachauswahl (Listen-Balken) -->
  *   <ldd-move level="order" :order-ids="[order.id]" :labels="…" />               <!-- Buchhaltung: ganze Bestellung -->
+ *   <ldd-move level="order" order-id-type="shop" :order-ids="[shopOrder.id]" :from-station-id="stationId" />   <!-- 4.21 -->
  *
  * Ziele, Sperren, Warnungen, Gründe und Rechte kommen vom Server (`move-targets`); hier steht nichts über Stationen oder
  * Arbeitsplätze. Ohne Recht `ld_ordo.move` erscheint nichts. In `ldd-station-actions` und `ldd-work-card` über die Prop `move`.
@@ -168,8 +169,12 @@ export default {
 
     props: {
         positionIds: { type: Array, default: () => [] },
-        /** bei `level="order"`: Ordo-Bestellungen (Buchhaltung) */
+        /** bei `level="order"`: Bestellungen (Buchhaltung), Art siehe `orderIdType` */
         orderIds: { type: Array, default: () => [] },
+        /** 4.21: `ordo` = `orderIds` sind Ordo-Akten (`ordoOrderIds[]`), `shop` = Shopware-Bestellungen (`orderIds[]`) */
+        orderIdType: { type: String, default: 'ordo', validator: (value) => ['ordo', 'shop'].includes(value) },
+        /** 4.21: Absender-Station bei `level="order"`; ohne sie kann der Empfänger nicht „Zurück an Absender“ */
+        fromStationId: { type: String, default: null },
         level: { type: String, default: 'position' },
         /** geöffneter Arbeitsplatz (wie `?ws=`), optional */
         workspaceId: { type: String, default: null },
@@ -203,6 +208,15 @@ export default {
     computed: {
         ids() {
             return this.level === 'order' ? this.orderIds : this.positionIds;
+        },
+
+        /** Felder für eine ganze Bestellung, gleich für `/move-targets` und `/move` */
+        orderBody() {
+            return {
+                [this.orderIdType === 'shop' ? 'orderIds' : 'ordoOrderIds']: this.ids,
+                level: 'order',
+                ...(this.fromStationId ? { fromStationId: this.fromStationId } : {}),
+            };
         },
 
         allowed() {
@@ -284,7 +298,7 @@ export default {
             const workspace = this.workspaceId ? { workspaceId: this.workspaceId } : {};
             let request;
             if (this.level === 'order') {
-                request = this.api().post('/move-targets', { ordoOrderIds: this.ids, level: 'order', ...workspace });
+                request = this.api().post('/move-targets', { ...this.orderBody, ...workspace });
             } else if (this.ids.length === 1) {
                 request = this.api().get(`/position/${this.ids[0]}/move-targets`, { params: workspace });
             } else {
@@ -356,7 +370,7 @@ export default {
             this.toStationId = target.stationId;
             const body = {
                 toStationId: target.stationId,
-                ...(this.level === 'order' ? { ordoOrderIds: this.ids, level: 'order' } : { positionIds: this.ids }),
+                ...(this.level === 'order' ? this.orderBody : { positionIds: this.ids }),
                 ...(this.reasonId ? { reasonId: this.reasonId } : {}),
                 ...(this.text.trim() ? { text: this.text.trim() } : {}),
                 ...(this.workspaceId ? { workspaceId: this.workspaceId } : {}),
@@ -381,7 +395,8 @@ export default {
 
         onMoveResult(response) {
             const results = (response?.results || []).map((result) => {
-                const id = result.positionId || result.ordoOrderId;
+                // bei `shop` antwortet Ordo mit `orderId` = angefragte ID; danach richten sich die `labels`
+                const id = result.positionId || (this.orderIdType === 'shop' && result.orderId) || result.ordoOrderId;
 
                 return { ...result, id, label: this.labels[id] || (this.ids.length === 1 ? this.what : id) };
             });

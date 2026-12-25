@@ -408,7 +408,7 @@ class StepService
             $settings = array_values(array_filter($step->getSettings(), static fn ($s) => \is_array($s) && (($s['origin']['type'] ?? null) !== 'default')));
             $set = array_column($settings, null, 'key');
             foreach (StationReader::jsonMap($station['defaults']) as $key => $value) {
-                if (!isset($set[$key])) {
+                if (!isset($set[$key]) && !isset(self::removed($step)[$key])) {
                     $settings[] = ['key' => (string) $key, 'value' => $value, 'origin' => ['type' => 'default', 'ruleId' => null, 'ruleName' => null]];
                 }
             }
@@ -555,7 +555,23 @@ class StepService
             throw OpusException::validationFailed($target !== null ? [$target, ...$errors] : $errors, $german);
         }
 
-        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $expectedRevision, $toStationId, $reasonCode, $note, $followUp, $actor, $context, $german): array {
+        [$job, $events] = $this->rerouteEvents($stepId, $expectedStatus, $expectedRevision, $toStationId, $reasonCode, $note, $followUp, $actor, $context);
+        $this->dispatch($events);
+
+        return $this->jobReader->job($job->getId(), $context);
+    }
+
+    /**
+     * Umleiten ohne Prüfung der Zuordnung und ohne Versand der Ereignisse (reroute(), 0.31 gesammeltes Verlegen); die
+     * Ereignisse verschickt der Aufrufer nach dem Commit.
+     *
+     * @return array{0: OpusJobEntity, 1: list<OpusStepEvent>}
+     */
+    public function rerouteEvents(string $stepId, string $expectedStatus, int $expectedRevision, string $toStationId, string $reasonCode, ?string $note, string $followUp, Actor $actor, Context $context): array
+    {
+        $german = $actor->german;
+
+        return $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $expectedRevision, $toStationId, $reasonCode, $note, $followUp, $actor, $context, $german): array {
             $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS, StepStatus::BLOCKED], $actor, $context);
             $this->assertRevision($job, $expectedRevision, $actor, $context);
             $this->assertRerouteFrom($job, $step, $sorted, $actor, $context);
@@ -577,6 +593,7 @@ class StepService
                     'id' => $i['id'], 'jobId' => $job->getId(), 'stationId' => $i['stationId'], 'processId' => $i['processId'],
                     'settings' => $i['settings'], 'machine' => $i['machine'], 'position' => $i['position'], 'status' => StepStatus::WAITING,
                     'originType' => StepOrigin::REROUTE, 'originFromStepId' => $step->getId(), 'originFollowUp' => $i['kind'] === 'new_follow_up',
+                    'instruction' => $i['instruction'] ?? null, 'manual' => $i['manual'] ?? null, // 0.31: der Plan bleibt
                 ], $new), $context);
             }
             $this->renumber($plan['ordered'], $newIds, $context);
@@ -677,9 +694,6 @@ class StepService
 
             return [...$events, ...$this->readyEvents(array_map($freshStep, $ready), $fresh, $actor, $now, $context)];
         });
-        $this->dispatch($events);
-
-        return $this->jobReader->job($job->getId(), $context);
     }
 
     private function assertFollowUp(string $followUp, Actor $actor): void
@@ -821,30 +835,32 @@ class StepService
             $target = $sorted[$forwardIndex];
             $items[] = [
                 'kind' => 'reused_target', 'step' => $target, 'id' => $target->getId(), 'stationId' => $to['id'], 'processId' => $toProcess,
-                'settings' => self::withDefaults($target->getSettings(), $to['defaults']), 'position' => $forwardIndex + 1,
+                'settings' => self::withDefaults($target->getSettings(), $to['defaults'], $target), 'position' => $forwardIndex + 1,
             ];
             $targetId = $target->getId();
             $restFrom = $forwardIndex + 1;
         } else {
-            $base = match ($case) {
-                'other_machine' => $from->getSettings(),
-                'back', 'data_check' => $backIndex !== null ? $sorted[$backIndex]->getSettings() : [],
-                default => [],
+            // letzter Schritt dieses Prozesses: seine Einstellungen, 0.31 dazu Anweisung und von Hand Entferntes
+            $source = match ($case) {
+                'other_machine' => $from,
+                'back', 'data_check' => $backIndex !== null ? $sorted[$backIndex] : null,
+                default => null,
             };
-            $new = [['kind' => 'new_target', 'stationId' => $to['id'], 'processId' => $toProcess, 'settings' => self::withDefaults($base, $to['defaults']), 'machine' => null]];
+            $new = [['kind' => 'new_target', 'stationId' => $to['id'], 'processId' => $toProcess,
+                'settings' => self::withDefaults($source?->getSettings() ?? [], $to['defaults'], $source), 'machine' => null] + self::carried($source)];
             if ($followUp === 'recommended' && \in_array($case, ['back', 'data_check'], true)) {
                 $needed = [];
                 for ($i = ($backIndex ?? -1) + 1; $i <= $fromIndex; ++$i) {
                     $p = $processOf($sorted[$i]);
-                    if ($p === null || $p === $toProcess || isset($needed[$p]) || ($i < $fromIndex && $sorted[$i]->getStatus() !== StepStatus::DONE)) {
+                    if ($p === null || $p === $toProcess || ($i < $fromIndex && $sorted[$i]->getStatus() !== StepStatus::DONE)) {
                         continue;
                     }
-                    $needed[$p] = true;
+                    $needed[$p] = $sorted[$i];
                 }
                 $route = null;
                 $data = null;
-                foreach (array_keys($needed) as $p) {
-                    $new[] = $this->followUpStep($job, (string) $p, $german, $route, $data);
+                foreach ($needed as $p => $last) {
+                    $new[] = $this->followUpStep($job, (string) $p, $german, $route, $data, $last);
                 }
             }
             foreach ($new as $k => $n) {
@@ -886,19 +902,33 @@ class StepService
      *
      * @return array<string, mixed>
      */
-    private function followUpStep(OpusJobEntity $job, string $processId, bool $german, ?array &$route, ?array &$data): array
+    private function followUpStep(OpusJobEntity $job, string $processId, bool $german, ?array &$route, ?array &$data, ?OpusJobStepEntity $last = null): array
     {
-        $route ??= $this->routingEngine->route(RoutingInput::fromConfiguration($job->getConfiguration(), $job->getQuantity() ?? 1, $job->isExpress()));
+        $route ??= $this->routingEngine->run(RoutingInput::fromConfiguration($job->getConfiguration(), $job->getQuantity() ?? 1, $job->isExpress()));
         foreach ($route['steps'] as $r) {
             if ($r['processId'] === $processId) {
-                return ['kind' => 'new_follow_up', 'stationId' => $r['stationId'], 'processId' => $processId, 'settings' => $r['settings'], 'machine' => $r['machine']];
+                $byHand = self::byHand($last);
+                if ($byHand !== [] || self::removed($last) !== []) {
+                    // 0.31: von Hand Gesetztes gilt weiter, die Maschine muss es können (sonst wählt die Regel eine, die es nicht kann)
+                    $data ??= $this->machineChooser->load();
+                    $settings = array_diff_key(array_column(array_filter($r['settings'], static fn (array $s) => $s['origin']['type'] !== 'default'), null, 'key'), self::removed($last));
+                    $settings = array_replace($settings, $byHand);
+                    $choice = $this->machineChooser->choose($processId, ['settings' => $settings, 'repeat' => null] + ($route['entries'][$processId] ?? []), $data, $german);
+                    $defaults = $choice['stationId'] !== null ? ($data['stations'][$choice['stationId']]['defaults'] ?? []) : [];
+
+                    return ['kind' => 'new_follow_up', 'stationId' => $choice['stationId'], 'processId' => $processId,
+                        'settings' => self::withDefaults(array_values($settings), $defaults, $last), 'machine' => $choice['machine']] + self::carried($last);
+                }
+
+                return self::carried($last) + ['kind' => 'new_follow_up', 'stationId' => $r['stationId'], 'processId' => $processId, 'settings' => $r['settings'], 'machine' => $r['machine']];
             }
         }
         $data ??= $this->machineChooser->load();
-        $choice = $this->machineChooser->choose($processId, ['settings' => [], 'prefer' => [], 'exclude' => [], 'pinned' => null], $data, $german);
+        $byHand = self::byHand($last);
+        $choice = $this->machineChooser->choose($processId, ['settings' => $byHand, 'prefer' => [], 'exclude' => [], 'pinned' => null], $data, $german);
         $defaults = $choice['stationId'] !== null ? ($data['stations'][$choice['stationId']]['defaults'] ?? []) : [];
 
-        return ['kind' => 'new_follow_up', 'stationId' => $choice['stationId'], 'processId' => $processId, 'settings' => self::withDefaults([], $defaults), 'machine' => $choice['machine']];
+        return ['kind' => 'new_follow_up', 'stationId' => $choice['stationId'], 'processId' => $processId, 'settings' => self::withDefaults(array_values($byHand), $defaults, $last), 'machine' => $choice['machine']] + self::carried($last);
     }
 
     /**
@@ -972,17 +1002,50 @@ class StepService
      *
      * @return list<array<string, mixed>>
      */
-    private static function withDefaults(array $settings, mixed $defaults): array
+    private static function withDefaults(array $settings, mixed $defaults, ?OpusJobStepEntity $source = null): array
     {
+        $removed = self::removed($source); // 0.31: von Hand Entferntes kommt nicht als Vorgabe zurück
         $settings = array_values(array_filter($settings, static fn ($s) => \is_array($s) && (($s['origin']['type'] ?? null) !== 'default')));
         $set = array_column($settings, null, 'key');
         foreach (\is_array($defaults) ? $defaults : StationReader::jsonMap($defaults) as $key => $value) {
-            if (!isset($set[$key])) {
+            if (!isset($set[$key]) && !isset($removed[$key])) {
                 $settings[] = ['key' => (string) $key, 'value' => $value, 'origin' => ['type' => 'default', 'ruleId' => null, 'ruleName' => null]];
             }
         }
 
         return $settings;
+    }
+
+    /**
+     * 0.31: von Hand gesetzte Einstellungen eines Schritts.
+     *
+     * @return array<string, array<string, mixed>> Schlüssel → Einstellung
+     */
+    private static function byHand(?OpusJobStepEntity $step): array
+    {
+        return array_column(array_filter($step?->getSettings() ?? [], static fn ($s) => \is_array($s) && ($s['origin']['type'] ?? null) === 'manual'), null, 'key');
+    }
+
+    /**
+     * @return array<string, mixed> Schlüssel der von Hand entfernten Einstellungen
+     */
+    private static function removed(?OpusJobStepEntity $step): array
+    {
+        $removed = $step?->getManual()['removed'] ?? null;
+
+        return \is_array($removed) ? $removed : [];
+    }
+
+    /**
+     * 0.31 (README §2 „Umleiten behält den Plan“): Anweisung und Entferntes gehen auf den neuen Schritt über.
+     *
+     * @return array{instruction: ?array<string, mixed>, manual: ?array<string, mixed>}
+     */
+    private static function carried(?OpusJobStepEntity $step): array
+    {
+        $removed = self::removed($step);
+
+        return ['instruction' => $step?->getInstruction(), 'manual' => $removed !== [] ? ['removed' => $removed] : null];
     }
 
     /**
@@ -1126,14 +1189,24 @@ class StepService
                 $at = $now->modify('+1 millisecond');
                 $this->ldOpusJobRepository->update([[
                     'id' => $job->getId(), 'status' => JobStatus::CANCELLED, 'cancelReasonCode' => $code, 'cancelReason' => $reason, 'cancelledAt' => $at,
+                    'orderDeviations' => null, // 0.31
                 ]], $context);
+                $cleared = array_column($job->getOrderDeviations(), 'key');
+                $job->setOrderDeviations([]);
                 $job->setStatus(JobStatus::CANCELLED);
                 $this->log($job, null, 'job.cancelled', ['status' => $old], ['status' => JobStatus::CANCELLED, 'cancelReasonCode' => $code], $logReason, $actor, $at, $context);
                 $this->bump($job);
 
-                return [$this->event(OpusStepEvent::JOB_CANCELLED, $job, null, $context, $actor, $at, [
+                $events = [$this->event(OpusStepEvent::JOB_CANCELLED, $job, null, $context, $actor, $at, [
                     'cancelReason' => $reason, 'cancelReasonCode' => $code, 'haltedStepId' => $halted,
                 ])];
+                if ($cleared !== []) {
+                    $events[] = $this->event(OpusStepEvent::DEVIATION_CHANGED, $job, null, $context, $actor, $at, [
+                        'deviation' => ['items' => [], 'clearedKeys' => $cleared, 'revision' => $job->getRevision()],
+                    ]);
+                }
+
+                return $events;
             });
         });
         $this->dispatch($events);
@@ -1697,7 +1770,7 @@ class StepService
         );
     }
 
-    private function assertRevision(OpusJobEntity $job, int $expected, Actor $actor, Context $context): void
+    public function assertRevision(OpusJobEntity $job, int $expected, Actor $actor, Context $context): void
     {
         if ($job->getRevision() === $expected) {
             return;
@@ -1750,7 +1823,7 @@ class StepService
      * @param list<OpusJobStepEntity> $ordered
      * @param list<string>            $skipIds schon mit richtiger Position angelegt
      */
-    private function renumber(array $ordered, array $skipIds, Context $context): void
+    public function renumber(array $ordered, array $skipIds, Context $context): void
     {
         $updates = [];
         foreach ($ordered as $index => $step) {
@@ -1776,7 +1849,7 @@ class StepService
      *
      * @return list<OpusJobStepEntity> die jetzt dran sind (für opus.step.ready)
      */
-    private function refreshReady(array $before, array $ordered, \DateTimeImmutable $now, Context $context): array
+    public function refreshReady(array $before, array $ordered, \DateTimeImmutable $now, Context $context): array
     {
         $ready = self::newlyReady($before, $ordered);
         $updates = [];
@@ -1814,7 +1887,7 @@ class StepService
      *
      * @return list<OpusStepEvent>
      */
-    private function readyEvents(array $steps, OpusJobEntity $job, Actor $actor, \DateTimeImmutable $at, Context $context): array
+    public function readyEvents(array $steps, OpusJobEntity $job, Actor $actor, \DateTimeImmutable $at, Context $context): array
     {
         if (\in_array($job->getStatus(), [JobStatus::DONE, JobStatus::CANCELLED], true)) {
             return [];
@@ -1846,7 +1919,7 @@ class StepService
     /**
      * 0.8: Zeitpunkt der Aktion, streng nach dem letzten Protokolleintrag des Jobs (occurredAt steigt je Job).
      */
-    private function jobNow(OpusJobEntity $job): \DateTimeImmutable
+    public function jobNow(OpusJobEntity $job): \DateTimeImmutable
     {
         $last = $this->connection->fetchOne('SELECT MAX(created_at) FROM ld_opus_log WHERE job_id = :id', ['id' => Uuid::fromHexToBytes($job->getId())]);
 
@@ -1856,7 +1929,7 @@ class StepService
     /**
      * Stand der Route erhöhen (0.3, revision).
      */
-    private function bump(OpusJobEntity $job): void
+    public function bump(OpusJobEntity $job): void
     {
         $this->connection->executeStatement('UPDATE ld_opus_job SET revision = revision + 1 WHERE id = :id', ['id' => Uuid::fromHexToBytes($job->getId())]);
         $job->setRevision($job->getRevision() + 1);
@@ -1868,7 +1941,7 @@ class StepService
      *
      * @param list<OpusJobStepEntity> $sorted
      */
-    private function updateJobStatus(OpusJobEntity $job, array $sorted, Actor $actor, \DateTimeImmutable $now, Context $context): string
+    public function updateJobStatus(OpusJobEntity $job, array $sorted, Actor $actor, \DateTimeImmutable $now, Context $context): string
     {
         $old = $job->getStatus();
         $new = StepFlow::jobStatus($sorted, $old);
@@ -1903,7 +1976,7 @@ class StepService
      * @param array<string, mixed>|null $oldValue
      * @param array<string, mixed>|null $newValue
      */
-    private function logStation(OpusJobEntity $job, ?string $stepId, ?string $stationId, ?string $stationName, string $action, ?array $oldValue, ?array $newValue, ?string $reason, Actor $actor, \DateTimeImmutable $at, Context $context): void
+    public function logStation(OpusJobEntity $job, ?string $stepId, ?string $stationId, ?string $stationName, string $action, ?array $oldValue, ?array $newValue, ?string $reason, Actor $actor, \DateTimeImmutable $at, Context $context): void
     {
         $this->ldOpusLogRepository->create([[
             'id' => Uuid::randomHex(),
@@ -1940,7 +2013,7 @@ class StepService
      *
      * @param array<string, mixed> $extra z. B. aufgehobener Halt (unblocked) oder Abbruchgrund (job.cancelled)
      */
-    private function event(string $name, OpusJobEntity $job, ?OpusJobStepEntity $step, Context $context, Actor $actor, \DateTimeImmutable $at, array $extra = []): OpusStepEvent
+    public function event(string $name, OpusJobEntity $job, ?OpusJobStepEntity $step, Context $context, Actor $actor, \DateTimeImmutable $at, array $extra = []): OpusStepEvent
     {
         return $this->eventBuilder->build($name, $job, $step, $context, $actor, $at, $extra);
     }
@@ -1950,7 +2023,7 @@ class StepService
      *
      * @param list<OpusStepEvent> $events
      */
-    private function dispatch(array $events): void
+    public function dispatch(array $events): void
     {
         foreach ($events as $event) {
             $this->eventDispatcher->dispatch($event, $event->getName());

@@ -36,6 +36,12 @@ class OpusJobEntity extends Entity
     protected ?array $offRoute = null;
     /** @var array<string, mixed>|null 0.9: Folgeauftrag {lineItemId, orderNumber, position, source, filesReused, found, jobId, jobNumber, …} */
     protected ?array $repeatOf = null;
+    /** @var array{text: string, by: array<string, mixed>, at: string}|null */
+    protected ?array $instruction = null;
+    /** @var list<array<string, mixed>>|null */
+    protected ?array $orderDeviations = null;
+    /** @var array{processes: list<string>}|null */
+    protected ?array $routeBasis = null;
     protected ?\DateTimeInterface $finishedAt = null;
     protected ?string $cancelReasonCode = null;
     protected ?string $cancelReason = null;
@@ -53,6 +59,16 @@ class OpusJobEntity extends Entity
     protected ?OpusLogCollection $logs = null;
     protected ?OpusJobFileCollection $files = null;
 
+    /** @return array{text: string, by: array<string, mixed>, at: string}|null */
+    public function getInstruction(): ?array { return $this->instruction; }
+    /** @param array<string, mixed>|null $instruction */
+    public function setInstruction(?array $instruction): void { $this->instruction = $instruction; }
+    /** @return array{processes: list<string>}|null */
+    public function getRouteBasis(): ?array { return $this->routeBasis; }
+    /** @return list<array<string, mixed>> */
+    public function getOrderDeviations(): array { return $this->orderDeviations ?? []; }
+    /** @param list<array<string, mixed>> $orderDeviations */
+    public function setOrderDeviations(array $orderDeviations): void { $this->orderDeviations = $orderDeviations; }
     public function getOrderId(): string { return $this->orderId; }
     public function setOrderId(string $orderId): void { $this->orderId = $orderId; }
     public function getOrderVersionId(): string { return $this->orderVersionId; }

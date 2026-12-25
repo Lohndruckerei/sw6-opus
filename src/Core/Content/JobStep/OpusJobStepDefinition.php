@@ -87,6 +87,8 @@ class OpusJobStepDefinition extends EntityDefinition
             new BoolField('origin_follow_up', 'originFollowUp'), // 0.8: bei origin reroute – vorgeschlagener Folgeschritt
             new JsonField('checklist', 'checklist'), // 0.11: Prüfliste {items (eingefroren beim „Fertig“), checkedAt, checkedBy, failed}
             new JsonField('machine', 'machine'), // 0.7: Maschinenwahl {reason, candidates, info} (Schnappschuss)
+            new JsonField('instruction', 'instruction'), // 0.31: Anweisung {text, by, at}
+            new JsonField('manual', 'manual'), // 0.31: von Hand im Produktionsweg {dropped, added, removed: {Schlüssel: {by, at, value}}}
             new ManyToOneAssociationField('process', 'process_id', OpusProcessDefinition::class, 'id', false),
             new ManyToOneAssociationField('job', 'job_id', OpusJobDefinition::class, 'id', false),
             new ManyToOneAssociationField('station', 'station_id', OpusStationDefinition::class, 'id', false),

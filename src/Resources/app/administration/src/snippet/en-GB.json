@@ -1449,6 +1449,8 @@
                 "label": "Opus – production",
                 "worker": "Start steps and report them done",
                 "planner": "Plan steps",
+                "route": "Adjust production route (at own stations)",
+                "route_all": "Adjust the production route of any work order",
                 "setup_view": "View setup",
                 "admin": "Maintain machines, work steps and production route rules",
                 "metrics": "View metrics"
