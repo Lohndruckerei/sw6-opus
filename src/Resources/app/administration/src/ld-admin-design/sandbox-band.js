@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.22.1 (aa50274) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Sandbox-Band (ab 4.5.0, DESIGN.md 7.32): gelbes Band „SANDBOX – nur Test“, fest oben in der Mitte über jeder Seite
  * der Administration, klickt nicht dazwischen. Je Seite nur ein Band, auch wenn mehrere Plugins es melden.

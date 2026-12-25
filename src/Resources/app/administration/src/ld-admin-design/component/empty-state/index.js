@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.22.1 (aa50274) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Leerer Zustand (DESIGN.md 7.47, ab 4.15, Volltest 2 A-18/A-39/A-4): überall gleicher Aufbau statt sieben Fassungen.
  *
