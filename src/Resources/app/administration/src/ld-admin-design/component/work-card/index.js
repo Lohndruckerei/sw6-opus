@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.19.5 (1b4f3cd) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.20.0 (e168f86) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Arbeitskarte (ab 4.12, DESIGN.md 7.41, Koordination Bedienung 5): **eine** Karte je Eintrag, an jeder Station gleich aufgebaut.
  *
@@ -18,6 +18,8 @@
  *   Jede Zeile hat eigenes Häkchen (`v-model:selected-ids`), Termin, Status und eigenen Weiter-Knopf; die Auswahl geht **je Position**.
  * - `actions`: `[{ key, label?, disabled?, tooltip? }]` im Menü „⋯“; Beschriftung für `back`, `problem`, `reroute`, `move`, `skip`, `hold`, `resume`, `followup` aus der Vorlage.
  * - `to` bzw. `openable` + `@open`: die ganze Karte ist klickbar (Knöpfe, Häkchen, Links ausgenommen); Enter öffnet.
+ * - **Verschieben (4.20, 7.51):** `move` zeigt rechts neben „Weiter an …“ den Knopf `ldd-move`, `moveIn` das Kennzeichen „von …: Grund“
+ *   (je Position: `positions[].move` / `positions[].moveIn`). Ereignis `moved` (auch nach „Zurück an Absender“).
  * Ereignisse: `open`, `update:selected`, `update:selectedIds`, `next` (`{ position?, target, reason, checks }`), `substep` (`{ position?, key }`), `action` (`{ key, position? }`).
  * Die Karte ruft nichts auf; das Plugin führt aus (wie `ldd-station-actions`).
  */
@@ -48,9 +50,11 @@ export default {
         </span>
         <div v-if="dense && !hasPositions" class="ldd-work-card__foot is--inline" @click.stop>
             <slot name="footer"><span /></slot>
-            <ldd-work-card-actions :actions="actions" :next-step="nextStep" :busy="busy" @action="onAction" @next="onNext(null, $event)" @substep="onSubstep(null, $event)" />
+            <ldd-work-card-actions :actions="actions" :next-step="nextStep" :move="move" :busy="busy" @action="onAction" @next="onNext(null, $event)" @substep="onSubstep(null, $event)" @moved="$emit('moved', $event)" />
         </div>
     </header>
+
+    <ldd-move-note v-if="moveIn && !hasPositions" :move-in="moveIn" @changed="$emit('moved', $event)" />
 
     <div v-if="quantity || $slots.content" class="ldd-work-card__content">
         <span v-if="quantity" class="ldd-work-card__quantity">{{ quantity }}</span>
@@ -65,13 +69,16 @@ export default {
             <span class="ldd-work-card__position-label">{{ position.label }}</span>
             <span v-if="position.quantity" class="ldd-work-card__quantity">{{ position.quantity }}</span>
             <span v-for="flag in position.flags || []" :key="flag.key" class="ldd-work-card__flag"><ldd-chip :label="flag.label" :color="flag.color || 'c1'" /></span>
+            <ldd-move-note v-if="position.moveIn" :move-in="position.moveIn" @changed="$emit('moved', $event)" />
             <ldd-urgency-chip v-if="position.due || position.days" :due="position.due" :days="position.days" />
             <ldd-status v-if="position.status" :state="position.status.state" :label="position.status.label" />
             <ldd-work-card-actions
-                v-if="position.nextStep"
+                v-if="position.nextStep || position.move"
                 class="ldd-work-card__position-action"
-                :next-step="position.nextStep"
+                :next-step="position.nextStep || null"
+                :move="position.move || null"
                 :busy="busy"
+                @moved="$emit('moved', $event)"
                 @next="onNext(position, $event)"
                 @substep="onSubstep(position, $event)"
             />
@@ -82,13 +89,13 @@ export default {
 
     <footer v-if="!dense || hasPositions" class="ldd-work-card__foot" @click.stop>
         <slot name="footer"><span /></slot>
-        <ldd-work-card-actions :actions="actions" :next-step="hasPositions ? null : nextStep" :busy="busy" @action="onAction" @next="onNext(null, $event)" @substep="onSubstep(null, $event)" />
+        <ldd-work-card-actions :actions="actions" :next-step="hasPositions ? null : nextStep" :move="hasPositions ? null : move" :busy="busy" @action="onAction" @next="onNext(null, $event)" @substep="onSubstep(null, $event)" @moved="$emit('moved', $event)" />
     </footer>
 </article>`,
 
     mixins: [Shopware.Mixin.getByName('ldd-design')],
 
-    emits: ['open', 'update:selected', 'update:selectedIds', 'next', 'substep', 'action'],
+    emits: ['open', 'update:selected', 'update:selectedIds', 'next', 'substep', 'action', 'moved'],
 
     props: {
         number: { type: String, required: true },
@@ -108,6 +115,10 @@ export default {
         /** Props von `ldd-next-step` ({ next, targets, checks, substeps, … }) */
         nextStep: { type: Object, default: null },
         actions: { type: Array, default: () => [] },
+        /** 4.20: Props für `ldd-move` ({ positionIds, labels, workspaceId }); Knopf rechts neben „Weiter an …“ */
+        move: { type: Object, default: null },
+        /** 4.20: `moveIn` aus Ordo, Kennzeichen „von …: Grund“ */
+        moveIn: { type: Object, default: null },
         busy: { type: Boolean, default: false },
         to: { type: [String, Object], default: null },
         /** ganze Karte klickbar (Ereignis `open`); mit `to` automatisch */

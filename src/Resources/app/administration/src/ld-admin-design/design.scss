@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.19.5 (1b4f3cd) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.20.0 (e168f86) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -3610,3 +3610,364 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     color: var(--color-text-secondary-default, #6b7280);
     font-weight: 400;
 }
+
+// ---------- „Verschieben“ (4.20, DESIGN.md 7.51) ----------
+.ldd-move {
+    display: inline-flex;
+
+    &__dialog {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        height: fit-content;
+        box-sizing: border-box;
+        width: min(560px, calc(100vw - 24px));
+        max-height: min(720px, calc(100dvh - 24px));
+        padding: 0;
+        border: 1px solid $p-border;
+        border-radius: 12px;
+        background: var(--ldd-surface);
+        color: $p-text;
+        box-shadow: 0 16px 48px rgba(0, 0, 0, .28);
+        overflow: hidden;
+
+        &::backdrop { background: rgba(10, 16, 24, .45); }
+
+        @media (max-width: 599px) {
+            width: 100%;
+            max-width: 100%;
+            max-height: 92dvh;
+            margin: auto 0 0;
+            border-radius: 14px 14px 0 0;
+            .ldd-move__reasons { display: flex; flex-basis: 100%; gap: 6px; min-width: 0; overflow-x: auto; }
+            .ldd-move__chip { flex: none; }
+            .ldd-move__text { flex-basis: 100%; }
+            .ldd-move__reason .ldd-move__label { flex-basis: 100%; }
+            .ldd-move__chip { min-height: 34px; }
+        }
+    }
+
+    &__panel { display: flex; flex-direction: column; max-height: inherit; outline: none; }
+    &__head { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid $p-border; }
+    &__heading { flex: 1; min-width: 0; h2 { margin: 0; font-size: 17px; font-weight: 700; } }
+    &__what { margin: 2px 0 0; color: $p-text2; font-size: 13px; overflow-wrap: anywhere; }
+    &__close { min-width: 40px; min-height: 40px; margin: -6px -8px 0 0; border: 0; border-radius: 6px; background: transparent; color: $p-text2; font-size: 22px; cursor: pointer; &:hover { background: $p-sunken; } }
+    &__body { flex: 1; min-height: 0; padding: 8px 16px 12px; overflow-y: auto; overscroll-behavior: contain; }
+
+    &__search, &__text {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 40px;
+        padding: 6px 10px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: var(--ldd-surface);
+        color: $p-text;
+        font: inherit;
+    }
+
+    &__search { margin-bottom: 4px; }
+    &__text { flex: 1 1 160px; width: auto; min-height: 28px; padding: 2px 10px; border-radius: 999px; font-size: 12px; }
+
+    &__group {
+        h3 { margin: 12px 0 2px; color: $p-text2; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+        ul { margin: 0; padding: 0; list-style: none; }
+        li + li { border-top: 1px solid $p-border; }
+    }
+
+    &__target {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px 12px;
+        width: 100%;
+        min-height: 48px;
+        padding: 8px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover, &.is--confirm { background: var(--ldd-surface-selected); }
+        &:focus-visible { outline: 2px solid var(--ldd-focus); outline-offset: -2px; }
+        &.is--blocked { cursor: default; .ldd-move__target-name, .ldd-move__target-ws, .ldd-move__waiting { color: $p-text3; } &:hover { background: transparent; } }
+    }
+
+    &__target-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
+    &__target-name { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+    &__target-ws { color: $p-text2; font-size: 12px; }
+    &__waiting { color: $p-text2; font-size: 12px; white-space: nowrap; }
+    &__target-note {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        color: $p-text2;
+        font-size: 12px;
+        &.is--warn { color: var(--ldd-warn); }
+    }
+
+    &__confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 8px 10px; background: var(--ldd-surface-selected); border-radius: 0 0 6px 6px; font-weight: 600; }
+    &__empty { margin: 16px 0; color: $p-text2; }
+    &__error { margin: 8px 0; padding: 8px 10px; border-radius: 6px; background: var(--ldd-err-bg); color: var(--ldd-err); }
+
+    &__loading {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 12px 0;
+        span { height: 20px; border-radius: 4px; background: $p-border; }
+        span:nth-child(even) { width: 70%; }
+    }
+
+    &__summary { margin: 8px 0; font-weight: 600; }
+    &__results {
+        margin: 0 0 12px;
+        padding: 0;
+        list-style: none;
+        li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 0 8px; padding: 8px 0; border-top: 1px solid $p-border; }
+        li.is--ok > .mt-icon { color: var(--ldd-ok); }
+        li.is--err, li.is--err > .mt-icon { color: var(--ldd-err); }
+    }
+    &__result-label { font-weight: 600; color: $p-text; }
+    &__result-text { grid-column: 2; font-size: 13px; }
+    &__results-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+    // Grund (freiwillig): eine kompakte Zeile über den Zielen; scrollt nicht mit
+    &__reason { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 16px; border-bottom: 1px solid $p-border; background: $p-sunken; }
+    &__reasons { display: contents; }
+    &__label { color: $p-text2; font-size: 12px; font-weight: 600; }
+    &__where { margin: 4px 0 6px; font-size: 13px; }
+    &__chip {
+        min-height: 28px;
+        padding: 2px 10px;
+        border: 1px solid $p-border;
+        border-radius: 999px;
+        background: var(--ldd-surface);
+        color: $p-text;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        &.is--active { border-color: var(--ldd-brand); background: var(--ldd-brand); color: #fff; }
+        &:focus-visible { outline: 2px solid var(--ldd-focus); outline-offset: 1px; }
+    }
+}
+
+// Der Dialog steht in der obersten Ebene und erbt dort die Tokens von .ldd-design (er bleibt im DOM darunter)
+.ldd-move-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 6px 10px;
+    border-left: 3px solid var(--ldd-brand);
+    border-radius: 0 6px 6px 0;
+    background: var(--ldd-surface-selected);
+    font-size: 13px;
+
+    &__text { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+    &__actions { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+    &__action {
+        min-height: 32px;
+        padding: 4px 10px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: var(--ldd-surface);
+        color: $p-text;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    &__error { flex-basis: 100%; color: var(--ldd-err, #c20017); }
+}
+
+// Balken „Verschoben an … · Rückgängig“ (hängt an <body>, daher eigene Werte statt .ldd-design)
+.ldd-move-bar {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-sizing: border-box;
+    max-width: calc(100vw - 24px);
+    padding: 8px 10px 8px 16px;
+    transform: translateX(-50%);
+    border-radius: 10px;
+    background: #1f2a37;
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+    font-size: 14px;
+
+    &.is--error { background: #8c0f1d; }
+    &__text { min-width: 0; overflow-wrap: anywhere; }
+    &__undo, &__close { flex: none; min-height: 36px; border: 0; border-radius: 6px; background: transparent; color: #fff; font: inherit; cursor: pointer; }
+    &__undo { padding: 4px 12px; background: rgba(255, 255, 255, .16); font-weight: 600; }
+    &__close { min-width: 36px; font-size: 18px; }
+    &__undo:focus-visible, &__close:focus-visible { outline: 2px solid #7cc4ff; }
+}
+
+// ---------- Weg in Schritten (4.20, DESIGN.md 7.52) ----------
+.ldd-route {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: $p-text;
+
+    &__instruction {
+        display: flex;
+        gap: 8px;
+        margin: 0;
+        padding: 8px 12px;
+        border-left: 3px solid var(--ldd-warn-dot);
+        border-radius: 0 6px 6px 0;
+        background: var(--ldd-warn-bg);
+        overflow-wrap: anywhere;
+    }
+    &__access, &__empty { margin: 0; color: $p-text2; font-size: 13px; }
+
+    &__steps { margin: 0; padding: 0; list-style: none; }
+    &__step {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr) auto;
+        gap: 0 10px;
+        align-items: start;
+        padding: 10px 0;
+        border-top: 1px solid $p-border;
+        &:first-child { border-top: 0; }
+    }
+    &__marker {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border: 1px solid $p-border;
+        border-radius: 50%;
+        color: $p-text2;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    &__step.is--done &__marker { border-color: var(--ldd-ok-dot); color: var(--ldd-ok); }
+    &__step.is--current &__marker { border-color: var(--ldd-brand); background: var(--ldd-brand); color: #fff; }
+    &__step.is--done &__title { color: $p-text2; }
+    &__step.is--dropped &__title, &__step.is--dropped &__values { text-decoration: line-through; color: $p-text3; }
+
+    &__content { min-width: 0; }
+    &__main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 24px; }
+    &__title { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
+    &__station { color: $p-text; font-size: 14px; overflow-wrap: anywhere; &.is--missing { color: var(--ldd-warn); } }
+    &__chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: var(--ldd-off-bg);
+        color: var(--ldd-off);
+        font-size: 11px;
+        font-weight: 600;
+        &.is--current { background: color-mix(in srgb, var(--ldd-brand) 14%, transparent); color: var(--ldd-brand-ink); }
+        &.is--deviation { background: var(--ldd-warn-bg); color: var(--ldd-warn); }
+    }
+    &__values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 16px;
+        margin: 4px 0 0;
+        font-size: 13px;
+        > div { display: flex; gap: 4px; min-width: 0; }
+        dt { color: $p-text2; &::after { content: ':'; } }
+        dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+        .is--deviation dd { color: var(--ldd-warn); }
+        .is--manual dd { text-decoration: underline dotted; text-underline-offset: 3px; }
+    }
+    &__deviation { margin: 4px 0 0; color: var(--ldd-warn); font-size: 12px; }
+    &__note { display: flex; gap: 6px; margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; .mt-icon { color: var(--ldd-warn); flex: none; } }
+
+    &__toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 32px;
+        padding: 4px 8px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--ldd-brand-ink);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        &:hover { background: var(--ldd-surface-selected); }
+        &:focus-visible { outline: 2px solid var(--ldd-focus); }
+    }
+    &__panel { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    &__locked { margin: 0; color: $p-text2; font-size: 12px; }
+    &__order { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    &__warnings {
+        margin: 0;
+        padding: 8px 12px;
+        border-radius: 6px;
+        background: var(--ldd-warn-bg);
+        color: var(--ldd-warn);
+        list-style: none;
+        li { display: flex; gap: 6px; }
+    }
+    &__error { margin: 0; color: var(--ldd-err); }
+    &__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid $p-border; }
+
+    @media (max-width: 599px) {
+        &__step { grid-template-columns: 24px minmax(0, 1fr); }
+        &__toggle { grid-column: 2; justify-self: start; margin-top: 4px; }
+        &__foot > * { flex: 1 1 100%; }
+    }
+}
+
+// ---------- Auswahl mit Zusatzangaben (4.20) ----------
+.ldd-choice-list {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+
+    &__label { padding: 0; margin-bottom: 4px; color: $p-text2; font-size: 12px; font-weight: 600; }
+    &__empty { margin: 0; color: $p-text2; font-size: 13px; }
+    &__option {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+        & + & { border-top: 1px solid $p-border; }
+        &:hover, &.is--active { background: var(--ldd-surface-selected); }
+        &.is--disabled { cursor: default; color: $p-text3; }
+        input { flex: none; width: 16px; height: 16px; accent-color: var(--ldd-brand); }
+    }
+    &__main { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+    &__title { font-weight: 600; overflow-wrap: anywhere; }
+    &__tag { padding: 1px 8px; border-radius: 999px; background: var(--ldd-ok-bg); color: var(--ldd-ok); font-size: 11px; font-weight: 600; }
+    &__warning { flex-basis: 100%; color: var(--ldd-warn); font-size: 12px; }
+    &__reason { flex-basis: 100%; font-size: 12px; }
+    &__meta { color: $p-text2; font-size: 12px; white-space: nowrap; }
+}
+
+// 4.20: Weiter-Knopf auf der Karte mit vollem Namen, bei wenig Platz gekürzt
+.ldd-next-step.is--truncate {
+    flex: 0 1 auto;
+    min-width: 0;
+
+    .ldd-next-step__main { min-width: 0; max-width: 260px; }
+    .ldd-next-step__main .mt-button__content, .ldd-next-step__main { overflow: hidden; }
+    .ldd-next-step__label { display: inline-block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+}
+
+.ldd-work-card-actions { min-width: 0; max-width: 100%; }

@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.19.5 (1b4f3cd) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.20.0 (e168f86) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { workspaces } from '../../workspace';
 import { ACTION_ORDER, ACTION_RARE } from '../../constants';
 
@@ -31,6 +31,8 @@ import { ACTION_ORDER, ACTION_RARE } from '../../constants';
  * Ereignis `@action` mit `{ key, reason, date? }`; danach lädt die Leiste die Zähler neu (`refresh()`). Ausführen tut das Plugin.
  * **Grund:** in der Akte als Feld unter der Leiste, in der kompakten Form (oder mit `reason-dialog`) als `ldd-reason-modal`.
  * **Wiedervorlage:** Dialog mit Datum (tippbar, ab heute) und Text (Pflicht).
+ * **Verschieben (ab 4.20, 7.51):** mit `:move="{ positionIds: [id], labels, workspaceId }"` steht rechts neben dem Hauptschritt der Knopf
+ * `ldd-move`; alles Übrige wandert ins Menü „…“ (außer `keep: true`), `back`/`move`/`reroute` entfallen.
  * Im Modus „Nur ansehen“ (`lddWorkspace.canEdit` false) bleibt die Leiste leer, außer Kontakt (Mail/Anrufen ist kein Bearbeiten).
  */
 const STANDARD = {
@@ -47,6 +49,8 @@ const STANDARD = {
     specific: { icon: 'regular-checkmark', variant: 'primary', reason: false },
 };
 
+const MOVE_REPLACES = ['back', 'move', 'reroute'];
+
 const today = () => {
     const now = new Date();
     const pad = (value) => String(value).padStart(2, '0');
@@ -56,8 +60,9 @@ const today = () => {
 
 export default {
     template: `
-<div v-if="ordered.length || hasSlot()" class="ldd-station-actions" :class="[lddDesignClass, { 'is--compact': compact }]" role="toolbar" :aria-label="$tc('ldd-design.stationActions.label')">
+<div v-if="ordered.length || showMove || hasSlot()" class="ldd-station-actions" :class="[lddDesignClass, { 'is--compact': compact }]" role="toolbar" :aria-label="$tc('ldd-design.stationActions.label')">
     <div class="ldd-station-actions__buttons">
+        <ldd-move v-if="showMove && !mainShown" v-bind="move" :disabled="isBusy || !!move.disabled" @moved="onMoved" />
         <template v-for="action in shown" :key="action.key">
             <ldd-contact
                 v-if="action.key === 'contact'"
@@ -96,6 +101,7 @@ export default {
                 <mt-icon v-if="action.icon" :name="action.icon" size="12px" />
                 <template v-if="!compact || action.isMain">{{ action.text }}</template>
             </mt-button>
+            <ldd-move v-if="showMove && action.isMain" v-bind="move" :disabled="isBusy || !!move.disabled" @moved="onMoved" />
         </template>
         <div v-if="rare.length" class="ldd-station-actions__more">
             <mt-button
@@ -112,19 +118,26 @@ export default {
                 <mt-icon name="regular-ellipsis-h" size="12px" />
             </mt-button>
             <div v-if="moreOpen" class="ldd-station-actions__menu" role="menu">
-                <button
-                    v-for="action in rare"
-                    :key="action.key"
-                    type="button"
-                    role="menuitem"
-                    class="ldd-station-actions__menu-item"
-                    :disabled="!!action.disabled"
-                    :title="action.tooltip || null"
-                    @click="moreOpen = false; start(action)"
-                >
-                    <mt-icon v-if="action.icon" :name="action.icon" size="12px" />
-                    {{ action.text }}
-                </button>
+                <template v-for="action in rare" :key="action.key">
+                    <ldd-contact
+                        v-if="action.key === 'contact'"
+                        class="ldd-station-actions__contact"
+                        v-bind="action.contact || {}"
+                        @contact="onContact(action, $event)"
+                    />
+                    <button
+                        v-else
+                        type="button"
+                        role="menuitem"
+                        class="ldd-station-actions__menu-item"
+                        :disabled="!!action.disabled"
+                        :title="action.tooltip || null"
+                        @click="moreOpen = false; start(action)"
+                    >
+                        <mt-icon v-if="action.icon" :name="action.icon" size="12px" />
+                        {{ action.text }}
+                    </button>
+                </template>
             </div>
         </div>
         <slot />
@@ -180,9 +193,12 @@ export default {
 
     mixins: [Shopware.Mixin.getByName('ldd-design')],
 
-    emits: ['action'],
+    emits: ['action', 'moved'],
 
     props: {
+        /** 4.20: Props für `ldd-move` ({ positionIds, labels, workspaceId, level, orderIds }). Dann: Hauptschritt, „Verschieben“, alles Übrige im
+         * Menü „…“ (Ausnahme `keep: true`); `back`, `move` und `reroute` entfallen (7.51). */
+        move: { type: Object, required: false, default: null },
         /** [{ key, label?, icon?, main?, variant?, disabled?, tooltip?, reason?, handler?, contact? }]; nur was der Server erlaubt. */
         actions: { type: Array, required: false, default: null },
         /** Station (z. B. lddWorkspace.station): ohne `actions` liefert ihr Typ die Aktionen (registerStationType actions) */
@@ -227,11 +243,19 @@ export default {
             return !!this.lddWorkspace && this.lddWorkspace.canEdit === false;
         },
 
+        /** „Verschieben“ nur beim Bearbeiten und mit Recht; sonst bleibt die Leiste wie ohne `move` */
+        showMove() {
+            const acl = Shopware.Service('acl');
+
+            return !!this.move && !this.readOnly && (!acl || acl.can('ld_ordo.move'));
+        },
+
         /** Alle erlaubten Aktionen in fester Reihenfolge (Hauptschritt, gemeinsame, Fachaktionen, Seltenes). */
         ordered() {
             const list = (this.actions || this.loadedActions)
                 .filter((action) => action && action.key)
-                .filter((action) => !this.readOnly || action.key === 'contact');
+                .filter((action) => !this.readOnly || action.key === 'contact')
+                .filter((action) => !this.showMove || !MOVE_REPLACES.includes(action.key));
             const main = list.find((action) => action.main) || list.find((action) => action.key === 'forward')
                 || list.find((action) => action.key === 'specific');
             const rank = (action) => {
@@ -265,11 +289,15 @@ export default {
         },
 
         shown() {
-            return this.compact ? this.ordered.filter((action) => !ACTION_RARE.includes(action.key)) : this.ordered;
+            return this.ordered.filter((action) => !this.inMenu(action));
         },
 
         rare() {
-            return this.compact ? this.ordered.filter((action) => ACTION_RARE.includes(action.key)) : [];
+            return this.ordered.filter((action) => this.inMenu(action));
+        },
+
+        mainShown() {
+            return this.shown.some((action) => action.isMain);
         },
 
         /** Übergang: `visible` hieß vor 4.4 die Liste der Knöpfe */
@@ -300,6 +328,19 @@ export default {
         // $slots ist nicht reaktiv (Vue 3): Methode statt computed
         hasSlot() {
             return !!this.$slots.default && !this.readOnly;
+        },
+
+        inMenu(action) {
+            if (this.showMove) {
+                return !action.isMain && !action.keep;
+            }
+
+            return this.compact && ACTION_RARE.includes(action.key);
+        },
+
+        onMoved(event) {
+            this.$emit('moved', event);
+            this.load();
         },
 
         tooltipOf(action) {
