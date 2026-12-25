@@ -374,7 +374,7 @@
       "properties": {
         "toStationId": { "type": "string", "pattern": "^([0-9a-f]{32}|service|artwork)$" },
         "reason": { "type": ["string", "null"], "description": "freiwillig; länger als 900 Zeichen wird gekürzt" },
-        "confirmWarnings": { "type": "boolean", "default": false, "description": "nötig, wenn das Ziel eine warning trägt, sonst 422" }
+        "confirmWarnings": { "type": "boolean", "default": false, "description": "nötig, wenn das Ziel eine warning trägt, sonst 409 OPUS__MOVE_WARNING" }
       }
     },
     "moveResponse": {

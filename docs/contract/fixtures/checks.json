@@ -157,6 +157,7 @@
     "admin/v031/relocate-request.json": "admin-route.schema.json#/$defs/relocateRequest",
     "admin/v031/relocate-response.json": "admin-route.schema.json#/$defs/relocateResponse",
     "admin/v031/move-targets.json": "admin-route.schema.json#/$defs/moveTargets",
+    "admin/v031/move-not-possible.json": "admin-action.schema.json#/$defs/errors",
     "admin/v031/move-request.json": "admin-route.schema.json#/$defs/moveRequest",
     "admin/v031/move-response.json": "admin-route.schema.json#/$defs/moveResponse",
     "admin/v031/process-patch-route-request.json": "admin-process.schema.json#/$defs/processPatch",
