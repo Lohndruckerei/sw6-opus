@@ -492,7 +492,7 @@ export default {
             return list;
         },
         move() {
-            return moveProps(this.job.ordoPositionId, this.job.jobNumber, this.rights.canWork);
+            return moveProps(this.job.ordoPositionId, this.job, this.rights.canWork, !!this.current);
         },
         /** Vertrag 0.31 §6: nach dem Druck des Laufzettels wurde der Weg geändert. */
         ticketOutdated() {

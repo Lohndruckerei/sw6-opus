@@ -211,7 +211,7 @@ export default {
         },
 
         move() {
-            return moveProps(this.item.ordoPositionId, this.job.jobNumber, this.canWork);
+            return moveProps(this.item.ordoPositionId, this.job, this.canWork, this.actions.includes('reroute') || this.actions.includes('unblock'));
         },
 
         actions() {
