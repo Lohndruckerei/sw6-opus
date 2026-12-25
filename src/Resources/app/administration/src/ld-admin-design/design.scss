@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.21.0 (e6dfe96) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.22.0 (a448ef8) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -3971,3 +3971,40 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 }
 
 .ldd-work-card-actions { min-width: 0; max-width: 100%; }
+
+// 4.22: Kennzeichen mit Erklärung (Antippen), Hinweis in der Sammelleiste
+button.ldd-work-card__flag {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.ldd-work-card__tip {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 20;
+    width: max-content;
+    max-width: min(280px, 70vw);
+    padding: 6px 10px;
+    border: 1px solid var(--color-border-primary-default, #d1d9e0);
+    border-radius: 6px;
+    background: var(--color-elevation-surface-overlay, #fff);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 18%);
+    color: var(--color-text-primary-default, #1e1e24);
+    font-size: 12px;
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
+}
+
+.ldd-work-list__hint { color: var(--color-text-secondary-default, #5a6270); font-size: 12px; }
+.ldd-work-list__bar { flex-wrap: wrap; }
+
+// am Handy unten über die ganze Breite, damit die Erklärung nicht aus dem Bild läuft
+@media (max-width: 600px) {
+    .ldd-work-card__tip { position: fixed; top: auto; right: 8px; bottom: 8px; left: 8px; width: auto; max-width: none; }
+}

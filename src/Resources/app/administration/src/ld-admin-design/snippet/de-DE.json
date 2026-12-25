@@ -346,7 +346,11 @@
             "shown": "{shown} von {total}",
             "more": "Mehr laden",
             "prev": "Zurück",
-            "next": "Weiter"
+            "next": "Weiter",
+            "finishAll": "Fertig ({count})",
+            "bulkDiffers": "Weiter: unterschiedliche Ziele – bitte einzeln",
+            "bulkReason": "Weiter: braucht einen Grund – bitte einzeln",
+            "bulkMissing": "Weiter: nicht für alle möglich – bitte einzeln"
         },
         "dateField": {
             "clear": "Datum entfernen"

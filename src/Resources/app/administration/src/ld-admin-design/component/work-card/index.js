@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.21.0 (e6dfe96) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.22.0 (a448ef8) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Arbeitskarte (ab 4.12, DESIGN.md 7.41, Koordination Bedienung 5): **eine** Karte je Eintrag, an jeder Station gleich aufgebaut.
  *
@@ -40,9 +40,13 @@ export default {
             <span class="ldd-work-card__number">{{ number }}</span>
             <span v-if="customer" class="ldd-work-card__customer">{{ customer }}</span>
         </h3>
-        <span v-for="flag in flags" :key="flag.key" class="ldd-work-card__flag">
-            <ldd-chip :label="flag.label" :color="flag.color || 'c1'" />
-        </span>
+        <template v-for="flag in flags" :key="flag.key">
+            <button v-if="flag.title" type="button" class="ldd-work-card__flag" :aria-expanded="openFlag === flag.key ? 'true' : 'false'" :aria-label="flag.label + ': ' + flag.title" @click.stop="toggleFlag(flag.key)" @keydown.esc.stop="openFlag = null" @blur="openFlag = null">
+                <ldd-chip :label="flag.label" :color="flag.color || 'c1'" :icon="flag.icon || null" :title="flag.title" />
+                <span v-if="openFlag === flag.key" class="ldd-work-card__tip" role="tooltip">{{ flag.title }}</span>
+            </button>
+            <span v-else class="ldd-work-card__flag"><ldd-chip :label="flag.label" :color="flag.color || 'c1'" :icon="flag.icon || null" /></span>
+        </template>
         <span class="ldd-work-card__meta">
             <ldd-urgency-chip v-if="due || days" :due="due" :days="days" />
             <ldd-status v-if="status" :state="status.state" :label="status.label" />
@@ -68,7 +72,13 @@ export default {
             </label>
             <span class="ldd-work-card__position-label">{{ position.label }}</span>
             <span v-if="position.quantity" class="ldd-work-card__quantity">{{ position.quantity }}</span>
-            <span v-for="flag in position.flags || []" :key="flag.key" class="ldd-work-card__flag"><ldd-chip :label="flag.label" :color="flag.color || 'c1'" /></span>
+            <template v-for="flag in position.flags || []" :key="flag.key">
+                <button v-if="flag.title" type="button" class="ldd-work-card__flag" :aria-expanded="openFlag === position.id + flag.key ? 'true' : 'false'" :aria-label="flag.label + ': ' + flag.title" @click.stop="toggleFlag(position.id + flag.key)" @keydown.esc.stop="openFlag = null" @blur="openFlag = null">
+                    <ldd-chip :label="flag.label" :color="flag.color || 'c1'" :icon="flag.icon || null" :title="flag.title" />
+                    <span v-if="openFlag === position.id + flag.key" class="ldd-work-card__tip" role="tooltip">{{ flag.title }}</span>
+                </button>
+                <span v-else class="ldd-work-card__flag"><ldd-chip :label="flag.label" :color="flag.color || 'c1'" :icon="flag.icon || null" /></span>
+            </template>
             <ldd-move-note v-if="position.moveIn" :move-in="position.moveIn" @changed="$emit('moved', $event)" />
             <ldd-urgency-chip v-if="position.due || position.days" :due="position.due" :days="position.days" />
             <ldd-status v-if="position.status" :state="position.status.state" :label="position.status.label" />
@@ -105,7 +115,8 @@ export default {
         days: { type: [Number, String], default: null },
         /** { state, label } wie `ldd-status` */
         status: { type: Object, default: null },
-        /** kleine Kennzeichen am Titel [{ key, label, color? }] (Nachbestellung, Teillieferung, Reklamation) */
+        /** kleine Kennzeichen am Titel [{ key, label, color?, icon?, title? }] (Nachbestellung, Teillieferung, Reklamation); `title` (ab 4.22)
+         * erscheint beim Überfahren und beim Antippen */
         flags: { type: Array, default: () => [] },
         selectable: { type: Boolean, default: false },
         selected: { type: Boolean, default: false },
@@ -125,6 +136,10 @@ export default {
         openable: { type: Boolean, default: false },
     },
 
+    data() {
+        return { openFlag: null };
+    },
+
     computed: {
         hasPositions() {
             return this.positions.length > 0;
@@ -136,6 +151,10 @@ export default {
     },
 
     methods: {
+        toggleFlag(key) {
+            this.openFlag = this.openFlag === key ? null : key;
+        },
+
         isPicked(id) {
             return this.selectedIds.includes(id);
         },

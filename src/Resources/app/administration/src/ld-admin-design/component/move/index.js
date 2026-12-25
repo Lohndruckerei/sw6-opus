@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.21.0 (e6dfe96) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.22.0 (a448ef8) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { apiError, apiErrorText } from '../../api';
 import { announceMoved, moveClient, showMoveBar } from '../../move';
 
@@ -182,7 +182,12 @@ export default {
         labels: { type: Object, default: () => ({}) },
         disabled: { type: Boolean, default: false },
         tooltip: { type: String, default: '' },
-        /** eigener Client (Tests); Vorgabe Admin-API von Ordo */
+        /**
+         * Eigene Quelle statt Ordos Admin-API (Vorgabe). Nicht nur für Tests: **Opus nutzt sie im Betrieb** für Ersatz-Aufträge
+         * ohne Ordo-Position, auch über `:move` von `ldd-station-actions`. Die Quelle antwortet wie Ordo (GET
+         * /position/{id}/move-targets, POST /move-targets, /move, /move/{moveId}/undo, Fehlercode LD_ORDO__MOVE_WARNING);
+         * diese Schnittstelle bleibt erhalten.
+         */
         client: { type: Object, default: null },
     },
 
