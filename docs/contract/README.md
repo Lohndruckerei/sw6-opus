@@ -11,7 +11,8 @@ erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen 
 **Nur ergänzt**, betrifft nur Kern ↔ Arbeitsplatz. Ersatz-Aufträge (ND, REKLA) haben keine Ordo-Position. An der Maschine ist es dieselbe Arbeit, also
 derselbe Knopf, dasselbe Fenster und dieselben Worte (Umgebung LD-DEV, 25.12.2026).
 - `GET job/{id}/move-targets`, `POST job/{id}/move`, `POST job/{id}/move/{moveId}/undo`; Antwort in der Form von Ordos `move-targets` (5.34.8), damit `ldd-move` sie
-  über `client` annimmt. Aufträge mit Ordo-Position → 422, sie gehen weiter über Ordo.
+  über `client` annimmt. Aufträge mit Ordo-Position → 409, sie gehen weiter über Ordo.
+- Neue Fehler 409: `OPUS__MOVE_NOT_POSSIBLE` (Satz für den Benutzer in `detail`) und `OPUS__MOVE_WARNING` (Warnung noch nicht bestätigt).
 - **Maschinen:** gleiche Arbeit, Stationen früherer und späterer Schritte dieses Auftrags; wie eine Verschiebung aus Ordo, mit Rückgängig.
 - **Kundenservice und Datenprüfung** (`service`, `artwork`): „Problem melden“ (`opus.step.problem_reported`) mit der Nummer des Ersatz-Auftrags im Text. Ordo legt daraus
   wie bisher die Aufgabe beim Kundenservice an: bei REKLA an der Reklamation, bei ND an der ursprünglichen Position. Rückgängig gibt den Schritt frei, Ordo erledigt die Aufgabe.

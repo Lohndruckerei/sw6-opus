@@ -1,0 +1,12 @@
+{
+  "errors": [
+    {
+      "status": "409",
+      "code": "OPUS__MOVE_NOT_POSSIBLE",
+      "detail": "Rückgängig geht nicht mehr. Bitte noch einmal „Verschieben“ nutzen.",
+      "meta": {
+        "jobId": "01960000000070008000000000001001"
+      }
+    }
+  ]
+}

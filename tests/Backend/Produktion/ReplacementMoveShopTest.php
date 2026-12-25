@@ -41,7 +41,7 @@ $admin = new Context($source);
 $moves = $c->get(ReplacementMoveService::class);
 $routes = $c->get(RouteService::class);
 $steps = $c->get(StepService::class);
-$fail = function (callable $f): ?string { try { $f(); return null; } catch (\Throwable $e) { return json_encode(['m' => $e->getMessage(), 'meta' => method_exists($e, 'getMeta') ? $e->getMeta() : null], JSON_UNESCAPED_UNICODE); } };
+$fail = function (callable $f): ?string { try { $f(); return null; } catch (\Throwable $e) { return json_encode(['m' => $e->getMessage(), 'meta' => method_exists($e, 'getErrorCode') ? $e->getErrorCode() : null], JSON_UNESCAPED_UNICODE); } };
 
 try {
     $row = $conn->fetchAssociative("SELECT LOWER(HEX(j.id)) id, j.job_number, LOWER(HEX(j.order_line_item_id)) li, LOWER(HEX(p.id)) pos FROM ld_opus_job j JOIN ld_ordo_position p ON p.order_line_item_id = j.order_line_item_id
@@ -71,7 +71,7 @@ try {
     $check($cur()['id'] === $x['id'] && $cur()['station']['id'] === $to['stationId'], 'andere Maschine: derselbe Schritt an ' . $to['name'], $cur());
     $u = $fail(fn () => $moves->undo($id, $r['moveId'], $admin));
     $check($u === null && $shape() === $before, 'Rückgängig: Weg wie davor', $u);
-    $check($fail(fn () => $moves->undo($id, $r['moveId'], $admin)) !== null, 'zweites Rückgängig: Satz statt Wirkung');
+    $check(str_contains((string) $fail(fn () => $moves->undo($id, $r['moveId'], $admin)), 'OPUS__MOVE_NOT_POSSIBLE'), 'zweites Rückgängig: Satz statt Wirkung');
 
     $r = $moves->move($id, ['toStationId' => $by('back')[0]['stationId'], 'confirmWarnings' => true], $admin);
     $check($cur()['station']['id'] === $by('back')[0]['stationId'], 'zurück an ' . $by('back')[0]['name'], $cur());
@@ -79,7 +79,7 @@ try {
     $check($u === null && $shape() === $before, 'Rückgängig: Weg wie davor', $u);
 
     $warn = array_values(array_filter($by('handover'), fn ($v) => $v['warning'] !== null))[0] ?? null;
-    $check($warn !== null && $fail(fn () => $moves->move($id, ['toStationId' => $warn['stationId']], $admin)) !== null && $shape() === $before, 'Ziel mit Warnung: ohne Bestätigung nichts geändert', $by('handover'));
+    $check($warn !== null && str_contains((string) $fail(fn () => $moves->move($id, ['toStationId' => $warn['stationId']], $admin)), 'OPUS__MOVE_WARNING') && $shape() === $before, 'Ziel mit Warnung: ohne Bestätigung nichts geändert', $by('handover'));
 
     foreach (['service' => 'Kundenservice', 'artwork' => 'Datenprüfung'] as $key => $name) {
         $open = count($tasks());

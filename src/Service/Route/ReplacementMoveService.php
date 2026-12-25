@@ -82,7 +82,7 @@ class ReplacementMoveService
         $current = self::current($job, $sorted);
         $stop = $this->stop($current, $german);
         if ($current === null || $stop !== null) {
-            throw self::invalid('toStationId', (string) $stop, $german);
+            throw OpusException::moveNotPossible($job->getId(), (string) $stop, $german);
         }
         $this->stationAccess->assertStep($current->getId(), $context, $german);
         $reason = \is_string($body['reason'] ?? null) ? mb_substr(trim($body['reason']), 0, self::NOTE_LENGTH) : '';
@@ -96,10 +96,10 @@ class ReplacementMoveService
             }
         }
         if ($target === null) {
-            throw self::invalid('toStationId', $german ? 'Dieses Ziel gibt es nicht mehr. Bitte das Fenster schließen und neu öffnen.' : 'This target no longer exists. Please close and reopen the window.', $german);
+            throw OpusException::moveNotPossible($job->getId(), $german ? 'Dieses Ziel gibt es nicht mehr. Bitte das Fenster schließen und neu öffnen.' : 'This target no longer exists. Please close and reopen the window.', $german);
         }
         if ($target['warning'] !== null && ($body['confirmWarnings'] ?? false) !== true) {
-            throw self::invalid('confirmWarnings', $target['warning']['text'], $german);
+            throw OpusException::moveWarning($job->getId(), $target['warning']['text'], $german);
         }
         $moveId = Uuid::randomHex();
         $before = $this->moveService->snapshot($job->getId());
@@ -116,7 +116,7 @@ class ReplacementMoveService
         try {
             $this->moveService->move($job, [$to], $reason !== '' ? $reason : ($german ? 'Verschoben' : 'Moved'), null, $german, $context);
         } catch (\DomainException $e) {
-            throw self::invalid('toStationId', $e->getMessage(), $german);
+            throw OpusException::moveNotPossible($job->getId(), $e->getMessage(), $german);
         }
         $this->moveService->remember($moveId, $job->getId(), $before);
 
@@ -153,7 +153,7 @@ class ReplacementMoveService
             }
             $this->moveService->undo(strtolower($moveId), $job->getId(), null, $german, $context);
         } catch (\DomainException $e) {
-            throw self::invalid('moveId', $e->getMessage(), $german);
+            throw OpusException::moveNotPossible($job->getId(), $e->getMessage(), $german);
         }
     }
 
@@ -226,7 +226,7 @@ class ReplacementMoveService
             throw OpusException::jobNotFound($jobId, $german);
         }
         if ($job->getKind() === null) {
-            throw self::invalid('jobId', $german ? 'Dieser Auftrag wird über seine Position in Ordo verschoben.' : 'This work order is moved via its position in Ordo.', $german);
+            throw OpusException::moveNotPossible($job->getId(), $german ? 'Dieser Auftrag wird über seine Position in Ordo verschoben.' : 'This work order is moved via its position in Ordo.', $german);
         }
 
         return $job;
@@ -250,10 +250,5 @@ class ReplacementMoveService
         }
 
         return null;
-    }
-
-    private static function invalid(string $path, string $message, bool $german): OpusException
-    {
-        return OpusException::validationFailed([['path' => $path, 'message' => $message]], $german);
     }
 }
