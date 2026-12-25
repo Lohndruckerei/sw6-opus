@@ -1,0 +1,83 @@
+{
+  "movable": true,
+  "reason": null,
+  "source": {
+    "stationId": "01960000000070008000000000005111",
+    "stationName": "Mimaki A"
+  },
+  "groups": [
+    {
+      "key": "back",
+      "label": "Zurück an",
+      "targets": [
+        {
+          "stationId": "service",
+          "name": "Kundenservice",
+          "workspaceName": null,
+          "waiting": null,
+          "enabled": true,
+          "blocked": null,
+          "warning": null,
+          "hint": "Hält den Auftrag an, der Kundenservice bekommt eine Aufgabe."
+        },
+        {
+          "stationId": "artwork",
+          "name": "Datenprüfung",
+          "workspaceName": null,
+          "waiting": null,
+          "enabled": true,
+          "blocked": null,
+          "warning": null,
+          "hint": "Hält den Auftrag an und geht als Aufgabe über den Kundenservice."
+        },
+        {
+          "stationId": "01960000000070008000000000005101",
+          "name": "RIP",
+          "workspaceName": null,
+          "waiting": 3,
+          "enabled": true,
+          "blocked": null,
+          "warning": null,
+          "hint": null
+        }
+      ]
+    },
+    {
+      "key": "same",
+      "label": "Gleiche Arbeit, andere Maschine",
+      "targets": [
+        {
+          "stationId": "01960000000070008000000000005112",
+          "name": "Mimaki B",
+          "workspaceName": null,
+          "waiting": 1,
+          "enabled": true,
+          "blocked": null,
+          "warning": null,
+          "hint": null
+        }
+      ]
+    },
+    {
+      "key": "handover",
+      "label": "Abgeben an",
+      "targets": [
+        {
+          "stationId": "01960000000070008000000000005201",
+          "name": "Laminieren",
+          "workspaceName": null,
+          "waiting": 0,
+          "enabled": true,
+          "blocked": null,
+          "warning": {
+            "code": "skips",
+            "text": "Wird übersprungen: Druck"
+          },
+          "hint": null
+        }
+      ]
+    }
+  ],
+  "reasons": [],
+  "moveIn": null
+}
