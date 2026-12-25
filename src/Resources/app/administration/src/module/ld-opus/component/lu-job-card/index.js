@@ -1,6 +1,7 @@
 import { URGENCY_DESIGN, permittedActions } from '../../constants';
 import { formatDate, formatDateTime, formatSince } from '../../../../ld-admin-design/format';
 import { printChip, repeatLabel } from '../../format';
+import { moveProps } from '../../move';
 
 /**
  * Karte eines Arbeitsschritts in der Stationsansicht (queueItem aus dem Vertrag). Große Knöpfe (KONZEPT 3, E10):
@@ -9,6 +10,8 @@ import { printChip, repeatLabel } from '../../format';
  * 0.14: Chip der Job-Art (ND, REKLA, eigene) neben der Nummer; 0.14.1 Hinweiszeile des Ersatzes (job.replacementSummary)
  * und Warnung, wenn Ordo den Ersatz zurückgenommen hat, der Job aber schon läuft (job.cancelRequested).
  * Welle 5: Knöpfe über ldd-station-actions compact (Hauptschritt, Problem melden, Umleiten unter „Mehr“).
+ * 0.31: Anweisungen, Kennzeichen „weicht von der Bestellung ab“, „hierher verschoben“ und Ordos „Verschieben“ (statt Umleiten, sobald
+ * die Ordo-Position bekannt ist); Häkchen zum Markieren mehrerer Karten.
  * U2: Die Bestellnummer führt zum Auftrag in Ordo (lu-order-link), ohne Ordo zur Shopware-Bestellung.
  */
 export default {
@@ -18,6 +21,14 @@ export default {
     :class="{ 'is--overdue': job.urgency === 'overdue', 'is--express': job.express, 'is--done': item.status === 'done', 'is--blocked': item.status === 'blocked' }"
 >
     <header class="lu-job-card__head">
+        <input
+            v-if="selectable"
+            type="checkbox"
+            class="lu-job-card__select"
+            :checked="selected"
+            :aria-label="$tc('ld-opus.mark.card', 0, { number: job.jobNumber })"
+            @change="$emit('select', item)"
+        />
         <a href="#" class="lu-job-card__number" @click.prevent="$emit('open', item)">{{ job.jobNumber }}</a>
         <lu-job-kind-chip :kind="job.kind || null" :counter="job.counter || null" :job-number="job.jobNumber" />
         <ldd-status
@@ -66,6 +77,13 @@ export default {
             :label="$tc('ld-opus.reroute.offRoute')"
             :title="$tc('ld-opus.reroute.offRouteHelp')"
         />
+        <ldd-chip
+            v-if="item.orderDeviation"
+            color="c3"
+            icon="regular-exclamation-triangle"
+            :label="$tc('ld-opus.route.deviationChip')"
+            :title="$tc('ld-opus.route.deviationHelp')"
+        />
         <span class="lu-job-card__due" :title="$tc('ld-opus.job.dueDate')">
             <mt-icon name="regular-calendar" size="12px" />
             {{ formatDate(job.dueDate, { weekday: true, year: false }) }}
@@ -80,6 +98,9 @@ export default {
     <p v-if="cardSettings.length" class="lu-job-card__settings">
         <template v-for="(s, i) in cardSettings" :key="s.key"><template v-if="i"> · </template>{{ s.label }}: <strong>{{ s.valueLabel || s.value }}</strong></template>
     </p>
+
+    <ldd-move-note v-if="item.moveIn" :move-in="item.moveIn" @changed="$emit('moved')" />
+    <lu-instructions v-if="item.instructions" :job="item.instructions.job" :step="item.instructions.step" />
 
     <p v-if="item.status === 'blocked'" class="lu-job-card__blocked">
         <mt-icon name="regular-ban" size="12px" />
@@ -126,17 +147,19 @@ export default {
     <!-- Welle 5 (DESIGN.md 7.20/7.30): gemeinsame Aktionsleiste in kompakter Form. Hauptschritt Start bzw. Fertig,
          daneben Problem melden, Umleiten unter „Mehr“. Was die Rolle nicht darf, fehlt (allowedActions, Recht Mitarbeiter,
          „Nur ansehen“). -->
-    <footer v-if="cardActions.length" class="lu-job-card__actions">
-        <ldd-station-actions compact :actions="cardActions" :busy="busy" @action="onAction" />
+    <footer v-if="cardActions.length || move" class="lu-job-card__actions">
+        <ldd-station-actions compact :actions="cardActions" :move="move" :busy="busy" @action="onAction" @moved="$emit('moved')" />
     </footer>
 </article>`,
 
-    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute'],
+    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute', 'moved', 'select'],
 
     props: {
         item: { type: Object, required: true },
         canWork: { type: Boolean, default: false },
         busy: { type: Boolean, default: false },
+        selectable: { type: Boolean, default: false },
+        selected: { type: Boolean, default: false },
     },
 
     computed: {
@@ -185,6 +208,10 @@ export default {
                 list.push({ key: 'reroute', reason: false });
             }
             return list;
+        },
+
+        move() {
+            return moveProps(this.item.ordoPositionId, this.job, this.canWork, this.actions.includes('reroute') || this.actions.includes('unblock'));
         },
 
         actions() {

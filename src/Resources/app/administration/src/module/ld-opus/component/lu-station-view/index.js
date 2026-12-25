@@ -1,6 +1,7 @@
 import opusApi, { apiError } from '../../service/opus-api';
 import { COLUMNS, REFRESH_MS, isDueSoon, permittedActions } from '../../constants';
 import { formatDateTime, formatTime } from '../../../../ld-admin-design/format';
+import { onMoved } from '../../../../ld-admin-design/move';
 import { clearChecklistDraft } from '../lu-checklist';
 
 /**
@@ -68,6 +69,7 @@ const { Mixin } = Shopware;
  * wirkt auch ohne Klick ins Feld (schnelle Tasten + Enter, nicht in Eingabefeldern; ohne offenen Dialog).
  * Welle 5 (Admin-Design 4.4, DESIGN.md 7.30): Filter, Suche/Scan und Sonderfunktionen in ldd-station-bar; „Heute fällig“ ist ein
  * Filter (zählt in der Leiste, „Zurücksetzen“ zeigt alles); die Erklärung ist eingeklappt; Maschinenwahl als ldd-picker.
+ * 0.31: Karten markieren (Häkchen) und die Markierten zusammen auf eine andere Maschine legen (lu-relocate-modal) oder verschieben.
  * Testtag 15.12.: Filterwahl gemerkt, ohne Wahl ungefiltert (A4); „Heute fertig“ ist keine eigene Spalte mehr, sondern ein
  * eingeklappter Streifen unter „Wartet“/„In Arbeit“ (ldd-section, offen/zu gemerkt) mit schlichter Liste (A8).
  */
@@ -186,6 +188,15 @@ export default {
         <a href="#" @click.prevent="showAll = true">{{ $tc('ld-opus.station.showAll') }}</a>
     </p>
 
+    <div v-if="selectedItems.length" class="lu-station-view__marked" role="toolbar" :aria-label="$tc('ld-opus.mark.count', selectedItems.length, { n: selectedItems.length })">
+        <strong>{{ $tc('ld-opus.mark.count', selectedItems.length, { n: selectedItems.length }) }}</strong>
+        <mt-button v-if="canRelocate && hasOtherMachine" size="small" variant="primary" @click="relocating = selectedItems.map((i) => i.stepId)">
+            <mt-icon name="regular-shuffle" size="12px" /> {{ $tc('ld-opus.mark.relocate') }}
+        </mt-button>
+        <ldd-move v-if="markedMove" v-bind="markedMove" @moved="afterMove" />
+        <mt-button size="small" variant="secondary" @click="selected = []">{{ $tc('ld-opus.mark.clear') }}</mt-button>
+    </div>
+
     <!-- Volltest 2 (A-30): immer dieselben Spalten, auch wenn nichts offen ist; der leere Zustand steht je Spalte
          („Kein Job wartet.“), statt einer eigenen Seite „Nichts zu tun“ mit zweitem „Neu laden“ -->
     <div class="lu-station-view__columns" :class="'lu-station-view__columns--' + columns.length">
@@ -207,6 +218,10 @@ export default {
                 :item="item"
                 :can-work="mayWork"
                 :busy="busyStep === item.stepId || doneSteps.some((d) => d.id === item.stepId)"
+                :selectable="mayWork"
+                :selected="selected.includes(item.stepId)"
+                @select="toggle"
+                @moved="afterMove"
                 @start="start"
                 @finish="askFinish"
                 @block="openBlock"
@@ -302,6 +317,17 @@ export default {
         />
     </div>
 
+    <div v-if="relocating">
+        <lu-relocate-modal
+            :station-id="station.id"
+            :station-name="station.name"
+            :step-ids="relocating"
+            @close="relocating = null"
+            @changed="load"
+            @done="relocating = null; selected = []"
+        />
+    </div>
+
     <div v-if="gangCreating">
         <lu-gang-modal
             :station-id="station.id"
@@ -349,6 +375,8 @@ export default {
         canWork: { type: Boolean, default: false },
         /** Welle 5: Maschinen der Ordo-Station [{ id, name, icon, open }] für die Maschinenwahl (ldd-picker); null = eine Maschine */
         machines: { type: Array, default: null },
+        /** gibt es eine zweite Maschine für dieselbe Arbeit? Sonst kein „Andere Maschine“ */
+        hasOtherMachine: { type: Boolean, default: true },
     },
 
     data() {
@@ -370,6 +398,9 @@ export default {
             blocking: null,
             unblocking: null,
             rerouting: null,
+            // 0.31: markierte Karten (Schritt-IDs) und die, die gerade verlegt werden
+            selected: [],
+            relocating: null,
             modalError: null,
             // 0.11: Prüfliste des Schritts im Dialog (aus der Akte), vorgewählte Abweichungen, Umleit-Vorschlag
             stepChecklist: null,
@@ -391,6 +422,24 @@ export default {
         /** Rechte und „Nur ansehen“ (lu-edit): ohne Bearbeiten keine Scan-, Sammel- und Kartenaktionen. */
         mayWork() {
             return this.canWork && this.luCanEdit;
+        },
+        /** 0.31: nur sichtbare Karten zählen; was ein Filter ausblendet, geht nicht versehentlich mit. */
+        selectedItems() {
+            return this.columns.flatMap((column) => column.items).filter((item) => this.selected.includes(item.stepId));
+        },
+        /** Verlegen darf, wer den Weg an dieser Station ändern darf; der Server prüft es noch einmal. */
+        canRelocate() {
+            const acl = Shopware.Service('acl');
+            const level = this.queue?.station?.effectiveRouteLevel ?? this.station.effectiveRouteLevel ?? 'view';
+            return this.mayWork && (acl.can('ld_opus.planner') || acl.can('ld_opus.route_all') || (acl.can('ld_opus.route') && level !== 'view'));
+        },
+        /** „Verschieben“ für alle Markierten; null, wenn einer keine Ordo-Position hat (Ersatz, noch nicht dran). */
+        markedMove() {
+            const items = this.selectedItems;
+            return items.length && items.every((item) => item.ordoPositionId) ? {
+                positionIds: items.map((item) => item.ordoPositionId),
+                labels: Object.fromEntries(items.map((item) => [item.ordoPositionId, item.job.jobNumber])),
+            } : null;
         },
         /** Welle 5: „Heute fällig“ und Material zählen als Filter der Stationsleiste (Suche nicht). */
         activeFilters() {
@@ -516,6 +565,7 @@ export default {
     watch: {
         'station.id'() {
             this.queue = null;
+            this.selected = [];
             this.material = null;
             this.load();
         },
@@ -526,17 +576,20 @@ export default {
 
     created() {
         this.load();
+        this.offMoved = onMoved(() => this.load());
         this.scanBuffer = { text: '', at: 0, first: 0 };
         this.onScannerKey = (event) => this.scannerKey(event);
         window.addEventListener('keydown', this.onScannerKey, true);
         this.timer = window.setInterval(() => {
-            if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.rerouting && !this.bulk && !this.busyStep && !this.scanning) {
+            if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.rerouting && !this.bulk && !this.busyStep && !this.scanning
+                && !this.relocating && !document.querySelector('dialog[open]')) {
                 this.load();
             }
         }, REFRESH_MS);
     },
 
     beforeUnmount() {
+        this.offMoved();
         window.removeEventListener('keydown', this.onScannerKey, true);
         window.clearInterval(this.timer);
         window.clearTimeout(this.termTimer);
@@ -545,6 +598,15 @@ export default {
     methods: {
         formatDateTime,
         formatTime,
+
+        toggle(item) {
+            this.selected = this.selected.includes(item.stepId)
+                ? this.selected.filter((id) => id !== item.stepId) : [...this.selected, item.stepId];
+        },
+
+        afterMove() {
+            this.selected = []; // neu laden: onMoved
+        },
 
         keepMaterial(items) {
             return this.material ? items.filter((item) => item.job.lineItem.material?.key === this.material) : items;
@@ -762,7 +824,8 @@ export default {
             if (!this.mayWork || (typingTarget(event.target) && !inScanField) || event.ctrlKey || event.altKey || event.metaKey) {
                 return;
             }
-            if (this.finishing || this.blocking || this.unblocking || this.rerouting || this.bulk || this.gangCreating) {
+            if (this.finishing || this.blocking || this.unblocking || this.rerouting || this.bulk || this.gangCreating || this.relocating
+                || document.querySelector('dialog[open]')) {
                 return;
             }
             const now = Date.now();

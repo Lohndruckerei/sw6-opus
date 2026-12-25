@@ -269,6 +269,9 @@
                 "left": "Removed from gang form",
                 "dissolved": "Gang form dissolved",
                 "closed": "Gang form completed"
+            },
+            "route": {
+                "changed": "Production route changed"
             }
         },
         "setup": {
@@ -730,7 +733,13 @@
                 "warnRequired": "After saving, the operation is in every new route, even without a rule.",
                 "warnRule": "After saving, the operation is only added to new routes by the rule action “Add operation”. Check in the dry run that a rule adds it.",
                 "warnNoDefault": "Without a default machine, Opus takes the first matching machine by order when several fit.",
-                "warnNoActive": "No machine of this operation is active: new work orders get a step without machine here (“please choose in RIP”)."
+                "warnNoActive": "No machine of this operation is active: new work orders get a step without machine here (“please choose in RIP”).",
+                "fieldFields": "Fields in the production route",
+                "helpFields": "These settings can be changed directly at the step in the production route, in this order, e.g. print mode and print marks for printing.",
+                "fieldsNone": "No fields yet. Only the machine and the instruction can then be changed at the step.",
+                "fieldAdd": "Add field",
+                "fieldAddHelp": "Setting type to show at the step, e.g. “Print mode”. Create new types under “Setting types”.",
+                "fieldRemove": "Remove {name}"
             },
             "settingTypes": {
                 "infoTitle": "Setting types",
@@ -790,7 +799,9 @@
                 "warnDeactivate": "After saving, the setting type can no longer be chosen in new rules, capabilities and defaults.",
                 "fieldRepeat": "Take over from previous order",
                 "helpRepeat": "If a customer orders \"like order no. …\", Opus takes this value from the previous order – even against a rule, if the machine can do it. For everything that determines the colour. Example: print mode W+4C and RIP preset yes, media width no.",
-                "repeatChip": "from previous order"
+                "repeatChip": "from previous order",
+                "fieldReportDeviation": "Report deviation from the order",
+                "helpReportDeviation": "If someone changes this value by hand and something else was ordered, Opus warns and customer service receives a task, e.g. for material or laminate. Leave it off for purely technical values such as the RIP preset."
             },
             "settingValue": {
                 "none": "not specified",
@@ -834,6 +845,17 @@
                 "warnCodeFixed": "The code {code} will then appear in work order numbers and can no longer be changed.",
                 "warnDeactivate": "Once deactivated, the kind can no longer be chosen in “Produce replacement”. Existing work orders keep it. | Once deactivated, the kind can no longer be chosen in “Produce replacement”. The one work order with this kind keeps it. | Once deactivated, the kind can no longer be chosen in “Produce replacement”. The {n} work orders with this kind keep it.",
                 "warnColor": "The new colour applies immediately to existing work orders of this kind too; printed job tickets stay as they are."
+            },
+            "routeLevel": {
+                "label": "Adjust production route",
+                "helpProcess": "What staff at these stations may change on a work order’s route. “Change the whole route” suits e.g. the RIP, where the work order is planned. Applies to all machines of the operation without a setting of their own.",
+                "helpStation": "What staff at this station may change on a work order’s route. “Same as the operation” is usually enough; choose a level only if this station works differently, e.g. a printer with its own RIP.",
+                "inherit": "same as the operation ({level})",
+                "levels": {
+                    "view": "view only",
+                    "open_steps": "machine, settings and instructions",
+                    "full": "change the whole route"
+                }
             }
         },
         "metrics": {
@@ -1245,7 +1267,8 @@
             "express": "Express",
             "expressHelp": "Preset like the work order. Express work orders are listed first at every machine, e.g. when the customer is already waiting.",
             "dataHint": "The new work order will be named about {number} (with a counter for further replacements, e.g. ND2_…) and prints with the last approved artwork. If there is none yet, the first step stays on hold until Proba approves artwork.",
-            "button": "Create replacement"
+            "button": "Create replacement",
+            "originalRouteChanged": "The route of {number} was changed by hand. The replacement does not adopt this, please compare."
         },
         "print": {
             "chip": {
@@ -1352,6 +1375,68 @@
                 "openDisabledHelp": "A gang form needs at least two work orders waiting at this machine."
             },
             "withOrders": "with {orders}"
+        },
+        "route": {
+            "title": "Production route",
+            "here": "The work order is at:",
+            "details": "Details per step (times, machine choice, checklist)",
+            "machine": "Machine",
+            "waiting": "nothing waiting | 1 waiting | {n} waiting",
+            "suggested": "Suggested",
+            "ordered": "Ordered: {value}",
+            "orderedField": "{name}: ordered {value}",
+            "fieldHelp": "{name} for this step. Applies to this work order only and then appears on the card and the job ticket.",
+            "note": "Note from a rule or handover: {note}",
+            "instructionStep": "Instruction for this step",
+            "instructionStepHelp": "Shown on the card and job ticket to whoever does this step, e.g. “print white twice”. Internal only, the customer does not see it.",
+            "instructionStepPlaceholder": "e.g. print white twice",
+            "instructionAll": "Instruction for all stations",
+            "instructionAllHelp": "Shown at every station on the card and on the job ticket, e.g. “urgent, please finish by 2 pm”. Internal only, the customer does not see it.",
+            "instructionAllPlaceholder": "e.g. urgent, please finish by 2 pm",
+            "instructionHere": "For this step:",
+            "instructionAllShort": "For everyone:",
+            "instructionBy": "{name}, {time}",
+            "add": "Add step",
+            "addWhich": "Which step?",
+            "suggest": "Back to suggestion",
+            "suggestHelp": "Sets steps, machines and settings as Opus would choose them by the rules. Instructions stay. Only applies once saved.",
+            "saved": "Production route of {number} saved.",
+            "loadFailed": "The production route cannot be loaded right now.",
+            "changedElsewhere": "The work order has moved on in the meantime. This is the new state, your changes were not saved.",
+            "confirmTitle": "Please check",
+            "confirmBack": "Back",
+            "confirmSave": "Save anyway",
+            "gangTitle": "Gang form {number}",
+            "gangAll": "Change for all",
+            "gangLeave": "Release work order",
+            "deviationChip": "differs from the order",
+            "deviationHelp": "Material, laminate or a step differs from the order. Customer service receives a task for it.",
+            "ticketOutdated": "The job ticket is older than the route. Please print it again."
+        },
+        "relocate": {
+            "title": "Move work from {station}",
+            "where": "Where should the operation go? | Where should the operation go? | Where should the {n} operations go?",
+            "list": "What goes where",
+            "auto": "Automatic: the next suitable machine per work order",
+            "later": "Choose machine later",
+            "stays": "stays here",
+            "issue": "{message} | For 1 work order: {message} | For {n} work orders: {message}",
+            "notForAll": "Only possible for {n} of {all}, the rest stays here.",
+            "gangAdded": "1 more work order goes along because it is in the same gang form. | 1 more work order goes along because it is in the same gang form. | {n} more work orders go along because they are in the same gang form.",
+            "noMachine": "1 operation stays here, the target does not fit. | 1 operation stays here, the target does not fit. | {n} operations stay here, the target does not fit.",
+            "nothing": "There is nothing here that can be moved right now.",
+            "noOther": "There is no other machine for this work. Use “Move” to hand it to another station.",
+            "button": "Move | Move 1 | Move {n}",
+            "buttonDeactivate": "Move and deactivate | Move 1 and deactivate | Move {n} and deactivate",
+            "done": "1 operation moved. | 1 operation moved. | {n} operations moved.",
+            "partial": "{done} moved. One did not work: | {done} moved. One did not work: | {done} moved. {n} did not work:",
+            "again": "Choose another machine"
+        },
+        "mark": {
+            "card": "Select {number}",
+            "count": "1 selected | 1 selected | {n} selected",
+            "relocate": "Other machine",
+            "clear": "Clear selection"
         }
     },
     "sw-privileges": {
