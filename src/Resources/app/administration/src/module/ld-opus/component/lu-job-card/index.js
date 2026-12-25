@@ -9,9 +9,8 @@ import { moveProps } from '../../move';
  * Keine Preise – der Vertrag liefert keine. 0.11: Kennzeichen „Prüfliste (n)“ (queueItem.checklist).
  * 0.14: Chip der Job-Art (ND, REKLA, eigene) neben der Nummer; 0.14.1 Hinweiszeile des Ersatzes (job.replacementSummary)
  * und Warnung, wenn Ordo den Ersatz zurückgenommen hat, der Job aber schon läuft (job.cancelRequested).
- * Welle 5: Knöpfe über ldd-station-actions compact (Hauptschritt, Problem melden, Umleiten unter „Mehr“).
- * 0.31: Anweisungen, Kennzeichen „weicht von der Bestellung ab“, „hierher verschoben“ und Ordos „Verschieben“ (statt Umleiten, sobald
- * die Ordo-Position bekannt ist); Häkchen zum Markieren mehrerer Karten.
+ * Welle 5: Knöpfe über ldd-station-actions compact (Hauptschritt, Werkzeugkasten, Problem melden unter „…“).
+ * 0.31: Anweisungen, Kennzeichen „weicht von der Bestellung ab“, „hierher verschoben“ und Ordos „Verschieben“; Häkchen zum Markieren mehrerer Karten.
  * U2: Die Bestellnummer führt zum Auftrag in Ordo (lu-order-link), ohne Ordo zur Shopware-Bestellung.
  */
 export default {
@@ -99,12 +98,18 @@ export default {
         <template v-for="(s, i) in cardSettings" :key="s.key"><template v-if="i"> · </template>{{ s.label }}: <strong>{{ s.valueLabel || s.value }}</strong> <span v-if="s.deviation" class="lu-ordered">{{ $tc('ld-opus.configuration.ordered', 0, { value: s.deviation.orderedLabel || '–' }) }}</span></template>
     </p>
 
-    <!-- 0.32: ganze Konfiguration ohne Umweg über die Akte, auch bei „nur ansehen“ -->
-    <button type="button" class="lu-job-card__configuration" aria-haspopup="dialog" :aria-label="$tc('ld-opus.configuration.title', 0, { number: job.jobNumber })" @click="$emit('configuration', item)">
-        <mt-icon name="regular-list" size="14px" /> {{ $tc('ld-opus.configuration.button') }}
-    </button>
+    <!-- 0.33: Laufzettel mit dem aktuellen Stand, auch bei „nur ansehen“; steht außerhalb des Werkzeugkastens -->
+    <div class="lu-job-card__ticket">
+        <button type="button" class="lu-job-card__ticket-button" aria-haspopup="dialog" :aria-label="$tc('ld-opus.ticket.windowTitle', 0, { number: job.jobNumber })" @click="$emit('ticket', item)">
+            <mt-icon name="regular-file-text" size="14px" /> {{ $tc('ld-opus.ticket.title') }}
+        </button>
+        <span v-if="item.ticketOutdated" class="lu-job-card__outdated" role="status">
+            <mt-icon name="regular-exclamation-triangle" size="12px" /> {{ $tc('ld-opus.ticket.outdated') }}
+        </span>
+    </div>
 
     <ldd-move-note v-if="item.moveIn" :move-in="item.moveIn" @changed="$emit('moved')" />
+    <lu-move-out :move-out="item.moveOut || null" />
     <lu-instructions v-if="item.instructions" :job="item.instructions.job" :step="item.instructions.step" />
 
     <p v-if="item.status === 'blocked'" class="lu-job-card__blocked">
@@ -150,14 +155,14 @@ export default {
     </p>
 
     <!-- Welle 5 (DESIGN.md 7.20/7.30): gemeinsame Aktionsleiste in kompakter Form. Hauptschritt Start bzw. Fertig,
-         daneben Problem melden, Umleiten unter „Mehr“. Was die Rolle nicht darf, fehlt (allowedActions, Recht Mitarbeiter,
+         daneben der Werkzeugkasten (Verschieben, Zurückgeben), Problem melden unter „…“. Was die Rolle nicht darf, fehlt (allowedActions, Recht Mitarbeiter,
          „Nur ansehen“). -->
-    <footer v-if="cardActions.length || move" class="lu-job-card__actions">
-        <ldd-station-actions compact :actions="cardActions" :move="move" :busy="busy" @action="onAction" @moved="$emit('moved')" />
+    <footer v-if="cardActions.length || move || (canWork && item.moveButton)" class="lu-job-card__actions">
+        <ldd-station-actions compact :actions="cardActions" :move="move" :move-button="item.moveButton || null" :return-button="item.returnButton || null" :move-in="item.moveIn || null" :busy="busy" @action="onAction" @moved="$emit('moved')" />
     </footer>
 </article>`,
 
-    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute', 'moved', 'select', 'configuration'],
+    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute', 'moved', 'select', 'ticket'],
 
     props: {
         item: { type: Object, required: true },
@@ -213,8 +218,9 @@ export default {
             if (has('block')) {
                 list.push({ key: 'problem', reason: false });
             }
-            if (has('reroute')) {
-                list.push({ key: 'reroute', reason: false });
+            // nur ohne „Verschieben“ im Werkzeugkasten (Auftrag ohne Ordo-Position)
+            if (has('reroute') && !this.move && !this.item.moveButton) {
+                list.push({ key: 'reroute', label: this.$tc('ld-opus.actions.reroute'), icon: 'regular-arrows', reason: false });
             }
             return list;
         },

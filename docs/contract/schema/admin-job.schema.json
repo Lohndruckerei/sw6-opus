@@ -5,6 +5,10 @@
   "description": "Antwort von GET job/{jobId} und von jeder Schritt-Aktion. Enthält nie Preise, EK oder Marge: alle Objekte sind geschlossen (additionalProperties false).",
   "$ref": "#/$defs/job",
   "$defs": {
+    "moveButton": { "type": "object", "required": ["mode", "text", "reason"], "additionalProperties": true, "description": "0.33: Platz „Verschieben“ im Werkzeugkasten (Ordo-Vertrag 1.53.7, 5.34.15), Text übersetzt; reason nur bei mode none", "properties": { "mode": { "enum": ["move", "fetch", "none"] }, "text": { "type": "string" }, "reason": { "type": ["string", "null"] } } },
+    "returnButton": { "type": "object", "required": ["enabled", "text", "reason", "target"], "additionalProperties": true, "description": "0.33: Platz „Zurückgeben“ (Ordo-Vertrag 5.34.15); ausführen bei Ordo POST /position/{id}/return, bei Ersatz-Aufträgen POST job/{jobId}/return", "properties": { "enabled": { "type": "boolean" }, "text": { "type": "string" }, "reason": { "type": ["string", "null"] }, "target": { "type": ["object", "null"], "required": ["stationId", "stationName"], "properties": { "stationId": { "type": "string" }, "stationName": { "type": ["string", "null"] }, "workspaceName": { "type": ["string", "null"] }, "via": { "enum": ["move", "path"] } } } } },
+    "moveOut": { "type": "object", "required": ["moveId", "kind", "byUserName", "workspaceName", "toStationName", "reason", "at"], "additionalProperties": false, "description": "0.33: wer den Auftrag von hier geholt (kind fetch) oder verschoben hat und warum, aus ordo.move_info", "properties": { "moveId": { "type": "string" }, "kind": { "type": ["string", "null"] }, "byUserName": { "type": ["string", "null"] }, "workspaceName": { "type": ["string", "null"] }, "toStationName": { "type": ["string", "null"] }, "reason": { "type": ["string", "null"] }, "at": { "type": ["string", "null"] } } },
+    "ticketPreview": { "type": "object", "required": ["jobId", "jobNumber", "revision", "generatedAt", "html"], "additionalProperties": false, "description": "0.33: Laufzettel zum Ansehen (GET job/{jobId}/ticket-preview), aus dem aktuellen Stand; html ohne Skripte, dieselbe Vorlage wie das PDF", "properties": { "jobId": { "$ref": "#/$defs/id" }, "jobNumber": { "type": "string" }, "revision": { "type": "integer", "minimum": 0 }, "generatedAt": { "$ref": "#/$defs/dateTime" }, "html": { "type": "string", "minLength": 1 } } },
     "moveIn": {"type": "object", "required": ["moveId", "fromWorkspaceName", "fromStationName", "userName", "reason", "text", "at", "canUndo", "canReturn"], "additionalProperties": false, "properties": {"moveId": {"type": "string"}, "fromWorkspaceName": {"type": ["string", "null"]}, "fromStationName": {"type": ["string", "null"]}, "userName": {"type": ["string", "null"]}, "reason": {"type": ["string", "null"]}, "text": {"type": ["string", "null"]}, "at": {"type": "string", "format": "date-time"}, "canUndo": {"type": "boolean"}, "canReturn": {"type": "boolean"}}},
     "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
     "dateTime": { "type": "string", "format": "date-time" },
@@ -45,6 +49,7 @@
         "createdAt": { "$ref": "#/$defs/dateTime" },
         "createdBy": { "oneOf": [{ "$ref": "#/$defs/actor" }, { "type": "null" }] },
         "qr": { "type": "boolean", "description": "false = QR-Bibliothek fehlt, Laufzettel ohne QR-Code" },
+        "outdated": { "type": "boolean", "description": "0.33: true = seit diesem Druck hat sich etwas geändert, was auf dem Laufzettel steht (Konfiguration, Anweisung, Weg, Maschine, Menge, Termin, Express, Datenversion), nicht der Fortschritt. Drucke vor 0.33: false. Fehlt vor 0.33" },
         "jobSheet": {
           "oneOf": [
             {
@@ -302,6 +307,9 @@
         "configuration": { "type": "array", "items": { "$ref": "#/$defs/configurationRow" }, "description": "0.32: ganze Konfiguration nach dem aktuellen Stand; lineItem bleibt der Schnappschuss der Bestellung. Fehlt vor 0.32, ab 0.32 immer gesetzt" },
         "orderDeviations": { "type": "array", "items": { "$ref": "admin-route.schema.json#/$defs/orderDeviation" }, "description": "0.31: offene Abweichungen von der Bestellung, leer = keine; fehlt vor 0.31" },
         "ordoPositionId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "0.31.1: Position in Ordo für „Verschieben“; null ohne Ordo-Position, bei fertigen, abgebrochenen und Ersatz-Aufträgen; fehlt vor 0.31.1" },
+        "moveButton": { "oneOf": [{ "$ref": "#/$defs/moveButton" }, { "type": "null" }], "description": "0.33: Werkzeugkasten, nur wo der Auftrag gerade liegt; fehlt vor 0.33" },
+        "returnButton": { "oneOf": [{ "$ref": "#/$defs/returnButton" }, { "type": "null" }], "description": "0.33: Werkzeugkasten, nur wo der Auftrag gerade liegt; fehlt vor 0.33" },
+        "moveOut": { "oneOf": [{ "$ref": "#/$defs/moveOut" }, { "type": "null" }], "description": "0.33: weggeholt oder verschoben; fehlt vor 0.33" },
         "moveIn": { "oneOf": [{ "$ref": "#/$defs/moveIn" }, { "type": "null" }], "description": "0.31.1: hierher verschoben, wie queueItem.moveIn; fehlt vor 0.31.1" },
         "instruction": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/instruction" }, { "type": "null" }], "description": "0.31: Anweisung für alle Stationen; fehlt vor 0.31" },
         "orderDeviation": { "type": "boolean", "description": "0.31: true = orderDeviations ist nicht leer; fehlt vor 0.31" },

@@ -8,7 +8,8 @@ import { openProblem, stepIdOf } from './problem-host';
 
 // ldd-info-card kommt seit ld-admin-design 1.2.0 aus dem gemeinsamen Design (gleiche Props und Speicher-Schlüssel)
 Shopware.Component.register('lu-configuration', () => import('./component/lu-configuration'));
-Shopware.Component.register('lu-configuration-modal', () => import('./component/lu-configuration-modal'));
+Shopware.Component.register('lu-move-out', () => import('./component/lu-move-out'));
+Shopware.Component.register('lu-ticket-modal', () => import('./component/lu-ticket-modal'));
 Shopware.Component.register('lu-job-card', () => import('./component/lu-job-card'));
 Shopware.Component.register('lu-gang-card', () => import('./component/lu-gang-card'));
 Shopware.Component.register('lu-gang-modal', () => import('./component/lu-gang-modal'));

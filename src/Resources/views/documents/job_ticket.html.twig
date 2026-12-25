@@ -12,7 +12,7 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
 {% block document_body %}
     {% set l = ldOpus.labels %}
     {% block document_headline %}
-        <h1 class="headline">{{ ldOpus.title }} · {{ config.documentNumber }}</h1>
+        <h1 class="headline">{{ ldOpus.title }} · {{ config.documentNumber ?: l.preview }}</h1>
     {% endblock %}
     <style>
         .lo-ticket table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
@@ -33,6 +33,12 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
         .lo-ticket .lo-route td.lo-short { width: 14mm; font-weight: bold; }
         .lo-ticket .lo-note { font-size: 8.5pt; font-style: italic; }
         .lo-ticket .lo-instruction { border: 0.5mm solid #000; padding: 1.5mm 2.5mm; margin: 2mm 0; font-size: 10.5pt; }
+        .lo-ticket .lo-changes { border: 0.8mm solid #000; padding: 1.5mm 2.5mm; margin: 2mm 0; }
+        .lo-ticket .lo-changes table { margin-bottom: 0; }
+        .lo-ticket .lo-changes th { width: auto; font-size: 8pt; }
+        .lo-ticket .lo-changes-title { font-size: 13pt; font-weight: bold; letter-spacing: 0.5mm; }
+        .lo-ticket .lo-ordered { border: 0.3mm dashed #000; padding: 0 2.5mm 1.5mm; margin: 3mm 0; page-break-inside: avoid; }
+        .lo-ticket .lo-ordered h2 { margin-top: 1.5mm; }
         .lo-ticket .lo-step-instruction { font-weight: bold; }
     </style>
     <div class="lo-ticket">
@@ -65,8 +71,25 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
             {% if ldOpus.instruction %}
                 <div class="lo-instruction"><strong>{{ l.instruction_all }}</strong>{% if ldOpus.instruction.by %} <span class="lo-small">({{ ldOpus.instruction.by }})</span>{% endif %}<br>{{ ldOpus.instruction.text|nl2br }}</div>
             {% endif %}
-            {% if ldOpus.deviations is not empty %}
-                <div class="lo-small"><strong>{{ l.deviations }}:</strong> {{ ldOpus.deviations|join(' · ') }}</div>
+        {% endblock %}
+
+        {# 0.33: mit Wort und Rahmen, damit es auch schwarzweiß auffällt #}
+        {% block ld_opus_job_ticket_changes %}
+            {% if ldOpus.changes is not empty %}
+                <div class="lo-changes">
+                    <div class="lo-changes-title">{{ l.changed_title }}</div>
+                    <table>
+                        <tr><th></th><th>{{ l.now }}</th><th>{{ l.ordered_value }}</th><th>{{ l.changed_by }}</th></tr>
+                        {% for row in ldOpus.changes %}
+                            <tr>
+                                <td><strong>{{ row.label }}</strong></td>
+                                <td><strong>{{ row.value }}</strong>{% if row.instruction %}<div class="lo-check">{{ l.instruction }}: {{ row.instruction }}</div>{% endif %}</td>
+                                <td>{{ row.ordered }}</td>
+                                <td class="lo-small">{{ row.by }}{% if row.at %}<br>{{ row.at }}{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                    </table>
+                </div>
             {% endif %}
         {% endblock %}
 
@@ -81,7 +104,7 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
 
         {% block ld_opus_job_ticket_configuration %}
             {% if ldOpus.configuration is not empty %}
-                <h2>{{ l.configuration }}</h2>
+                <h2>{{ l.configuration }}{% if ldOpus.ordered is empty %} ({{ l.as_ordered }}){% endif %}</h2>
                 <table>
                     {% for row in ldOpus.configuration %}
                         <tr><th>{{ row.label }}</th><td>{% if row.changed|default(false) %}<strong>&#9888; {{ row.value }}</strong>{% else %}{{ row.value }}{% endif %}</td></tr>
@@ -133,11 +156,25 @@ ld_opus_job_ticket_* überschreiben. Daten stehen in `ldOpus` (Texte in der Spra
             </table>
         {% endblock %}
 
+        {% block ld_opus_job_ticket_ordered %}
+            {% if ldOpus.ordered is not empty %}
+                <div class="lo-ordered">
+                    <h2>{{ l.ordered_title }}</h2>
+                    <div class="lo-small">{{ l.ordered_help }}</div>
+                    <table>
+                        {% for row in ldOpus.ordered %}
+                            <tr><th>{{ row.label }}</th><td>{{ row.value }}{% if row.changed %} ({{ l.changed_title|lower }}){% endif %}</td></tr>
+                        {% endfor %}
+                    </table>
+                </div>
+            {% endif %}
+        {% endblock %}
+
         {% block ld_opus_job_ticket_attachment %}
             <table>
                 <tr><th>{{ l.attachment }}</th><td>{% if ldOpus.jobSheet %}{{ l.job_sheet }} {{ ldOpus.jobSheet.number }}{% else %}{{ l.no_job_sheet }}{% endif %}</td></tr>
             </table>
-            <div class="lo-small">{{ config.documentNumber }} · {{ l.printed }} {{ ldOpus.printedAt }} · {{ ldOpus.jobId }}</div>
+            <div class="lo-small">{% if preview|default(false) %}{{ l.preview }}{% else %}{{ config.documentNumber }} · {{ l.printed }}{% endif %} {{ ldOpus.printedAt }} · {{ l.state }}: {{ l.revision }} {{ ldOpus.revision }} · {{ ldOpus.jobId }}</div>
         {% endblock %}
     </div>
 {% endblock %}

@@ -163,7 +163,7 @@ class OrdoMoveService
     private function assign(OpusJobEntity $job, OpusJobStepEntity $step, string $stationId, array $data, string $reason, ?string $eventId, Context $context): void
     {
         $actor = $this->actorResolver->resolve($context);
-        $this->gangService->leaveAutomatically($job->getId(), ($actor->german ? 'Umgeleitet: ' : 'Rerouted: ') . $reason, $actor, $context);
+        $this->gangService->leaveAutomatically($job->getId(), ($actor->german ? 'Verschoben: ' : 'Moved: ') . $reason, $actor, $context);
         $events = $this->connection->transactional(function () use ($job, $step, $stationId, $data, $reason, $eventId, $actor, $context): array {
             $this->lock($job->getId());
             $fresh = $this->jobReader->load($job->getId(), $context);

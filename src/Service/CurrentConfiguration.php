@@ -185,6 +185,28 @@ class CurrentConfiguration implements ResetInterface
     }
 
     /**
+     * 0.33: Kennwert für den Inhalt des Laufzettels: Konfiguration, Anweisungen und geplante Schritte samt Maschine und Einstellungen,
+     * nicht der Fortschritt. Beim Drucken gemerkt; ändert er sich, ist der gedruckte Laufzettel veraltet.
+     */
+    public function ticketVersion(OpusJobEntity $job): string
+    {
+        $steps = [];
+        foreach (StepFlow::sorted($job->getSteps() ?? []) as $step) {
+            if ($step->getStatus() !== StepStatus::SKIPPED) {
+                $steps[] = [$step->getProcessId(), $step->getStationId(), $step->getInstruction()['text'] ?? null,
+                    array_map(static fn (mixed $s) => \is_array($s) ? [$s['key'] ?? null, $s['value'] ?? null] : null, $step->getSettings())];
+            }
+        }
+
+        return substr(hash('sha256', json_encode([
+            $job->getQuantity(), $job->getVersion(), $job->isExpress(), $job->getDueAt()?->format('Y-m-d'),
+            array_values(array_map(static fn (array $r) => [$r['key'], $r['value'], $r['ordered']], array_filter($this->rows($job, true), static fn (array $r) => $r['key'] !== 'quantity'))),
+            $job->getInstruction()['text'] ?? null,
+            $steps,
+        ], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE)), 0, 16);
+    }
+
+    /**
      * Zeile, die eine Abweichung ersetzt: Merkmal selbst, sonst eine Optionsgruppe derselben Einstellungsart, sonst gleiche Bezeichnung.
      *
      * @param array<string, mixed>                $item

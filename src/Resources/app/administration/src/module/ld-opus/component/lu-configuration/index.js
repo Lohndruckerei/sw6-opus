@@ -1,5 +1,5 @@
 /**
- * 0.32: aktuelle Konfiguration eines Auftrags (job.configuration), gemeinsam für das Fenster „Konfiguration“ und die Akte.
+ * 0.32: aktuelle Konfiguration eines Auftrags (job.configuration), für die Akte (an der Karte zeigt sie der Laufzettel).
  * Weicht ein Wert ab, steht dahinter „bestellt: …“ mit Zeichen und Wort, also auch ohne Farbe erkennbar.
  */
 export default {

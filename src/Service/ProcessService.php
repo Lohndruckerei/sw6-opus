@@ -454,7 +454,7 @@ class ProcessService
             }
             $reroute = $item['rerouteProcessId'] ?? null;
             if ($reroute !== null && (!\is_string($reroute) || !isset($processIds[strtolower($reroute)]))) {
-                $add($path . '/rerouteProcessId', 'Umleiten nach: ein vorhandener Arbeitsgang oder keiner.', 'Reroute to: an existing operation or none.');
+                $add($path . '/rerouteProcessId', 'Verschieben nach: ein vorhandener Arbeitsgang oder keiner.', 'Move to: an existing operation or none.');
             }
         }
     }

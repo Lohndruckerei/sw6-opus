@@ -53,7 +53,7 @@ class GangSubscriber implements EventSubscriberInterface
             return; // 0.31: die ganze Sammelform wechselt gemeinsam die Maschine
         }
         $reason = $values['reroute']['reason'] ?? null;
-        $this->leave($event, 'Umgeleitet' . (\is_string($reason) && $reason !== '' ? ': ' . $reason : ''));
+        $this->leave($event, 'Verschoben' . (\is_string($reason) && $reason !== '' ? ': ' . $reason : ''));
     }
 
     public function onSkipped(OpusStepEvent $event): void

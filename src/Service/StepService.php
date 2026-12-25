@@ -535,10 +535,10 @@ class StepService
         $german = $actor->german;
         $errors = [];
         if (!\in_array($reasonCode, RerouteReason::ALL, true)) {
-            $errors[] = ['path' => 'reasonCode', 'message' => $german ? 'Grund wählen: neu drucken, Daten fehlerhaft, andere Maschine, Fehler beim Verpacken oder Sonstiges.' : 'Choose a reason: reprint, data error, other machine, packing error or other.'];
+            $errors[] = ['path' => 'reasonCode', 'message' => $german ? 'Grund wählen: neu drucken, Daten fehlerhaft, Maschine passt nicht, Fehler beim Verpacken oder Sonstiges.' : 'Choose a reason: reprint, data error, other machine, packing error or other.'];
         }
         if ($reasonCode === RerouteReason::OTHER && $note === null) {
-            $errors[] = ['path' => 'note', 'message' => $german ? 'Bei „Sonstiges“ bitte kurz beschreiben, warum umgeleitet wird.' : 'For “other”, please describe briefly why the work order is rerouted.'];
+            $errors[] = ['path' => 'note', 'message' => $german ? 'Bei „Sonstiges“ bitte kurz beschreiben, warum verschoben wird.' : 'For “other”, please describe briefly why the work order is moved.'];
         }
         if ($note !== null && mb_strlen($note) > self::NOTE_LENGTH) {
             $errors[] = ['path' => 'note', 'message' => $german ? 'Hinweis: höchstens 1000 Zeichen.' : 'Note: at most 1000 characters.'];
@@ -604,7 +604,7 @@ class StepService
                 'toStepId' => $plan['targetId'], 'toStation' => $plan['briefs'][$to['id']], 'reasonCode' => $reasonCode, 'reason' => $reason,
                 'at' => OpusTime::dateTime($now), 'by' => $actor->toArray(),
             ];
-            $skipReason = mb_substr(($german ? 'Umgeleitet nach ' : 'Rerouted to ') . $toName . ': ' . $reason, 0, self::NOTE_LENGTH);
+            $skipReason = mb_substr(($german ? 'Verschoben an ' : 'Moved to ') . $toName . ': ' . $reason, 0, self::NOTE_LENGTH);
             $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => StepStatus::SKIPPED, 'skipReason' => $skipReason, 'reroute' => $rerouteInfo]], $context);
             $step->setStatus(StepStatus::SKIPPED);
             $step->setSkipReason($skipReason);
@@ -613,7 +613,7 @@ class StepService
             // nach vorn: wartende Schritte dazwischen überspringen, der Schritt am Ziel bekommt ggf. die Zielstation
             $skipped = [];
             $assigned = null;
-            $forwardReason = mb_substr(($german ? 'Übersprungen beim Umleiten nach ' : 'Skipped when rerouting to ') . $toName, 0, self::NOTE_LENGTH);
+            $forwardReason = mb_substr(($german ? 'Übersprungen beim Verschieben an ' : 'Skipped when moving to ') . $toName, 0, self::NOTE_LENGTH);
             foreach ($plan['items'] as $item) {
                 if ($item['kind'] === 'skipped') {
                     $this->ldOpusJobStepRepository->update([['id' => $item['id'], 'status' => StepStatus::SKIPPED, 'skipReason' => $forwardReason]], $context);

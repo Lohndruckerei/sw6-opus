@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lohndruckerei\Opus\Service\Route;
 
 use Doctrine\DBAL\Connection;
-use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobEntity;
 use Lohndruckerei\Opus\Core\Content\JobStep\BlockReason;
 use Lohndruckerei\Opus\Core\Content\JobStep\OpusJobStepEntity;
@@ -34,8 +33,6 @@ class ReplacementMoveService
 {
     public const TARGET_SERVICE = 'service';
     public const TARGET_ARTWORK = 'artwork';
-    /** Angehalten durch andere: erst dort lösen */
-    private const LOCKED = [BlockReason::EXCHANGE, BlockReason::ORDO_HOLD, BlockReason::JOB_CANCELLED];
     private const NOTE_LENGTH = 900;
 
     public function __construct(
@@ -58,8 +55,8 @@ class ReplacementMoveService
         $german = $this->actorResolver->resolve($context)->german;
         $job = $this->job($jobId, $context, $german);
         $sorted = StepFlow::sorted($job->getSteps() ?? []);
-        $current = self::current($job, $sorted);
-        $stop = $this->stop($current, $german);
+        $current = ReplacementToolbox::current($job, $sorted);
+        $stop = ReplacementToolbox::stop($current, $german);
         $source = $current !== null ? ['stationId' => $current->getStationId(), 'stationName' => $current->getStation()?->getName() ?? $current->getProcess()?->label($german)] : null;
         if ($current === null || $stop !== null) {
             return ['movable' => false, 'reason' => ['code' => 'locked', 'text' => $stop], 'source' => $source, 'groups' => [], 'reasons' => [], 'moveIn' => null];
@@ -79,8 +76,8 @@ class ReplacementMoveService
         $german = $this->actorResolver->resolve($context)->german;
         $job = $this->job($jobId, $context, $german);
         $sorted = StepFlow::sorted($job->getSteps() ?? []);
-        $current = self::current($job, $sorted);
-        $stop = $this->stop($current, $german);
+        $current = ReplacementToolbox::current($job, $sorted);
+        $stop = ReplacementToolbox::stop($current, $german);
         if ($current === null || $stop !== null) {
             throw OpusException::moveNotPossible($job->getId(), (string) $stop, $german);
         }
@@ -105,7 +102,7 @@ class ReplacementMoveService
         $before = $this->moveService->snapshot($job->getId());
         if (\in_array($to, [self::TARGET_SERVICE, self::TARGET_ARTWORK], true)) {
             $hold = $current->getStatus() !== StepStatus::BLOCKED;
-            $note = \sprintf($german ? 'Ersatz %s zurück an %s' : 'Replacement %s back to %s', $job->getJobNumber(), $target['name']) . ($reason !== '' ? ': ' . $reason : '');
+            $note = \sprintf($german ? 'Ersatz %s verschoben an %s' : 'Replacement %s moved to %s', $job->getJobNumber(), $target['name']) . ($reason !== '' ? ': ' . $reason : '');
             $this->stepService->block($current->getId(), $current->getStatus(), BlockReason::OTHER, $note, $context, null, $hold, null);
             if ($hold) {
                 $this->moveService->remember($moveId, $job->getId(), $before);
@@ -123,11 +120,31 @@ class ReplacementMoveService
         return ['moveId' => $moveId, 'undoable' => true];
     }
 
+    /**
+     * 0.33: „Zurückgeben“ an die Station, von der der Auftrag kam; das Ziel wählt der Server (wie Ordo `POST /position/{id}/return`).
+     *
+     * @param array<string, mixed> $body {confirmWarnings?}
+     *
+     * @return array{moveId: string, undoable: bool}
+     */
+    public function giveBack(string $jobId, array $body, Context $context): array
+    {
+        $german = $this->actorResolver->resolve($context)->german;
+        $job = $this->job($jobId, $context, $german);
+        $sorted = StepFlow::sorted($job->getSteps() ?? []);
+        $target = ReplacementToolbox::returnTarget($sorted, ReplacementToolbox::current($job, $sorted));
+        if ($target === null) {
+            throw OpusException::moveNotPossible($job->getId(), $german ? 'Kam nicht von einer anderen Station.' : 'Did not come from another station.', $german);
+        }
+
+        return $this->move($jobId, ['toStationId' => $target['stationId'], 'reason' => $german ? 'Zurückgegeben' : 'Returned', 'confirmWarnings' => $body['confirmWarnings'] ?? false], $context);
+    }
+
     public function undo(string $jobId, string $moveId, Context $context): void
     {
         $german = $this->actorResolver->resolve($context)->german;
         $job = $this->job($jobId, $context, $german);
-        $current = self::current($job, StepFlow::sorted($job->getSteps() ?? []));
+        $current = ReplacementToolbox::current($job, StepFlow::sorted($job->getSteps() ?? []));
         try {
             $row = Uuid::isValid(strtolower($moveId)) ? $this->connection->fetchOne('SELECT state_before FROM ld_opus_ordo_move WHERE job_id = :job AND move_id = :move',
                 ['job' => Uuid::fromHexToBytes($job->getId()), 'move' => Uuid::fromHexToBytes(strtolower($moveId))]) : false;
@@ -202,8 +219,8 @@ class ReplacementMoveService
             'more' => false,
         ];
         $labels = $german
-            ? ['back' => 'Zurück an', 'same' => 'Gleiche Arbeit, andere Maschine', 'handover' => 'Abgeben an']
-            : ['back' => 'Back to', 'same' => 'Same work, other machine', 'handover' => 'Hand over to'];
+            ? ['back' => 'Frühere Schritte', 'same' => 'Gleiche Arbeit, andere Maschine', 'handover' => 'Andere Stationen']
+            : ['back' => 'Earlier steps', 'same' => 'Same work, other machine', 'handover' => 'Other stations'];
         $groups = [];
         foreach ($labels as $key => $label) {
             $targets = array_map(static fn (string $id) => $target($id, (string) $data['stations'][$id]['name'], (int) ($counts[$id]['waiting'] ?? 0), $warnings[$id] ?? null, null), $found[$key]);
@@ -232,25 +249,5 @@ class ReplacementMoveService
         }
 
         return $job;
-    }
-
-    /**
-     * @param list<OpusJobStepEntity> $sorted
-     */
-    private static function current(OpusJobEntity $job, array $sorted): ?OpusJobStepEntity
-    {
-        return \in_array($job->getStatus(), [JobStatus::DONE, JobStatus::CANCELLED], true) ? null : StepFlow::current($sorted);
-    }
-
-    private function stop(?OpusJobStepEntity $current, bool $german): ?string
-    {
-        if ($current === null) {
-            return $german ? 'Dieser Auftrag ist abgeschlossen.' : 'This work order is completed.';
-        }
-        if ($current->getStatus() === StepStatus::BLOCKED && \in_array($current->getBlockReasonCode(), self::LOCKED, true)) {
-            return ($german ? 'Der Auftrag ist angehalten: ' : 'The work order is on hold: ') . ($current->getBlockReason() ?? '–');
-        }
-
-        return null;
     }
 }

@@ -3,6 +3,7 @@ import { COLUMNS, REFRESH_MS, isDueSoon, permittedActions } from '../../constant
 import { formatDateTime, formatTime } from '../../../../ld-admin-design/format';
 import { onMoved } from '../../../../ld-admin-design/move';
 import { clearChecklistDraft } from '../lu-checklist';
+import { ALL, bulkClient, moveId, moveProps } from '../../move';
 
 /**
  * Testtag 15.12. (A4): Filter „Heute fällig“/„Alle“ merkt sich der Browser je Benutzer; ohne gemerkte Wahl öffnet die Station
@@ -69,7 +70,7 @@ const { Mixin } = Shopware;
  * wirkt auch ohne Klick ins Feld (schnelle Tasten + Enter, nicht in Eingabefeldern; ohne offenen Dialog).
  * Welle 5 (Admin-Design 4.4, DESIGN.md 7.30): Filter, Suche/Scan und Sonderfunktionen in ldd-station-bar; „Heute fällig“ ist ein
  * Filter (zählt in der Leiste, „Zurücksetzen“ zeigt alles); die Erklärung ist eingeklappt; Maschinenwahl als ldd-picker.
- * 0.31: Karten markieren (Häkchen) und die Markierten zusammen auf eine andere Maschine legen (lu-relocate-modal) oder verschieben.
+ * 0.31: Karten markieren (Häkchen) und die Markierten zusammen verschieben (0.33: Werkzeugkasten, move.js bulkClient).
  * Testtag 15.12.: Filterwahl gemerkt, ohne Wahl ungefiltert (A4); „Heute fertig“ ist keine eigene Spalte mehr, sondern ein
  * eingeklappter Streifen unter „Wartet“/„In Arbeit“ (ldd-section, offen/zu gemerkt) mit schlichter Liste (A8).
  */
@@ -190,10 +191,15 @@ export default {
 
     <div v-if="selectedItems.length" class="lu-station-view__marked" role="toolbar" :aria-label="$tc('ld-opus.mark.count', selectedItems.length, { n: selectedItems.length })">
         <strong>{{ $tc('ld-opus.mark.count', selectedItems.length, { n: selectedItems.length }) }}</strong>
-        <mt-button v-if="canRelocate && hasOtherMachine" size="small" variant="primary" @click="relocating = selectedItems.map((i) => i.stepId)">
-            <mt-icon name="regular-shuffle" size="12px" /> {{ $tc('ld-opus.mark.relocate') }}
-        </mt-button>
-        <ldd-move v-if="markedMove" v-bind="markedMove" @moved="afterMove" />
+        <!-- 0.33 (DESIGN.md 7.53): derselbe Werkzeugkasten wie an der Karte, für alle markierten -->
+        <ldd-position-tools :move="marked.move" :move-button="marked.moveButton" :return-button="marked.returnButton" :busy="!!busyStep || !!bulk" @moved="afterMove">
+            <template #next>
+                <mt-button size="small" variant="primary" class="is--main" :disabled="!markedFinish.items.length || !!busyStep" @click="openMarked">
+                    <mt-icon name="regular-checkmark-s" size="12px" /> {{ $tc('ld-opus.mark.finish', 0, { n: markedFinish.items.length }) }}
+                </mt-button>
+            </template>
+        </ldd-position-tools>
+        <span v-if="marked.hint" class="ldd-muted">{{ marked.hint }}</span>
         <mt-button size="small" variant="secondary" @click="selected = []">{{ $tc('ld-opus.mark.clear') }}</mt-button>
     </div>
 
@@ -228,7 +234,7 @@ export default {
                 @unblock="unblocking = $event"
                 @reroute="rerouting = $event"
                 @open="$emit('open-job', $event.job.id)"
-                @configuration="showConfiguration"
+                @ticket="showTicket"
             />
             <!-- U1 (Korrekturen vor Neuaufbau): Blendet der Vorfilter „Heute fällig“ alles in „Wartet“ aus, nennt der leere
                  Zustand den Filter und bietet „Alle zeigen“ an, statt „Kein Job wartet“ zu behaupten -->
@@ -290,18 +296,21 @@ export default {
         />
     </div>
 
-    <div v-if="configuration">
-        <lu-configuration-modal
-            :key="configuration.item.stepId + configuration.action"
-            :job-id="configuration.item.job.id"
-            :job-number="configuration.item.job.jobNumber"
-            :step-id="configuration.item.stepId"
+    <div v-if="ticket">
+        <lu-ticket-modal
+            :key="ticket.item.stepId + ticket.action"
+            :job-id="ticket.item.job.id"
+            :job-number="ticket.item.job.jobNumber"
+            :step-id="ticket.item.stepId"
             :station-id="station.id"
-            :version="configurationVersion"
-            :changed-job="configuration.job"
-            :action="configuration.action"
-            @close="configuration = null"
+            :version="ticketCard ? ticketCard.configurationVersion : null"
+            :outdated="!!(ticketCard || ticket.item).ticketOutdated"
+            :can-print="mayWork"
+            :changed-job="ticket.job"
+            :action="ticket.action"
+            @close="ticket = null"
             @retry="retryChanged"
+            @printed="load"
         />
     </div>
 
@@ -330,17 +339,6 @@ export default {
             :busy="busyStep === unblocking.stepId"
             @close="unblocking = null"
             @confirm="unblock"
-        />
-    </div>
-
-    <div v-if="relocating">
-        <lu-relocate-modal
-            :station-id="station.id"
-            :station-name="station.name"
-            :step-ids="relocating"
-            @close="relocating = null"
-            @changed="load"
-            @done="relocating = null; selected = []"
         />
     </div>
 
@@ -391,7 +389,7 @@ export default {
         canWork: { type: Boolean, default: false },
         /** Welle 5: Maschinen der Ordo-Station [{ id, name, icon, open }] für die Maschinenwahl (ldd-picker); null = eine Maschine */
         machines: { type: Array, default: null },
-        /** gibt es eine zweite Maschine für dieselbe Arbeit? Sonst kein „Andere Maschine“ */
+        /** gibt es eine zweite Maschine für dieselbe Arbeit? */
         hasOtherMachine: { type: Boolean, default: true },
     },
 
@@ -407,8 +405,8 @@ export default {
             // B4: „Heute fällig“ (überfällig, heute, ohne Termin) bzw. „Alle“; Testtag 15.12. (A4): gemerkt, Vorgabe „Alle“
             showAll: readShowAll(),
             busyStep: null,
-            /** 0.32: offenes Fenster „Konfiguration“ { item, job (nur nach 409), action } */
-            configuration: null,
+            /** 0.33: offenes Fenster „Laufzettel“ { item, job (nur nach 409), action } */
+            ticket: null,
             finishing: null,
             // Gesamttest 21.12. (2610057): eben abgeschlossene Schritte, bis eine danach gestartete Ladung sie nicht mehr zeigt –
             // sonst steht „Fertig“ noch Sekunden auf der Karte und ein zweiter Klick öffnet den Dialog erneut
@@ -416,9 +414,8 @@ export default {
             blocking: null,
             unblocking: null,
             rerouting: null,
-            // 0.31: markierte Karten (Schritt-IDs) und die, die gerade verlegt werden
+            // 0.31: markierte Karten (Schritt-IDs)
             selected: [],
-            relocating: null,
             modalError: null,
             // 0.11: Prüfliste des Schritts im Dialog (aus der Akte), vorgewählte Abweichungen, Umleit-Vorschlag
             stepChecklist: null,
@@ -445,19 +442,47 @@ export default {
         selectedItems() {
             return this.columns.flatMap((column) => column.items).filter((item) => this.selected.includes(item.stepId));
         },
-        /** Verlegen darf, wer den Weg an dieser Station ändern darf; der Server prüft es noch einmal. */
+        /** Auf eine andere Maschine schieben darf, wer den Weg an dieser Station ändern darf; der Server prüft es noch einmal. */
         canRelocate() {
             const acl = Shopware.Service('acl');
             const level = this.queue?.station?.effectiveRouteLevel ?? this.station.effectiveRouteLevel ?? 'view';
             return this.mayWork && (acl.can('ld_opus.planner') || acl.can('ld_opus.route_all') || (acl.can('ld_opus.route') && level !== 'view'));
         },
-        /** „Verschieben“ für alle Markierten; null, wenn einer keine Ordo-Position hat (Ersatz, noch nicht dran). */
-        markedMove() {
-            const items = this.selectedItems;
-            return items.length && items.every((item) => item.ordoPositionId) ? {
-                positionIds: items.map((item) => item.ordoPositionId),
-                labels: Object.fromEntries(items.map((item) => [item.ordoPositionId, item.job.jobNumber])),
-            } : null;
+        /**
+         * 0.33: Werkzeugkasten für die Markierten. Was sich nicht bewegen lässt, bleibt liegen, mit Hinweis daneben. Eine einzelne Karte
+         * verhält sich wie der Kasten an der Karte.
+         */
+        marked() {
+            const all = this.selectedItems;
+            const items = all.filter((item) => item.moveButton?.mode !== 'none' && (item.ordoPositionId || item.job.kind || this.canRelocate));
+            const reason = all.find((item) => item.moveButton?.mode === 'none')?.moveButton.reason || '';
+            const hint = items.length && items.length < all.length
+                ? this.$tc('ld-opus.mark.partly', 0, { n: items.length, all: all.length, reason }).trim() : '';
+            if (!items.length) {
+                return { move: null, moveButton: all[0]?.moveButton || null, returnButton: all[0]?.returnButton || null, hint };
+            }
+            const single = items.length === 1 ? moveProps(items[0].ordoPositionId, items[0].job, this.mayWork, true) : null;
+            if (single) {
+                return { move: single, moveButton: items[0].moveButton || null, returnButton: items[0].returnButton || null, hint };
+            }
+
+            return {
+                move: {
+                    positionIds: items.map(moveId),
+                    labels: Object.fromEntries(items.map((item) => [moveId(item), item.job.jobNumber])),
+                    client: bulkClient({
+                        stationId: this.station.id, items, tc: this.$tc.bind(this),
+                        canRelocate: this.canRelocate && this.hasOtherMachine,
+                    }),
+                },
+                moveButton: null,
+                returnButton: this.markedReturn(items),
+                hint,
+            };
+        },
+        /** Fertig für alle markierten, soweit erlaubt (Pflicht-Prüfliste einzeln) */
+        markedFinish() {
+            return this.splitByAction(this.selectedItems, 'finish');
         },
         /** Welle 5: „Heute fällig“ und Material zählen als Filter der Stationsleiste (Suche nicht). */
         activeFilters() {
@@ -526,9 +551,9 @@ export default {
             });
             return [...map.values()];
         },
-        /** Kennwert der Karte nach dem letzten Neuladen; das offene Fenster lädt nach, wenn er sich ändert */
-        configurationVersion() {
-            return this.openItems.find((entry) => entry.stepId === this.configuration?.item.stepId)?.configurationVersion || null;
+        /** Karte zum offenen Laufzettel nach dem letzten Neuladen; ändert sich ihr Stand, lädt das Fenster nach */
+        ticketCard() {
+            return this.openItems.find((entry) => entry.stepId === this.ticket?.item.stepId) || null;
         },
         columns() {
             // Testtag 15.12. (A8): „Heute fertig“ steht als Streifen darunter (doneItems), nicht als Spalte
@@ -604,7 +629,7 @@ export default {
         window.addEventListener('keydown', this.onScannerKey, true);
         this.timer = window.setInterval(() => {
             if (document.visibilityState === 'visible' && !this.finishing && !this.blocking && !this.unblocking && !this.rerouting && !this.bulk && !this.busyStep && !this.scanning
-                && !this.relocating && !document.querySelector('dialog[open]')) {
+                && !document.querySelector('dialog[open]')) {
                 this.load();
             }
         }, REFRESH_MS);
@@ -626,8 +651,27 @@ export default {
                 ? this.selected.filter((id) => id !== item.stepId) : [...this.selected, item.stepId];
         },
 
-        afterMove() {
-            this.selected = []; // neu laden: onMoved
+        /** neu laden: onMoved. Was nicht ging, bleibt markiert; „Zurückgeben“ nennt den Grund hier (die Vorlage zeigt nur die gelungenen) */
+        afterMove(event) {
+            const failed = (event?.results || []).filter((result) => !result.ok);
+            this.selected = this.selectedItems.filter((item) => failed.some((result) => (result.positionId || result.id) === moveId(item))).map((item) => item.stepId);
+            if (failed.length && failed.length < event.results.length && !document.querySelector('dialog[open]')) {
+                this.createNotificationWarning({ message: failed.map((result) => `${result.label || ''} ${result.error || ''}`.trim()).join(' ') });
+            }
+        },
+
+        /** „Zurückgeben“ für mehrere: jeder Auftrag geht an die Station, von der er kam */
+        markedReturn(items) {
+            const off = items.find((item) => !item.returnButton?.enabled);
+            const targets = [...new Set(items.map((item) => item.returnButton?.target?.stationName).filter(Boolean))];
+
+            return {
+                positionId: ALL,
+                enabled: !off,
+                text: items.find((item) => item.returnButton?.text)?.returnButton.text || '',
+                reason: off ? [off.job.jobNumber, off.returnButton?.reason].filter(Boolean).join(': ') : null,
+                target: off ? null : { stationId: null, stationName: targets.join(', '), workspaceName: null },
+            };
         },
 
         keepMaterial(items) {
@@ -684,10 +728,13 @@ export default {
 
         /** U3: sichtbare Schritte einer Spalte, die mitgehen, und die, die nicht mitgehen (mit Grund). */
         bulkCandidates(columnKey, action) {
-            const column = this.columns.find((c) => c.key === columnKey);
+            return this.splitByAction(this.columns.find((c) => c.key === columnKey)?.items || [], action);
+        },
+
+        splitByAction(list, action) {
             const items = [];
             const skipped = [];
-            (column?.items || []).forEach((item) => {
+            list.forEach((item) => {
                 if (!permittedActions(item.allowedActions, { canWork: this.mayWork }).includes(action)) {
                     skipped.push({ item, reason: 'notAllowed' });
                 } else if (action === 'finish' && item.checklist?.required) {
@@ -702,6 +749,11 @@ export default {
         openBulk(mode) {
             const { items, skipped } = mode === 'start' ? this.bulkStart : this.bulkFinish;
             this.bulk = { mode, items: [...items], skipped: [...skipped], busy: false, progress: null };
+        },
+
+        openMarked() {
+            const { items, skipped } = this.markedFinish;
+            this.bulk = { mode: 'finish', items: [...items], skipped: [...skipped], busy: false, progress: null };
         },
 
         /** U3: nacheinander ausführen (Vertrag hat keinen Sammel-Endpunkt); 409/Fehler je Job sammeln, dann eine Meldung. */
@@ -756,8 +808,8 @@ export default {
             }
         },
 
-        showConfiguration(item) {
-            this.configuration = { item, job: null, action: 'start' };
+        showTicket(item) {
+            this.ticket = { item, job: null, action: 'start' };
         },
 
         /** 0.32: Die Karte zeigte einen alten Stand. Nichts ist gestartet; das Fenster zeigt die neuen Werte. */
@@ -766,15 +818,15 @@ export default {
             if (code !== 'OPUS__CONFIGURATION_CHANGED' || !meta?.job) {
                 return false;
             }
-            this.configuration = { item, job: meta.job, action };
+            this.ticket = { item, job: meta.job, action };
             return true;
         },
 
         /** Neue Werte gesehen: dieselbe Aktion mit dem aktuellen Stand; mit Prüfliste zurück in den Fertig-Dialog. */
         async retryChanged(step) {
-            const { item, action } = this.configuration;
+            const { item, action } = this.ticket;
             const fresh = { ...item, status: step.status, configurationVersion: step.configurationVersion };
-            this.configuration = null;
+            this.ticket = null;
             await this.$nextTick();
             if (action === 'start') {
                 await this.start(fresh);
@@ -879,7 +931,7 @@ export default {
             if (!this.mayWork || (typingTarget(event.target) && !inScanField) || event.ctrlKey || event.altKey || event.metaKey) {
                 return;
             }
-            if (this.finishing || this.configuration || this.blocking || this.unblocking || this.rerouting || this.bulk || this.gangCreating || this.relocating
+            if (this.finishing || this.ticket || this.blocking || this.unblocking || this.rerouting || this.bulk || this.gangCreating
                 || document.querySelector('dialog[open]')) {
                 return;
             }

@@ -309,6 +309,14 @@ const api = {
         );
     },
 
+    /** 0.33: Laufzettel als HTML, frisch aus dem aktuellen Stand, legt kein Dokument an */
+    ticketPreview(jobId) {
+        return call(
+            () => { throw demoUnavailable(404); },
+            (h, o) => h.get(`${BASE}/job/${jobId}/ticket-preview`, o),
+        );
+    },
+
     ticket(jobId) {
         // Das PDF entsteht synchron; der erste Laufzettel nach einem Cache-Leeren braucht im Test 46 s. Mit den 30 s des
         // Admin-Clients bräche die Oberfläche ab, der Server legte den Laufzettel trotzdem an (beim Wiederholen doppelt).

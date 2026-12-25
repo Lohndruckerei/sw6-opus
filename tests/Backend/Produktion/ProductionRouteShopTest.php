@@ -590,6 +590,25 @@ try {
     $check($rows['format']['value'] === '80 × 80 mm' && $rows['quantity']['ordered'] === null && isset($rows['option:schnitt']) && $akte['lineItem']['material']['label'] === 'ZR Folie weiß', 'übrige Werte unverändert, lineItem bleibt die Bestellung', $rows);
     $ticket = array_column(JobTicketData::build($akte, null, null, 'de-DE', new \DateTimeImmutable())['configuration'], 'value', 'label');
     $check($ticket['Material'] === $new . ' (bestellt: ZR Folie weiß)' && $ticket['Laminat'] === '3J glänzend (bestellt: Laminat matt)', 'Laufzettel: dieselben Werte', $ticket);
+    // 0.33: Änderungen und „Bestellt“ auf dem Laufzettel, veraltet nach einer Änderung
+    $sheet = JobTicketData::build($akte, null, null, 'de-DE', new \DateTimeImmutable());
+    $changes = array_column($sheet['changes'], null, 'label');
+    $check(($changes['Material']['value'] ?? null) === $new && $changes['Material']['ordered'] === 'ZR Folie weiß' && $changes['Material']['by'] !== '' && $changes['Material']['at'] !== null
+        && ($changes['Laminat']['ordered'] ?? null) === 'Laminat matt' && count($sheet['changes']) === 2, 'Laufzettel: jede Änderung einmal, mit jetzt, bestellt, wer, wann', $sheet['changes']);
+    $check((array_column($sheet['ordered'], 'value', 'label')['Material'] ?? null) === 'ZR Folie weiß' && count($sheet['ordered']) === count($akte['configuration']), 'Laufzettel: ganze bestellte Konfiguration', $sheet['ordered']);
+    $clean = JobTicketData::build($reader->job($k2 = $job(), $admin), null, null, 'de-DE', new \DateTimeImmutable());
+    $check($clean['changes'] === [] && $clean['ordered'] === [], 'ohne Änderung: „wie bestellt“', [$clean['changes'], $clean['ordered']]);
+    $print = fn (string $id) => $conn->executeStatement('UPDATE ld_opus_job SET ticket = ? WHERE id = UNHEX(?)', [json_encode(['documentId' => str_repeat('a', 32), 'documentNumber' => '1', 'deepLinkCode' => 'x', 'createdAt' => '2026-12-25T10:00:00+01:00', 'createdBy' => null, 'qr' => true, 'jobSheet' => null, 'version' => $reader->ticketVersion($reader->load($id, $admin))]), $id]);
+    $outdated = fn (string $id) => [$reader->job($id, $admin)['ticket']['outdated'], $cardAt($s['rip'], $id, $admin)['ticketOutdated']];
+    $check($reader->job($k2, $admin)['ticket'] === null && $cardAt($s['rip'], $k2, $admin)['ticketOutdated'] === false, 'nie gedruckt: nicht veraltet');
+    $print($k2);
+    $check($outdated($k2) === [false, false], 'gedruckt: aktuell', $outdated($k2));
+    $first = $at($routes->read($k2, $admin), 'rip'); $steps->start($first['id'], 'waiting', $admin);
+    $check($outdated($k2) === [false, false], 'nur begonnen: Laufzettel bleibt aktuell');
+    $save($k2, ['druck' => ['settings' => ['zr_mat' => $new]]]);
+    $check($outdated($k2) === [true, true], 'geändert: Karte und Akte melden „veraltet“', $outdated($k2));
+    $print($k2);
+    $check($outdated($k2) === [false, false], 'neu gedruckt: wieder aktuell');
     $list = array_column(array_values(array_filter($akte['steps'], fn ($x) => $x['id'] === $card['stepId']))[0]['checklist']['items'] ?? [], 'expectedLabel', 'key');
     $check($list === ['material' => $new, 'lam' => '3J glänzend'], 'Prüfliste: Sollwerte nach dem aktuellen Stand', $list);
     // Filter und Suche der Liste
@@ -622,6 +641,8 @@ try {
     $w = $job();
     $save($w, ['lam' => ['drop' => true]]);
     $rows = array_column($reader->job($w, $admin)['configuration'], null, 'key');
+    $dropped = array_column(JobTicketData::build($reader->job($w, $admin), null, null, 'de-DE', new \DateTimeImmutable())['changes'], 'value', 'label');
+    $check($dropped === ['Laminat' => 'entfällt'], 'Laufzettel: weggelassenes Laminat steht einmal unter „GEÄNDERT“', $dropped);
     $check($rows['option:laminat']['value'] === 'entfällt' && $rows['option:laminat']['ordered'] === 'Laminat matt' && $gangReader->sheet($reader->load($w, $admin))['laminate']['key'] === GangReader::NO_LAMINATE, 'Laminieren weggelassen: „entfällt“, zählt als ohne Laminat', $rows['option:laminat']);
     $save($w, ['rip' => ['settings' => ['zr_mat' => $new]]]);
     $save($w, ['rip' => ['settings' => ['zr_mat' => 'ZR Folie weiß']]]);

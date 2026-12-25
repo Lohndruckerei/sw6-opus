@@ -78,6 +78,27 @@ try {
     $u = $fail(fn () => $moves->undo($id, $r['moveId'], $admin));
     $check($u === null && $shape() === $before, 'Rückgängig: Weg wie davor', $u);
 
+    // 0.33: Werkzeugkasten und „Zurückgeben“
+    $reader = $c->get(\Lohndruckerei\Opus\Service\JobReader::class);
+    $akte = $reader->job($id, $admin);
+    $check($akte['moveButton'] === ['mode' => 'move', 'text' => 'Verschieben', 'reason' => null] && $akte['returnButton']['enabled'] && $akte['returnButton']['text'] === 'Zurückgeben' && $akte['returnButton']['target']['via'] === 'path' && $akte['moveOut'] === null, 'Werkzeugkasten: Verschieben und Zurückgeben an ' . ($akte['returnButton']['target']['stationName'] ?? '–'), [$akte['moveButton'], $akte['returnButton']]);
+    $card = null;
+    foreach (['waiting', 'inProgress', 'blocked'] as $col) { foreach ($reader->queue($cur()['station']['id'], [], $admin)[$col] ?? [] as $q) { if ($q['job']['id'] === $id) { $card = $q; } } }
+    $check($card !== null && $card['moveButton'] === $akte['moveButton'] && $card['returnButton'] === $akte['returnButton'], 'Karte: dieselben Felder wie die Akte', $card['returnButton'] ?? null);
+    $r = $moves->giveBack($id, ['confirmWarnings' => true], $admin);
+    $check($cur()['station']['id'] === $akte['returnButton']['target']['stationId'], 'Zurückgeben: Auftrag liegt an der Station, von der er kam', $cur());
+    $u = $fail(fn () => $moves->undo($id, $r['moveId'], $admin));
+    $check($u === null && $shape() === $before, 'Zurückgeben rückgängig: Weg wie davor', $u);
+    // Laufzettel: Vorschau legt nichts an, Druck merkt sich den Stand
+    $tickets = $c->get(\Lohndruckerei\Opus\Document\JobTicketService::class);
+    $docs = fn () => (int) $conn->fetchOne('SELECT COUNT(*) FROM document');
+    $n = $docs();
+    $view = $tickets->preview($id, $admin);
+    $check($view['jobNumber'] === $job['jobNumber'] && str_contains($view['html'], $job['jobNumber']) && str_contains($view['html'], 'lo-ticket') && $docs() === $n, 'Vorschau des Laufzettels ohne neues Dokument', substr($view['html'], 0, 200));
+    @mkdir('/tmp/opus-out-ticket', 0777, true); file_put_contents('/tmp/opus-out-ticket/vorschau.html', $view['html']); file_put_contents('/tmp/opus-out-ticket/vorschau.json', json_encode(['html' => '<div></div>'] + $view));
+    $pdf = $tickets->generate($id, $admin);
+    $check($pdf['outdated'] === false && !isset($pdf['version']) && $docs() === $n + 1 && $reader->job($id, $admin)['ticket']['outdated'] === false, 'Drucken: Dokument angelegt, Laufzettel aktuell', $pdf);
+
     $warn = array_values(array_filter($by('handover'), fn ($v) => $v['warning'] !== null))[0] ?? null;
     $check($warn !== null && str_contains((string) $fail(fn () => $moves->move($id, ['toStationId' => $warn['stationId']], $admin)), 'OPUS__MOVE_WARNING') && $shape() === $before, 'Ziel mit Warnung: ohne Bestätigung nichts geändert', $by('handover'));
 

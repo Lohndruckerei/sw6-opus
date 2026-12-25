@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Document;
 
+use Lohndruckerei\Opus\Service\JobReader;
+use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
+use Twig\Environment;
 use Lohndruckerei\Opus\Core\Content\Job\OpusJobCollection;
 use Lohndruckerei\Opus\Core\Content\Log\OpusLogCollection;
 use Lohndruckerei\Opus\Service\ActorResolver;
@@ -35,6 +38,10 @@ class JobTicketService
         private readonly JobTicketSheetFinder $sheetFinder,
         private readonly ActorResolver $actorResolver,
         private readonly EntityRepository $documentRepository,
+        private readonly JobReader $jobReader,
+        private readonly JobTicketRenderer $renderer,
+        private readonly TemplateFinder $templateFinder,
+        private readonly Environment $twig,
     ) {
     }
 
@@ -54,6 +61,8 @@ class JobTicketService
         // Als Automatik erzeugen (wie Proba): Shopware legt eine Version der Bestellung an; der Mitarbeiter braucht dafür
         // keine Rechte auf die Bestellung. Wer gedruckt hat, steht im Opus-Protokoll.
         $system = new Context(new SystemSource(), [], $context->getCurrencyId(), $context->getLanguageIdChain(), $context->getVersionId());
+        $fresh = $this->jobReader->load($jobId, $system) ?? $job;
+        [$version, $revision] = [$this->jobReader->ticketVersion($fresh), $fresh->getRevision()];
         $operation = new DocumentGenerateOperation($job->getOrderId(), 'pdf', ['custom' => ['ldOpusJobId' => $jobId, 'ldOpusJobNumber' => $job->getJobNumber()] + ($actor->type === 'user' ? ['ldOpusLocale' => $actor->german ? 'de-DE' : 'en-GB'] : [])]);
         $result = $this->documentGenerator->generate(JobTicketRenderer::TYPE, [$job->getOrderId() => $operation], $system);
         $errors = $result->getErrors();
@@ -79,9 +88,11 @@ class JobTicketService
             'qr' => QrCode::available(),
             'jobSheet' => $jobSheet,
         ];
+        // 0.33: welcher Stand ist gedruckt? Vor dem Drucken gelesen: Eine Änderung währenddessen macht den Zettel veraltet, nie umgekehrt
+        $stored = $ticket + ['version' => $version, 'revision' => $revision];
 
-        $system->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($jobId, $ticket, $jobSheet, $actor): void {
-            $this->ldOpusJobRepository->update([['id' => $jobId, 'ticket' => $ticket]], $c);
+        $system->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($jobId, $ticket, $stored, $jobSheet, $actor): void {
+            $this->ldOpusJobRepository->update([['id' => $jobId, 'ticket' => $stored]], $c);
             $this->ldOpusLogRepository->create([[
                 'jobId' => $jobId,
                 'action' => 'job.ticket',
@@ -92,7 +103,27 @@ class JobTicketService
             ]], $c);
         });
 
-        return $ticket;
+        return $ticket + ['outdated' => false];
+    }
+
+    /**
+     * 0.33: Laufzettel zum Ansehen, immer frisch aus dem aktuellen Stand; legt kein Dokument an. Derselbe Block der Vorlage wie im PDF.
+     *
+     * @return array{jobId: string, jobNumber: string, revision: int, generatedAt: string, html: string}
+     */
+    public function preview(string $jobId, Context $context): array
+    {
+        $german = $this->actorResolver->resolve($context)->german;
+        $job = Uuid::isValid($jobId) ? $this->jobReader->load($jobId, $context) : null;
+        if ($job === null) {
+            throw OpusException::jobNotFound($jobId, $german);
+        }
+        $data = $this->renderer->data($jobId, $german ? 'de-DE' : 'en-GB', $context);
+        $this->templateFinder->reset();
+        $html = $this->twig->load($this->templateFinder->find(JobTicketRenderer::TEMPLATE))
+            ->renderBlock('document_body', ['ldOpus' => $data, 'config' => ['documentNumber' => null], 'preview' => true]);
+
+        return ['jobId' => $job->getId(), 'jobNumber' => $job->getJobNumber(), 'revision' => $data['revision'], 'generatedAt' => (string) OpusTime::dateTime(OpusTime::now()), 'html' => $html];
     }
 
     /**

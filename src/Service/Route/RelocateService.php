@@ -424,7 +424,7 @@ class RelocateService
     private function lockedMessage(OpusJobEntity $job, OpusJobStepEntity $step, array $item, bool $german): ?string
     {
         if ($item['shipping'] || $item['dataCheck']) {
-            return $german ? 'Dieser Schritt lässt sich nicht auf eine andere Maschine legen.' : 'This step cannot be moved to another machine.';
+            return $german ? 'Dieser Schritt lässt sich nicht verschieben.' : 'This step cannot be moved.';
         }
         if ($step->getStatus() === StepStatus::BLOCKED && \in_array($step->getBlockReasonCode(), self::LOCKED_REASONS, true)) {
             return ($german ? 'Gerade gesperrt: ' : 'Currently locked: ') . ($step->getBlockReason() ?? BlockReason::label((string) $step->getBlockReasonCode(), $german));

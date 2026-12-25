@@ -135,7 +135,7 @@ class OpusException extends HttpException
             self::STATION_HAS_WORK,
             $german ? 'Station hat noch Arbeit' : 'Station still has work',
             $german
-                ? \sprintf('An „%s“ %s noch %d %s. Bitte zuerst auf eine andere Maschine verlegen.', $stationName, $n === 1 ? 'liegt' : 'liegen', $n, $n === 1 ? 'Arbeitsgang' : 'Arbeitsgänge')
+                ? \sprintf('An „%s“ %s noch %d %s. Bitte die Aufträge zuerst verschieben.', $stationName, $n === 1 ? 'liegt' : 'liegen', $n, $n === 1 ? 'Arbeitsgang' : 'Arbeitsgänge')
                 : \sprintf('“%s” still has %d open %s. Please move the work to another machine first.', $stationName, $n, $n === 1 ? 'step' : 'steps'),
             ['stationId' => $stationId, 'openWork' => $openWork],
         );
