@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.21.0 (e6dfe96) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.22.0 (a448ef8) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { orderTarget } from './orders';
 
 export const STATES = ['ok', 'warn', 'err', 'off'];

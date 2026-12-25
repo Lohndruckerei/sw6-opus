@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.21.0 (e6dfe96) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.22.0 (a448ef8) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Kartenliste (ab 4.12, DESIGN.md 7.41): Liste aus `ldd-work-card`, an jeder Station gleich: Sammelleiste, „Alle auswählen“, Blättern **und**
  * „Mehr laden“, Leerzustand. Das Plugin liefert die Einträge und baut die Karten im Slot `card`.
@@ -13,8 +13,10 @@
  *
  * - **Auswahl** (`v-model:selected`, Array von Schlüsseln): „Alle auswählen“ wählt die gezeigten Einträge; Slot `card` bekommt `selected` und `toggle(on)`.
  *   Bei gruppierten Karten (`ldd-work-card positions`) mit `:selection-keys="(item) => item.positions.map((p) => p.id)"` zählen Auswahl, „Alle auswählen“ und Zähler je Position (4.14); `toggle(on)` setzt alle Positionen der Karte.
- * - **Sammelleiste** erscheint bei Auswahl: „{n} gewählt“, `Auswahl aufheben` und der Hauptknopf `bulk` (Props von `ldd-next-step`, mit `next-label`
- *   „Weiter an {Station} ({n})“) → Ereignis `next-all`. Slot `bulk` für weitere Sammelaktionen.
+ * - **Sammelleiste** erscheint bei Auswahl: „{n} gewählt“, `Auswahl aufheben`, dann wie an Karte und Akte „Weiter an …“, „Verschieben“ (Prop `move`,
+ *   `positionIds` = Auswahl), Slot `bulk` für weitere Sammelaktionen. „Weiter“ → Ereignis `next-all` mit den gewählten Schlüsseln.
+ *   Ab 4.22 mit `:next-step-of="(item, key) => item.nextStep"` (dasselbe Objekt wie `next-step` der Karte): Knopf „Weiter an {Station} ({n})“ bzw.
+ *   „Fertig ({n})“ nur, wenn alle Gewählten denselben Schritt haben und keiner einen Grund braucht, sonst ein Hinweis. Ohne die Prop wie bisher `next-label`.
  * - **Blättern und Mehr laden:** `total`, `page`, `limit` → Seitenschalter unten (Ereignis `page`) und „Mehr laden“, solange nicht alles gezeigt wird (`more`).
  * - Tastatur: Pfeil auf/ab wechselt zwischen Karten, Leertaste wählt (Scanner: das Plugin ruft `select(key)`, z. B. `ref.select('2610019')`).
  */
@@ -30,11 +32,13 @@ export default {
             <span class="ldd-work-list__count">{{ $tc('ldd-design.workList.selected', selected.length, { count: selected.length }) }}</span>
             <button type="button" class="ldd-work-list__clear" @click="$emit('update:selected', [])">{{ $tc('ldd-design.workList.clear') }}</button>
             <span class="ldd-work-list__spacer"></span>
-            <slot name="bulk" />
-            <mt-button v-if="nextLabel" size="small" variant="primary" :disabled="loading" @click="$emit('next-all', selected)">
-                <mt-icon name="regular-long-arrow-right" size="12px" />
-                {{ $tc('ldd-design.workList.nextAll', 0, { station: nextLabel, count: selected.length }) }}
+            <mt-button v-if="bulk.text" size="small" variant="primary" class="ldd-work-list__next" :disabled="loading" @click="$emit('next-all', selected)">
+                <mt-icon :name="bulk.final ? 'regular-checkmark' : 'regular-long-arrow-right'" size="12px" />
+                {{ bulk.text }}
             </mt-button>
+            <span v-else-if="bulk.hint" class="ldd-work-list__hint" role="status">{{ bulk.hint }}</span>
+            <ldd-move v-if="move" v-bind="{ positionIds: selected, ...move }" :disabled="loading || !!move.disabled" @moved="$emit('moved', $event)" />
+            <slot name="bulk" />
         </template>
     </div>
 
@@ -60,7 +64,7 @@ export default {
 
     mixins: [Shopware.Mixin.getByName('ldd-design')],
 
-    emits: ['update:selected', 'next-all', 'page', 'more'],
+    emits: ['update:selected', 'next-all', 'page', 'more', 'moved'],
 
     props: {
         items: { type: Array, default: () => [] },
@@ -73,6 +77,10 @@ export default {
         loading: { type: Boolean, default: false },
         /** Name der nächsten Station für die Sammelleiste: „Weiter an {Station} ({n})“ */
         nextLabel: { type: String, default: '' },
+        /** 4.22: `(item, key) => next-step` der Karte bzw. Position; hat Vorrang vor `nextLabel` */
+        nextStepOf: { type: Function, default: null },
+        /** 4.22: Props für `ldd-move` ({ labels, workspaceId, … }); `positionIds` ist ohne Angabe die Auswahl */
+        move: { type: Object, default: null },
         /**
          * Auswahl je Position (4.14): `(item) => [positionId, …]` für gruppierte Karten. „Alle auswählen“ und der Zähler
          * arbeiten dann mit diesen Schlüsseln statt mit dem `item-key` der Karte; ohne Angabe wie bisher ein Schlüssel je Karte.
@@ -83,6 +91,35 @@ export default {
     computed: {
         pages() {
             return this.limit > 0 ? Math.ceil(this.total / this.limit) : 1;
+        },
+
+        /** Sammel-„Weiter“: Knopftext oder Hinweis, warum es keinen gibt */
+        bulk() {
+            const count = this.selected.length;
+            const to = (station) => this.$tc('ldd-design.workList.nextAll', 0, { station, count });
+            if (!this.nextStepOf) {
+                return { text: this.nextLabel ? to(this.nextLabel) : '' };
+            }
+            const items = new Map(this.items.flatMap((item) => this.keysOf(item).map((key) => [key, item])));
+            // nicht geladene Schlüssel (andere Seite) lassen sich nicht prüfen
+            const steps = this.selected.map((key) => (items.has(key) ? this.nextStepOf(items.get(key), key) : null));
+            if (!steps.some((step) => step?.next)) {
+                return {};
+            }
+            if (steps.some((step) => !step?.next)) {
+                return { hint: this.$tc('ldd-design.workList.bulkMissing') };
+            }
+            const { label, final } = steps[0].next;
+            if (steps.some((step) => step.next.label !== label || !!step.next.final !== !!final)) {
+                return { hint: this.$tc('ldd-design.workList.bulkDiffers') };
+            }
+            if (steps.some((step) => step.reasonRequired)) {
+                return { hint: this.$tc('ldd-design.workList.bulkReason') };
+            }
+
+            return final
+                ? { final: true, text: this.$tc('ldd-design.workList.finishAll', 0, { count }) }
+                : { text: to(label) };
         },
 
         keys() {

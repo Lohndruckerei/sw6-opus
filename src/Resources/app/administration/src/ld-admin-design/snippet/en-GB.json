@@ -346,7 +346,11 @@
             "shown": "{shown} of {total}",
             "more": "Load more",
             "prev": "Back",
-            "next": "Next"
+            "next": "Next",
+            "finishAll": "Done ({count})",
+            "bulkDiffers": "Continue: different destinations – one at a time",
+            "bulkReason": "Continue: needs a reason – one at a time",
+            "bulkMissing": "Continue: not possible for all – one at a time"
         },
         "dateField": {
             "clear": "Clear date"

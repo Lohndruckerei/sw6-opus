@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.21.0 (e6dfe96) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.22.0 (a448ef8) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Mail und Anrufen (4.2, DESIGN.md 7.24): persönliche Kommunikation läuft über Outlook (`mailto:`) und Starface (`tel:`), geöffnet aus
  * der Akte. Shopware verschickt nur Routine-Mails (Konzept §11.1). Baustein `ldd-contact`; die Hilfen hier für eigene Knöpfe.
