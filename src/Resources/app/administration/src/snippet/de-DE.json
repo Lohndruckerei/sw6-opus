@@ -1425,6 +1425,7 @@
             "gangAdded": "1 weiterer Auftrag geht mit, weil er in derselben Sammelform liegt. | 1 weiterer Auftrag geht mit, weil er in derselben Sammelform liegt. | {n} weitere Aufträge gehen mit, weil sie in derselben Sammelform liegen.",
             "noMachine": "1 Arbeitsgang bleibt hier, dafür passt das Ziel nicht. | 1 Arbeitsgang bleibt hier, dafür passt das Ziel nicht. | {n} Arbeitsgänge bleiben hier, dafür passt das Ziel nicht.",
             "nothing": "Hier liegt gerade nichts, was sich verlegen lässt.",
+            "noOther": "Für diese Arbeit gibt es keine andere Maschine. Mit „Verschieben“ gibst du sie an eine andere Station.",
             "button": "Verlegen | 1 verlegen | {n} verlegen",
             "buttonDeactivate": "Verlegen und abschalten | 1 verlegen und abschalten | {n} verlegen und abschalten",
             "done": "1 Arbeitsgang verlegt. | 1 Arbeitsgang verlegt. | {n} Arbeitsgänge verlegt.",

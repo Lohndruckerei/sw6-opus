@@ -19,6 +19,7 @@ export default {
     <p v-if="error" class="lu-form__error" role="alert">{{ error }}</p>
     <template v-if="plan && !failed.length">
         <p v-if="!steps.length">{{ $tc('ld-opus.relocate.nothing') }}</p>
+        <p v-else-if="!options.length">{{ $tc('ld-opus.relocate.noOther') }}</p>
         <template v-else>
             <p v-if="intro" class="lu-finish__text">{{ intro }}</p>
             <p v-if="gangAdded" class="ldd-muted">{{ $tc('ld-opus.relocate.gangAdded', gangAdded, { n: gangAdded }) }}</p>
@@ -79,7 +80,7 @@ export default {
         },
         /** Markierte und die übrigen Mitglieder ihrer Sammelformen (gehen nur zusammen). */
         steps() {
-            const all = this.plan.steps;
+            const all = this.plan?.steps || [];
             if (!this.stepIds) {
                 return all;
             }

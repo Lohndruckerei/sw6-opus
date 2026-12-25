@@ -25,6 +25,18 @@ export default {
         <a href="#" @click.prevent="load()">{{ $tc('ld-opus.station.reload') }}</a>
     </p>
     <template v-if="view">
+        <!-- vor dem Weg: „Weg bestätigen“ ist damit immer der letzte Handgriff -->
+        <mt-textarea
+            v-if="editable"
+            class="lu-route__all"
+            :model-value="jobInstruction"
+            :label="$tc('ld-opus.route.instructionAll')"
+            :help-text="$tc('ld-opus.route.instructionAllHelp')"
+            :placeholder="$tc('ld-opus.route.instructionAllPlaceholder')"
+            :maxlength="1000"
+            @update:model-value="setJobInstruction"
+        />
+
         <ldd-route
             v-model:open="open"
             :steps="rows"
@@ -96,17 +108,6 @@ export default {
                 </mt-button>
             </template>
         </ldd-route>
-
-        <mt-textarea
-            v-if="editable"
-            class="lu-route__all"
-            :model-value="jobInstruction"
-            :label="$tc('ld-opus.route.instructionAll')"
-            :help-text="$tc('ld-opus.route.instructionAllHelp')"
-            :placeholder="$tc('ld-opus.route.instructionAllPlaceholder')"
-            :maxlength="1000"
-            @update:model-value="setJobInstruction"
-        />
     </template>
 
     <!-- v-if je Dialog auf einem eigenen div (sw-modal hängt sich an body, siehe lu-station-view) -->
@@ -206,6 +207,7 @@ export default {
             return this.editable ? this.view.warnings.filter((w) => w.code !== 'order_deviation' || !known.includes(w.key)) : [];
         },
         rows() {
+            const shown = {};
             return this.view.steps.map((step) => {
                 const key = keyOf(step);
                 const allowed = step.allowedChanges;
@@ -213,9 +215,15 @@ export default {
                 return {
                     key,
                     title: step.process?.label || step.station?.name || '–',
-                    state: step.state,
+                    // übersprungen ist nicht erledigt
+                    state: step.status === 'skipped' ? 'dropped' : step.state,
                     station: step.station,
-                    values: step.fields.filter((f) => f.value !== null && f.value !== '').map((f) => ({
+                    values: step.fields.filter((f) => f.value !== null && f.value !== '').filter((f) => {
+                        // gleicher Wert wie im Schritt davor (z. B. Material): nur einmal nennen
+                        const repeated = shown[f.key] === f.value && !f.deviation && f.origin?.type !== 'manual';
+                        shown[f.key] = f.value;
+                        return !repeated;
+                    }).map((f) => ({
                         label: f.label, value: f.valueLabel ?? String(f.value), manual: f.origin?.type === 'manual', deviation: !!f.deviation,
                     })),
                     instruction: this.instructionOf(key),

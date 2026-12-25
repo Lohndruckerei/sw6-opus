@@ -113,6 +113,7 @@ export default {
                 :station="activeStation"
                 :can-work="canWork"
                 :machines="machineChoices"
+                :has-other-machine="hasOtherMachine"
                 @select-machine="selectStation($event, true)"
                 @open-job="openJob($event, activeStation.id)"
                 @changed="updateStation"
@@ -167,7 +168,7 @@ export default {
     <!-- A3 (Bedienung Runde 2, DESIGN.md 7.17): Ordos Seitenleiste „Auftrag“ neben der Akte, nur wenn Ordo
          sie registriert hat (lose Kopplung über den Namen, Ordo-Vertrag 1.20, 5.11) -->
     <template v-if="orderPanel" #side>
-        <component :is="orderPanel.component" :order-id="orderPanel.orderId" :line-item-id="orderPanel.lineItemId" :station-id="$route.query.station || null" @changed="onOrderPanelChanged" />
+        <component :is="orderPanel.component" :order-id="orderPanel.orderId" :line-item-id="orderPanel.lineItemId" :station-id="$route.query.station || null" :hide-move="orderPanel.hideMove" @changed="onOrderPanelChanged" />
     </template>
 </ldd-workspace-frame>`,
 
@@ -330,6 +331,12 @@ export default {
                 stateLabel: bottleneck ? this.$tc('ld-opus.workspace.bottleneck') : null,
             }));
         },
+        /** Wer nur zugeordnete Stationen sieht, kennt nicht alle Maschinen: Knopf lassen, der Dialog sagt es dann. */
+        hasOtherMachine() {
+            const own = this.activeStation;
+            return this.visibility?.mode !== 'all'
+                || this.stations.some((s) => s.id !== own.id && s.active && s.processId === own.processId);
+        },
         /**
          * A3: Seitenleiste „Auftrag“ von Ordo (lo-order-panel), nur wenn registriert. Akte: Bestellung und Position des Jobs.
          * Sonst (Station, Übersicht, Einrichtung) kein Einschub.
@@ -339,7 +346,7 @@ export default {
                 return null;
             }
             if (this.jobId && this.fileOrder && this.fileOrder.jobId === this.jobId && this.fileOrder.orderId) {
-                return { component: ORDER_PANEL, orderId: this.fileOrder.orderId, lineItemId: this.fileOrder.lineItemId };
+                return { component: ORDER_PANEL, orderId: this.fileOrder.orderId, lineItemId: this.fileOrder.lineItemId, hideMove: this.fileOrder.hideMove };
             }
             return null;
         },
@@ -561,7 +568,9 @@ export default {
 
         /** A3: offene Akte geladen – Bestellung und Position für die Seitenleiste merken. */
         onJobLoaded(job) {
-            this.fileOrder = job ? { jobId: job.id, orderId: job.order?.id || null, lineItemId: job.lineItem?.id || null } : null;
+            this.fileOrder = job ? { jobId: job.id, orderId: job.order?.id || null, lineItemId: job.lineItem?.id || null,
+                // „Verschieben“ steht schon in der Akte; bei Ersatz-Aufträgen träfe Ordos Knopf den ursprünglichen Auftrag
+                hideMove: !!job.kind || !!job.currentStepId } : null;
         },
 
         /** A3: In der Seitenleiste angehalten, fortgesetzt oder notiert – Akte neu laden. */

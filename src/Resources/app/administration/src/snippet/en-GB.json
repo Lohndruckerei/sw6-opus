@@ -1425,6 +1425,7 @@
             "gangAdded": "1 more work order goes along because it is in the same gang form. | 1 more work order goes along because it is in the same gang form. | {n} more work orders go along because they are in the same gang form.",
             "noMachine": "1 operation stays here, the target does not fit. | 1 operation stays here, the target does not fit. | {n} operations stay here, the target does not fit.",
             "nothing": "There is nothing here that can be moved right now.",
+            "noOther": "There is no other machine for this work. Use “Move” to hand it to another station.",
             "button": "Move | Move 1 | Move {n}",
             "buttonDeactivate": "Move and deactivate | Move 1 and deactivate | Move {n} and deactivate",
             "done": "1 operation moved. | 1 operation moved. | {n} operations moved.",

@@ -1,6 +1,7 @@
 import opusApi, { apiError } from '../../service/opus-api';
 import { COLUMNS, REFRESH_MS, isDueSoon, permittedActions } from '../../constants';
 import { formatDateTime, formatTime } from '../../../../ld-admin-design/format';
+import { onMoved } from '../../../../ld-admin-design/move';
 import { clearChecklistDraft } from '../lu-checklist';
 
 /**
@@ -189,7 +190,7 @@ export default {
 
     <div v-if="selectedItems.length" class="lu-station-view__marked" role="toolbar" :aria-label="$tc('ld-opus.mark.count', selectedItems.length, { n: selectedItems.length })">
         <strong>{{ $tc('ld-opus.mark.count', selectedItems.length, { n: selectedItems.length }) }}</strong>
-        <mt-button v-if="canRelocate" size="small" variant="primary" @click="relocating = selectedItems.map((i) => i.stepId)">
+        <mt-button v-if="canRelocate && hasOtherMachine" size="small" variant="primary" @click="relocating = selectedItems.map((i) => i.stepId)">
             <mt-icon name="regular-shuffle" size="12px" /> {{ $tc('ld-opus.mark.relocate') }}
         </mt-button>
         <ldd-move v-if="markedMove" v-bind="markedMove" @moved="afterMove" />
@@ -374,6 +375,8 @@ export default {
         canWork: { type: Boolean, default: false },
         /** Welle 5: Maschinen der Ordo-Station [{ id, name, icon, open }] für die Maschinenwahl (ldd-picker); null = eine Maschine */
         machines: { type: Array, default: null },
+        /** gibt es eine zweite Maschine für dieselbe Arbeit? Sonst kein „Andere Maschine“ */
+        hasOtherMachine: { type: Boolean, default: true },
     },
 
     data() {
@@ -573,6 +576,7 @@ export default {
 
     created() {
         this.load();
+        this.offMoved = onMoved(() => this.load());
         this.scanBuffer = { text: '', at: 0, first: 0 };
         this.onScannerKey = (event) => this.scannerKey(event);
         window.addEventListener('keydown', this.onScannerKey, true);
@@ -585,6 +589,7 @@ export default {
     },
 
     beforeUnmount() {
+        this.offMoved();
         window.removeEventListener('keydown', this.onScannerKey, true);
         window.clearInterval(this.timer);
         window.clearTimeout(this.termTimer);
@@ -600,8 +605,7 @@ export default {
         },
 
         afterMove() {
-            this.selected = [];
-            this.load();
+            this.selected = []; // neu laden: onMoved
         },
 
         keepMaterial(items) {

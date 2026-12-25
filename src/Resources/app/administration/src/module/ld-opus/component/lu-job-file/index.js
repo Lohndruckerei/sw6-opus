@@ -2,6 +2,7 @@ import opusApi, { apiError } from '../../service/opus-api';
 import { JOB_DESIGN, STEP_DESIGN, URGENCY_DESIGN, permittedActions } from '../../constants';
 import { formatDate, formatDateTime } from '../../../../ld-admin-design/format';
 import { repeatLabel } from '../../format';
+import { onMoved } from '../../../../ld-admin-design/move';
 import { clearChecklistDraft } from '../lu-checklist';
 import { moveProps } from '../../move';
 
@@ -128,7 +129,7 @@ export default {
                     <p v-if="current.status === 'blocked'" class="lu-job-file__blocked">
                         <mt-icon name="regular-ban" size="12px" /> <span>{{ current.blockReason || $tc('ld-opus.station.blockedNoReason') }}</span>
                     </p>
-                    <ldd-station-actions v-if="currentActions.length || move" :actions="currentActions" :move="move" :busy="busy" @action="onAction" @moved="load" />
+                    <ldd-station-actions v-if="currentActions.length || move" :actions="currentActions" :move="move" :busy="busy" @action="onAction" />
                 </div>
                 <lu-route
                     :job-id="job.id"
@@ -517,6 +518,12 @@ export default {
 
     created() {
         this.load();
+        // auch nach „Rückgängig“ und „Zurück an Absender“, dafür gibt es kein Ereignis an der Komponente
+        this.offMoved = onMoved(() => this.load());
+    },
+
+    beforeUnmount() {
+        this.offMoved();
     },
 
     methods: {
