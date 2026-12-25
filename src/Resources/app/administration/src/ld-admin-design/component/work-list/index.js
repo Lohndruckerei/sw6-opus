@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Kartenliste (ab 4.12, DESIGN.md 7.41): Liste aus `ldd-work-card`, an jeder Station gleich: Sammelleiste, „Alle auswählen“, Blättern **und**
  * „Mehr laden“, Leerzustand. Das Plugin liefert die Einträge und baut die Karten im Slot `card`.
@@ -32,12 +32,20 @@ export default {
             <span class="ldd-work-list__count">{{ $tc('ldd-design.workList.selected', selected.length, { count: selected.length }) }}</span>
             <button type="button" class="ldd-work-list__clear" @click="$emit('update:selected', [])">{{ $tc('ldd-design.workList.clear') }}</button>
             <span class="ldd-work-list__spacer"></span>
-            <mt-button v-if="bulk.text" size="small" variant="primary" class="ldd-work-list__next" :disabled="loading" @click="$emit('next-all', selected)">
+            <ldd-position-tools v-if="bulkMove" :move="bulkMove.move" :move-button="bulkMove.button" :busy="loading" @moved="$emit('moved', $event)">
+                <template v-if="bulk.text" #next>
+                    <mt-button size="small" variant="primary" class="ldd-work-list__next" :disabled="loading" @click="$emit('next-all', selected)">
+                        <mt-icon :name="bulk.final ? 'regular-checkmark' : 'regular-long-arrow-right'" size="12px" />
+                        {{ bulk.text }}
+                    </mt-button>
+                </template>
+            </ldd-position-tools>
+            <mt-button v-else-if="bulk.text" size="small" variant="primary" class="ldd-work-list__next" :disabled="loading" @click="$emit('next-all', selected)">
                 <mt-icon :name="bulk.final ? 'regular-checkmark' : 'regular-long-arrow-right'" size="12px" />
                 {{ bulk.text }}
             </mt-button>
-            <span v-else-if="bulk.hint" class="ldd-work-list__hint" role="status">{{ bulk.hint }}</span>
-            <ldd-move v-if="move" v-bind="{ positionIds: selected, ...move }" :disabled="loading || !!move.disabled" @moved="$emit('moved', $event)" />
+            <span v-if="!bulk.text && bulk.hint" class="ldd-work-list__hint" role="status">{{ bulk.hint }}</span>
+            <span v-if="bulkMove && bulkMove.hint" class="ldd-work-list__hint" role="status">{{ bulkMove.hint }}</span>
             <slot name="bulk" />
         </template>
     </div>
@@ -81,6 +89,8 @@ export default {
         nextStepOf: { type: Function, default: null },
         /** 4.22: Props für `ldd-move` ({ labels, workspaceId, … }); `positionIds` ist ohne Angabe die Auswahl */
         move: { type: Object, default: null },
+        /** 4.25: (item, key) => ({ moveButton }) je Eintrag; Vorgabe: die Felder des Eintrags. Für den Hinweis bei gemischter Auswahl. */
+        toolsOf: { type: Function, default: null },
         /**
          * Auswahl je Position (4.14): `(item) => [positionId, …]` für gruppierte Karten. „Alle auswählen“ und der Zähler
          * arbeiten dann mit diesen Schlüsseln statt mit dem `item-key` der Karte; ohne Angabe wie bisher ein Schlüssel je Karte.
@@ -89,6 +99,37 @@ export default {
     },
 
     computed: {
+        /** Sammelleiste (4.25): derselbe Kasten für alle markierten; was nicht geht, wird gezählt und begründet. */
+        bulkMove() {
+            if (!this.move || !(Shopware.Service('acl')?.can('ld_ordo.move') ?? true)) {
+                return null;
+            }
+            const picked = this.selected.map((key) => {
+                const item = this.items.find((entry) => entry[this.itemKey] === key);
+                const tools = item ? (this.toolsOf ? this.toolsOf(item, key) : item) : null;
+
+                return { key, button: tools?.moveButton || null };
+            });
+            const movable = picked.filter((entry) => entry.button?.mode !== 'none');
+            const blocked = picked.filter((entry) => entry.button?.mode === 'none');
+            const reasons = [...new Set(blocked.map((entry) => entry.button.reason).filter(Boolean))].join(' ');
+            const fetch = movable.length && movable.every((entry) => entry.button?.mode === 'fetch');
+            let button = null;
+            if (!movable.length) {
+                button = { mode: 'none', reason: reasons };
+            } else if (fetch) {
+                button = { mode: 'fetch', text: movable[0].button.text };
+            }
+
+            return {
+                button,
+                move: { ...this.move, positionIds: this.move.positionIds || movable.map((entry) => entry.key) },
+                hint: blocked.length && movable.length
+                    ? this.$tc('ldd-design.tools.partial', 0, { ok: movable.length, total: picked.length, reasons })
+                    : '',
+            };
+        },
+
         pages() {
             return this.limit > 0 ? Math.ceil(this.total / this.limit) : 1;
         },

@@ -1,6 +1,6 @@
-/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
- * Dialog mit Grund (ab 4.4, DESIGN.md 7.27, Korrektur AD2): Zurück, Problem melden, Anhalten, Umleiten, Stornieren, Notiz.
+ * Dialog mit Grund (ab 4.4, DESIGN.md 7.27, Korrektur AD2): Zurückgeben, Problem melden, Anhalten, Lieferant wechseln, Stornieren, Notiz.
  * Ersetzt die gleich gebauten Dialoge in Ordo (lo-transition-modal, lo-complaint-action-modal), Opus (lu-reroute-modal, lu-problem-modal,
  * lu-note-modal) und Proba (lp-note-modal, lp-handover-modal). Fachliche Zusatzfelder kommen in den Slot.
  *

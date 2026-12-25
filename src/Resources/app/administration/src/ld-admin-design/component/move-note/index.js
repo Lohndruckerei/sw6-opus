@@ -1,10 +1,10 @@
-/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { apiErrorText } from '../../api';
 import { announceMoved, moveClient } from '../../move';
 
 /**
- * Kennzeichen beim Empfänger (4.20, DESIGN.md 7.51): „von Produktion, Sepp: Material fehlt“ mit „Zurück an Absender“ und, solange
- * der Empfänger nicht begonnen hat, „Rückgängig“. Daten: `moveIn` aus Ordo (Vertrag 1.52 §5.34.4). Ein Klick, kein Grund nötig.
+ * Kennzeichen beim Empfänger (4.20, DESIGN.md 7.51): „von Produktion, Sepp: Material fehlt“ und, solange
+ * der Empfänger nicht begonnen hat, „Rückgängig“. „Zurückgeben“ steht seit 4.25 nur im Werkzeugkasten (`ldd-position-tools`). Daten: `moveIn` aus Ordo (Vertrag 1.52 §5.34.4). Ein Klick, kein Grund nötig.
  *
  *   <ldd-move-note :move-in="item.moveIn" @changed="load()" />
  */
@@ -16,9 +16,6 @@ export default {
         <strong>{{ sender }}</strong><template v-if="why">: {{ why }}</template>
     </span>
     <span class="ldd-move-note__actions">
-        <button v-if="moveIn.canReturn" type="button" class="ldd-move-note__action" :disabled="busy" @click="act('return')">
-            {{ $tc('ldd-design.move.returnToSender') }}
-        </button>
         <button v-if="moveIn.canUndo" type="button" class="ldd-move-note__action" :disabled="busy" @click="act('undo')">
             {{ $tc('ldd-design.move.undo') }}
         </button>

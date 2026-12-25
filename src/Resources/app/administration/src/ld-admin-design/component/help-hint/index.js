@@ -1,11 +1,11 @@
-/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 
 /**
  * „So geht’s“-Hinweis (DESIGN.md 7.21): erscheint nur im Hilfemodus (Benutzermenü des Arbeitsplatz-Rahmens), sonst nichts.
  * Kurze, nummerierte Schritte oder ein Satz, der die Station erklärt.
  *
- *   <ldd-help-hint title="So geht's"> 1. Position öffnen · 2. prüfen · 3. Weiterleiten </ldd-help-hint>
+ *   <ldd-help-hint title="So geht's"> 1. Position öffnen · 2. prüfen · 3. Weiter </ldd-help-hint>
  */
 export default {
     template: `

@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Plugin-Markierung, sichtbarer Teil (DESIGN.md 7.11): Rahmen, Namensschilder, „Hilfetext fehlt“, Legende.
  * Wird erst geladen, wenn die Markierung eingeschaltet ist (marker.js); so trägt keine Admin-Seite diesen Code

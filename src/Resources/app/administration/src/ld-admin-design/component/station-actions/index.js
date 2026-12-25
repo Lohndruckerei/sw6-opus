@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { workspaces } from '../../workspace';
 import { ACTION_ORDER, ACTION_RARE } from '../../constants';
 
@@ -7,8 +7,8 @@ import { ACTION_ORDER, ACTION_RARE } from '../../constants';
  * kompakte Form für Listenzeilen, 7.30, Konzept §11.10).
  *
  * **Feste Reihenfolge (ab 4.4):** Hauptschritt (primär) · Zurück · Problem melden · Wiedervorlage · Kontakt (Mail/Anrufen) · Fachaktionen ·
- * Seltenes (Anhalten/Fortsetzen, Umleiten, Verschieben, Überspringen). Hauptschritt ist die Aktion mit `main: true`, sonst `forward`
- * (Weiterleiten = quittieren), sonst `specific`. Die Reihenfolge im Array spielt keine Rolle mehr; so steht jeder Knopf an jeder Station
+ * Seltenes (Anhalten/Fortsetzen, Lieferant wechseln, Verschieben, Überspringen). Hauptschritt ist die Aktion mit `main: true`, sonst `forward`
+ * („Weiter“ = quittieren), sonst `specific`. Die Reihenfolge im Array spielt keine Rolle mehr; so steht jeder Knopf an jeder Station
  * an derselben Stelle.
  *
  *   <template #station-actions>   <!-- Slot des Arbeitsplatz-Rahmens, in der Akte unter der Überschrift -->
@@ -61,10 +61,51 @@ const today = () => {
 
 export default {
     template: `
-<div v-if="ordered.length || showMove || hasSlot()" class="ldd-station-actions" :class="[lddDesignClass, { 'is--compact': compact }]" role="toolbar" :aria-label="$tc('ldd-design.stationActions.label')">
+<div v-if="ordered.length || showBox || hasSlot()" class="ldd-station-actions" :class="[lddDesignClass, { 'is--compact': compact }]" role="toolbar" :aria-label="$tc('ldd-design.stationActions.label')">
     <div class="ldd-station-actions__buttons">
-        <ldd-move v-if="showMove && !mainShown" v-bind="move" :disabled="isBusy || !!move.disabled" @moved="onMoved" />
-        <template v-for="action in shown" :key="action.key">
+        <ldd-position-tools
+            v-if="showBox"
+            :compact="compact"
+            :move="move"
+            :move-button="moveButton"
+            :return-button="returnButton"
+            :move-in="moveIn"
+            :busy="isBusy"
+            @moved="onMoved"
+        >
+            <template v-if="mainAction" #next>
+                <ldd-next-step
+                    v-if="mainAction.next"
+                    ref="nextStep"
+                    :next="mainAction.next"
+                    :targets="mainAction.targets || []"
+                    :checks="mainAction.checks || []"
+                    :substeps="mainAction.substeps || []"
+                    :requires-substeps="!!mainAction.requiresSubsteps"
+                    :reason-required="!!mainAction.reasonRequired"
+                    :text="mainAction.text || ''"
+                    :compact="compact"
+                    :busy="isBusy"
+                    :disabled="!!mainAction.disabled"
+                    :error="nextError"
+                    @substep="onSubstep(mainAction, $event)"
+                    @next="onNext(mainAction, $event)"
+                />
+                <mt-button
+                    v-else
+                    size="small"
+                    variant="primary"
+                    class="is--main"
+                    :disabled="isBusy || !!mainAction.disabled"
+                    v-tooltip="{ message: tooltipOf(mainAction), disabled: !tooltipOf(mainAction), showOnDisabledElements: true }"
+                    @click="start(mainAction)"
+                >
+                    <mt-icon v-if="mainAction.icon" :name="mainAction.icon" size="12px" />
+                    {{ mainAction.text }}
+                </mt-button>
+            </template>
+        </ldd-position-tools>
+        <template v-for="action in beside" :key="action.key">
             <ldd-contact
                 v-if="action.key === 'contact'"
                 class="ldd-station-actions__contact"
@@ -102,7 +143,6 @@ export default {
                 <mt-icon v-if="action.icon" :name="action.icon" size="12px" />
                 <template v-if="!compact || action.isMain">{{ action.text }}</template>
             </mt-button>
-            <ldd-move v-if="showMove && action.isMain" v-bind="move" :disabled="isBusy || !!move.disabled" @moved="onMoved" />
         </template>
         <slot name="contact" />
         <div v-if="rare.length" class="ldd-station-actions__more">
@@ -201,6 +241,11 @@ export default {
         /** 4.20: Props für `ldd-move` ({ positionIds, labels, workspaceId, level, orderIds, orderIdType, fromStationId }). Dann: Hauptschritt, „Verschieben“, alles Übrige im
          * Menü „…“ (Ausnahme `keep: true`); `back`, `move` und `reroute` entfallen (7.51). */
         move: { type: Object, required: false, default: null },
+        /** 4.25 (7.53): `moveButton` / `returnButton` aus Ordo (1.53.7): feste Plätze 2 und 3, alles Übrige im Menü „…“. */
+        moveButton: { type: Object, required: false, default: null },
+        returnButton: { type: Object, required: false, default: null },
+        /** Ordo `moveIn` der Position, Rückfall für „Zurückgeben“ ohne `returnButton` */
+        moveIn: { type: Object, required: false, default: null },
         /** [{ key, label?, icon?, main?, variant?, disabled?, tooltip?, reason?, handler?, contact? }]; nur was der Server erlaubt. */
         actions: { type: Array, required: false, default: null },
         /** Station (z. B. lddWorkspace.station): ohne `actions` liefert ihr Typ die Aktionen (registerStationType actions) */
@@ -252,12 +297,18 @@ export default {
             return !!this.move && !this.readOnly && (!acl || acl.can('ld_ordo.move'));
         },
 
+        /** Werkzeugkasten mit festen Plätzen; die Rechte stecken in den Objekten vom Server */
+        showBox() {
+            return !this.readOnly && (this.showMove || !!(this.moveButton || this.returnButton || this.moveIn));
+        },
+
         /** Alle erlaubten Aktionen in fester Reihenfolge (Hauptschritt, gemeinsame, Fachaktionen, Seltenes). */
         ordered() {
             const list = (this.actions || this.loadedActions)
                 .filter((action) => action && action.key)
                 .filter((action) => !this.readOnly || action.key === 'contact')
-                .filter((action) => !this.showMove || !MOVE_REPLACES.includes(action.key));
+                .filter((action) => !this.showBox || !MOVE_REPLACES.includes(action.key))
+                .filter((action) => !this.showBox || action.key !== 'return');
             const main = list.find((action) => action.main) || list.find((action) => action.key === 'forward')
                 || list.find((action) => action.key === 'specific');
             const rank = (action) => {
@@ -298,8 +349,13 @@ export default {
             return this.ordered.filter((action) => this.inMenu(action));
         },
 
-        mainShown() {
-            return this.shown.some((action) => action.isMain);
+        mainAction() {
+            return this.ordered.find((action) => action.isMain) || null;
+        },
+
+        /** Neben dem Kasten: im Kasten steht die Hauptaktion schon */
+        beside() {
+            return this.showBox ? this.shown.filter((action) => !action.isMain) : this.shown;
         },
 
         /** Übergang: `visible` hieß vor 4.4 die Liste der Knöpfe */
@@ -333,7 +389,7 @@ export default {
         },
 
         inMenu(action) {
-            if (this.showMove) {
+            if (this.showBox) {
                 return !action.isMain && !action.keep;
             }
 

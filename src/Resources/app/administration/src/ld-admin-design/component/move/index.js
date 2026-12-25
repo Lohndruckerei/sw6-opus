@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { apiError, apiErrorText } from '../../api';
 import { announceMoved, moveClient, showMoveBar } from '../../move';
 
@@ -31,11 +31,12 @@ export default {
         class="ldd-move__button"
         aria-haspopup="dialog"
         :disabled="disabled || !ids.length"
+        :aria-label="label || $tc('ldd-design.move.button')"
         v-tooltip="{ message: tooltip, disabled: !tooltip, showOnDisabledElements: true }"
         @click="openDialog"
     >
         <mt-icon :name="icon || 'regular-arrows'" size="12px" />
-        {{ label || $tc('ldd-design.move.button') }}
+        <span class="ldd-move__caption">{{ label || $tc('ldd-design.move.button') }}</span>
     </mt-button>
 
     <dialog
@@ -192,7 +193,7 @@ export default {
         orderIds: { type: Array, default: () => [] },
         /** 4.21: `ordo` = `orderIds` sind Ordo-Akten (`ordoOrderIds[]`), `shop` = Shopware-Bestellungen (`orderIds[]`) */
         orderIdType: { type: String, default: 'ordo', validator: (value) => ['ordo', 'shop'].includes(value) },
-        /** 4.21: Absender-Station bei `level="order"`; ohne sie kann der Empfänger nicht „Zurück an Absender“ */
+        /** 4.21: Absender-Station bei `level="order"`; ohne sie kann der Empfänger die Arbeit nicht zurückgeben */
         fromStationId: { type: String, default: null },
         level: { type: String, default: 'position' },
         /** geöffneter Arbeitsplatz (wie `?ws=`), optional */
@@ -205,6 +206,8 @@ export default {
         label: { type: String, default: '' },
         /** 4.23: eigenes Icon am Knopf; leer = Pfeilkreuz. */
         icon: { type: String, default: '' },
+        /** 4.25: nur diese Zielgruppe zeigen (z. B. 'back' für „Zurückgeben“) */
+        only: { type: String, default: '' },
         /**
          * Eigene Quelle statt Ordos Admin-API (Vorgabe). Nicht nur für Tests: **Opus nutzt sie im Betrieb** für Ersatz-Aufträge
          * ohne Ordo-Position, auch über `:move` von `ldd-station-actions`. Die Quelle antwortet wie Ordo (GET

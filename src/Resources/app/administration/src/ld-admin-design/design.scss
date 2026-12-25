@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -2919,6 +2919,47 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 
 // ---------- Widgets der Startseite: Raster, Rahmen, Katalog (DESIGN.md 7.34, ab 4.6) ----------
 .ldd-widget-groups {
+    &.is--moving { cursor: grabbing; user-select: none; }
+    &.is--moving * { cursor: grabbing !important; }
+
+    &__tools { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+
+    // Hinweis beim Ziehen und „Rückgängig“ danach: unten mittig, über allem
+    &__note {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        max-width: calc(100vw - 24px);
+        width: max-content;
+        margin: 0;
+        padding: 10px 16px;
+        transform: translateX(-50%);
+        border: 1px solid $p-border;
+        border-radius: 10px;
+        background: $p-surface;
+        box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+        color: $p-text;
+        font-size: 13px;
+
+        &.is--hint { border-color: var(--ldd-brand); pointer-events: none; }
+
+        button {
+            flex: none;
+            min-height: 32px;
+            padding: 0 10px;
+            border: 1px solid $p-border;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--ldd-brand-ink);
+            font-weight: 600;
+            cursor: pointer;
+        }
+    }
+
     &__block + &__block {
         margin-top: 24px;
     }
@@ -2952,12 +2993,51 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 
         &.is--l { grid-row: span 2; }
 
-        &.is--drag { opacity: .45; }
+        &.is--lifted { opacity: .45; }
 
-        &.is--over { outline: 2px dashed var(--ldd-brand); outline-offset: 2px; border-radius: 8px; }
+        // Einfügemarke: Rahmen um die Zielbox, dicker Balken auf der Seite, auf der die Box landet
+        &.is--before,
+        &.is--after { outline: 2px dashed var(--ldd-brand); outline-offset: 2px; border-radius: 8px; }
+
+        &.is--before::after,
+        &.is--after::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            z-index: 3;
+            width: 6px;
+            border-radius: 3px;
+            background: var(--ldd-brand);
+        }
+
+        &.is--before::after { left: -9px; }
+        &.is--after::after { right: -9px; }
+
+        &.has--origin { flex-direction: column; }
+    }
+
+    &__origin {
+        flex: none !important;
+        padding: 2px 4px 0;
+        overflow: hidden;
+        color: $p-text3;
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     &.is--editing &__cell:not(.is--required) { cursor: grab; }
+
+    // Ohne Bearbeiten-Modus (ab 4.24): Griff erst beim Überfahren oder bei Tastaturfokus; ohne Maus immer, aber zurückhaltend
+    &.is--flexible:not(.is--editing) &__grip { opacity: 0; transition: opacity .12s; }
+    &.is--flexible &__cell:hover &__grip,
+    &.is--flexible &__grip:focus-visible { opacity: 1; }
+
+    @media (hover: none) {
+        &.is--flexible:not(.is--editing) &__grip { opacity: .75; }
+        &__grip { width: 26px; height: 36px; }
+    }
 
     &__grip {
         position: absolute;
@@ -2976,6 +3056,10 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         background: $p-surface;
         color: $p-text3;
         cursor: grab;
+        // Wischen scrollt weiter; erst nach dem Halten hält das Raster das Scrollen an
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-touch-callout: none;
 
         &:focus-visible { outline: 2px solid var(--ldd-brand); color: $p-text; }
     }
@@ -3786,6 +3870,81 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 }
 
 // Balken „Verschoben an … · Rückgängig“ (hängt an <body>, daher eigene Werte statt .ldd-design)
+// Werkzeugkasten „Position bewegen“ (4.25, DESIGN.md 7.53): ruhig umrandet, „Weiter“ bleibt der auffälligste Knopf
+.ldd-tools {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 3px;
+    border: 1px solid $p-border;
+    border-radius: 8px;
+
+    &__slot { display: inline-flex; min-width: 0; }
+
+    // Verschieben und Zurückgeben ohne eigenen Rahmen, damit viele Karten ruhig bleiben
+    &__slot.is--move .mt-button,
+    &__slot.is--return .mt-button { border-color: transparent; }
+
+    &__off {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 10px;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: transparent;
+        color: $p-text3;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: help;
+
+        &:hover { background: $p-sunken; }
+        &:focus-visible { outline: 2px solid var(--ldd-brand); }
+    }
+
+    &__why {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + 6px);
+        z-index: 20;
+        width: max-content;
+        max-width: min(260px, 80vw);
+        padding: 6px 10px;
+        border: 1px solid $p-border;
+        border-radius: 6px;
+        background: $p-surface;
+        box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
+        color: $p-text;
+        font-weight: 500;
+        text-align: left;
+        white-space: normal;
+
+        @media (max-width: 599px) { position: fixed; right: 12px; bottom: 12px; left: 12px; width: auto; max-width: none; }
+    }
+
+    &__confirm { display: flex; flex-wrap: wrap; flex-basis: 100%; align-items: center; gap: 6px; padding: 4px; font-size: 12px; }
+
+    &__error { flex-basis: 100%; padding: 0 4px; color: var(--ldd-err); font-size: 12px; }
+
+    // Tabellen und schmale Fenster: nur Symbole, der Name steht im Tooltip
+    &.is--compact .ldd-tools__text,
+    &.is--compact .ldd-move__caption { display: none; }
+
+    @media (max-width: 599px) {
+        .ldd-tools__slot.is--move .ldd-move__caption,
+        .ldd-tools__slot.is--return .ldd-move__caption,
+        .ldd-tools__slot.is--move .ldd-tools__text,
+        .ldd-tools__slot.is--return .ldd-tools__text { display: none; }
+
+        .ldd-tools__slot .mt-button,
+        .ldd-tools__off { min-width: 40px; min-height: 40px; }
+    }
+}
+
 .ldd-move-bar {
     position: fixed;
     bottom: 20px;
@@ -3795,6 +3954,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     align-items: center;
     gap: 14px;
     box-sizing: border-box;
+    width: max-content;
     max-width: calc(100vw - 24px);
     padding: 8px 10px 8px 16px;
     transform: translateX(-50%);

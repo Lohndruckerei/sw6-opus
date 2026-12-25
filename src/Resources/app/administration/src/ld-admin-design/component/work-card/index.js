@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Arbeitskarte (ab 4.12, DESIGN.md 7.41, Koordination Bedienung 5): **eine** Karte je Eintrag, an jeder Station gleich aufgebaut.
  *
@@ -19,7 +19,7 @@
  * - `actions`: `[{ key, label?, disabled?, tooltip? }]` im Menü „⋯“; Beschriftung für `back`, `problem`, `reroute`, `move`, `skip`, `hold`, `resume`, `followup` aus der Vorlage.
  * - `to` bzw. `openable` + `@open`: die ganze Karte ist klickbar (Knöpfe, Häkchen, Links ausgenommen); Enter öffnet.
  * - **Verschieben (4.20, 7.51):** `move` zeigt rechts neben „Weiter an …“ den Knopf `ldd-move`, `moveIn` das Kennzeichen „von …: Grund“
- *   (je Position: `positions[].move` / `positions[].moveIn`). Ereignis `moved` (auch nach „Zurück an Absender“).
+ *   (je Position: `positions[].move` / `positions[].moveIn`). Ereignis `moved` (auch nach „Zurückgeben“).
  * Ereignisse: `open`, `update:selected`, `update:selectedIds`, `next` (`{ position?, target, reason, checks }`), `substep` (`{ position?, key }`), `action` (`{ key, position? }`).
  * Die Karte ruft nichts auf; das Plugin führt aus (wie `ldd-station-actions`).
  */
@@ -54,7 +54,7 @@ export default {
         </span>
         <div v-if="dense && !hasPositions" class="ldd-work-card__foot is--inline" @click.stop>
             <slot name="footer"><span /></slot>
-            <ldd-work-card-actions :actions="actions" :next-step="nextStep" :move="move" :busy="busy" @action="onAction" @next="onNext(null, $event)" @substep="onSubstep(null, $event)" @moved="$emit('moved', $event)" />
+            <ldd-work-card-actions :actions="actions" :next-step="nextStep" :move="move" :move-button="moveButton" :return-button="returnButton" :move-in="moveIn" :busy="busy" @action="onAction" @next="onNext(null, $event)" @substep="onSubstep(null, $event)" @moved="$emit('moved', $event)" />
         </div>
     </header>
 
@@ -83,10 +83,13 @@ export default {
             <ldd-urgency-chip v-if="position.due || position.days" :due="position.due" :days="position.days" />
             <ldd-status v-if="position.status" :state="position.status.state" :label="position.status.label" />
             <ldd-work-card-actions
-                v-if="position.nextStep || position.move"
+                v-if="position.nextStep || position.move || position.moveButton || position.returnButton || position.moveIn"
                 class="ldd-work-card__position-action"
                 :next-step="position.nextStep || null"
                 :move="position.move || null"
+                :move-button="position.moveButton || null"
+                :return-button="position.returnButton || null"
+                :move-in="position.moveIn || null"
                 :busy="busy"
                 @moved="$emit('moved', $event)"
                 @next="onNext(position, $event)"
@@ -99,7 +102,7 @@ export default {
 
     <footer v-if="!dense || hasPositions" class="ldd-work-card__foot" @click.stop>
         <slot name="footer"><span /></slot>
-        <ldd-work-card-actions :actions="actions" :next-step="hasPositions ? null : nextStep" :move="hasPositions ? null : move" :busy="busy" @action="onAction" @next="onNext(null, $event)" @substep="onSubstep(null, $event)" @moved="$emit('moved', $event)" />
+        <ldd-work-card-actions :actions="actions" :next-step="hasPositions ? null : nextStep" :move="hasPositions ? null : move" :move-button="hasPositions ? null : moveButton" :return-button="hasPositions ? null : returnButton" :move-in="hasPositions ? null : moveIn" :busy="busy" @action="onAction" @next="onNext(null, $event)" @substep="onSubstep(null, $event)" @moved="$emit('moved', $event)" />
     </footer>
 </article>`,
 
@@ -128,6 +131,9 @@ export default {
         actions: { type: Array, default: () => [] },
         /** 4.20: Props für `ldd-move` ({ positionIds, labels, workspaceId }); Knopf rechts neben „Weiter an …“ */
         move: { type: Object, default: null },
+        /** 4.25: Ordos `moveButton` / `returnButton` für den Werkzeugkasten (je Position: `positions[].moveButton` …) */
+        moveButton: { type: Object, default: null },
+        returnButton: { type: Object, default: null },
         /** 4.20: `moveIn` aus Ordo, Kennzeichen „von …: Grund“ */
         moveIn: { type: Object, default: null },
         busy: { type: Boolean, default: false },
