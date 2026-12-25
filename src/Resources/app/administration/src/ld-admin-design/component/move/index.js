@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.22.0 (a448ef8) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.22.1 (aa50274) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { apiError, apiErrorText } from '../../api';
 import { announceMoved, moveClient, showMoveBar } from '../../move';
 
@@ -10,6 +10,8 @@ import { announceMoved, moveClient, showMoveBar } from '../../move';
  *   <ldd-move :position-ids="selected" :labels="numbers" />                      <!-- Mehrfachauswahl (Listen-Balken) -->
  *   <ldd-move level="order" :order-ids="[order.id]" :labels="…" />               <!-- Buchhaltung: ganze Bestellung -->
  *   <ldd-move level="order" order-id-type="shop" :order-ids="[shopOrder.id]" :from-station-id="stationId" />   <!-- 4.21 -->
+ *
+ * Ziele mit `more: true` liegen eingeklappt unter „Weitere Ziele (n)“ (4.22.1); die Suche findet alle.
  *
  * Ziele, Sperren, Warnungen, Gründe und Rechte kommen vom Server (`move-targets`); hier steht nichts über Stationen oder
  * Arbeitsplätze. Ohne Recht `ld_ordo.move` erscheint nichts. In `ldd-station-actions` und `ldd-work-card` über die Prop `move`.
@@ -46,7 +48,7 @@ export default {
                 <div class="ldd-move__heading">
                     <h2 :id="titleId">{{ $tc('ldd-design.move.title') }}</h2>
                     <p class="ldd-move__what">
-                        {{ what }}<template v-if="sourceName"> · {{ $tc('ldd-design.move.now', 0, { station: sourceName }) }}</template>
+                        {{ what }}<template v-if="sourceName"><template v-if="what"> · </template>{{ $tc('ldd-design.move.now', 0, { station: sourceName }) }}</template>
                     </p>
                 </div>
                 <button type="button" class="ldd-move__close" :aria-label="$tc('ldd-design.move.close')" :disabled="busy" @click="close">×</button>
@@ -116,8 +118,21 @@ export default {
                         @keydown.enter.prevent="pickOnlyMatch"
                         @keydown.down.prevent="focusTarget(1)"
                     />
-                    <p v-if="!groups.length" class="ldd-move__empty">{{ $tc('ldd-design.move.noMatch') }}</p>
-                    <section v-for="group in groups" :key="group.key" class="ldd-move__group">
+                    <p v-if="!rows.length" class="ldd-move__empty">{{ $tc('ldd-design.move.noMatch') }}</p>
+                    <template v-for="group in rows" :key="group.key">
+                    <button
+                        v-if="group.toggle"
+                        type="button"
+                        class="ldd-move__more"
+                        :aria-expanded="expanded ? 'true' : 'false'"
+                        @click="expanded = !expanded"
+                        @keydown.down.prevent="focusTarget(1, $event)"
+                        @keydown.up.prevent="focusTarget(-1, $event)"
+                    >
+                        <mt-icon :name="expanded ? 'regular-chevron-up' : 'regular-chevron-down'" size="12px" />
+                        {{ $tc('ldd-design.move.more', 0, { count: group.toggle }) }}
+                    </button>
+                    <section v-else class="ldd-move__group">
                         <h3>{{ group.label }}</h3>
                         <ul>
                             <li v-for="target in group.targets" :key="target.stationId">
@@ -156,6 +171,7 @@ export default {
                             </li>
                         </ul>
                     </section>
+                    </template>
                 </template>
             </div>
 
@@ -199,6 +215,7 @@ export default {
             data: null,
             error: null,
             query: '',
+            expanded: false,
             reasonId: null,
             text: '',
             confirming: null,
@@ -263,6 +280,26 @@ export default {
                 .filter((group) => group.targets.length);
         },
 
+        /** Zeilen der Zielliste: direkte Gruppen, darunter eingeklappt die Ziele mit `more` (4.22.1) */
+        rows() {
+            const all = this.groups;
+            const part = (more) => all
+                .map((group) => ({ ...group, targets: group.targets.filter((target) => !!target.more === more) }))
+                .filter((group) => group.targets.length);
+            const direct = part(false);
+            const further = part(true);
+            // Die Suche findet immer alles; ohne direkte Ziele ist die Liste gleich offen
+            if (this.query.trim() || !direct.length || !further.length) {
+                return all;
+            }
+            const byWorkspace = (a, b) => String(a.workspaceName || '').localeCompare(String(b.workspaceName || ''), 'de');
+            const rows = [...direct, { key: 'ldd-toggle', toggle: further.reduce((sum, group) => sum + group.targets.length, 0) }];
+
+            return this.expanded
+                ? rows.concat(further.map((group) => ({ ...group, key: `more-${group.key}`, targets: [...group.targets].sort(byWorkspace) })))
+                : rows;
+        },
+
         showReason() {
             return !this.results && !this.loading && !!this.data?.movable && this.targetCount > 0;
         },
@@ -285,6 +322,7 @@ export default {
         openDialog() {
             this.open = true;
             this.query = '';
+            this.expanded = false;
             this.reasonId = null;
             this.text = '';
             this.confirming = null;
@@ -363,7 +401,7 @@ export default {
         },
 
         focusTarget(step, event) {
-            const buttons = [...(this.$refs.dialog?.querySelectorAll('.ldd-move__target') || [])];
+            const buttons = [...(this.$refs.dialog?.querySelectorAll('.ldd-move__target, .ldd-move__more') || [])];
             const index = event ? buttons.indexOf(event.currentTarget) : -1;
             buttons[Math.max(0, Math.min(buttons.length - 1, index + step))]?.focus();
         },

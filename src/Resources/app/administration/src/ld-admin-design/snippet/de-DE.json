@@ -407,7 +407,8 @@
             "loadFailed": "Die Ziele ließen sich nicht laden.",
             "from": "von {from}",
             "returnToSender": "Zurück an Absender",
-            "where": "Wohin?"
+            "where": "Wohin?",
+            "more": "Weitere Ziele ({count})"
         },
         "route": {
             "instructionAll": "Für alle:",
