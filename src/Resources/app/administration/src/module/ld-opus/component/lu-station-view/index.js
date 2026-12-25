@@ -228,6 +228,7 @@ export default {
                 @unblock="unblocking = $event"
                 @reroute="rerouting = $event"
                 @open="$emit('open-job', $event.job.id)"
+                @configuration="showConfiguration"
             />
             <!-- U1 (Korrekturen vor Neuaufbau): Blendet der Vorfilter „Heute fällig“ alles in „Wartet“ aus, nennt der leere
                  Zustand den Filter und bietet „Alle zeigen“ an, statt „Kein Job wartet“ zu behaupten -->
@@ -286,6 +287,21 @@ export default {
             @close="finishing = null; modalError = null"
             @confirm="finish"
             @deviate="deviate"
+        />
+    </div>
+
+    <div v-if="configuration">
+        <lu-configuration-modal
+            :key="configuration.item.stepId + configuration.action"
+            :job-id="configuration.item.job.id"
+            :job-number="configuration.item.job.jobNumber"
+            :step-id="configuration.item.stepId"
+            :station-id="station.id"
+            :version="configurationVersion"
+            :changed-job="configuration.job"
+            :action="configuration.action"
+            @close="configuration = null"
+            @retry="retryChanged"
         />
     </div>
 
@@ -391,6 +407,8 @@ export default {
             // B4: „Heute fällig“ (überfällig, heute, ohne Termin) bzw. „Alle“; Testtag 15.12. (A4): gemerkt, Vorgabe „Alle“
             showAll: readShowAll(),
             busyStep: null,
+            /** 0.32: offenes Fenster „Konfiguration“ { item, job (nur nach 409), action } */
+            configuration: null,
             finishing: null,
             // Gesamttest 21.12. (2610057): eben abgeschlossene Schritte, bis eine danach gestartete Ladung sie nicht mehr zeigt –
             // sonst steht „Fertig“ noch Sekunden auf der Karte und ein zweiter Klick öffnet den Dialog erneut
@@ -499,7 +517,7 @@ export default {
         materials() {
             const map = new Map();
             this.openItems.forEach((item) => {
-                const material = item.job.lineItem.material;
+                const material = item.material || item.job.lineItem.material;
                 if (material) {
                     const entry = map.get(material.key) || { key: material.key, label: material.label, count: 0 };
                     entry.count += 1;
@@ -507,6 +525,10 @@ export default {
                 }
             });
             return [...map.values()];
+        },
+        /** Kennwert der Karte nach dem letzten Neuladen; das offene Fenster lädt nach, wenn er sich ändert */
+        configurationVersion() {
+            return this.openItems.find((entry) => entry.stepId === this.configuration?.item.stepId)?.configurationVersion || null;
         },
         columns() {
             // Testtag 15.12. (A8): „Heute fertig“ steht als Streifen darunter (doneItems), nicht als Spalte
@@ -609,7 +631,7 @@ export default {
         },
 
         keepMaterial(items) {
-            return this.material ? items.filter((item) => item.job.lineItem.material?.key === this.material) : items;
+            return this.material ? items.filter((item) => (item.material || item.job.lineItem.material)?.key === this.material) : items;
         },
 
         onTool(key) {
@@ -692,9 +714,9 @@ export default {
                 bulk.progress = { done, total: bulk.items.length };
                 try {
                     if (bulk.mode === 'start') {
-                        await opusApi.start(item.stepId, item.status);
+                        await opusApi.start(item.stepId, item.status, item.configurationVersion);
                     } else {
-                        await opusApi.finish(item.stepId, item.status, note, null);
+                        await opusApi.finish(item.stepId, item.status, note, null, item.configurationVersion);
                         this.doneSteps.push({ id: item.stepId, at: Date.now() });
                         clearChecklistDraft(item.stepId);
                     }
@@ -720,15 +742,46 @@ export default {
         async start(item) {
             this.busyStep = item.stepId;
             try {
-                await opusApi.start(item.stepId, item.status);
+                await opusApi.start(item.stepId, item.status, item.configurationVersion);
                 this.createNotificationSuccess({
                     message: this.$tc('ld-opus.notify.started', 0, { number: item.job.jobNumber, station: this.station.name }),
                 });
             } catch (error) {
-                this.showError(error, 'ld-opus.errors.action');
+                if (!this.configurationChanged(error, item, 'start')) {
+                    this.showError(error, 'ld-opus.errors.action');
+                }
             } finally {
                 this.busyStep = null;
                 this.load();
+            }
+        },
+
+        showConfiguration(item) {
+            this.configuration = { item, job: null, action: 'start' };
+        },
+
+        /** 0.32: Die Karte zeigte einen alten Stand. Nichts ist gestartet; das Fenster zeigt die neuen Werte. */
+        configurationChanged(error, item, action) {
+            const { code, meta } = apiError(error);
+            if (code !== 'OPUS__CONFIGURATION_CHANGED' || !meta?.job) {
+                return false;
+            }
+            this.configuration = { item, job: meta.job, action };
+            return true;
+        },
+
+        /** Neue Werte gesehen: dieselbe Aktion mit dem aktuellen Stand; mit Prüfliste zurück in den Fertig-Dialog. */
+        async retryChanged(step) {
+            const { item, action } = this.configuration;
+            const fresh = { ...item, status: step.status, configurationVersion: step.configurationVersion };
+            this.configuration = null;
+            await this.$nextTick();
+            if (action === 'start') {
+                await this.start(fresh);
+            } else if (item.checklist) {
+                this.askFinish(fresh);
+            } else {
+                await this.finish(null, null, fresh);
             }
         },
 
@@ -804,7 +857,9 @@ export default {
                 const all = ['waiting', 'inProgress', 'blocked', 'done'].flatMap((key) => queue[key] || []);
                 const item = all.find((entry) => scanMatches(entry.job, code));
                 if (item) {
-                    await this.scanAction(item);
+                    // geprüft wird gegen das, was auf dem Bildschirm steht, nicht gegen die eben geladene Liste
+                    const shown = this.openItems.find((entry) => entry.stepId === item.stepId);
+                    await this.scanAction(shown?.configurationVersion ? { ...item, configurationVersion: shown.configurationVersion } : item);
                 } else {
                     await this.scanElsewhere(code);
                 }
@@ -824,7 +879,7 @@ export default {
             if (!this.mayWork || (typingTarget(event.target) && !inScanField) || event.ctrlKey || event.altKey || event.metaKey) {
                 return;
             }
-            if (this.finishing || this.blocking || this.unblocking || this.rerouting || this.bulk || this.gangCreating || this.relocating
+            if (this.finishing || this.configuration || this.blocking || this.unblocking || this.rerouting || this.bulk || this.gangCreating || this.relocating
                 || document.querySelector('dialog[open]')) {
                 return;
             }
@@ -904,7 +959,7 @@ export default {
             const item = scanned || this.finishing;
             this.busyStep = item.stepId;
             try {
-                await opusApi.finish(item.stepId, item.status, note, checklist);
+                await opusApi.finish(item.stepId, item.status, note, checklist, item.configurationVersion);
                 this.doneSteps.push({ id: item.stepId, at: Date.now() });
                 clearChecklistDraft(item.stepId);
                 this.createNotificationSuccess({
@@ -928,7 +983,13 @@ export default {
                     }
                     return;
                 }
-                this.showError(error, 'ld-opus.errors.action');
+                if (code === 'OPUS__CONFIGURATION_CHANGED') {
+                    this.finishing = null;
+                    await this.$nextTick(); // erst den Fertig-Dialog abbauen
+                    this.configurationChanged(error, item, 'finish');
+                } else {
+                    this.showError(error, 'ld-opus.errors.action');
+                }
             }
             this.busyStep = null;
             this.finishing = null;

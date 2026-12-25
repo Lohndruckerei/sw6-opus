@@ -162,15 +162,15 @@ try {
     $ticket = fn (array $job, string $locale) => array_column(JobTicketData::build($job, null, null, $locale, new \DateTimeImmutable())['configuration'] ?? [], 'value', 'label');
     // Zeilen als Liste: Die Bestellung kann daneben eine eigene Mensura-Option „Druck“ haben, der Laufzettel zeigt beide
     $lines = JobTicketData::build($job, null, null, 'de-DE', new \DateTimeImmutable())['configuration'] ?? [];
-    $check(in_array(['label' => 'Druck', 'value' => 'beidseitig · Weiß partiell unter den Farben'], $lines, true) && ($ticket($job, 'de-DE')['Vorauftrag'] ?? null) === 'ZP-10042 - 3 nicht intern gefertigt', 'Laufzettel de: Zeilen Druck und Vorauftrag', $ticket($job, 'de-DE'));
+    $check(in_array(['label' => 'Druck laut Bestellung', 'value' => 'beidseitig · Weiß partiell unter den Farben', 'changed' => false], $lines, true) && ($ticket($job, 'de-DE')['Vorauftrag'] ?? null) === 'ZP-10042 - 3 nicht intern gefertigt', 'Laufzettel de: Zeilen Druck und Vorauftrag', $ticket($job, 'de-DE'));
     $jobEn = $reader->job($withPrint, $admin);
-    $check(($ticket($jobEn, 'en-GB')['Print'] ?? null) === $jobEn['lineItem']['printLabel'], 'Laufzettel en: Zeile Print (Text aus der Akte)', $ticket($jobEn, 'en-GB'));
+    $check(($ticket($jobEn, 'en-GB')['Print as ordered'] ?? null) === $jobEn['lineItem']['printLabel'], 'Laufzettel en: Zeile Print (Text aus der Akte)', $ticket($jobEn, 'en-GB'));
 
     $plain = $reader->job($without, $admin);
     $check($plain['lineItem']['print'] === null && $plain['lineItem']['printLabel'] === null && $plain['repeatOf'] === null, 'ohne print: print und printLabel null, kein Bezug', [$plain['lineItem']['print'], $plain['lineItem']['printLabel']]);
     // Die Bestellung kann eine eigene Mensura-Option „Druck“ haben; nur deren Wert darf dort stehen
     $ownPrint = array_column(array_filter(json_decode((string) $items[1]['payload'], true)['ldMensura']['options'] ?? [], fn ($o) => ($o['groupName'] ?? null) === 'Druck'), 'valueName');
-    $line = $ticket($plain, 'de-DE')['Druck'] ?? null;
+    $line = $ticket($plain, 'de-DE')['Druck laut Bestellung'] ?? null;
     $check($line === null || in_array($line, $ownPrint, true), 'ohne print: keine Laufzettel-Zeile aus den Druckangaben', $ticket($plain, 'de-DE'));
 
     $search = $reader->search((string) $items[0]['order_number'], $admin)['items'];

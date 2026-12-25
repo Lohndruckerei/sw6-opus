@@ -107,18 +107,19 @@ const api = {
         return call((d) => d.search(term), (h, o) => h.get(`${BASE}/job/search`, { ...o, params: { term } }));
     },
 
-    start(stepId, expectedStatus) {
+    /** 0.32: configuration = Kennwert der Karte (configurationVersion); veraltet → 409 OPUS__CONFIGURATION_CHANGED */
+    start(stepId, expectedStatus, configuration = null) {
         return call(
             (d) => d.start(stepId, expectedStatus, currentActor()),
-            (h, o) => h.post(`${BASE}/step/${stepId}/start`, { expectedStatus }, o),
+            (h, o) => h.post(`${BASE}/step/${stepId}/start`, { expectedStatus, ...(configuration ? { expectedConfiguration: configuration } : {}) }, o),
         );
     },
 
     /** 0.11: checklist = abgehakte Punkte [{key, ok: true}] (stepFinish.checklist); null = Schritt ohne Prüfliste. */
-    finish(stepId, expectedStatus, note = null, checklist = null) {
+    finish(stepId, expectedStatus, note = null, checklist = null, configuration = null) {
         return call(
             (d) => d.finish(stepId, expectedStatus, note, currentActor()),
-            (h, o) => h.post(`${BASE}/step/${stepId}/finish`, { expectedStatus, note, ...(checklist ? { checklist } : {}) }, o),
+            (h, o) => h.post(`${BASE}/step/${stepId}/finish`, { expectedStatus, note, ...(checklist ? { checklist } : {}), ...(configuration ? { expectedConfiguration: configuration } : {}) }, o),
         );
     },
 

@@ -68,15 +68,16 @@ class StepService
      *
      * @return array<string, mixed> neue Akte (admin-job.schema.json)
      */
-    public function start(string $stepId, string $expectedStatus, Context $context): array
+    public function start(string $stepId, string $expectedStatus, Context $context, ?string $expectedConfiguration = null): array
     {
         $actor = $this->actorResolver->resolve($context);
         $this->stationAccess->assertStep($stepId, $context, $actor->german);
 
-        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $actor, $context): array {
+        [$job, $events] = $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $expectedConfiguration, $actor, $context): array {
             $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING], $actor, $context);
             $this->assertReady($job, $step, $sorted, $actor, $context);
             $this->assertMachine($job, $step, $actor, $context);
+            $this->assertConfiguration($job, $step, $expectedConfiguration, $actor, $context);
 
             $now = $this->jobNow($job);
             $this->ldOpusJobStepRepository->update([[
@@ -115,14 +116,14 @@ class StepService
      *
      * @return array<string, mixed> neue Akte (admin-job.schema.json)
      */
-    public function finish(string $stepId, string $expectedStatus, ?string $note, Context $context, ?array $checklist = null): array
+    public function finish(string $stepId, string $expectedStatus, ?string $note, Context $context, ?array $checklist = null, ?string $expectedConfiguration = null): array
     {
         $actor = $this->actorResolver->resolve($context);
         $this->stationAccess->assertStep($stepId, $context, $actor->german);
         $note = self::clean($note);
 
         $done = false;
-        $jobId = $this->runFinish($stepId, $expectedStatus, $note, $note, $actor, $context, $done, $checklist);
+        $jobId = $this->runFinish($stepId, $expectedStatus, $note, $note, $actor, $context, $done, $checklist, $expectedConfiguration);
 
         return $this->jobReader->job($jobId, $context);
     }
@@ -1397,9 +1398,9 @@ class StepService
      *
      * @return string Job-ID
      */
-    private function runFinish(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false, ?array $ticks = null): string
+    private function runFinish(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false, ?array $ticks = null, ?string $expectedConfiguration = null): string
     {
-        [$job, $events] = $this->runFinishEvents($stepId, $expectedStatus, $handoverNote, $reason, $actor, $context, $done, $ticks);
+        [$job, $events] = $this->runFinishEvents($stepId, $expectedStatus, $handoverNote, $reason, $actor, $context, $done, $ticks, $expectedConfiguration);
         $this->dispatch($events);
 
         return $job->getId();
@@ -1461,9 +1462,9 @@ class StepService
     /**
      * @return array{0: OpusJobEntity, 1: list<OpusStepEvent>}
      */
-    private function runFinishEvents(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false, ?array $ticks = null): array
+    private function runFinishEvents(string $stepId, ?string $expectedStatus, ?string $handoverNote, ?string $reason, Actor $actor, Context $context, bool &$done = false, ?array $ticks = null, ?string $expectedConfiguration = null): array
     {
-        return $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $handoverNote, $reason, $ticks, $actor, $context, &$done): array {
+        return $this->locked($stepId, $actor, $context, function (OpusJobEntity $job, OpusJobStepEntity $step, array $sorted) use ($expectedStatus, $handoverNote, $reason, $ticks, $expectedConfiguration, $actor, $context, &$done): array {
             if ($expectedStatus !== null) {
                 $this->assertStatus($job, $step, $expectedStatus, [StepStatus::WAITING, StepStatus::IN_PROGRESS], $actor, $context);
                 $this->assertMachine($job, $step, $actor, $context);
@@ -1486,6 +1487,8 @@ class StepService
             if ($expectedStatus !== null) {
                 if ($step->getStatus() === StepStatus::WAITING) {
                     $this->assertReady($job, $step, $sorted, $actor, $context);
+                    // direkt „Fertig“ ohne Start: gleiche Prüfung wie beim Start
+                    $this->assertConfiguration($job, $step, $expectedConfiguration, $actor, $context);
                 }
                 $checked = $this->checkFinish($job, $step, $sorted, $ticks, $actor, $context, $finishedAt);
                 if ($checked !== null) {
@@ -1787,6 +1790,16 @@ class StepService
             $current,
             $actor->german,
         );
+    }
+
+    /**
+     * 0.32: Zeigt die Karte des Mitarbeiters noch, was gilt? Sonst 409 mit der neuen Akte statt eines stillen Starts.
+     */
+    private function assertConfiguration(OpusJobEntity $job, OpusJobStepEntity $step, ?string $expected, Actor $actor, Context $context): void
+    {
+        if ($expected !== null && $expected !== $this->jobReader->configurationVersion($job, $step)) {
+            throw OpusException::configurationChanged($step->getId(), $job->getJobNumber(), $this->jobReader->format($job, $context), $actor->german);
+        }
     }
 
     /**

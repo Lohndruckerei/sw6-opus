@@ -14,7 +14,7 @@ use Lohndruckerei\Opus\Routing\SettingCatalog;
  * 0.11 (N9): Prüfliste am Schritt (admin-job.schema.json#/$defs/stepChecklist, README 0.11).
  *
  * Sollwerte werden beim Lesen aus dem Job aufgelöst (Stückzahl je Motiv, Einstellung vom letzten nicht übersprungenen
- * Schritt, Option und Material aus dem Schnappschuss der Bestellung). Gespeichert am Schritt (Spalte checklist):
+ * Schritt, Option und Material nach dem aktuellen Stand, 0.32 CurrentConfiguration). Gespeichert am Schritt (Spalte checklist):
  * - nach „Fertig“: {required, items, checkedAt, checkedBy} – eingefroren
  * - bei gemeldeter Abweichung: {failed: [key, …]} – diese Punkte stehen mit ok false, bis der Schritt freigegeben wird
  */
@@ -26,10 +26,14 @@ class ChecklistResolver
     /** @var array<string, array<string, mixed>>|null */
     private ?array $types = null;
 
+    private readonly CurrentConfiguration $current;
+
     public function __construct(
         private readonly Connection $connection,
         private readonly SettingCatalog $settingCatalog,
+        ?CurrentConfiguration $current = null,
     ) {
+        $this->current = $current ?? new CurrentConfiguration($connection, $settingCatalog);
     }
 
     /**
@@ -39,6 +43,7 @@ class ChecklistResolver
     {
         $this->processes = null;
         $this->types = null;
+        $this->current->reset();
     }
 
     /**
@@ -140,7 +145,7 @@ class ChecklistResolver
                 return $rows;
 
             case 'material':
-                $material = \is_array($config['material'] ?? null) && isset($config['material']['key']) ? $config['material'] : null;
+                $material = $this->current->material($job, null, $german); // 0.32: aktueller Stand statt Bestellung
                 if ($material === null && !empty($def['hideIfEmpty'])) {
                     return [];
                 }
@@ -160,6 +165,11 @@ class ChecklistResolver
                         $option = $o;
                         break;
                     }
+                }
+                // 0.32: im Weg geändert? Dann gilt der neue Wert
+                $row = array_column($this->current->rows($job, $german), null, 'key')['option:' . $group] ?? null;
+                if (($row['ordered'] ?? null) !== null) {
+                    $option = ['value' => $row['value'], 'valueLabel' => $row['value'], 'groupLabel' => $row['label']];
                 }
                 if ($option === null && !empty($def['hideIfEmpty'])) {
                     return [];

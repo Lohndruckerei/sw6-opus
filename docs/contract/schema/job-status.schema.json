@@ -42,6 +42,7 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "currentWork": { "type": ["object", "null"], "required": ["startedAt", "byName"], "additionalProperties": false, "description": "0.32: Am aktuellen Schritt wird gerade gearbeitet (Status in_progress), sonst null. byName: wer gestartet hat, null = Automatik", "properties": { "startedAt": { "type": ["string", "null"], "format": "date-time" }, "byName": { "type": ["string", "null"] } } },
         "orderDeviations": { "type": "array", "items": { "$ref": "admin-route.schema.json#/$defs/orderDeviation" }, "description": "0.31: offene Abweichungen von der Bestellung (Stand wie im letzten opus.order.deviation_changed), zum Nachlesen; leer = keine; fehlt vor 0.31" },
         "lineItemId": { "$ref": "#/$defs/id" },
         "jobId": { "$ref": "#/$defs/id" },

@@ -89,15 +89,25 @@ class GangService
             ['open' => ArrayParameterType::STRING],
         );
         $jobs = $this->reader->loadJobs($jobIds, $context);
+        $this->reader->resetConfiguration();
+        // im Weg eingetragenes Material trägt keine ID: gleicher Name wie ein bestelltes → gleiche Gruppe
+        $known = [];
+        foreach ($jobs as $job) {
+            $sheet = $this->reader->sheet($job);
+            if ($sheet['match'] !== null && !str_starts_with($sheet['match'], 'text:')) {
+                $known[mb_strtolower(trim($sheet['material']['label'] ?? ''))] ??= $sheet['match'];
+            }
+        }
         $groups = [];
         foreach ($jobs as $job) {
             $step = $this->eligibleStep($job, $stationId);
             if ($step === null) {
                 continue;
             }
-            $material = GangReader::material($job);
-            $laminate = GangReader::laminate($job);
-            $match = GangReader::materialMatch($job);
+            ['material' => $material, 'match' => $match, 'laminate' => $laminate] = $this->reader->sheet($job);
+            if ($match !== null && str_starts_with($match, 'text:')) {
+                $match = $known[mb_strtolower(trim($material['label'] ?? ''))] ?? $match;
+            }
             // Testtag 15.12. (A6): auch gleiche Weiterverarbeitung (Prozesse hinter diesem Schritt), sonst trennt sich der Bogen gleich wieder
             $finishing = GangReader::finishing($job, $german);
             // 0.25: über Bestellungen hinweg, Schlüssel Material|Laminat|Weiterverarbeitung
@@ -132,7 +142,7 @@ class GangService
         // offene Sammelformen, die an dieser Maschine stehen (oder hier gebildet wurden)
         $openGangs = [];
         $gangRows = $this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(g.id)) AS id, LOWER(HEX(g.order_id)) AS order_id, g.material_match, g.laminate_key FROM ld_opus_gang g WHERE g.status = :open
+            'SELECT LOWER(HEX(g.id)) AS id, LOWER(HEX(g.order_id)) AS order_id, g.material_match, g.material_label, g.laminate_key FROM ld_opus_gang g WHERE g.status = :open
                AND (g.station_id = :station OR EXISTS (SELECT 1 FROM ld_opus_gang_job m INNER JOIN ld_opus_job_step s ON s.job_id = m.job_id
                     WHERE m.gang_id = g.id AND m.left_at IS NULL AND s.station_id = :station AND s.status IN (:active)))',
             ['open' => GangReader::OPEN, 'station' => Uuid::fromHexToBytes($stationId), 'active' => [StepStatus::WAITING, StepStatus::IN_PROGRESS, StepStatus::BLOCKED]],
@@ -141,7 +151,7 @@ class GangService
         foreach ($gangRows as $g) {
             $addable = [];
             foreach ($groups as $group) {
-                if (!self::sameValue($group['match'] ?? null, $g['material_match']) || !self::sameValue($group['laminate']['key'] ?? null, $g['laminate_key'])) {
+                if (!GangReader::sameMaterial($group['match'] ?? null, $group['material']['label'] ?? null, $g['material_match'], $g['material_label']) || !self::sameValue($group['laminate']['key'] ?? null, $g['laminate_key'])) {
                     continue;
                 }
                 foreach ($group['jobs'] as $j) {
@@ -229,14 +239,7 @@ class GangService
             $this->lockJobs($jobIds);
             $jobs = $this->reader->loadJobs($jobIds, $context);
             [$first] = $this->validateJobs($jobIds, $jobs, $stationId, null, $warnings, $german);
-            $material = GangReader::material($first);
-            $match = GangReader::materialMatch($first);
-            $laminate = GangReader::laminate($first);
-            foreach ($jobs as $job) {
-                $material ??= GangReader::material($job);
-                $match ??= GangReader::materialMatch($job);
-                $laminate ??= GangReader::laminate($job);
-            }
+            ['material' => $material, 'match' => $match, 'laminate' => $laminate] = $this->sheetOf([$first, ...array_values($jobs->getElements())]);
 
             // 0.25: Leitbestellung = Bestellung des ersten Jobs; mehrere Bestellungen → SF[n]_<Leit-Nr>+, Zähler je Leitbestellung
             $orderId = $first->getOrderId();
@@ -598,6 +601,41 @@ class GangService
         $this->bump($gangId);
     }
 
+    /** 0.32: Material und Laminat der Sammelform nach einer gemeinsamen Änderung am Weg neu aus den aktiven Mitgliedern */
+    public function refreshMaterial(string $gangId, Context $context): void
+    {
+        $ids = array_column(array_filter($this->reader->memberRows($gangId), static fn ($m) => $m['left_at'] === null), 'job_id');
+        $jobs = array_values($this->reader->loadJobs(array_values($ids), $context)->getElements());
+        if ($jobs === []) {
+            return;
+        }
+        $this->reader->resetConfiguration();
+        ['material' => $material, 'match' => $match, 'laminate' => $laminate] = $this->sheetOf($jobs);
+        $this->connection->update('ld_opus_gang', [
+            'material_key' => $material['key'] ?? null, 'material_match' => $match, 'material_label' => $material['label'] ?? null,
+            'laminate_key' => $laminate['key'] ?? null, 'laminate_label' => $laminate['label'] ?? null,
+        ], ['id' => Uuid::fromHexToBytes($gangId)]);
+    }
+
+    /**
+     * Material und Laminat des ersten Auftrags, der sie kennt.
+     *
+     * @param list<OpusJobEntity> $jobs
+     *
+     * @return array{material: array{key: string, label: string}|null, match: ?string, laminate: array{key: string, label: string}|null}
+     */
+    private function sheetOf(array $jobs): array
+    {
+        $result = ['material' => null, 'match' => null, 'laminate' => null];
+        foreach ($jobs as $job) {
+            foreach ($this->reader->sheet($job) as $key => $value) {
+                $result[$key] ??= $value;
+            }
+        }
+
+        return $result;
+    }
+
     /**
      * Sind alle aktiven Mitglieder fertig oder abgebrochen, wird die Sammelform `closed`.
      */
@@ -651,7 +689,9 @@ class GangService
         $errors = [];
         $active = $this->reader->activeForJobs($jobIds);
         $first = null;
+        $this->reader->resetConfiguration();
         $material = $gang['material_match'] ?? null;
+        $materialLabel = $gang['material_label'] ?? null;
         $laminate = $gang['laminate_key'] ?? null;
         $finishing = $gang['finishing'] ?? null;
         foreach ($jobIds as $i => $jobId) {
@@ -663,18 +703,18 @@ class GangService
             }
             $first ??= $job;
             $n = $job->getJobNumber();
-            $m = GangReader::material($job);
-            $mm = GangReader::materialMatch($job);
-            $l = GangReader::laminate($job);
+            // 0.32: verglichen wird, was jetzt gilt, nicht was bestellt war
+            ['material' => $m, 'match' => $mm, 'laminate' => $l] = $this->reader->sheet($job);
             if ($m === null || $mm === null) {
                 $warnings[] = $german ? \sprintf('Material unbekannt bei %s – bitte am Auftrag prüfen.', $n) : \sprintf('Material unknown for %s – please check the order.', $n);
-            } elseif ($material !== null && $mm !== $material) {
+            } elseif (!GangReader::sameMaterial($material, $materialLabel, $mm, $m['label'])) {
                 $errors[] = ['path' => $path, 'message' => $german
                     ? \sprintf('%s hat ein anderes Material (%s). Auf einen Bogen nur gleiche Folie.', $n, $m['label'])
                     : \sprintf('%s has a different material (%s). One sheet needs the same film.', $n, $m['label'])];
                 continue;
             } else {
                 $material = $mm;
+                $materialLabel = $m['label'];
             }
             if ($l === null) {
                 $warnings[] = $german ? \sprintf('Laminat unbekannt bei %s – bitte am Auftrag prüfen.', $n) : \sprintf('Laminate unknown for %s – please check the order.', $n);

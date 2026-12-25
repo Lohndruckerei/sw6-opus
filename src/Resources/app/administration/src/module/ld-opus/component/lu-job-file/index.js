@@ -265,27 +265,7 @@ export default {
                      „Auftrag & Positionen“ (die Daten, nach denen produziert wird) -->
                 <ldd-sections>
                     <ldd-section kind="order" name="opus-akte" :title="$tc('ld-opus.job.configurationTitle')" :summary="configSummary" default-open>
-                        <dl class="lu-job-file__facts">
-                            <template v-if="job.lineItem.calculation">
-                                <dt>{{ $tc('ld-opus.job.calculation') }}</dt><dd>{{ job.lineItem.calculation.label }}</dd>
-                            </template>
-                            <template v-if="job.lineItem.material">
-                                <dt>{{ $tc('ld-opus.job.material') }}</dt><dd>{{ job.lineItem.material.label }}</dd>
-                            </template>
-                            <template v-if="job.lineItem.format">
-                                <dt>{{ $tc('ld-opus.job.format') }}</dt><dd class="lu-num-inline">{{ job.lineItem.format.widthMm }} × {{ job.lineItem.format.heightMm }} mm</dd>
-                            </template>
-                            <dt>{{ $tc('ld-opus.job.quantity') }}</dt><dd class="lu-num-inline">{{ job.lineItem.quantity }}</dd>
-                            <template v-if="job.lineItem.motifs">
-                                <dt>{{ $tc('ld-opus.job.motifs') }}</dt><dd class="lu-num-inline">{{ job.lineItem.motifs }}</dd>
-                            </template>
-                            <template v-for="option in job.lineItem.options" :key="option.group">
-                                <dt>{{ option.groupLabel }}</dt><dd>{{ option.valueLabel }}</dd>
-                            </template>
-                            <template v-if="job.lineItem.printLabel">
-                                <dt>{{ $tc('ld-opus.job.print') }}</dt><dd>{{ job.lineItem.printLabel }}</dd>
-                            </template>
-                        </dl>
+                        <lu-configuration :job="job" />
                     </ldd-section>
                     <ldd-section v-if="job.gang" name="opus-akte" :title="$tc('ld-opus.gang.cardTitle')" icon="regular-layer-group">
                         <lu-gang-card :gang="job.gang" :job-id="job.id" :can-work="rights.canWork" @changed="load" @open-job="openRepeatJob" />
@@ -331,6 +311,18 @@ export default {
             @close="finishing = null; modalError = null"
             @confirm="finish"
             @deviate="deviate"
+        />
+    </div>
+
+    <div v-if="changed">
+        <lu-configuration-modal
+            :job-id="job.id"
+            :job-number="job.jobNumber"
+            :step-id="changed.stepId"
+            :changed-job="changed.job"
+            :action="changed.action"
+            @close="changed = null"
+            @retry="retryChanged"
         />
     </div>
 
@@ -403,6 +395,8 @@ export default {
 
     data() {
         return {
+            /** 0.32: abgelehnte Aktion, weil die Konfiguration inzwischen anders ist { stepId, job, action } */
+            changed: null,
             job: null, isLoading: false, busy: false, finishing: null,
             blocking: null, unblocking: null,
             modalError: null, rerouting: null,
@@ -441,14 +435,11 @@ export default {
         },
         /** Zugeklappt sichtbar: Material · Format · Menge */
         configSummary() {
-            const item = this.job?.lineItem;
-            if (!item) {
-                return '';
-            }
+            const rows = Object.fromEntries((this.job?.configuration || []).map((row) => [row.key, row]));
             return [
-                item.material?.label,
-                item.format ? `${item.format.widthMm} × ${item.format.heightMm} mm` : null,
-                `${this.$tc('ld-opus.job.quantity')} ${item.quantity}`,
+                rows.material?.value,
+                rows.format?.value,
+                rows.quantity ? `${rows.quantity.label} ${rows.quantity.value}` : null,
             ].filter(Boolean).join(' · ');
         },
         logEntries() {
@@ -618,6 +609,9 @@ export default {
                 if (status === 422) {
                     return error;
                 }
+                if (this.configurationChanged(error, 'start')) {
+                    return false;
+                }
                 this.handleError(error);
                 return false;
             } finally {
@@ -739,7 +733,7 @@ export default {
         async onAction({ key }) {
             const step = this.current;
             if (key === 'start') {
-                const result = await this.run(() => opusApi.start(step.id, step.status));
+                const result = await this.run(() => opusApi.start(step.id, step.status, step.configurationVersion));
                 if (result && result !== true) {
                     this.createNotificationError({ message: apiError(result).detail || this.$tc('ld-opus.errors.action') });
                 }
@@ -751,6 +745,30 @@ export default {
                 this.blocking = step;
             } else if (key === 'reroute') {
                 this.rerouting = step;
+            }
+        },
+
+        /** 0.32: Die Akte zeigte einen alten Stand: neue Werte zeigen statt still starten. */
+        configurationChanged(error, action) {
+            const { code, meta } = apiError(error);
+            if (code !== 'OPUS__CONFIGURATION_CHANGED' || !meta?.job) {
+                return false;
+            }
+            this.setJob(meta.job);
+            this.changed = { stepId: meta.stepId, job: meta.job, action };
+            return true;
+        },
+
+        async retryChanged(step) {
+            const { action } = this.changed;
+            this.changed = null;
+            await this.$nextTick();
+            if (action === 'start') {
+                await this.onAction({ key: 'start' });
+            } else if (step.checklist && step.checklist.items.length) {
+                this.finishing = step;
+            } else {
+                await this.finish(null, null, step);
             }
         },
 
@@ -777,7 +795,7 @@ export default {
         async finish(note, checklist, step = this.finishing) {
             this.busy = true;
             try {
-                this.setJob(await opusApi.finish(step.id, step.status, note, checklist));
+                this.setJob(await opusApi.finish(step.id, step.status, note, checklist, step.configurationVersion));
                 clearChecklistDraft(step.id);
                 this.finishing = null;
                 const next = this.nextOf(step);
@@ -795,7 +813,10 @@ export default {
                     this.modalError = detail;
                 } else {
                     this.finishing = null;
-                    this.handleError(error);
+                    await this.$nextTick();
+                    if (!this.configurationChanged(error, 'finish')) {
+                        this.handleError(error);
+                    }
                 }
             } finally {
                 this.busy = false;

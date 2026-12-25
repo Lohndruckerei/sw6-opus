@@ -81,6 +81,21 @@
             "doneNext": "on to {station}",
             "doneLast": "work order closed"
         },
+        "configuration": {
+            "button": "Configuration",
+            "title": "Configuration of {number}",
+            "ordered": "(ordered: {value})",
+            "changedBy": "Changed by {name}",
+            "steps": "All steps",
+            "here": "this step",
+            "changedTitle": "Configuration was changed",
+            "changedText": "The old values were still shown here, so nothing was started. Check the new values, e.g. whether the right material is loaded.",
+            "changedGone": "The old values were still shown here, so nothing was started. The step is no longer due here.",
+            "retry": {
+                "start": "Checked, start",
+                "finish": "Checked, continue to finish"
+            }
+        },
         "job": {
             "order": "Order {number}",
             "orderInOrdo": "Open order in Ordo",

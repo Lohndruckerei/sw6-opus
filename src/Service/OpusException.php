@@ -29,6 +29,8 @@ class OpusException extends HttpException
     /** 0.18 */
     public const STEP_BLOCKED_BY_ORDO = 'OPUS__STEP_BLOCKED_BY_ORDO';
     public const JOB_CHANGED = 'OPUS__JOB_CHANGED';
+    /** 0.32: Karte zeigt einen alten Stand der Konfiguration */
+    public const CONFIGURATION_CHANGED = 'OPUS__CONFIGURATION_CHANGED';
     public const STATION_NOT_ASSIGNED = 'OPUS__STATION_NOT_ASSIGNED';
     public const PROCESS_NOT_FOUND = 'OPUS__PROCESS_NOT_FOUND';
     public const PROCESS_IN_USE = 'OPUS__PROCESS_IN_USE';
@@ -306,6 +308,24 @@ class OpusException extends HttpException
                 ? \sprintf('An %s hat inzwischen jemand anderes Schritte geändert%s. Die Akte ist jetzt aktuell – bitte die Änderung prüfen und noch einmal ausführen.', $jobNumber, $who)
                 : \sprintf('Someone else changed steps of %s in the meantime%s. The job file is now up to date – please check and try again.', $jobNumber, $who),
             ['expectedRevision' => $expected, 'currentRevision' => $current, 'job' => $job],
+        );
+    }
+
+    /**
+     * 409 (0.32): Konfiguration, Einstellungen oder Anweisung haben sich geändert, seit die Karte geladen wurde.
+     *
+     * @param array<string, mixed> $job aktuelle Akte
+     */
+    public static function configurationChanged(string $stepId, string $jobNumber, array $job, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::CONFIGURATION_CHANGED,
+            $german ? 'Konfiguration wurde geändert' : 'Configuration was changed',
+            $german
+                ? \sprintf('Die Konfiguration von %s wurde geändert. Es ist nichts gestartet. Bitte die neuen Werte prüfen und noch einmal starten.', $jobNumber)
+                : \sprintf('The configuration of %s was changed. Nothing was started. Please check the new values and start again.', $jobNumber),
+            ['stepId' => $stepId, 'job' => $job],
         );
     }
 

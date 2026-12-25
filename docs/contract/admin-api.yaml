@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Opus Admin-API (Arbeitsplatz, später Android-App)
-  version: 0.31.0
+  version: 0.32.0
   description: |
     Vertrag zwischen Produktion (Datenmodell, Statuswechsel mit Protokoll, Routing, Ereignisse `opus.*`) und
     Arbeitsplatz (Vollbild-Oberfläche, Controller unter src/Controller/Admin/, Rechte ld_opus.*).
@@ -293,6 +293,8 @@ paths:
         Nur wenn der Schritt `waiting` und `ready` ist. Setzt `in_progress`, `startedAt`, `startedBy` (angemeldeter
         Benutzer), Protokoll `step.started`, Ereignis `opus.step.started`. Mehrere Schritte derselben Station dürfen
         gleichzeitig in Arbeit sein (`capacity` ist nur Anzeige).
+        0.32: Mit `expectedConfiguration` (Kennwert der Karte) prüft der Server, ob die Karte noch zeigt, was gilt; sonst
+        409 `OPUS__CONFIGURATION_CHANGED` mit der neuen Akte (`meta.job`), gestartet wird nichts.
       operationId: opusStepStart
       x-acl: ld_opus.worker
       parameters:
@@ -322,6 +324,7 @@ paths:
         `finishedAt`, `finishedBy`, Protokoll `step.finished`, Ereignis `opus.step.finished`; der nächste Schritt wird
         `ready`. Ein `note` geht ins Protokoll und als Hinweis an den nächsten Schritt. Letzter Schritt → Job `done`,
         Protokoll `job.finished`, Ereignis `opus.job.finished` (Position versandbereit für Ordo).
+        0.32: `expectedConfiguration` wirkt wie beim Start, aber nur direkt aus `waiting`.
       operationId: opusStepFinish
       x-acl: ld_opus.worker
       parameters:

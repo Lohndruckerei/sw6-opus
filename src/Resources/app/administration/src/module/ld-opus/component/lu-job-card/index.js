@@ -93,11 +93,16 @@ export default {
     <p class="lu-job-card__label">{{ job.lineItem.label }}</p>
     <p class="lu-job-card__meta">
         {{ customerName }} · <lu-order-link :order="job.order" :line-item-id="job.lineItem.id || null" />
-        <template v-if="job.lineItem.material"> · {{ job.lineItem.material.label }}</template>
+        <template v-if="material"> · {{ material.label }} <span v-if="material.ordered" class="lu-ordered">{{ $tc('ld-opus.configuration.ordered', 0, { value: material.ordered }) }}</span></template>
     </p>
     <p v-if="cardSettings.length" class="lu-job-card__settings">
-        <template v-for="(s, i) in cardSettings" :key="s.key"><template v-if="i"> · </template>{{ s.label }}: <strong>{{ s.valueLabel || s.value }}</strong></template>
+        <template v-for="(s, i) in cardSettings" :key="s.key"><template v-if="i"> · </template>{{ s.label }}: <strong>{{ s.valueLabel || s.value }}</strong> <span v-if="s.deviation" class="lu-ordered">{{ $tc('ld-opus.configuration.ordered', 0, { value: s.deviation.orderedLabel || '–' }) }}</span></template>
     </p>
+
+    <!-- 0.32: ganze Konfiguration ohne Umweg über die Akte, auch bei „nur ansehen“ -->
+    <button type="button" class="lu-job-card__configuration" aria-haspopup="dialog" :aria-label="$tc('ld-opus.configuration.title', 0, { number: job.jobNumber })" @click="$emit('configuration', item)">
+        <mt-icon name="regular-list" size="14px" /> {{ $tc('ld-opus.configuration.button') }}
+    </button>
 
     <ldd-move-note v-if="item.moveIn" :move-in="item.moveIn" @changed="$emit('moved')" />
     <lu-instructions v-if="item.instructions" :job="item.instructions.job" :step="item.instructions.step" />
@@ -152,7 +157,7 @@ export default {
     </footer>
 </article>`,
 
-    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute', 'moved', 'select'],
+    emits: ['start', 'finish', 'open', 'block', 'unblock', 'reroute', 'moved', 'select', 'configuration'],
 
     props: {
         item: { type: Object, required: true },
@@ -163,9 +168,13 @@ export default {
     },
 
     computed: {
+        /** 0.32: Material, das an diesem Schritt gilt, sonst das bestellte */
+        material() {
+            return this.item.material || this.job.lineItem?.material || null;
+        },
         /** 0.28 (T20-O1): Einstellungen dieses Schritts, z. B. Schnittart am Plotter; Material nicht doppelt zur Kopfzeile */
         cardSettings() {
-            const material = this.job.lineItem && this.job.lineItem.material ? this.job.lineItem.material.label : null;
+            const material = this.material ? this.material.label : null;
             return (this.item.settings || []).filter((s) => s.value !== null && s.value !== ''
                 && !(s.key === 'material' && material && (s.valueLabel || s.value) === material));
         },

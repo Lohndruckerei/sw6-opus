@@ -47,7 +47,15 @@ class JobReader
         private readonly ?RouteAccess $routeAccess = null,
         /** Ordos Lesedienst `ordo.move_info` (Ordo-Vertrag 1.52), nur über seine Methoden genutzt */
         private readonly ?object $ordoMoveInfo = null,
+        ?CurrentConfiguration $currentConfiguration = null,
     ) {
+        $this->current = $currentConfiguration ?? new CurrentConfiguration($connection, $settingCatalog);
+    }
+
+    /** 0.32: Kennwert der Karte eines Schritts (stepStart.expectedConfiguration) */
+    public function configurationVersion(OpusJobEntity $job, OpusJobStepEntity $step): string
+    {
+        return $this->current->version($job, $step);
     }
 
     /** @var array<string, array<string, mixed>>|null 0.7: Einstellungsarten je Aufruf von format() */
@@ -57,6 +65,8 @@ class JobReader
 
     public const SEARCH_LIMIT = 25;
     /** 0.16: Einträge des Protokolls in der Akte und je „Mehr laden“ (Vorgabe), höchstens LOG_PAGE_MAX */
+    private readonly CurrentConfiguration $current;
+
     public const LOG_PAGE = 50;
     public const LOG_PAGE_MAX = 200;
     /** 0.5: Aktionen, die nur an zugeordneten Stationen gehen (403 OPUS__STATION_NOT_ASSIGNED) */
@@ -96,6 +106,7 @@ class JobReader
                           AND (p.position < s.position OR (p.position = s.position AND p.id < s.id))
                     ) AS is_ready,
                     j.job_number, j.label, j.due_at, j.priority, JSON_EXTRACT(j.configuration, \'$.material\') AS material,
+                    s.settings, j.order_deviations,
                     o.order_number, o.order_date_time, oc.id AS customer_row, oc.first_name, oc.last_name, oc.company, oc.customer_number,
                     oli.label AS line_label, oli.position AS line_position, oli.quantity AS line_quantity
              FROM ld_opus_job_step s
@@ -116,10 +127,11 @@ class JobReader
             ['open' => ArrayParameterType::STRING, 'completed' => ArrayParameterType::STRING],
         );
 
+        $this->current->reset();
         $columns = ['waiting' => [], 'inProgress' => [], 'blocked' => [], 'done' => []];
         $upcoming = 0;
         foreach ($rows as $row) {
-            if (!self::matches(self::filterBrief($row), $term, $materials)) {
+            if (!self::matches($this->filterBrief($row), $term, $materials)) {
                 continue;
             }
             $ready = (bool) $row['is_ready'];
@@ -192,6 +204,9 @@ class JobReader
                         // 0.31: Anweisungen (für alle Stationen und für diesen Schritt), Kennzeichen „weicht von der Bestellung ab“
                         'instructions' => ['job' => $job->getInstruction(), 'step' => $step->getInstruction()],
                         'orderDeviation' => $job->getOrderDeviations() !== [],
+                        // 0.32: Material, das an diesem Schritt gilt, und Kennwert dessen, was die Karte zeigt
+                        'material' => $this->current->material($job, $step, $this->actorResolver->resolve($context)->german),
+                        'configurationVersion' => $this->current->version($job, $step),
                         // 0.31: „von Produktion, Sepp: Material fehlt“ nur dort, wo der Job gerade liegt
                         // 0.31.1: dazu die Ordo-Position für „Verschieben“
                         'moveIn' => ($here = $job->getKind() === null && StepFlow::current($sorted)?->getId() === $step->getId() ? ($moves[$job->getOrderLineItemId() ?? ''] ?? null) : null)['moveIn'] ?? null,
@@ -482,9 +497,11 @@ class JobReader
      *
      * @return array<string, mixed>
      */
-    private static function filterBrief(array $row): array
+    private function filterBrief(array $row): array
     {
-        $material = \is_string($row['material'] ?? null) ? json_decode($row['material'], true) : null;
+        $json = static fn (string $key): ?array => \is_string($row[$key] ?? null) && \is_array($v = json_decode($row[$key], true)) ? $v : null;
+        // 0.32: gefiltert und gesucht wird nach dem Material, das jetzt gilt
+        $material = $this->current->materialOf($json('material'), $json('settings') ?? [], $json('order_deviations') ?? []);
 
         return [
             'jobNumber' => (string) $row['job_number'],
@@ -664,12 +681,14 @@ class JobReader
         $visible = $this->stationAccess->workStationIds($context);
         $german = $this->actorResolver->resolve($context)->german;
         $this->types = $this->settingCatalog->types();
+        $this->current->reset();
         $this->briefs = $this->stationBriefs();
         $steps = [];
         foreach ($sorted as $index => $step) {
             $formatted = $this->formatStep($step, $index + 1, $ready[$step->getId()], $job->getStatus(), $german);
             // 0.11: Prüfliste mit Sollwerten aus dem Job (nach den Einstellungen, wie im Vertrag)
             $formatted = \array_slice($formatted, 0, 5, true) + ['checklist' => $this->checklistResolver->forStep($job, $step, $sorted, $german)] + $formatted;
+            $formatted['configurationVersion'] = $this->current->version($job, $step);
             if ($visible !== null && $step->getStationId() !== null && !\in_array(strtolower($step->getStationId()), $visible, true)) {
                 $formatted['allowedActions'] = array_values(array_diff($formatted['allowedActions'], self::STATION_WORK_ACTIONS));
             }
@@ -703,6 +722,8 @@ class JobReader
             'instruction' => $job->getInstruction(),
             'orderDeviation' => $job->getOrderDeviations() !== [],
             'orderDeviations' => $job->getOrderDeviations(),
+            // 0.32: was gerade gilt (Bestellung und Änderungen im Weg)
+            'configuration' => $this->current->rows($job, $german),
             // 0.31.1: Ordo-Position für „Verschieben“ und Kennzeichen „hierher verschoben“ (Ersatz-Aufträge: null)
             'ordoPositionId' => ($ordo = $current !== null ? ($this->ordoMoves([$job], $context)[$job->getOrderLineItemId() ?? ''] ?? null) : null)['positionId'] ?? null,
             'moveIn' => $ordo['moveIn'] ?? null,
