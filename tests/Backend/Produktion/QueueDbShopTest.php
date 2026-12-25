@@ -100,7 +100,9 @@ $legacy = function (string $stationId, array $request, Context $context) {
             if ($column !== null) {
                 $item = $this->queueItem($step, $sorted, $index, $isReady, $brief, $job->getStatus(), $job->getOffRoute() !== null, self::repeatMark($job->getRepeatOf()), $this->checklistResolver->mark($job, $step, $sorted));
                 // 0.28 settings, 0.21 gang (die Testjobs sind in keiner Sammelform)
-                $columns[$column][] = $item + ['settings' => $this->stepSettings($step->getSettings(), $this->actorResolver->resolve($context)->german), 'gang' => null];
+                $columns[$column][] = $item + ['settings' => $this->stepSettings($step->getSettings(), $this->actorResolver->resolve($context)->german),
+                    // 0.31: Anweisungen, Abweichung, „hierher verschoben“ (Testjobs haben nichts davon)
+                    'instructions' => ['job' => null, 'step' => null], 'orderDeviation' => false, 'moveIn' => null, 'gang' => null];
             }
         }
     }

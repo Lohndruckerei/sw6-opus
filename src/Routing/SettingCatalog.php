@@ -11,7 +11,7 @@ use Doctrine\DBAL\Connection;
  * RoutingEngine und Lesern genutzt; ändert nichts.
  *
  * Form einer Einstellungsart hier: {id, key, name, nameEn, kind, options: list<{key, name, nameEn, active}>, unit, help,
- * helpEn, position, active, repeat}.
+ * helpEn, position, active, repeat, reportDeviation}.
  */
 class SettingCatalog
 {
@@ -29,7 +29,7 @@ class SettingCatalog
     {
         $result = [];
         foreach ($this->connection->fetchAllAssociative(
-            'SELECT LOWER(HEX(id)) AS id, `key`, name, name_en, kind, options, unit, help, help_en, position, active, `repeat` FROM ld_opus_setting_type ORDER BY position, name'
+            'SELECT LOWER(HEX(id)) AS id, `key`, name, name_en, kind, options, unit, help, help_en, position, active, `repeat`, report_deviation FROM ld_opus_setting_type ORDER BY position, name'
         ) as $row) {
             $result[(string) $row['key']] = self::fromRow($row);
         }
@@ -64,6 +64,7 @@ class SettingCatalog
             'position' => max(0, (int) $row['position']),
             'active' => (bool) $row['active'],
             'repeat' => (bool) ($row['repeat'] ?? false), // 0.9
+            'reportDeviation' => (bool) ($row['report_deviation'] ?? false), // 0.31
         ];
     }
 

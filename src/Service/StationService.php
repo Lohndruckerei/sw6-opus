@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Opus\Service;
 
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Opus\Core\Content\Process\RouteLevel;
 use Lohndruckerei\Opus\Core\Content\Station\OpusStationCollection;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 use Lohndruckerei\Opus\Core\Content\Station\StatusMark;
@@ -29,7 +30,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class StationService
 {
-    private const FIELDS = ['name', 'shortName', 'position', 'color', 'icon', 'active', 'inDefaultRoute', 'capacity', 'dataCheck', 'shipping', 'gangs', 'statusOnStart', 'statusOnFinish', 'processId', 'capabilities', 'defaults', 'presets'];
+    private const FIELDS = ['name', 'shortName', 'position', 'color', 'icon', 'active', 'inDefaultRoute', 'capacity', 'dataCheck', 'shipping', 'gangs', 'routeLevel', 'statusOnStart', 'statusOnFinish', 'processId', 'capabilities', 'defaults', 'presets'];
 
     /**
      * @param EntityRepository<OpusStationCollection> $ldOpusStationRepository
@@ -53,7 +54,7 @@ class StationService
     public function create(array $data, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'shipping' => false, 'gangs' => false, 'color' => null, 'icon' => null, 'capacity' => null, 'statusOnStart' => null, 'statusOnFinish' => null,
+        $data += ['active' => true, 'inDefaultRoute' => true, 'dataCheck' => false, 'shipping' => false, 'gangs' => false, 'routeLevel' => null, 'color' => null, 'icon' => null, 'capacity' => null, 'statusOnStart' => null, 'statusOnFinish' => null,
             'capabilities' => [], 'defaults' => [], 'presets' => []];
         $errors = $this->validate($data, null, true, $actor->german);
         if ($errors !== []) {
@@ -65,7 +66,7 @@ class StationService
         $values = [
             'name' => trim($data['name']), 'shortName' => trim($data['shortName']), 'position' => $position,
             'color' => $data['color'], 'icon' => $data['icon'], 'active' => (bool) $data['active'],
-            'inDefaultRoute' => (bool) $data['inDefaultRoute'], 'capacity' => $data['capacity'], 'dataCheck' => (bool) $data['dataCheck'], 'shipping' => (bool) $data['shipping'], 'gangs' => (bool) $data['gangs'],
+            'inDefaultRoute' => (bool) $data['inDefaultRoute'], 'capacity' => $data['capacity'], 'dataCheck' => (bool) $data['dataCheck'], 'shipping' => (bool) $data['shipping'], 'gangs' => (bool) $data['gangs'], 'routeLevel' => $data['routeLevel'],
             'statusOnStart' => StatusMark::normalize($data['statusOnStart']), 'statusOnFinish' => StatusMark::normalize($data['statusOnFinish']),
             'processId' => \is_string($data['processId'] ?? null) ? strtolower($data['processId']) : null,
             'capabilities' => $data['capabilities'], 'defaults' => $data['defaults'], 'presets' => self::presets($data['presets'], []),
@@ -116,6 +117,14 @@ class StationService
         [$old, $new] = ChangeLog::diff($current['values'], $after);
         if ($new !== []) {
             $this->connection->transactional(function () use ($current, $after, $old, $new, $data, $actor, $context): void {
+                // 0.31 §7: Station mit offener Arbeit nicht abschalten (Schritte wären für Mitarbeiter unsichtbar); erst verlegen
+                if ($current['values']['active'] && !$after['active']) {
+                    $this->connection->fetchOne('SELECT id FROM ld_opus_station WHERE id = :id FOR UPDATE', ['id' => Uuid::fromHexToBytes($current['id'])]);
+                    $openWork = $this->stationReader->openWork($current['id']);
+                    if (array_sum($openWork) > 0) {
+                        throw OpusException::stationHasWork($current['id'], $current['values']['name'], $openWork, $actor->german);
+                    }
+                }
                 $this->write([['id' => $current['id']] + $this->entityFields($after) + ['code' => $this->code($after['shortName'], (bool) $after['dataCheck'], $current, (bool) $after['shipping'])]], $context);
                 $this->changeLog->record(ChangeLog::STATION, $current['id'], 'updated', $old, $new, $actor);
                 $before = $current['values']['processId'];
@@ -262,6 +271,9 @@ class StationService
                 $add($flag, 'Ja oder nein.', 'Yes or no.');
             }
         }
+        if (\array_key_exists('routeLevel', $data) && $data['routeLevel'] !== null && !\in_array($data['routeLevel'], RouteLevel::ALL, true)) {
+            $add('routeLevel', 'Produktionsweg: wie der Arbeitsgang (leer), nur ansehen (view), offene Schritte (open_steps) oder ganzer Weg (full).', 'Production route: as the operation (empty), view, open_steps or full.');
+        }
         if (\array_key_exists('capacity', $data) && $data['capacity'] !== null && (!\is_int($data['capacity']) || $data['capacity'] < 1)) {
             $add('capacity', 'Kapazität: leer oder ganze Zahl ab 1.', 'Capacity: empty or whole number from 1.');
         }
@@ -311,7 +323,7 @@ class StationService
     private function current(string $stationId, Actor $actor): array
     {
         $row = Uuid::isValid($stationId) ? $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, gangs, capacity, status_on_start, status_on_finish,
+            'SELECT LOWER(HEX(id)) AS id, name, short_name, code, position, color, icon, active, in_default_route, gangs, route_level, capacity, status_on_start, status_on_finish,
                     LOWER(HEX(process_id)) AS process_id, capabilities, defaults, presets FROM ld_opus_station WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($stationId)],
         ) : false;
@@ -326,6 +338,7 @@ class StationService
             'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
             'shipping' => $row['code'] === StationCode::SHIPPING,
             'gangs' => (bool) $row['gangs'],
+            'routeLevel' => $row['route_level'] ?: null,
             'statusOnStart' => StatusMark::normalize($row['status_on_start']), 'statusOnFinish' => StatusMark::normalize($row['status_on_finish']),
             'processId' => $row['process_id'] ?: null,
             'capabilities' => StationReader::jsonMap($row['capabilities']), 'defaults' => StationReader::jsonMap($row['defaults']),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Opus\Subscriber;
 
+use Lohndruckerei\Opus\Event\OpusStepEvent;
 use Lohndruckerei\Opus\Service\OrdoPathService;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
@@ -27,6 +28,10 @@ class OrdoPathSubscriber implements EventSubscriberInterface
     public const GOODS_RECEIVED = 'ordo.position.goods_received';
     public const METRICS_TYPE = 'opus.metrics';
     public const STATION_TYPES = 'ordo.station_types.collect';
+    /** 0.31 (Ordo 1.52, 5.34.11): Arbeit einer Ordo-Station verlegen, z. B. vor dem Abschalten */
+    public const STATION_RELOCATE = 'ordo.station.relocate';
+    /** 0.31 (Ordo 1.52, 5.34.4): bedeuten, dass an der Position gearbeitet wird; danach gibt es kein Rückgängig mehr */
+    public const START_EVENTS = [OpusStepEvent::STEP_STARTED, OpusStepEvent::STEP_FINISHED, OpusStepEvent::STEP_BLOCKED, OpusStepEvent::STEP_SKIPPED, OpusStepEvent::STEP_PROBLEM_REPORTED];
 
     public function __construct(
         private readonly OrdoPathService $path,
@@ -41,6 +46,7 @@ class OrdoPathSubscriber implements EventSubscriberInterface
             self::EXECUTE => ['onExecute', 0],
             self::GOODS_RECEIVED => ['onGoodsReceived', 0],
             self::STATION_TYPES => ['onStationTypes', 0],
+            self::STATION_RELOCATE => ['onStationRelocate', 0],
         ];
     }
 
@@ -79,6 +85,16 @@ class OrdoPathSubscriber implements EventSubscriberInterface
         }
     }
 
+    public function onStationRelocate(object $event): void
+    {
+        try {
+            $this->path->relocateStation($event);
+        } catch (\Throwable $e) {
+            // nicht beantwortet: Ordo lässt die Station aktiv
+            $this->logger->error('Opus: Arbeit einer Station nicht verlegt.', ['exception' => $e]);
+        }
+    }
+
     /**
      * Typ `opus.station` (5.12.2): eine oder mehrere Opus-Maschinen als eine Ordo-Station.
      */
@@ -96,7 +112,15 @@ class OrdoPathSubscriber implements EventSubscriberInterface
             'configSchema' => [['name' => 'opusStationIds', 'type' => 'ids', 'required' => true]],
             'privileges' => ['view' => ['ld_opus.viewer'], 'edit' => ['ld_opus.worker']],
             'orderStates' => ['released', 'in_production', 'ready_to_ship'],
+            'section' => 'production', // 0.31 (Ordo 1.52): Vorgabe, Verpackung und Versand meldet collect() als shipping
+            'acceptsMove' => true,
         ]);
+        if (method_exists($event, 'addRelocator')) {
+            $event->addRelocator(['typeKey' => OrdoPathService::STATION_TYPE]);
+        }
+        if (method_exists($event, 'addStartEvents')) {
+            $event->addStartEvents(['plugin' => OrdoPathService::PLUGIN, 'events' => self::START_EVENTS]);
+        }
         // F10 (Benutzer 22.12.2026): Kennzahlen als Station im Chef-Arbeitsplatz, neben Ordos „Statistik“
         $event->addType([
             'key' => self::METRICS_TYPE,

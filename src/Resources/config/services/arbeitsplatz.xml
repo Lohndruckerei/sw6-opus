@@ -20,6 +20,13 @@
             </call>
         </service>
 
+        <!-- Admin-API 0.31: Produktionsweg (RouteService/RelocateService des Kerns) -->
+        <service id="Lohndruckerei\Opus\Controller\Admin\OpusRouteController" public="true">
+            <call method="setContainer">
+                <argument type="service" id="service_container"/>
+            </call>
+        </service>
+
         <!-- Admin-API 0.21: Sammelformen (GangService des Kerns) -->
         <service id="Lohndruckerei\Opus\Controller\Admin\OpusGangController" public="true">
             <call method="setContainer">

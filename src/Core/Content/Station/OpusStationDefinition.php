@@ -61,6 +61,7 @@ class OpusStationDefinition extends EntityDefinition
             (new BoolField('active', 'active'))->addFlags(new Required()),
             (new BoolField('in_default_route', 'inDefaultRoute'))->addFlags(new Required()), // sonst nur über Routing-Regeln (z. B. Laminieren)
             new BoolField('gangs', 'gangs'), // 0.26: Sammelformen an dieser Station (RIP, Drucker)
+            new StringField('route_level', 'routeLevel', 16), // 0.31: Stufe im Produktionsweg (RouteLevel), leer = wie der Prozess
             new IntField('capacity', 'capacity', 0), // Jobs gleichzeitig in Arbeit (optional)
             new JsonField('status_on_start', 'statusOnStart'), // 0.6: Stand bei „Start“ {key, label} für Ordo (StatusMark)
             new JsonField('status_on_finish', 'statusOnFinish'), // 0.6: Stand bei „Fertig“ {key, label}

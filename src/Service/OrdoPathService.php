@@ -6,6 +6,8 @@ namespace Lohndruckerei\Opus\Service;
 
 use Lohndruckerei\Opus\Service\Gang\GangReader;
 use Lohndruckerei\Opus\Service\Gang\GangService;
+use Lohndruckerei\Opus\Service\Route\OrdoMoveService;
+use Lohndruckerei\Opus\Service\Route\RelocateService;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
@@ -28,6 +30,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * - hold()/released(): Anhalten durch Ordo (blockReasonCode ordo_hold) und Fortsetzen; Neustart ab RIP nach einer Anfrage
  *   an die Datenprüfung (`afterArtworkRequest`)
  * - goodsReceived(): Job zum Wareneingang (`ordo.position.goods_received`)
+ * - 0.31 (Ordo-Vertrag 1.52, 5.34 „Verschieben“): `relocate` in Opus-Stationen, Rückgängig, Ziele bewerten (OrdoMoveService),
+ *   Station leeren (`ordo.station.relocate`, RelocateService)
  *
  * Lose gekoppelt: Ordos Ereignisse nur über Methodennamen, Ordo-Stationen nur über Ordos Lesedienst `ordo.station_access`.
  */
@@ -56,6 +60,8 @@ class OrdoPathService
         private readonly ?GangReader $gangReader = null,
         /** Ordos Lesedienst `ordo.station_access` (ab 1.1, Ordo-Vertrag 1.48), nur über seine Methoden genutzt */
         private readonly ?object $ordoStationAccess = null,
+        private readonly ?OrdoMoveService $moveService = null,
+        private readonly ?RelocateService $relocateService = null,
     ) {
     }
 
@@ -75,11 +81,48 @@ class OrdoPathService
             }
         }
         $context = method_exists($event, 'getContext') && $event->getContext() instanceof Context ? $event->getContext() : Context::createDefaultContext();
-        foreach ($this->normalJobs(array_keys($positions), $context) as $lineItemId => $job) {
+        $jobs = $this->normalJobs(array_keys($positions), $context);
+        $info = $this->describe($event, $jobs, $positions, $context);
+        foreach ($jobs as $lineItemId => $job) {
             foreach ($this->pathSteps($job) as $section => $steps) {
+                foreach ($steps as &$step) {
+                    $alternatives = $info['alternatives'][substr($step['key'], \strlen(self::STEP_PREFIX))] ?? [];
+                    if ($alternatives !== []) {
+                        $step['alternatives'] = $alternatives;
+                    }
+                }
+                unset($step);
                 $event->addSteps(self::PLUGIN, $section, $positions[$lineItemId], $steps);
             }
         }
+        foreach ($info['warnings'] ?? [] as $warning) {
+            $event->warnTarget(...$warning);
+        }
+    }
+
+    /**
+     * 0.31: gleiche Arbeit, Warnungen und Abschnitt je Station (Ordo ab 1.52; davor fehlen die Methoden).
+     *
+     * @param array<string, OpusJobEntity> $jobs      lineItemId → Job
+     * @param array<string, string>        $positions lineItemId → Ordo-Position
+     *
+     * @return array<string, mixed>
+     */
+    private function describe(object $event, array $jobs, array $positions, Context $context): array
+    {
+        if ($this->moveService === null || !method_exists($event, 'getStations') || !method_exists($event, 'warnTarget') || !method_exists($event, 'setStationSection')) {
+            return [];
+        }
+        $byPosition = [];
+        foreach ($jobs as $lineItemId => $job) {
+            $byPosition[$positions[$lineItemId]] = $job;
+        }
+        $info = $this->moveService->describe($byPosition, array_values((array) $event->getStations(self::STATION_TYPE)), $this->german($context));
+        foreach ($info['sections'] as $stationId => $section) {
+            $event->setStationSection((string) $stationId, $section);
+        }
+
+        return $info;
     }
 
     /**
@@ -170,7 +213,10 @@ class OrdoPathService
         }
         $plugin = method_exists($event, 'getPlugin') ? (string) $event->getPlugin() : self::PLUGIN;
         $stepKey = (string) $event->getStepKey();
-        if ($plugin !== self::PLUGIN || !str_starts_with($stepKey, self::STEP_PREFIX)) {
+        // 0.31: `relocate` und Rückgängig richten sich nach der Position; der Schritt kann einem anderen Plugin gehören oder fehlen
+        $undoOf = self::moveId($event, 'getUndoOfMoveId');
+        $byPosition = $this->moveService !== null && ($undoOf !== null || $event->getAction() === 'relocate');
+        if ($plugin !== self::PLUGIN || (!$byPosition && !str_starts_with($stepKey, self::STEP_PREFIX))) {
             return;
         }
         $context = method_exists($event, 'getContext') && $event->getContext() instanceof Context ? $event->getContext() : Context::createDefaultContext();
@@ -182,6 +228,11 @@ class OrdoPathService
         $eventId = method_exists($event, 'getEventId') ? (string) $event->getEventId() : null;
 
         try {
+            if ($byPosition) {
+                $event->handled($this->relocate($event, $position, $undoOf, $reason, $eventId, $german, $context));
+
+                return;
+            }
             $job = $this->jobOfStep(substr($stepKey, \strlen(self::STEP_PREFIX)), $context);
             $lineItemId = strtolower((string) ($position['lineItemId'] ?? ''));
             if ($job === null || $job->getKind() !== null || $job->getStatus() === JobStatus::CANCELLED
@@ -197,7 +248,7 @@ class OrdoPathService
 
                 return;
             }
-            $this->run($action, $job, $step, $sorted, $target, $reason, $eventId, $german, $context);
+            $this->remembered($event, $job, fn () => $this->run($action, $job, $step, $sorted, $target, $reason, $eventId, $german, $context));
             $event->handled(['jobId' => $job->getId(), 'stepId' => $step->getId()]);
         } catch (OpusException $e) {
             $event->fail(self::message($e, $german));
@@ -206,6 +257,81 @@ class OrdoPathService
         } finally {
             $this->eventBuilder->claimEventId(null);
         }
+    }
+
+    /**
+     * 0.31: Verschieben in eine Opus-Station aus einem anderen Abschnitt bzw. Rückgängig einer Verschiebung.
+     *
+     * @param array<string, mixed> $position
+     *
+     * @return array<string, mixed>
+     */
+    private function relocate(object $event, array $position, ?string $undoOf, ?string $reason, ?string $eventId, bool $german, Context $context): array
+    {
+        $lineItemId = strtolower((string) ($position['lineItemId'] ?? ''));
+        $job = $this->normalJobs([$lineItemId], $context)[$lineItemId] ?? null;
+        if ($job === null) {
+            throw new \DomainException($german ? 'Zu dieser Position gibt es in Opus noch keinen Arbeitsauftrag.' : 'There is no Opus work order for this position yet.');
+        }
+        if ($undoOf !== null) {
+            $this->moveService?->undo($undoOf, $job->getId(), $eventId, $german, $context);
+
+            return ['jobId' => $job->getId()];
+        }
+        $station = method_exists($event, 'getTargetStation') ? $event->getTargetStation() : null;
+        $target = method_exists($event, 'getTargetKey') ? (string) $event->getTargetKey() : '';
+        $ids = \is_array($station) ? array_values((array) ($station['config']['opusStationIds'] ?? [])) : $this->ordoStationOpusIds(str_starts_with($target, 'station:') ? substr($target, 8) : '');
+        $this->remembered($event, $job, fn () => $this->moveService?->move($job, $ids, $reason ?? self::movedText($german), $eventId, $german, $context));
+
+        return ['jobId' => $job->getId()];
+    }
+
+    /**
+     * 0.31: den Weg vor der Verschiebung zur `moveId` merken (Rückgängig). Ordo vor 1.52 nennt keine.
+     */
+    private function remembered(object $event, OpusJobEntity $job, callable $action): void
+    {
+        $moveId = $this->moveService !== null ? self::moveId($event, 'getMoveId') : null;
+        $before = $moveId !== null ? $this->moveService?->snapshot($job->getId()) : null;
+        $action();
+        if ($moveId !== null && $before !== null) {
+            $this->moveService?->remember($moveId, $job->getId(), $before);
+        }
+    }
+
+    private static function moveId(object $event, string $method): ?string
+    {
+        $id = method_exists($event, $method) ? $event->$method() : null;
+
+        return \is_string($id) && Uuid::isValid(strtolower($id)) ? strtolower($id) : null;
+    }
+
+    private static function movedText(bool $german): string
+    {
+        return $german ? 'in Ordo verschoben' : 'moved in Ordo';
+    }
+
+    /**
+     * 0.31: Arbeit einer Ordo-Station auf eine andere legen (`ordo.station.relocate`, 5.34.11), z. B. vor dem Abschalten.
+     */
+    public function relocateStation(object $event): void
+    {
+        if ($this->relocateService === null || !method_exists($event, 'getStation') || !method_exists($event, 'getTargetStation') || !method_exists($event, 'handled')) {
+            return;
+        }
+        $from = (array) $event->getStation();
+        $to = (array) $event->getTargetStation();
+        if (($from['typeKey'] ?? null) !== self::STATION_TYPE) {
+            return;
+        }
+        $context = method_exists($event, 'getContext') && $event->getContext() instanceof Context ? $event->getContext() : Context::createDefaultContext();
+        $reason = self::text(method_exists($event, 'getReason') ? $event->getReason() : null);
+        $result = $this->relocateService->relocateAll(
+            array_values((array) ($from['config']['opusStationIds'] ?? [])),
+            ($to['typeKey'] ?? null) === self::STATION_TYPE ? array_values((array) ($to['config']['opusStationIds'] ?? [])) : [],
+            $reason, $context,
+        );
+        $event->handled($result['moved'], $result['failed']);
     }
 
     /**
@@ -238,6 +364,16 @@ class OrdoPathService
                 return;
             case 'back':
             case 'move':
+                if ($this->moveService !== null && $target !== null && str_starts_with($target, 'station:')) {
+                    // 0.31: gleiche Arbeit an anderer Maschine behält den Schritt, sonst wird umgeleitet
+                    $ids = $this->ordoStationOpusIds(substr($target, 8));
+                    if ($ids === []) {
+                        throw new \DomainException($german ? 'Ziel unbekannt. Bitte die Seite neu laden.' : 'Unknown target. Please reload.');
+                    }
+                    $this->moveService->move($job, $ids, $reason ?? self::movedText($german), $eventId, $german, $context);
+
+                    return;
+                }
                 [$toStationId, $forward] = $this->target($target, $step, $sorted, $german, $context);
                 $this->eventBuilder->claimEventId($eventId, [OpusStepEvent::STEP_REROUTED]);
                 $this->stepService->reroute($step->getId(), $step->getStatus(), $job->getRevision(), $toStationId, RerouteReason::OTHER, $why,
@@ -310,10 +446,13 @@ class OrdoPathService
      * Ordo-Status nach dem Anhalten: in der Datenprüfung bleibt der Halt (Grund „Wartet auf die Datenprüfung“), sonst werden
      * nur die ordo_hold-Schritte frei. Mit $afterArtworkRequest beginnt derselbe Job danach beim ersten Schritt neu (RIP).
      */
-    public function stateChanged(string $lineItemId, ?string $from, ?string $to, ?string $reason, ?string $afterArtworkRequest, Context $context): void
+    public function stateChanged(string $lineItemId, ?string $from, ?string $to, ?string $reason, ?string $afterArtworkRequest, Context $context, ?string $moveId = null): void
     {
         if ($to === null || \in_array($to, ['on_hold', 'cancelled'], true)) {
             return;
+        }
+        if ($moveId !== null && \in_array($to, self::ARTWORK_STATES, true)) {
+            $this->hold($lineItemId, $reason, $context); // 0.31: direkt in die Datenprüfung verschoben, ohne on_hold davor
         }
         $job = $this->normalJobs([$lineItemId], $context)[strtolower($lineItemId)] ?? null;
         if ($job === null) {

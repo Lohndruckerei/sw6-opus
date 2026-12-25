@@ -218,7 +218,7 @@ try {
     // Grundroute: Pflichtprozesse, Druck → Standardstation
     $r = $sim([]);
     $check($route($r) === ['ZE Vorstufe 2:ZEV', 'ZE Druck:ZEMA'] && $r['steps'][1]['machine']['reason'] === 'default', 'Grundroute: Vorstufe, Druck an Standardstation Mimaki A', [$route($r), $r['steps'][1]['machine']]);
-    $check($r['steps'][1]['settings'] === [['key' => 'ze_print_mode', 'label' => 'ZE Druckmodus', 'value' => '4c', 'valueLabel' => '4C', 'origin' => ['type' => 'default', 'ruleId' => null, 'ruleName' => null]]], 'Vorgabe der Station als Einstellung (Herkunft default)', $r['steps'][1]['settings']);
+    $check($r['steps'][1]['settings'] === [['key' => 'ze_print_mode', 'label' => 'ZE Druckmodus', 'value' => '4c', 'valueLabel' => '4C', 'origin' => ['type' => 'default', 'ruleId' => null, 'ruleName' => null], 'deviation' => null]], 'Vorgabe der Station als Einstellung (Herkunft default)', $r['steps'][1]['settings']);
     $cand = array_column(array_map(fn ($c) => [$c['station']['shortName'], $c['result']], $r['steps'][1]['machine']['candidates']), 1, 0);
     $check($cand === ['ZEMA' => 'chosen', 'ZEMD' => 'candidate', 'ZEMX' => 'inactive'], 'Kandidaten: gewählt, möglich, inaktiv', $cand);
 

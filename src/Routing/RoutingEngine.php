@@ -72,7 +72,7 @@ class RoutingEngine
     public function route(RoutingInput $input): array
     {
         $result = $this->run($input);
-        unset($result['trace'], $result['stations'], $result['processes'], $result['settingTypes']);
+        unset($result['trace'], $result['stations'], $result['processes'], $result['settingTypes'], $result['entries']);
         $result['rules'] = array_map(static fn (array $r) => ['id' => (string) $r['id'], 'name' => $r['name']], $result['rules']);
         foreach ($result['steps'] as &$step) {
             unset($step['origin']['draft']);
@@ -217,11 +217,12 @@ class RoutingEngine
      *
      * @param list<array{id: ?string, name: string, priority: int, conditions: mixed, actions: list<mixed>, draft: bool}>|null $rules
      *
-     * @return array{steps: list<array<string, mixed>>, priority: int, rules: list<array{id: ?string, name: string, draft: bool}>, trace: list<array<string, mixed>>, stations: array<string, array<string, mixed>>, processes: array<string, array<string, mixed>>, settingTypes: array<string, array<string, mixed>>}
+     * @return array{steps: list<array<string, mixed>>, priority: int, rules: list<array{id: ?string, name: string, draft: bool}>, trace: list<array<string, mixed>>, stations: array<string, array<string, mixed>>, processes: array<string, array<string, mixed>>, settingTypes: array<string, array<string, mixed>>, entries: array<string, array<string, mixed>>}
+     *         entries (0.31): je Prozess, was die Maschinenwahl bestimmt hat (prefer, exclude, pinned, repeat)
      */
-    public function run(RoutingInput $input, ?array $rules = null, bool $german = true): array
+    public function run(RoutingInput $input, ?array $rules = null, bool $german = true, ?array $data = null): array
     {
-        $data = $this->machineChooser->load();
+        $data ??= $this->machineChooser->load();
         $stations = $data['stations'];
         $processes = $data['processes'];
         $types = $data['settingTypes'];
@@ -341,7 +342,7 @@ class RoutingEngine
             ];
         }
 
-        return ['steps' => $steps, 'priority' => $priority, 'rules' => $applied, 'trace' => $trace, 'stations' => $stations, 'processes' => $processes, 'settingTypes' => $types, 'repeat' => $repeatSummary];
+        return ['steps' => $steps, 'priority' => $priority, 'rules' => $applied, 'trace' => $trace, 'stations' => $stations, 'processes' => $processes, 'settingTypes' => $types, 'repeat' => $repeatSummary, 'entries' => $route];
     }
 
     /**

@@ -11,6 +11,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 
 /**
@@ -54,6 +55,8 @@ class OpusProcessDefinition extends EntityDefinition
             (new IntField('position', 'position', 0))->addFlags(new Required()), // Reihenfolge der Schritte
             (new StringField('mode', 'mode', 16))->addFlags(new Required()),
             new IdField('default_station_id', 'defaultStationId'),
+            new StringField('route_level', 'routeLevel', 16), // 0.31: Vorgabe der Stufe im Produktionsweg (RouteLevel)
+            new JsonField('fields', 'fields'), // 0.31: Einstellungsarten als Felder im Produktionsweg
             (new BoolField('active', 'active'))->addFlags(new Required()),
         ]);
     }

@@ -45,6 +45,81 @@ class OpusException extends HttpException
     public const GANG_NOT_FOUND = 'OPUS__GANG_NOT_FOUND';
     public const GANG_CHANGED = 'OPUS__GANG_CHANGED';
     public const GANG_MEMBER_BLOCKED = 'OPUS__GANG_MEMBER_BLOCKED';
+    /** 0.31: Produktionsweg */
+    public const ROUTE_NOT_ALLOWED = 'OPUS__ROUTE_NOT_ALLOWED';
+    public const ROUTE_CONFIRMATION_REQUIRED = 'OPUS__ROUTE_CONFIRMATION_REQUIRED';
+    public const GANG_DECISION_REQUIRED = 'OPUS__GANG_DECISION_REQUIRED';
+    public const STATION_HAS_WORK = 'OPUS__STATION_HAS_WORK';
+
+    /**
+     * 403 (0.31): Stufe reicht nicht.
+     *
+     * @param array{level: string, stationName: ?string, reason: ?string} $access
+     */
+    public static function routeNotAllowed(string $jobId, ?string $stepId, array $access, string $detail, bool $german): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::ROUTE_NOT_ALLOWED,
+            $german ? 'Produktionsweg hier nicht änderbar' : 'Production route cannot be changed here',
+            $detail,
+            ['jobId' => $jobId] + ($stepId !== null ? ['stepId' => $stepId] : []) + ['access' => $access],
+        );
+    }
+
+    /**
+     * 409 (0.31): Warnungen mit confirm, die dieses Speichern neu auslöst, sind nicht bestätigt.
+     *
+     * @param list<array<string, mixed>> $warnings alle Warnungen
+     */
+    public static function routeConfirmationRequired(string $jobId, array $warnings, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::ROUTE_CONFIRMATION_REQUIRED,
+            $german ? 'Bitte bestätigen' : 'Please confirm',
+            $german ? 'Bitte die Warnungen prüfen und bestätigen.' : 'Please check and confirm the warnings.',
+            ['jobId' => $jobId, 'warnings' => $warnings],
+        );
+    }
+
+    /**
+     * 409 (0.31): gemeinsamer Schritt einer Sammelform geändert, ohne zu sagen, für wen.
+     *
+     * @param array<string, mixed> $gang gangForm
+     */
+    public static function gangDecisionRequired(string $jobId, string $stepId, string $gangNumber, array $gang, bool $german): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::GANG_DECISION_REQUIRED,
+            $german ? 'Sammelform: für wen ändern?' : 'Gang form: change for whom?',
+            $german
+                ? \sprintf('Dieser Schritt läuft gemeinsam als Sammelform %s. Für alle ändern oder den Auftrag vorher lösen?', $gangNumber)
+                : \sprintf('This step runs together as gang form %s. Change it for all or take the work order out first?', $gangNumber),
+            ['jobId' => $jobId, 'stepId' => $stepId, 'gang' => $gang],
+        );
+    }
+
+    /**
+     * 409 (0.31): Station mit offenen Schritten abschalten.
+     *
+     * @param array{waiting: int, upcoming: int, inProgress: int, blocked: int} $openWork
+     */
+    public static function stationHasWork(string $stationId, string $stationName, array $openWork, bool $german): self
+    {
+        $n = array_sum($openWork);
+
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::STATION_HAS_WORK,
+            $german ? 'Station hat noch Arbeit' : 'Station still has work',
+            $german
+                ? \sprintf('An „%s“ %s noch %d %s. Bitte zuerst auf eine andere Maschine verlegen.', $stationName, $n === 1 ? 'liegt' : 'liegen', $n, $n === 1 ? 'Arbeitsgang' : 'Arbeitsgänge')
+                : \sprintf('“%s” still has %d open %s. Please move the work to another machine first.', $stationName, $n, $n === 1 ? 'step' : 'steps'),
+            ['stationId' => $stationId, 'openWork' => $openWork],
+        );
+    }
 
     public static function gangNotFound(string $gangId, bool $german): self
     {
@@ -521,14 +596,21 @@ class OpusException extends HttpException
      * 0.7: Einstellungsart wird benutzt (409).
      *
      * @param list<array{id: string, name: string}> $rules
+     * @param list<string>                          $processes 0.31: Arbeitsgänge, die sie als Feld im Produktionsweg zeigen
      */
-    public static function settingTypeInUse(string $settingTypeId, string $name, int $stationCount, int $stepCount, array $rules, bool $german): self
+    public static function settingTypeInUse(string $settingTypeId, string $name, int $stationCount, int $stepCount, array $rules, bool $german, array $processes = []): self
     {
+        $field = $processes === [] ? '' : ($german
+            ? \sprintf('„%s“ ist ein Feld im Produktionsweg bei: %s.', $name, implode(', ', $processes))
+            : \sprintf('“%s” is a field of the production route for: %s.', $name, implode(', ', $processes)));
+        $other = $stationCount > 0 || $stepCount > 0 || $rules !== [];
+
         return new self(
             Response::HTTP_CONFLICT,
             self::SETTING_TYPE_IN_USE,
             $german ? 'Einstellungsart wird noch gebraucht' : 'Setting type is still in use',
-            self::usageSentence($german ? \sprintf('Die Einstellungsart „%s“', $name) : \sprintf('The setting type “%s”', $name), $stationCount, $stepCount, $rules, $german, true)
+            ($other ? self::usageSentence($german ? \sprintf('Die Einstellungsart „%s“', $name) : \sprintf('The setting type “%s”', $name), $stationCount, $stepCount, $rules, $german, true) : '')
+                . ($field !== '' && $other ? ' ' : '') . $field
                 . ($german ? ' Statt zu löschen bitte deaktivieren.' : ' Please deactivate it instead of deleting.'),
             ['settingTypeId' => $settingTypeId, 'stationCount' => $stationCount, 'stepCount' => $stepCount, 'rules' => $rules],
         );

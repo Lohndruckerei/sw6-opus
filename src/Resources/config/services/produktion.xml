@@ -64,6 +64,16 @@
             <argument key="$ordoStationAccess" type="service" id="ordo.station_access" on-invalid="null"/>
         </service>
 
+        <!-- 0.31: Produktionsweg planen, mehrere Arbeitsgänge verlegen -->
+        <service id="Lohndruckerei\Opus\Service\Route\RouteAccess"/>
+        <service id="Lohndruckerei\Opus\Service\Route\RoutePlanner"/>
+        <service id="Lohndruckerei\Opus\Service\Route\RouteService" public="true">
+            <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+            <argument key="$ldOpusJobStepRepository" type="service" id="ld_opus_job_step.repository"/>
+        </service>
+        <service id="Lohndruckerei\Opus\Service\Route\RelocateService" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\Route\OrdoMoveService" public="true"/>
+
         <!-- Admin-API 0.4 (Entwurf): Kennzahlen, nur lesend -->
         <service id="Lohndruckerei\Opus\Service\MetricsService" public="true"/>
 
@@ -91,6 +101,8 @@
         <service id="Lohndruckerei\Opus\Service\SettingTypeService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\JobReader" public="true">
             <argument key="$ldOpusJobRepository" type="service" id="ld_opus_job.repository"/>
+            <!-- 0.31: „hierher verschoben“ aus Ordo (Ordo-Vertrag 1.52, 5.34.9); ohne Ordo leer -->
+            <argument key="$ordoMoveInfo" type="service" id="ordo.move_info" on-invalid="null"/>
         </service>
         <service id="Lohndruckerei\Opus\Service\StepService" public="true">
             <argument key="$ldOpusJobStepRepository" type="service" id="ld_opus_job_step.repository"/>

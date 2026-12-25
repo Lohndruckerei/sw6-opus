@@ -25,6 +25,10 @@ class OpusJobStepEntity extends Entity
     protected ?array $reroute = null;
     /** @var array<string, mixed>|null */
     protected ?array $checklist = null;
+    /** @var array{text: string, by: array<string, mixed>, at: string}|null */
+    protected ?array $instruction = null;
+    /** @var array<string, mixed>|null */
+    protected ?array $manual = null;
     protected ?string $originFromStepId = null;
     protected ?bool $originFollowUp = null;
     protected ?OpusProcessEntity $process = null;
@@ -67,7 +71,19 @@ class OpusJobStepEntity extends Entity
     public function getSettings(): array { return $this->settings ?? []; }
     /** @return array<string, mixed>|null */
     public function getMachine(): ?array { return $this->machine; }
-    /** @return array<string, mixed>|null */
+    /** @param list<array<string, mixed>> $settings */
+    public function setSettings(array $settings): void { $this->settings = $settings; }
+    /** @return array{text: string, by: array<string, mixed>, at: string}|null */
+    public function getInstruction(): ?array { return $this->instruction; }
+    /** @param array<string, mixed>|null $instruction */
+    public function setInstruction(?array $instruction): void { $this->instruction = $instruction; }
+    /** @return array<string, mixed> */
+    public function getManual(): array { return $this->manual ?? []; }
+    /** @param array<string, mixed>|null $manual */
+    public function setManual(?array $manual): void { $this->manual = $manual; }
+    public function setProcessId(?string $processId): void { $this->processId = $processId; }
+    /** 0.31: über den Produktionsweg weggelassen, zurückholbar */
+    public function isDropped(): bool { return $this->status === StepStatus::SKIPPED && isset($this->manual['dropped']); }
     /** @return array<string, mixed>|null */
     public function getChecklist(): ?array { return $this->checklist; }
     /** @param array<string, mixed>|null $checklist */

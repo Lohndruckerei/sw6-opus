@@ -8,6 +8,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Opus\Core\Content\Job\JobStatus;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
+use Lohndruckerei\Opus\Core\Content\Process\RouteLevel;
 use Lohndruckerei\Opus\Core\Content\Station\StationCode;
 use Lohndruckerei\Opus\Core\Content\Station\StatusMark;
 use Shopware\Core\Framework\Context;
@@ -27,7 +28,7 @@ class StationReader
 {
     public const COLORS = ['c1', 'c2', 'c3', 'c4'];
     private const COLUMNS = 'LOWER(HEX(s.id)) AS id, s.name, s.short_name, s.code, s.position, s.color, s.icon, s.active, s.in_default_route, s.gangs, s.capacity, s.status_on_start, s.status_on_finish,
-        LOWER(HEX(s.process_id)) AS process_id, s.capabilities, s.defaults, s.presets, p.mode AS process_mode, LOWER(HEX(p.default_station_id)) AS process_default';
+        LOWER(HEX(s.process_id)) AS process_id, s.capabilities, s.defaults, s.presets, s.route_level, p.route_level AS process_route_level, p.mode AS process_mode, LOWER(HEX(p.default_station_id)) AS process_default';
     private const FROM = ' FROM ld_opus_station s LEFT JOIN ld_opus_process p ON p.id = s.process_id';
 
     public function __construct(
@@ -194,6 +195,9 @@ class StationReader
             'dataCheck' => $row['code'] === StationCode::DATA_CHECK,
             'shipping' => $row['code'] === StationCode::SHIPPING, // 0.12
             'gangs' => (bool) ($row['gangs'] ?? false), // 0.26
+            // 0.31: eigene Stufe (null = wie der Prozess) und geltende
+            'routeLevel' => \in_array($row['route_level'] ?? null, RouteLevel::ALL, true) ? $row['route_level'] : null,
+            'effectiveRouteLevel' => RouteLevel::effective($row['route_level'] ?? null, $row['process_route_level'] ?? null),
             'statusOnStart' => StatusMark::normalize($row['status_on_start'] ?? null),
             'statusOnFinish' => StatusMark::normalize($row['status_on_finish'] ?? null),
             'processId' => $row['process_id'] ?: null,
@@ -235,11 +239,28 @@ class StationReader
     }
 
     /**
+     * 0.31: offene Schritte an einer Station (admin-route.schema.json#/$defs/openWork), auch an einer inaktiven.
+     *
+     * @return array{waiting: int, upcoming: int, inProgress: int, blocked: int}
+     */
+    public function openWork(string $stationId): array
+    {
+        $row = $this->counts([strtolower($stationId)])[strtolower($stationId)] ?? [];
+
+        return [
+            'waiting' => (int) ($row['waiting'] ?? 0),
+            'upcoming' => (int) ($row['upcoming'] ?? 0),
+            'inProgress' => (int) ($row['in_progress'] ?? 0),
+            'blocked' => (int) ($row['blocked'] ?? 0),
+        ];
+    }
+
+    /**
      * @param list<string> $stationIds
      *
      * @return array<string, array<string, mixed>> Station-ID → Zähler
      */
-    private function counts(array $stationIds): array
+    public function counts(array $stationIds): array
     {
         if ($stationIds === []) {
             return [];
