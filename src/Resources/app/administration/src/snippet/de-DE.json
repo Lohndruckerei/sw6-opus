@@ -269,6 +269,9 @@
                 "left": "Aus Sammelform gelöst",
                 "dissolved": "Sammelform aufgelöst",
                 "closed": "Sammelform abgeschlossen"
+            },
+            "route": {
+                "changed": "Produktionsweg geändert"
             }
         },
         "setup": {
@@ -730,7 +733,13 @@
                 "warnRequired": "Nach dem Speichern steht der Arbeitsgang in jedem neuen Weg, auch ohne Regel.",
                 "warnRule": "Nach dem Speichern kommt der Arbeitsgang nur noch über die Regelaktion „Arbeitsgang hinzufügen“ in neue Wege. Prüf im Probelauf, ob eine Regel ihn hinzufügt.",
                 "warnNoDefault": "Ohne Standardmaschine nimmt Opus bei mehreren passenden Maschinen die erste nach Reihenfolge.",
-                "warnNoActive": "Keine Maschine dieses Arbeitsgangs ist aktiv: neue Arbeitsaufträge bekommen hier einen Schritt ohne Maschine („bitte in RIP wählen“)."
+                "warnNoActive": "Keine Maschine dieses Arbeitsgangs ist aktiv: neue Arbeitsaufträge bekommen hier einen Schritt ohne Maschine („bitte in RIP wählen“).",
+                "fieldFields": "Felder im Produktionsweg",
+                "helpFields": "Diese Einstellungen lassen sich im Produktionsweg direkt am Schritt ändern, in dieser Reihenfolge, z. B. Druckmodus und Druckmarken beim Druck.",
+                "fieldsNone": "Noch keine Felder. Am Schritt lassen sich dann nur Maschine und Anweisung ändern.",
+                "fieldAdd": "Feld hinzufügen",
+                "fieldAddHelp": "Einstellungsart, die am Schritt erscheinen soll, z. B. „Druckmodus“. Neue Arten legst du unter „Einstellungsarten“ an.",
+                "fieldRemove": "{name} entfernen"
             },
             "settingTypes": {
                 "infoTitle": "Einstellungsarten",
@@ -790,7 +799,9 @@
                 "warnDeactivate": "Nach dem Speichern ist die Einstellungsart in neuen Regeln, Fähigkeiten und Vorgaben nicht mehr wählbar.",
                 "fieldRepeat": "Vom Vorauftrag übernehmen",
                 "helpRepeat": "Bestellt ein Kunde „wie Best.-Nr. …“, übernimmt Opus diesen Wert vom Vorauftrag – auch gegen eine Regel, wenn die Maschine ihn kann. Für alles, was die Farbe bestimmt. Beispiel: Druckmodus WS+4C und RIP-Vorlage ja, Medienbreite nein.",
-                "repeatChip": "vom Vorauftrag"
+                "repeatChip": "vom Vorauftrag",
+                "fieldReportDeviation": "Abweichung von der Bestellung melden",
+                "helpReportDeviation": "Ändert jemand diesen Wert von Hand und bestellt war etwas anderes, warnt Opus und der Kundenservice bekommt eine Aufgabe, z. B. bei Material oder Laminat. Für rein technische Werte wie die RIP-Vorlage ausgeschaltet lassen."
             },
             "settingValue": {
                 "none": "keine Angabe",
@@ -834,6 +845,17 @@
                 "warnCodeFixed": "Das Kürzel {code} steht danach in Arbeitsauftragsnummern und lässt sich nicht mehr ändern.",
                 "warnDeactivate": "Deaktiviert ist die Art bei „Ersatz produzieren“ nicht mehr wählbar. Bestehende Arbeitsaufträge behalten sie. | Deaktiviert ist die Art bei „Ersatz produzieren“ nicht mehr wählbar. Der eine Arbeitsauftrag mit dieser Art behält sie. | Deaktiviert ist die Art bei „Ersatz produzieren“ nicht mehr wählbar. Die {n} Arbeitsaufträge mit dieser Art behalten sie.",
                 "warnColor": "Die neue Farbe gilt sofort auch für bestehende Arbeitsaufträge dieser Art; gedruckte Laufzettel bleiben, wie sie sind."
+            },
+            "routeLevel": {
+                "label": "Produktionsweg anpassen",
+                "helpProcess": "Was Mitarbeiter an diesen Stationen am Weg eines Auftrags ändern dürfen. „Ganzen Weg ändern“ passt z. B. für das RIP, wo der Auftrag geplant wird. Gilt für alle Maschinen des Arbeitsgangs ohne eigene Einstellung.",
+                "helpStation": "Was Mitarbeiter an dieser Station am Weg eines Auftrags ändern dürfen. Meist reicht „wie der Arbeitsgang“; eine eigene Stufe nur, wenn diese Station anders arbeitet, z. B. ein Drucker mit eigenem RIP.",
+                "inherit": "wie der Arbeitsgang ({level})",
+                "levels": {
+                    "view": "nur ansehen",
+                    "open_steps": "Maschine, Einstellungen und Anweisungen",
+                    "full": "ganzen Weg ändern"
+                }
             }
         },
         "metrics": {
@@ -1245,7 +1267,8 @@
             "express": "Eilauftrag",
             "expressHelp": "Vorbelegt wie der Arbeitsauftrag. Eilaufträge stehen an jeder Maschine oben, z. B. wenn der Kunde schon wartet.",
             "dataHint": "Der neue Arbeitsauftrag heißt etwa {number} (bei weiteren Ersatz-Arbeitsaufträgen mit Zähler, z. B. ND2_…) und druckt mit den zuletzt freigegebenen Daten. Gibt es noch keine, wartet der erste Schritt angehalten, bis Proba Daten freigibt.",
-            "button": "Ersatz anlegen"
+            "button": "Ersatz anlegen",
+            "originalRouteChanged": "Der Weg von {number} war von Hand geändert. Der Ersatz übernimmt das nicht, bitte vergleichen."
         },
         "print": {
             "chip": {
@@ -1352,6 +1375,67 @@
                 "openDisabledHelp": "Eine Sammelform braucht mindestens zwei wartende Arbeitsaufträge an dieser Maschine."
             },
             "withOrders": "mit {orders}"
+        },
+        "route": {
+            "title": "Produktionsweg",
+            "here": "Der Auftrag liegt an:",
+            "details": "Einzelheiten je Schritt (Zeiten, Maschinenwahl, Prüfliste)",
+            "machine": "Maschine",
+            "waiting": "nichts wartet | 1 wartet | {n} warten",
+            "suggested": "Vorschlag",
+            "ordered": "Bestellt: {value}",
+            "orderedField": "{name}: bestellt {value}",
+            "fieldHelp": "{name} für diesen Schritt. Gilt nur für diesen Auftrag und steht danach auf Karte und Laufzettel.",
+            "note": "Hinweis aus Regel oder Übergabe: {note}",
+            "instructionStep": "Anweisung für diesen Schritt",
+            "instructionStepHelp": "Sieht, wer diesen Schritt macht, auf Karte und Laufzettel, z. B. „Weiß zweimal drucken“. Nur intern, der Kunde sieht es nicht.",
+            "instructionStepPlaceholder": "z. B. Weiß zweimal drucken",
+            "instructionAll": "Anweisung für alle Stationen",
+            "instructionAllHelp": "Steht an jeder Station oben auf der Karte und auf dem Laufzettel, z. B. „Eilig, bitte bis 14 Uhr fertig“. Nur intern, der Kunde sieht es nicht.",
+            "instructionAllPlaceholder": "z. B. Eilig, bitte bis 14 Uhr fertig",
+            "instructionHere": "Für diesen Schritt:",
+            "instructionAllShort": "Für alle:",
+            "instructionBy": "{name}, {time}",
+            "add": "Schritt hinzufügen",
+            "addWhich": "Welcher Schritt?",
+            "suggest": "Zurück auf Vorschlag",
+            "suggestHelp": "Setzt Schritte, Maschinen und Einstellungen so, wie Opus sie nach den Regeln wählen würde. Anweisungen bleiben. Gilt erst nach dem Speichern.",
+            "saved": "Produktionsweg von {number} gespeichert.",
+            "loadFailed": "Der Produktionsweg lässt sich gerade nicht laden.",
+            "changedElsewhere": "Der Auftrag wurde inzwischen weiterbearbeitet. Hier steht der neue Stand, deine Änderungen wurden nicht gespeichert.",
+            "confirmTitle": "Bitte kurz prüfen",
+            "confirmBack": "Zurück",
+            "confirmSave": "Trotzdem speichern",
+            "gangTitle": "Sammelform {number}",
+            "gangAll": "Für alle ändern",
+            "gangLeave": "Auftrag lösen",
+            "deviationChip": "weicht von der Bestellung ab",
+            "deviationHelp": "Material, Laminat oder ein Schritt ist anders als bestellt. Der Kundenservice bekommt dazu eine Aufgabe.",
+            "ticketOutdated": "Der Laufzettel ist älter als der Weg. Bitte neu drucken."
+        },
+        "relocate": {
+            "title": "Arbeit von {station} verlegen",
+            "where": "Wohin mit dem Arbeitsgang? | Wohin mit dem Arbeitsgang? | Wohin mit den {n} Arbeitsgängen?",
+            "list": "Was wohin geht",
+            "auto": "Automatisch: je Auftrag die nächste passende Maschine",
+            "later": "Maschine später wählen",
+            "stays": "bleibt hier",
+            "issue": "{message} | Bei 1 Auftrag: {message} | Bei {n} Aufträgen: {message}",
+            "notForAll": "Geht nur für {n} von {all}, der Rest bleibt hier.",
+            "gangAdded": "1 weiterer Auftrag geht mit, weil er in derselben Sammelform liegt. | 1 weiterer Auftrag geht mit, weil er in derselben Sammelform liegt. | {n} weitere Aufträge gehen mit, weil sie in derselben Sammelform liegen.",
+            "noMachine": "1 Arbeitsgang bleibt hier, dafür passt das Ziel nicht. | 1 Arbeitsgang bleibt hier, dafür passt das Ziel nicht. | {n} Arbeitsgänge bleiben hier, dafür passt das Ziel nicht.",
+            "nothing": "Hier liegt gerade nichts, was sich verlegen lässt.",
+            "button": "Verlegen | 1 verlegen | {n} verlegen",
+            "buttonDeactivate": "Verlegen und abschalten | 1 verlegen und abschalten | {n} verlegen und abschalten",
+            "done": "1 Arbeitsgang verlegt. | 1 Arbeitsgang verlegt. | {n} Arbeitsgänge verlegt.",
+            "partial": "{done} verlegt. Einer ging nicht: | {done} verlegt. Einer ging nicht: | {done} verlegt. {n} gingen nicht:",
+            "again": "Andere Maschine wählen"
+        },
+        "mark": {
+            "card": "{number} markieren",
+            "count": "1 markiert | 1 markiert | {n} markiert",
+            "relocate": "Andere Maschine",
+            "clear": "Markierung aufheben"
         }
     },
     "sw-privileges": {

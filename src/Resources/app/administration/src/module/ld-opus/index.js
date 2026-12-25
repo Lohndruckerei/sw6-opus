@@ -19,7 +19,6 @@ Shopware.Component.override('sw-admin', {
     template: '{% block sw_admin %}{% parent %}<lu-problem-host v-if="isLoggedIn" />{% endblock %}',
 });
 Shopware.Component.register('lu-note-modal', () => import('./component/lu-note-modal'));
-Shopware.Component.register('lu-add-step-modal', () => import('./component/lu-add-step-modal'));
 Shopware.Component.register('lu-station-view', () => import('./component/lu-station-view'));
 Shopware.Component.register('lu-job-file', () => import('./component/lu-job-file'));
 Shopware.Component.register('lu-job-search', () => import('./component/lu-job-search'));
@@ -46,8 +45,11 @@ Shopware.Component.register('lu-checklist', () => import('./component/lu-checkli
 Shopware.Component.register('lu-checklist-row', () => import('./component/lu-checklist-row'));
 Shopware.Component.register('lu-checklist-editor', () => import('./component/lu-checklist-editor'));
 Shopware.Component.register('lu-repeat-of', () => import('./component/lu-repeat-of'));
-Shopware.Component.register('lu-assign-station-modal', () => import('./component/lu-assign-station-modal'));
 Shopware.Component.register('lu-reroute-modal', () => import('./component/lu-reroute-modal'));
+// 0.31: Produktionsweg in der Akte, Arbeitsgänge auf andere Maschinen verlegen
+Shopware.Component.register('lu-route', () => import('./component/lu-route'));
+Shopware.Component.register('lu-relocate-modal', () => import('./component/lu-relocate-modal'));
+Shopware.Component.register('lu-instructions', () => import('./component/lu-instructions'));
 // 0.14: Nummernschema und Reklamation – Chip der Job-Art, „Ersatz produzieren“, Einstellung „Job-Arten“
 Shopware.Component.register('lu-job-kind-chip', () => import('./component/lu-job-kind-chip'));
 Shopware.Component.register('lu-order-link', () => import('./component/lu-order-link'));

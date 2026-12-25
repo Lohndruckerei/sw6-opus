@@ -209,6 +209,47 @@ const api = {
         );
     },
 
+    // ---------------- 0.31 Produktionsweg ----------------
+
+    /** Ganzer Weg mit Feldern, Maschinen, Vorschlag und Warnungen (admin-route.schema.json). Testdaten: nicht vorhanden. */
+    route(jobId) {
+        return call(
+            () => { throw demoUnavailable(404); },
+            (h, o) => h.get(`${BASE}/job/${jobId}/route`, o),
+        );
+    },
+
+    /** Wie routeSave, ändert aber nichts: zeigt nach jeder Eingabe, welche Maschine noch passt und was gewarnt wird. */
+    routePreview(jobId, body) {
+        return call(
+            () => { throw demoUnavailable(400); },
+            (h, o) => h.post(`${BASE}/job/${jobId}/route/preview`, body, o),
+        );
+    },
+
+    routeSave(jobId, body) {
+        return call(
+            () => { throw demoUnavailable(400); },
+            (h, o) => h.put(`${BASE}/job/${jobId}/route`, body, o),
+        );
+    },
+
+    /** Offene Arbeitsgänge einer Station mit möglichen anderen Maschinen. */
+    relocatePreview(stationId) {
+        return call(
+            () => { throw demoUnavailable(404); },
+            (h, o) => h.get(`${BASE}/station/${stationId}/relocate-preview`, o),
+        );
+    },
+
+    /** Arbeitsgänge verlegen: moves [{ stepId, toStationId, expectedRevision, confirmUnsuitable? }]; results sagt je Schritt, was ging. */
+    relocate(stationId, moves, reason = null) {
+        return call(
+            () => { throw demoUnavailable(400); },
+            (h, o) => h.post(`${BASE}/station/${stationId}/relocate`, { moves, reason }, o),
+        );
+    },
+
     /** 0.21: Vorschläge für Sammelformen an einer Maschine (admin-gang.schema.json#/$defs/candidates). */
     gangCandidates(stationId) {
         return call(
@@ -293,7 +334,7 @@ const api = {
 };
 
 /** Aktionen, die Zähler und Hinweise der linken Leiste ändern (Admin-Design 3.0, DESIGN.md 7.18). */
-const CHANGING = ['start', 'finish', 'block', 'unblock', 'skip', 'addStep', 'move', 'assignStation', 'reroute', 'replacement', 'gangCreate', 'gangAction'];
+const CHANGING = ['start', 'finish', 'block', 'unblock', 'skip', 'addStep', 'move', 'assignStation', 'reroute', 'replacement', 'gangCreate', 'gangAction', 'routeSave', 'relocate'];
 const REFRESH_DELAY_MS = 400;
 let refreshTimer = null;
 

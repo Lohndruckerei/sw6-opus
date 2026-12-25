@@ -2,6 +2,8 @@ import setupApi, { fieldErrors } from '../../service/setup-api';
 import { apiError } from '../../service/opus-api';
 import { cleanChecklist } from '../lu-checklist-editor';
 
+import { ROUTE_LEVELS } from '../../constants';
+
 const { Mixin } = Shopware;
 
 /**
@@ -25,6 +27,35 @@ export default {
             :options="stationOptions" :error="err('defaultStationId')" :disabled="!canAdmin || !stations.length" />
         <p v-if="!stations.length" class="ldd-muted lu-form__hint">{{ $tc('ld-opus.setup.processes.defaultLater') }}</p>
         <mt-switch v-model="form.active" :label="$tc('ld-opus.setup.processes.fieldActive')" :help-text="$tc('ld-opus.setup.processes.helpActive')" :disabled="!canAdmin" />
+
+        <mt-select v-model="form.routeLevel" :label="$tc('ld-opus.setup.routeLevel.label')" :help-text="$tc('ld-opus.setup.routeLevel.helpProcess')"
+            :options="routeLevelOptions" :error="err('routeLevel')" :disabled="!canAdmin" />
+        <section class="lu-process-modal__fields" :aria-label="$tc('ld-opus.setup.processes.fieldFields')">
+            <h3 class="lu-process-modal__checklist-title">
+                <mt-icon name="regular-sliders-v" size="16px" /> {{ $tc('ld-opus.setup.processes.fieldFields') }}
+                <sw-help-text :text="$tc('ld-opus.setup.processes.helpFields')" />
+            </h3>
+            <ol v-if="form.fields.length" class="lu-process-modal__field-list">
+                <li v-for="(key, index) in form.fields" :key="key">
+                    <span>{{ fieldLabel(key) }}</span>
+                    <template v-if="canAdmin">
+                        <button type="button" class="lu-setup__move" :disabled="index === 0" :aria-label="$tc('ld-opus.actions.moveUp', 0, { station: fieldLabel(key) })" @click="moveField(index, -1)">
+                            <mt-icon name="regular-chevron-up-s" size="14px" />
+                        </button>
+                        <button type="button" class="lu-setup__move" :disabled="index === form.fields.length - 1" :aria-label="$tc('ld-opus.actions.moveDown', 0, { station: fieldLabel(key) })" @click="moveField(index, 1)">
+                            <mt-icon name="regular-chevron-down-s" size="14px" />
+                        </button>
+                        <button type="button" class="lu-cond__remove" :aria-label="$tc('ld-opus.setup.processes.fieldRemove', 0, { name: fieldLabel(key) })" @click="form.fields.splice(index, 1)">
+                            <mt-icon name="regular-trash" size="14px" />
+                        </button>
+                    </template>
+                </li>
+            </ol>
+            <p v-else class="ldd-muted">{{ $tc('ld-opus.setup.processes.fieldsNone') }}</p>
+            <mt-select v-if="canAdmin && fieldOptions.length" :key="'add-' + form.fields.length" :model-value="null" :label="$tc('ld-opus.setup.processes.fieldAdd')"
+                :help-text="$tc('ld-opus.setup.processes.fieldAddHelp')" :options="fieldOptions" @update:model-value="addField" />
+            <p v-if="fieldsError" class="lu-form__error">{{ fieldsError }}</p>
+        </section>
 
         <section class="lu-process-modal__checklist" :aria-label="$tc('ld-opus.checklist.edit.title')">
             <h3 class="lu-process-modal__checklist-title">
@@ -75,6 +106,8 @@ export default {
                 active: p.active ?? true,
                 checklist: JSON.parse(JSON.stringify(p.checklist || [])),
                 checklistRequired: p.checklistRequired ?? true,
+                routeLevel: p.routeLevel || 'view',
+                fields: [...(p.fields || [])],
             },
             errors: {},
             isSaving: false,
@@ -89,6 +122,16 @@ export default {
         },
         modeOptions() {
             return ['required', 'rule'].map((m) => ({ value: m, label: this.$tc(`ld-opus.setup.processes.modes.${m}`) }));
+        },
+        routeLevelOptions() {
+            return ROUTE_LEVELS.map((level) => ({ value: level, label: this.$tc(`ld-opus.setup.routeLevel.levels.${level}`) }));
+        },
+        fieldOptions() {
+            return this.settingTypes.filter((t) => t.active !== false && !this.form.fields.includes(t.key)).map((t) => ({ value: t.key, label: t.label }));
+        },
+        fieldsError() {
+            const path = Object.keys(this.errors).find((key) => key === 'fields' || key.startsWith('fields/'));
+            return path ? this.errors[path] : null;
         },
         stationOptions() {
             return [
@@ -108,6 +151,8 @@ export default {
             }
             payload.checklist = cleanChecklist(f.checklist);
             payload.checklistRequired = f.checklistRequired;
+            payload.routeLevel = f.routeLevel;
+            payload.fields = [...f.fields];
             return payload;
         },
         changes() {
@@ -122,6 +167,8 @@ export default {
                 defaultStationId: p.defaultStationId || null,
                 checklist: cleanChecklist(p.checklist),
                 checklistRequired: p.checklistRequired ?? true,
+                routeLevel: p.routeLevel || 'view',
+                fields: p.fields || [],
             };
             return Object.fromEntries(Object.entries(this.payload).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])));
         },
@@ -132,7 +179,7 @@ export default {
             return 'checklist' in this.changes || 'checklistRequired' in this.changes;
         },
         changedBase() {
-            return Object.keys(this.changes).some((k) => !['checklist', 'checklistRequired'].includes(k));
+            return Object.keys(this.changes).some((k) => !['checklist', 'checklistRequired', 'routeLevel', 'fields'].includes(k));
         },
         /** Warnungen beim Speichern (DESIGN.md 7.9): was sich für neue Jobs ändert. */
         warnings() {
@@ -176,6 +223,21 @@ export default {
     methods: {
         err(field) {
             return this.errors[field] ? { detail: this.errors[field] } : null;
+        },
+
+        fieldLabel(key) {
+            return this.settingTypes.find((t) => t.key === key)?.label || key;
+        },
+
+        addField(key) {
+            if (key && !this.form.fields.includes(key)) {
+                this.form.fields.push(key);
+            }
+        },
+
+        moveField(index, delta) {
+            const [key] = this.form.fields.splice(index, 1);
+            this.form.fields.splice(index + delta, 0, key);
         },
 
         async save() {

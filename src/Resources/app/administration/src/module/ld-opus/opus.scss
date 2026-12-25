@@ -1865,3 +1865,128 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         color: var(--ldd-err);
     }
 }
+
+// ---------------- 0.31 Produktionsweg ----------------
+
+.lu-instructions {
+    display: grid;
+    gap: 4px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--ldd-warn);
+    border-radius: 4px;
+    background: var(--ldd-warn-bg);
+
+    &__item {
+        display: flex;
+        gap: 6px;
+        margin: 0;
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+    }
+}
+
+.lu-route {
+    display: grid;
+    gap: 16px;
+
+    &__edit,
+    &__fields {
+        display: grid;
+        gap: 12px;
+    }
+
+    &__fields {
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    }
+
+    &__ordered {
+        margin: 4px 0 0;
+        color: var(--ldd-warn);
+        font-size: 12px;
+    }
+
+    &__add {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    &__asking {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+}
+
+.lu-relocate__missing {
+    color: var(--ldd-warn);
+}
+
+.lu-job-card__select {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    cursor: pointer;
+}
+
+.lu-station-view__marked {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: 1px solid $lu-border;
+    border-radius: 8px;
+    background: $lu-surface;
+}
+
+.lu-job-file__current {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid $lu-border;
+}
+
+.lu-job-file__here {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin: 0;
+}
+
+.lu-job-file__details {
+    margin-top: 20px;
+
+    > summary {
+        margin-bottom: 12px;
+        cursor: pointer;
+        font-weight: 600;
+    }
+}
+
+.lu-process-modal__field-list {
+    display: grid;
+    gap: 6px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    li > span {
+        flex: 1;
+    }
+}

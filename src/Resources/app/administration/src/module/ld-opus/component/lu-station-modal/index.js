@@ -1,6 +1,8 @@
 import setupApi, { fieldErrors } from '../../service/setup-api';
 import { apiError } from '../../service/opus-api';
 
+import { ROUTE_LEVELS } from '../../constants';
+
 const { Mixin } = Shopware;
 
 /** Icons für Stationen (alle im Meteor Icon Kit vorhanden, DESIGN.md 6). */
@@ -38,6 +40,8 @@ export default {
         <mt-select v-model="form.icon" :label="$tc('ld-opus.setup.stations.fieldIcon')" :help-text="$tc('ld-opus.setup.stations.helpIcon')"
             :options="iconOptions" :error="err('icon')" :disabled="!canAdmin" />
         <mt-switch v-model="form.active" :label="$tc('ld-opus.setup.stations.fieldActive')" :help-text="$tc('ld-opus.setup.stations.helpActive')" :disabled="!canAdmin" />
+        <mt-select v-model="form.routeLevel" :label="$tc('ld-opus.setup.routeLevel.label')" :help-text="$tc('ld-opus.setup.routeLevel.helpStation')"
+            :options="routeLevelOptions" :error="err('routeLevel')" :disabled="!canAdmin" />
         <mt-switch v-if="!processes.length" v-model="form.inDefaultRoute" :label="$tc('ld-opus.setup.stations.fieldDefaultRoute')"
             :help-text="$tc('ld-opus.setup.stations.helpDefaultRoute')" :disabled="!canAdmin" />
         <mt-switch v-model="form.dataCheck" :label="$tc('ld-opus.setup.stations.fieldDataCheck')" :help-text="$tc('ld-opus.setup.stations.helpDataCheck')"
@@ -159,9 +163,20 @@ export default {
         <mt-banner v-for="warning in warnings" :key="warning" variant="attention">{{ warning }}</mt-banner>
     </div>
 
+    <div v-if="relocating">
+        <lu-relocate-modal
+            :station-id="station.id"
+            :station-name="station.name"
+            :intro="workText"
+            button="ld-opus.relocate.buttonDeactivate"
+            @close="relocating = false"
+            @done="relocated"
+        />
+    </div>
+
     <template #modal-footer>
         <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc(canAdmin ? 'global.default.cancel' : 'ld-opus.setup.close') }}</mt-button>
-        <mt-button v-if="canAdmin" variant="primary" size="small" :disabled="isSaving || !changed" @click="save">
+        <mt-button v-if="canAdmin" variant="primary" size="small" :disabled="isSaving || !changed" @click="save()">
             {{ $tc(isNew ? 'ld-opus.setup.stations.createButton' : 'ld-opus.setup.save') }}
         </mt-button>
     </template>
@@ -192,6 +207,7 @@ export default {
                 icon: s.icon || '',
                 capacity: s.capacity ?? null,
                 active: s.active ?? true,
+                routeLevel: s.routeLevel || '',
                 inDefaultRoute: s.inDefaultRoute ?? true,
                 dataCheck: s.dataCheck ?? false,
                 shipping: s.shipping ?? false,
@@ -207,6 +223,9 @@ export default {
             },
             nextUid: uid + 1,
             errors: {},
+            // 0.31: Abschalten mit offener Arbeit → erst verlegen
+            relocating: false,
+            workText: '',
             isSaving: false,
         };
     },
@@ -270,6 +289,7 @@ export default {
                 icon: f.icon || null,
                 capacity: f.capacity ? Number(f.capacity) : null,
                 active: f.active,
+                routeLevel: f.routeLevel || null,
                 dataCheck: f.dataCheck,
                 shipping: f.shipping,
                 // 0.26: nie zusammen mit shipping (sonst 422, Pfad gangs)
@@ -289,6 +309,13 @@ export default {
             }
             return payload;
         },
+        routeLevelOptions() {
+            const inherited = this.processes.find((p) => p.id === this.form.processId)?.routeLevel || 'view';
+            return [
+                { value: '', label: this.$tc('ld-opus.setup.routeLevel.inherit', 0, { level: this.$tc(`ld-opus.setup.routeLevel.levels.${inherited}`) }) },
+                ...ROUTE_LEVELS.map((level) => ({ value: level, label: this.$tc(`ld-opus.setup.routeLevel.levels.${level}`) })),
+            ];
+        },
         changes() {
             if (this.isNew) {
                 return this.payload;
@@ -296,7 +323,7 @@ export default {
             const s = this.station;
             const before = {
                 name: s.name, shortName: s.shortName, color: s.color ?? null, icon: s.icon ?? null, capacity: s.capacity ?? null,
-                active: s.active, dataCheck: s.dataCheck ?? false, shipping: s.shipping ?? false, gangs: s.gangs ?? false, inDefaultRoute: s.inDefaultRoute ?? true,
+                active: s.active, routeLevel: s.routeLevel ?? null, dataCheck: s.dataCheck ?? false, shipping: s.shipping ?? false, gangs: s.gangs ?? false, inDefaultRoute: s.inDefaultRoute ?? true,
                 statusOnStart: s.statusOnStart ?? null, statusOnFinish: s.statusOnFinish ?? null,
                 processId: s.processId, capabilities: s.capabilities || {}, defaults: s.defaults || {},
                 presets: (s.presets || []).map((p) => ({ id: p.id, name: p.name, settings: p.settings || {} })),
@@ -421,7 +448,14 @@ export default {
             this.nextUid += 1;
         },
 
-        async save() {
+        /** 0.31 §7: Arbeit ist verlegt, jetzt abschalten; was nicht ging, nennt der Server mit Satz. */
+        async relocated() {
+            this.relocating = false;
+            await this.$nextTick();
+            this.save(true);
+        },
+
+        async save(afterRelocate = false) {
             this.isSaving = true;
             this.errors = {};
             try {
@@ -431,7 +465,12 @@ export default {
                 this.createNotificationSuccess({ message: this.$tc('ld-opus.setup.stations.saved', 0, { name: saved.name }) });
                 this.$emit('saved', saved);
             } catch (error) {
-                const { status, detail } = apiError(error);
+                const { status, code, detail } = apiError(error);
+                if (code === 'OPUS__STATION_HAS_WORK' && afterRelocate !== true) {
+                    this.workText = detail;
+                    this.relocating = true;
+                    return;
+                }
                 if (status === 422) {
                     this.errors = fieldErrors(error);
                     const first = Object.keys(this.errors)[0] || '';

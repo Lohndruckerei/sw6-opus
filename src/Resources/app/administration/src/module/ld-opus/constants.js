@@ -85,3 +85,6 @@ export function colorTone(hex) {
     }
     return luminance > 0.4 ? 'light' : null;
 }
+
+/** 0.31: Stufen für den Produktionsweg (README 0.31 §3), Reihenfolge der Auswahl */
+export const ROUTE_LEVELS = ['view', 'open_steps', 'full'];

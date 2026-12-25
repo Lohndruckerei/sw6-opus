@@ -3,6 +3,7 @@ import { JOB_DESIGN, STEP_DESIGN, URGENCY_DESIGN, permittedActions } from '../..
 import { formatDate, formatDateTime } from '../../../../ld-admin-design/format';
 import { repeatLabel } from '../../format';
 import { clearChecklistDraft } from '../lu-checklist';
+import { moveProps } from '../../move';
 
 const { Mixin } = Shopware;
 
@@ -15,6 +16,8 @@ const { Mixin } = Shopware;
  * 0.8: Umleiten vom Schritt, an dem der Job ist (lu-reroute-modal); Kennzeichen „verlässt den geplanten Weg“ im Kopf,
  * „umgeleitet von …“ und „Vorschlag“ an den neuen Schritten, Ziel und Grund am Ausgangsschritt.
  * 0.9: Kennzeichen „wie Best.-Nr. …“ im Kopf und Karte „Wie Vorauftrag“ (lu-repeat-of) mit Link zur Akte des Vorauftrags.
+ * 0.31: Oben, wo der Auftrag liegt und was jetzt geht, darunter der Produktionsweg (lu-route; ersetzt Maschine wählen, Überspringen,
+ * Umordnen und Schritt hinzufügen). Einzelheiten je Schritt (Zeiten, Maschinenwahl, Prüfliste) stehen eingeklappt darunter.
  * 0.11: Prüfliste am Schritt (step.checklist) – vor dem „Fertig“ die Sollwerte, danach wer wann abgehakt hat;
  * Abweichung (check_failed) mit Umleit-Vorschlag. Abhaken im Fertig-Dialog wie an der Station.
  */
@@ -34,6 +37,7 @@ export default {
                     <ldd-status v-if="urgencyState" :state="urgencyState" :label="$tc('ld-opus.urgency.' + job.urgency)" />
                     <ldd-chip v-if="job.express" color="c2" icon="regular-exclamation-triangle" :label="$tc('ld-opus.job.express')" />
                     <ldd-chip v-if="job.offRoute" color="c3" icon="regular-shuffle" :label="$tc('ld-opus.reroute.offRoute')" :title="$tc('ld-opus.reroute.offRouteHelp')" />
+                    <ldd-chip v-if="job.orderDeviation" color="c3" icon="regular-exclamation-triangle" :label="$tc('ld-opus.route.deviationChip')" :title="$tc('ld-opus.route.deviationHelp')" />
                     <ldd-chip v-if="job.repeatOf" color="c2" icon="regular-repeat" :label="repeatChip" :title="$tc('ld-opus.repeat.chipHelp')" />
                 </h1>
                 <p class="lu-job-file__label">
@@ -107,8 +111,37 @@ export default {
             <br>{{ $tc('ld-opus.replacement.cancelRequestedHint') }}
         </mt-banner>
 
+        <mt-banner v-if="job.replacement && job.replacement.originalRouteChanged && job.replacement.originalJob" class="lu-job-file__banner" variant="info">
+            {{ $tc('ld-opus.replacement.originalRouteChanged', 0, { number: job.replacement.originalJob.jobNumber }) }}
+            <a href="#" @click.prevent="openRepeatJob(job.replacement.originalJob.jobId)">{{ $tc('ld-opus.replacement.openOriginal', 0, { number: job.replacement.originalJob.jobNumber }) }}</a>
+        </mt-banner>
+
         <div class="lu-job-file__grid">
-            <mt-card :title="$tc('ld-opus.job.stepsTitle')" position-identifier="lu-job-file-steps">
+            <div class="lu-job-file__main">
+            <mt-card :title="$tc('ld-opus.route.title')" position-identifier="lu-job-file-route">
+                <ldd-move-note v-if="job.moveIn" :move-in="job.moveIn" @changed="load" />
+                <div v-if="current" class="lu-job-file__current">
+                    <p class="lu-job-file__here">
+                        <span class="ldd-muted">{{ $tc('ld-opus.route.here') }}</span> <strong>{{ stepName(current) }}</strong>
+                        <ldd-status :state="stepDesign(current)" :label="stepLabel(current)" />
+                    </p>
+                    <p v-if="current.status === 'blocked'" class="lu-job-file__blocked">
+                        <mt-icon name="regular-ban" size="12px" /> <span>{{ current.blockReason || $tc('ld-opus.station.blockedNoReason') }}</span>
+                    </p>
+                    <ldd-station-actions v-if="currentActions.length || move" :actions="currentActions" :move="move" :busy="busy" @action="onAction" @moved="load" />
+                </div>
+                <lu-route
+                    :job-id="job.id"
+                    :revision="job.revision || 0"
+                    :can-edit="luCanEdit"
+                    :can-forward="canForward"
+                    :busy="busy"
+                    @loaded="routeLevel = $event"
+                    @saved="routeSaved"
+                    @forward="forward"
+                />
+                <details class="lu-job-file__details">
+                    <summary>{{ $tc('ld-opus.route.details') }}</summary>
                 <ol class="lu-job-file__steps">
                     <li
                         v-for="step in job.steps"
@@ -173,7 +206,7 @@ export default {
                             <p v-if="step.note" class="lu-job-file__note">{{ step.note }}</p>
                             <p v-if="!step.station && step.status === 'waiting'" class="lu-job-file__blocked">
                                 <mt-icon name="regular-exclamation-triangle" size="12px" />
-                                <span>{{ $tc(actions(step).includes('assignStation') ? 'ld-opus.machine.missingPlanner' : 'ld-opus.machine.missing') }}</span>
+                                <span>{{ $tc('ld-opus.machine.missing') }}</span>
                             </p>
                             <lu-machine-choice
                                 v-if="(step.settings && step.settings.length) || step.machine"
@@ -191,53 +224,12 @@ export default {
                                 <lu-checklist mode="result" :checklist="step.checklist" :can-reroute="actions(step).includes('reroute')"
                                     @reroute="rerouteFromHint(step, $event)" />
                             </details>
-                            <div v-if="actions(step).length" class="lu-job-file__actions">
-                                <mt-button v-if="actions(step).includes('assignStation')" :variant="step.station ? 'secondary' : 'primary'"
-                                    :size="step.station ? 'small' : 'large'" :disabled="busy" @click="openAssign(step)">
-                                    <mt-icon name="regular-cog" size="14px" /> {{ $tc(step.station ? 'ld-opus.machine.change' : 'ld-opus.machine.choose') }}
-                                </mt-button>
-                                <mt-button v-if="actions(step).includes('start')" variant="primary" size="large" :disabled="busy" @click="start(step)">
-                                    <mt-icon name="regular-play" size="16px" /> {{ $tc('ld-opus.actions.start') }}
-                                </mt-button>
-                                <mt-button
-                                    v-if="actions(step).includes('finish')"
-                                    :variant="actions(step).includes('start') ? 'secondary' : 'primary'"
-                                    size="large"
-                                    :disabled="busy"
-                                    @click="finishing = step"
-                                >
-                                    <mt-icon name="regular-checkmark-s" size="16px" /> {{ $tc('ld-opus.actions.finish') }}
-                                </mt-button>
-                                <mt-button v-if="actions(step).includes('unblock')" variant="primary" size="large" :disabled="busy" @click="unblocking = step">
-                                    <mt-icon name="regular-play" size="16px" /> {{ $tc('ld-opus.actions.unblock') }}
-                                </mt-button>
-                                <mt-button v-if="actions(step).includes('block')" variant="secondary" size="small" :disabled="busy" @click="blocking = step">
-                                    <mt-icon name="regular-exclamation-triangle" size="14px" /> {{ $tc('ld-opus.actions.block') }}
-                                </mt-button>
-                                <mt-button v-if="actions(step).includes('reroute')" variant="secondary" size="small" :disabled="busy" @click="rerouting = step">
-                                    <mt-icon name="regular-shuffle" size="14px" /> {{ $tc('ld-opus.actions.reroute') }}
-                                </mt-button>
-                                <mt-button v-if="actions(step).includes('skip')" variant="secondary" size="small" :disabled="busy" @click="skipping = step">
-                                    {{ $tc('ld-opus.actions.skip') }}
-                                </mt-button>
-                                <template v-if="actions(step).includes('move')">
-                                    <button type="button" class="lu-setup__move" :disabled="busy || !canMove(step, -1)"
-                                        :aria-label="$tc('ld-opus.actions.moveUp', 0, { station: stepName(step) })" @click="move(step, -1)">
-                                        <mt-icon name="regular-chevron-up-s" size="14px" />
-                                    </button>
-                                    <button type="button" class="lu-setup__move" :disabled="busy || !canMove(step, 1)"
-                                        :aria-label="$tc('ld-opus.actions.moveDown', 0, { station: stepName(step) })" @click="move(step, 1)">
-                                        <mt-icon name="regular-chevron-down-s" size="14px" />
-                                    </button>
-                                </template>
-                            </div>
                         </div>
                     </li>
                 </ol>
-                <mt-button v-if="jobActions.includes('addStep')" variant="secondary" size="small" :disabled="busy" @click="openAddStep">
-                    <mt-icon name="regular-plus-circle" size="14px" /> {{ $tc('ld-opus.addStep.open') }}
-                </mt-button>
+                </details>
             </mt-card>
+            </div>
 
             <div class="lu-job-file__side">
                 <mt-card :title="$tc('ld-opus.ticket.title')" position-identifier="lu-job-file-ticket">
@@ -246,6 +238,7 @@ export default {
                         <template v-if="job.ticket.createdBy"> · {{ job.ticket.createdBy.name }}</template>
                     </p>
                     <p v-else class="ldd-muted">{{ $tc('ld-opus.ticket.none') }}</p>
+                    <mt-banner v-if="ticketOutdated" variant="attention">{{ $tc('ld-opus.route.ticketOutdated') }}</mt-banner>
                     <mt-banner v-if="job.ticket && !job.ticket.qr" variant="attention">{{ $tc('ld-opus.ticket.noQr') }}</mt-banner>
                     <div v-if="rights.canWork" class="lu-job-file__actions">
                         <mt-button v-if="job.ticket" variant="secondary" size="small" @click="openDocument(job.ticket)">
@@ -367,34 +360,6 @@ export default {
         />
     </div>
 
-    <div v-if="skipping">
-        <lu-note-modal
-            :title="$tc('ld-opus.skip.title', 0, { number: job.jobNumber, station: stepName(skipping) })"
-            :text="$tc('ld-opus.skip.text')"
-            :label="$tc('ld-opus.skip.reason')"
-            :help="$tc('ld-opus.skip.reasonHelp')"
-            :placeholder="$tc('ld-opus.skip.reasonPlaceholder')"
-            :button="$tc('ld-opus.skip.button')"
-            variant="critical"
-            required
-            :busy="busy"
-            @close="skipping = null"
-            @confirm="skip"
-        />
-    </div>
-
-    <div v-if="assigning">
-        <lu-assign-station-modal
-            :job-number="job.jobNumber"
-            :step="assigning"
-            :stations="stations"
-            :busy="busy"
-            :error="modalError"
-            @close="assigning = null; modalError = null"
-            @confirm="assignStation"
-        />
-    </div>
-
     <div v-if="rerouting">
         <lu-reroute-modal
             :job-id="job.id"
@@ -420,16 +385,6 @@ export default {
         />
     </div>
 
-    <div v-if="adding">
-        <lu-add-step-modal
-            :job="job"
-            :stations="stations"
-            :busy="busy"
-            :errors="addErrors"
-            @close="adding = false; addErrors = {}"
-            @confirm="addStep"
-        />
-    </div>
     </div>
 </section>`,
 
@@ -448,8 +403,10 @@ export default {
     data() {
         return {
             job: null, isLoading: false, busy: false, finishing: null,
-            blocking: null, unblocking: null, skipping: null, adding: false,
-            modalError: null, addErrors: {}, stations: [], assigning: null, rerouting: null,
+            blocking: null, unblocking: null,
+            modalError: null, rerouting: null,
+            // 0.31: Stufe des Benutzers an diesem Weg (lu-route); bei full übernimmt dessen Knopf das „Fertig“
+            routeLevel: 'view',
             presetKeys: null, reroutePreset: null, replacing: false, replacementErrors: {},
             // 0.16: nachgeladene ältere Protokolleinträge und Marke der nächsten Seite
             olderLog: [], logCursor: null, logLoading: false,
@@ -506,6 +463,41 @@ export default {
         },
         jobActions() {
             return permittedActions(this.job?.allowedActions, this.rights);
+        },
+        /** Der Schritt, an dem der Auftrag liegt. */
+        current() {
+            return this.job.steps.find((s) => s.id === this.job.currentStepId) || null;
+        },
+        canForward() {
+            return !!this.current && this.actions(this.current).includes('finish');
+        },
+        currentActions() {
+            const has = (key) => this.actions(this.current).includes(key);
+            const list = [];
+            if (has('start')) {
+                list.push({ key: 'start', label: this.$tc('ld-opus.actions.start'), icon: 'regular-play', main: true });
+            }
+            if (has('finish') && this.routeLevel !== 'full') {
+                list.push({ key: 'finish', label: this.$tc('ld-opus.actions.finish'), icon: 'regular-checkmark-s', main: !has('start') });
+            }
+            if (has('unblock')) {
+                list.push({ key: 'unblock', label: this.$tc('ld-opus.actions.unblock'), icon: 'regular-play', main: true });
+            }
+            if (has('block')) {
+                list.push({ key: 'problem', reason: false });
+            }
+            if (has('reroute')) {
+                list.push({ key: 'reroute', reason: false });
+            }
+            return list;
+        },
+        move() {
+            return moveProps(this.job.ordoPositionId, this.job.jobNumber, this.rights.canWork);
+        },
+        /** Vertrag 0.31 §6: nach dem Druck des Laufzettels wurde der Weg geändert. */
+        ticketOutdated() {
+            const changed = this.logEntries.find((entry) => entry.action === 'route.changed');
+            return !!this.job.ticket && !!changed && new Date(changed.createdAt) > new Date(this.job.ticket.createdAt);
         },
         /** 0.14: Ordo hat den Ersatz zurückgenommen, der Job lief aber schon (result warning) */
         cancelWarning() {
@@ -587,40 +579,6 @@ export default {
             return chosen?.station.id !== step.station.id;
         },
 
-        async loadStations() {
-            if (!this.stations.length) {
-                try {
-                    this.stations = (await opusApi.stations()).stations;
-                } catch (error) {
-                    this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-opus.errors.load') });
-                    return false;
-                }
-            }
-            return true;
-        },
-
-        async openAssign(step) {
-            if (await this.loadStations()) {
-                this.modalError = null;
-                this.assigning = step;
-            }
-        },
-
-        async assignStation({ stationId, reason }) {
-            const step = this.assigning;
-            const result = await this.run(() => opusApi.assignStation(step.id, stationId, this.job.revision ?? 0, reason));
-            if (result === true) {
-                this.assigning = null;
-                const name = this.stations.find((s) => s.id === stationId)?.name || '';
-                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.stationAssigned', 0, { number: this.job.jobNumber, station: name }) });
-            } else if (result) {
-                const { meta, detail, code } = apiError(result);
-                this.modalError = code === 'DEMO' ? this.$tc('ld-opus.machine.demo') : ((meta?.errors || []).map((e) => e.message).join(' ') || detail);
-            } else {
-                this.assigning = null;
-            }
-        },
-
         /** 0.8: Station des Ausgangsschritts eines umgeleiteten Schritts („umgeleitet von Laminieren“). */
         rerouteFromName(step) {
             const from = this.job.steps.find((s) => s.id === step.origin.fromStepId);
@@ -638,12 +596,6 @@ export default {
             this.rerouting = null;
             await this.$nextTick();
             this.handleError(error);
-        },
-
-        /** Verschieben nur zwischen wartenden Schritten hinter allen festen (Vertrag 0.3, Punkt 5). */
-        canMove(step, delta) {
-            const target = this.job.steps.find((s) => s.position === step.position + delta);
-            return !!target && target.status === 'waiting';
         },
 
         async run(action, done) {
@@ -694,44 +646,6 @@ export default {
             this.unblocking = null;
             if (await this.run(() => opusApi.unblock(step.id, note)) === true) {
                 this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.unblocked', 0, { number: this.job.jobNumber, station: this.stepName(step) }) });
-            }
-        },
-
-        async skip(reason) {
-            const step = this.skipping;
-            this.skipping = null;
-            const result = await this.run(() => opusApi.skip(step.id, reason));
-            if (result === true) {
-                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.skipped', 0, { number: this.job.jobNumber, station: this.stepName(step) }) });
-            } else if (result) {
-                this.createNotificationError({ message: apiError(result).detail || this.$tc('ld-opus.errors.action') });
-            }
-        },
-
-        async move(step, delta) {
-            const result = await this.run(() => opusApi.move(step.id, step.position + delta, this.job.revision ?? 0));
-            if (result && result !== true) {
-                this.createNotificationError({ message: (apiError(result).meta?.errors || []).map((e) => e.message).join(' ') || this.$tc('ld-opus.errors.action') });
-            }
-        },
-
-        async openAddStep() {
-            if (!(await this.loadStations())) {
-                return;
-            }
-            this.addErrors = {};
-            this.adding = true;
-        },
-
-        async addStep({ stationId, position, note }) {
-            const result = await this.run(() => opusApi.addStep(this.job.id, stationId, position, note, this.job.revision ?? 0));
-            if (result === true) {
-                this.adding = false;
-                this.createNotificationSuccess({ message: this.$tc('ld-opus.notify.stepAdded', 0, { number: this.job.jobNumber }) });
-            } else if (result) {
-                this.addErrors = Object.fromEntries((apiError(result).meta?.errors || []).map((e) => [e.path, e.message]));
-            } else {
-                this.adding = false;
             }
         },
 
@@ -811,28 +725,60 @@ export default {
         },
 
         nextOf(step) {
-            const index = this.job.steps.indexOf(step);
+            const index = this.job.steps.findIndex((s) => s.id === step.id);
             return this.job.steps.slice(index + 1).find((s) => s.status !== 'skipped')?.station || null;
         },
 
-        async start(step) {
-            this.busy = true;
-            try {
-                this.setJob(await opusApi.start(step.id, step.status));
-            } catch (error) {
-                this.handleError(error);
-            } finally {
-                this.busy = false;
+        async onAction({ key }) {
+            const step = this.current;
+            if (key === 'start') {
+                const result = await this.run(() => opusApi.start(step.id, step.status));
+                if (result && result !== true) {
+                    this.createNotificationError({ message: apiError(result).detail || this.$tc('ld-opus.errors.action') });
+                }
+            } else if (key === 'finish') {
+                this.finishing = step;
+            } else if (key === 'unblock') {
+                this.unblocking = step;
+            } else if (key === 'problem') {
+                this.blocking = step;
+            } else if (key === 'reroute') {
+                this.rerouting = step;
             }
         },
 
-        async finish(note, checklist) {
-            const step = this.finishing;
+        /** „Weg bestätigen und weiter an …“: ohne Prüfliste sofort fertig, sonst fragt der Fertig-Dialog die Punkte ab. */
+        forward() {
+            const step = this.current;
+            if (!step || !this.actions(step).includes('finish')) {
+                return;
+            }
+            if (step.checklist && step.checklist.items.length) {
+                this.finishing = step;
+            } else {
+                this.finish(null, null, step);
+            }
+        },
+
+        async routeSaved({ forward }) {
+            await this.load();
+            if (forward) {
+                this.forward();
+            }
+        },
+
+        async finish(note, checklist, step = this.finishing) {
             this.busy = true;
             try {
                 this.setJob(await opusApi.finish(step.id, step.status, note, checklist));
                 clearChecklistDraft(step.id);
                 this.finishing = null;
+                const next = this.nextOf(step);
+                this.createNotificationSuccess({
+                    message: next
+                        ? this.$tc('ld-opus.notify.finishedNext', 0, { number: this.job.jobNumber, station: next.name })
+                        : this.$tc('ld-opus.notify.finishedLast', 0, { number: this.job.jobNumber }),
+                });
             } catch (error) {
                 const { code, meta, detail } = apiError(error);
                 if (code === 'OPUS__CHECKLIST_INCOMPLETE' && meta?.job) {
