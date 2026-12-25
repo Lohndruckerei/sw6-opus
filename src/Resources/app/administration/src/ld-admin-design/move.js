@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.1 (d5937cb) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * „Verschieben“ (4.20, DESIGN.md 7.51, Ordo-Vertrag 1.52 §5.34): Aufrufe, Ereignis „etwas wurde verschoben“ und der
  * Rückgängig-Balken. Der Balken hängt an <body>, damit er bleibt, wenn die Zeile nach dem Verschieben aus der Liste verschwindet.

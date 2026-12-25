@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.25.1 (d5937cb) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -3883,6 +3883,29 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 
     &__slot { display: inline-flex; min-width: 0; }
 
+    // Feste Plätze (4.25.1): 2 und 3 immer gleich breit (aktiv, grau, jede Beschriftung, Deutsch und Englisch),
+    // damit sie in rechtsbündigen Zeilen genau untereinander stehen
+    &__slot.is--move,
+    &__slot.is--return {
+        width: 142px;
+
+        > *,
+        .sw-tooltip--wrapper, // v-tooltip legt eine Hülle um den Knopf
+        .ldd-move__button,
+        .mt-button { width: 100%; min-width: 0; max-width: none; }
+
+        .ldd-move { display: flex; }
+        .ldd-move__button { flex: 1 1 auto; }
+
+        .mt-button,
+        .ldd-tools__off { justify-content: center; padding-inline: 8px; }
+
+        .ldd-tools__off { width: 100%; }
+
+        .ldd-tools__text,
+        .ldd-move__caption { min-width: 0; overflow: hidden; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+    }
+
     // Verschieben und Zurückgeben ohne eigenen Rahmen, damit viele Karten ruhig bleiben
     &__slot.is--move .mt-button,
     &__slot.is--return .mt-button { border-color: transparent; }
@@ -3931,6 +3954,9 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     &__error { flex-basis: 100%; padding: 0 4px; color: var(--ldd-err); font-size: 12px; }
 
     // Tabellen und schmale Fenster: nur Symbole, der Name steht im Tooltip
+    &.is--compact .ldd-tools__slot.is--move,
+    &.is--compact .ldd-tools__slot.is--return { width: 40px; }
+
     &.is--compact .ldd-tools__text,
     &.is--compact .ldd-move__caption { display: none; }
 
@@ -3940,10 +3966,35 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         .ldd-tools__slot.is--move .ldd-tools__text,
         .ldd-tools__slot.is--return .ldd-tools__text { display: none; }
 
+        .ldd-tools__slot.is--move,
+        .ldd-tools__slot.is--return { width: 44px; }
+
         .ldd-tools__slot .mt-button,
         .ldd-tools__off { min-width: 40px; min-height: 40px; }
     }
 }
+
+// Akte (linksbündig): auch Platz 1 mit fester Breite, lange Stationsnamen werden gekürzt (Name als Tooltip)
+.ldd-station-actions .ldd-tools__slot.is--next {
+    .ldd-next-step__main,
+    > .mt-button,
+    > .ldd-tools__off { width: 230px; max-width: 230px; justify-content: center; }
+
+    @media (max-width: 599px) {
+        .ldd-next-step__main,
+        > .mt-button,
+        > .ldd-tools__off { width: 190px; max-width: 190px; }
+    }
+}
+
+.ldd-station-actions.is--compact .ldd-tools__slot.is--next {
+    .ldd-next-step__main,
+    > .mt-button,
+    > .ldd-tools__off { width: 104px; max-width: 104px; }
+}
+
+.ldd-work-card-actions__more.is--empty,
+.ldd-station-actions__more.is--empty { visibility: hidden; }
 
 .ldd-move-bar {
     position: fixed;
@@ -4127,7 +4178,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 
     .ldd-next-step__main { min-width: 0; max-width: 260px; }
     .ldd-next-step__main .mt-button__content, .ldd-next-step__main { overflow: hidden; }
-    .ldd-next-step__label { display: inline-block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+    .ldd-next-step__label { display: inline-block; min-width: 0; max-width: 100%; overflow: hidden; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 }
 
 .ldd-work-card-actions { min-width: 0; max-width: 100%; }

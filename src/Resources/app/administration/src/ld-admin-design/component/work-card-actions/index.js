@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.1 (d5937cb) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Fuß einer Arbeitskarte (ab 4.12, 7.41): rechts unten Hauptknopf `ldd-next-step`, „Verschieben“ und Menü „⋯“ (in dieser Reihenfolge).
  * Nur intern von `ldd-work-card` benutzt; Reihenfolge der Nebenaktionen wie in `ldd-station-actions` (7.20).
@@ -27,6 +27,9 @@ export default {
         @next="$emit('next', $event)"
         @substep="$emit('substep', $event)"
     />
+    <div v-if="showBox && !items.length" class="ldd-work-card-actions__more is--empty" aria-hidden="true">
+        <mt-button size="small" variant="secondary" class="is--icon" disabled tabindex="-1"><mt-icon name="regular-ellipsis-h" size="12px" /></mt-button>
+    </div>
     <div v-if="items.length" class="ldd-work-card-actions__more">
         <mt-button
             size="small"

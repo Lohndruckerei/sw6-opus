@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.1 (d5937cb) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Rahmen der Detailseiten (ab 4.4, DESIGN.md 7.29, Korrektur AD2), aus Mensuras `lm-detail-page` (gleich `lv-detail-page`):
  * Smart-Bar mit „Markieren“, Abbrechen/Speichern (Strg+S legt die Seite selbst fest, `shortcuts`), Sprachwechsler, Kopfkarte (7.5) und Reiter (7.4).

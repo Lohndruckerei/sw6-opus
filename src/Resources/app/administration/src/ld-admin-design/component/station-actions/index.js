@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.0 (5e0d9ce) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.1 (d5937cb) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { workspaces } from '../../workspace';
 import { ACTION_ORDER, ACTION_RARE } from '../../constants';
 
@@ -85,6 +85,7 @@ export default {
                     :reason-required="!!mainAction.reasonRequired"
                     :text="mainAction.text || ''"
                     :compact="compact"
+                    truncate
                     :busy="isBusy"
                     :disabled="!!mainAction.disabled"
                     :error="nextError"
@@ -181,6 +182,10 @@ export default {
                     </button>
                 </template>
             </div>
+        </div>
+        <!-- ohne „…“ bleibt sein Platz frei, sonst verrutscht der Kasten gegenüber anderen Zeilen -->
+        <div v-if="showBox && !rare.length" class="ldd-station-actions__more is--empty" aria-hidden="true">
+            <mt-button size="small" variant="secondary" class="is--icon" disabled tabindex="-1"><mt-icon name="regular-ellipsis-h" size="12px" /></mt-button>
         </div>
         <slot />
     </div>
