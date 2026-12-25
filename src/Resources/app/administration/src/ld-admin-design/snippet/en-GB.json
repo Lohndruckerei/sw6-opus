@@ -118,9 +118,9 @@
         },
         "stationActions": {
             "label": "Station actions",
-            "forward": "Forward",
-            "back": "Send back",
-            "reroute": "Reroute",
+            "forward": "Next",
+            "back": "Return",
+            "reroute": "Change supplier",
             "move": "Move",
             "skip": "Skip",
             "hold": "Put on hold",
@@ -260,6 +260,14 @@
             },
             "error": "Currently unavailable",
             "empty": "No data",
+            "byWorkspace": "Sort by workplace",
+            "freeHint": "Release to arrange boxes freely",
+            "nowFree": "Moved. The boxes are now arranged freely.",
+            "boxMoved": "Box moved.",
+            "sorted": "Sorted by workplace again.",
+            "undo": "Undo",
+            "undone": "Undone.",
+            "requiredMovable": "Required widget: can be moved, not removed",
             "moveHelp": "Move: drag or use arrow keys",
             "moved": "Moved to position {position} of {total}",
             "catalogTitle": "Add widget",
@@ -406,9 +414,9 @@
             "failed": "Moving did not work.",
             "loadFailed": "Destinations could not be loaded.",
             "from": "from {from}",
-            "returnToSender": "Return to sender",
             "where": "Where to?",
-            "more": "More destinations ({count})"
+            "more": "More destinations ({count})",
+            "fetch": "Bring to me"
         },
         "route": {
             "instructionAll": "For all:",
@@ -431,6 +439,18 @@
             "save": "Save",
             "confirm": "Confirm route",
             "confirmNext": "Confirm route and pass on to {station}"
+        },
+        "tools": {
+            "label": "Move position",
+            "next": "Next",
+            "return": "Return",
+            "noNext": "There is no next step here right now.",
+            "noMove": "This cannot be moved right now.",
+            "noReturn": "It did not come from another station.",
+            "noRight": "You do not have permission for this.",
+            "returnAnyway": "Return anyway",
+            "returned": "Returned to {target}",
+            "partial": "{ok} of {total} can be moved. {reasons}"
         }
     }
 }

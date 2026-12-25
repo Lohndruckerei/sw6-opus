@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.23.0 (83d3407) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.2 (4caae21) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Lohndruckerei Admin-Design 4.22.1 (Richtung B · Druckbogen) für LdOpus.
  *
@@ -23,7 +23,7 @@ import enGB from './snippet/en-GB.json';
 import registerMarker from './marker';
 import { installNotifyOnce } from './api';
 
-const VERSION = '4.23.0';
+const VERSION = '4.25.2';
 
 // Plugin-Markierung (Testmodus, Alt+Umschalt+M) – gemeinsam für alle Lohndruckerei-Plugins, jedes Plugin meldet sich an.
 registerMarker();
@@ -149,7 +149,7 @@ if (loaded && !replace) {
             'ldd-picker', 'ldd-workplace-jump', 'ldd-workspace-frame', 'ldd-workspace-home', 'ldd-station-actions', 'ldd-order-path', 'ldd-help-hint',
             'ldd-page-frame', 'ldd-contact', 'ldd-token-editor', 'ldd-reason-modal', 'ldd-timeline', 'ldd-page', 'ldd-detail-page',
             'ldd-entity-list', 'ldd-station-bar', 'ldd-section', 'ldd-sections', 'ldd-workspace-clock', 'ldd-urgency-chip', 'ldd-shopware-order-button', 'ldd-station-head', 'ldd-next-step', 'ldd-work-card', 'ldd-work-card-actions', 'ldd-work-list', 'ldd-date-field', 'ldd-empty-state', 'ldd-view-note', 'ldd-widget', 'ldd-widget-grid',
-            'ldd-widget-catalog', 'ldd-widget-settings', 'ldd-move', 'ldd-move-note', 'ldd-route', 'ldd-choice-list'].forEach((name) => registry?.delete(name));
+            'ldd-widget-catalog', 'ldd-widget-settings', 'ldd-move', 'ldd-position-tools', 'ldd-move-note', 'ldd-route', 'ldd-choice-list'].forEach((name) => registry?.delete(name));
         document.getElementById('ld-admin-design-styles')?.remove();
         console.info(`ld-admin-design: ${loaded.version} (${loaded.plugin}) ersetzt durch ${VERSION} (LdOpus).`);
     }
@@ -308,6 +308,7 @@ if (loaded && !replace) {
     Shopware.Component.register('ldd-date-field', () => import('./component/date-field'));
     // 4.20 (Benutzer 25.12., DESIGN.md 7.51/7.52): „Verschieben“, Kennzeichen beim Empfänger, Weg in Schritten
     Shopware.Component.register('ldd-move', () => import('./component/move'));
+    Shopware.Component.register('ldd-position-tools', () => import('./component/position-tools'));
     Shopware.Component.register('ldd-move-note', () => import('./component/move-note'));
     Shopware.Component.register('ldd-route', () => import('./component/route'));
     Shopware.Component.register('ldd-choice-list', () => import('./component/choice-list'));

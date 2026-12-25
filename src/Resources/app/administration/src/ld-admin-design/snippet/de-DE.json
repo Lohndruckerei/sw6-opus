@@ -118,9 +118,9 @@
         },
         "stationActions": {
             "label": "Aktionen der Station",
-            "forward": "Weiterleiten",
-            "back": "Zurück",
-            "reroute": "Umleiten",
+            "forward": "Weiter",
+            "back": "Zurückgeben",
+            "reroute": "Lieferant wechseln",
             "move": "Verschieben",
             "skip": "Überspringen",
             "hold": "Anhalten",
@@ -260,6 +260,14 @@
             },
             "error": "Gerade nicht verfügbar",
             "empty": "Keine Daten",
+            "byWorkspace": "Nach Arbeitsplatz ordnen",
+            "freeHint": "Loslassen: Boxen frei anordnen",
+            "nowFree": "Verschoben. Die Boxen sind jetzt frei angeordnet.",
+            "boxMoved": "Box verschoben.",
+            "sorted": "Wieder nach Arbeitsplatz geordnet.",
+            "undo": "Rückgängig",
+            "undone": "Rückgängig gemacht.",
+            "requiredMovable": "Pflicht-Widget: lässt sich verschieben, nicht entfernen",
             "moveHelp": "Verschieben: ziehen oder Pfeiltasten",
             "moved": "Verschoben an Stelle {position} von {total}",
             "catalogTitle": "Widget hinzufügen",
@@ -406,9 +414,9 @@
             "failed": "Verschieben ging nicht.",
             "loadFailed": "Die Ziele ließen sich nicht laden.",
             "from": "von {from}",
-            "returnToSender": "Zurück an Absender",
             "where": "Wohin?",
-            "more": "Weitere Ziele ({count})"
+            "more": "Weitere Ziele ({count})",
+            "fetch": "Zu mir holen"
         },
         "route": {
             "instructionAll": "Für alle:",
@@ -431,6 +439,18 @@
             "save": "Speichern",
             "confirm": "Weg bestätigen",
             "confirmNext": "Weg bestätigen und weiter an {station}"
+        },
+        "tools": {
+            "label": "Position bewegen",
+            "next": "Weiter",
+            "return": "Zurückgeben",
+            "noNext": "Hier gibt es gerade keinen nächsten Schritt.",
+            "noMove": "Verschieben geht hier gerade nicht.",
+            "noReturn": "Kam nicht von einer anderen Station.",
+            "noRight": "Dir fehlt das Recht dazu.",
+            "returnAnyway": "Trotzdem zurückgeben",
+            "returned": "Zurückgegeben an {target}",
+            "partial": "{ok} von {total} lassen sich verschieben. {reasons}"
         }
     }
 }
