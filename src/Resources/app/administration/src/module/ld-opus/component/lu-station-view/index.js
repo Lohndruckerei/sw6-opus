@@ -454,7 +454,10 @@ export default {
          */
         marked() {
             const all = this.selectedItems;
-            const items = all.filter((item) => item.moveButton?.mode !== 'none' && (item.ordoPositionId || item.job.kind || this.canRelocate));
+            const movable = all.filter((item) => item.moveButton?.mode !== 'none' && (item.ordoPositionId || item.job.kind || this.canRelocate));
+            // „Zu mir holen“ hat andere Ziele als „Verschieben“: gemischt geht nur das Verschieben
+            const here = movable.filter((item) => item.moveButton?.mode !== 'fetch');
+            const items = here.length ? here : movable;
             const reason = all.find((item) => item.moveButton?.mode === 'none')?.moveButton.reason || '';
             const hint = items.length && items.length < all.length
                 ? this.$tc('ld-opus.mark.partly', 0, { n: items.length, all: all.length, reason }).trim() : '';
