@@ -49,6 +49,9 @@ class GangSubscriber implements EventSubscriberInterface
     public function onRerouted(OpusStepEvent $event): void
     {
         $values = $event->getValues()['opus'];
+        if (($values['gang']['joint'] ?? false) === true) {
+            return; // 0.31: die ganze Sammelform wechselt gemeinsam die Maschine
+        }
         $reason = $values['reroute']['reason'] ?? null;
         $this->leave($event, 'Umgeleitet' . (\is_string($reason) && $reason !== '' ? ': ' . $reason : ''));
     }

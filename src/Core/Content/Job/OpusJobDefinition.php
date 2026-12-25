@@ -78,6 +78,9 @@ class OpusJobDefinition extends EntityDefinition
             new JsonField('configuration', 'configuration'), // Schnappschuss der Mensura-Konfiguration (ldMensura)
             new JsonField('ticket', 'ticket'), // zuletzt gedruckter Laufzettel {documentId, documentNumber, deepLinkCode, printedAt}
             new JsonField('off_route', 'offRoute'), // 0.8: verlässt den geplanten Weg (Anzahl, letztes Umleiten)
+            new JsonField('instruction', 'instruction'), // 0.31: Anweisung für alle Stationen {text, by, at}
+            new JsonField('route_basis', 'routeBasis'), // 0.31: Weg nicht nach Regeln: {processes: […]} (ohne Druck, Wareneingang)
+            new JsonField('order_deviations', 'orderDeviations'), // 0.31: offene Abweichungen von der Bestellung (admin-route#/$defs/orderDeviation)
             new JsonField('repeat_of', 'repeatOf'), // 0.9: Folgeauftrag – Schnappschuss des Vorauftrags beim Anlegen
             new JsonField('exchange', 'exchange'), // offener Datentausch mit Proba {state, versionId, versionNumber, stepId, stepPreviousStatus, …}
             new DateTimeField('finished_at', 'finishedAt'),

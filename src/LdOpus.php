@@ -25,6 +25,8 @@ class LdOpus extends Plugin
         // Migration1796000000OpusCore
         'ld_opus_log',
         'ld_opus_job_step',
+        // Migration1796002700OpusProductionRoute (Fremdschlüssel auf ld_opus_job, daher davor)
+        'ld_opus_ordo_move',
         // Migration1796002300OpusGang (ohne Fremdschlüssel)
         'ld_opus_gang_job',
         'ld_opus_gang',

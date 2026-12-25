@@ -568,6 +568,37 @@ class GangService
     }
 
     /**
+     * 0.31: Sammelform für eine Änderung am Produktionsweg sperren (Stand prüfen) und ihre aktiven Mitglieder nennen; in der
+     * Transaktion des Aufrufers. Jobs werden mitgesperrt.
+     *
+     * @return array{gang: array<string, mixed>, jobIds: list<string>}
+     */
+    public function lockForRoute(string $gangId, int $expected, Context $context, bool $german): array
+    {
+        $gang = $this->openGang($gangId, $expected, $context, $german);
+        $jobIds = array_column(array_filter($this->reader->memberRows($gangId), static fn ($m) => $m['left_at'] === null), 'job_id');
+        $this->lockJobs($jobIds);
+
+        return ['gang' => $gang, 'jobIds' => array_values($jobIds)];
+    }
+
+    /**
+     * 0.31: Job vor der Änderung seines Wegs aus der gesperrten Sammelform lösen.
+     *
+     * @param array<string, mixed> $gang aus lockForRoute()
+     */
+    public function leaveForRoute(array $gang, string $jobId, Actor $actor, Context $context): void
+    {
+        $this->removeMember($gang, $jobId, $actor->german ? 'Produktionsweg allein geändert' : 'Production route changed separately', $actor, $context);
+    }
+
+    /** 0.31: Stand der Sammelform erhöhen, nachdem alle Mitglieder gemeinsam geändert wurden */
+    public function touch(string $gangId): void
+    {
+        $this->bump($gangId);
+    }
+
+    /**
      * Sind alle aktiven Mitglieder fertig oder abgebrochen, wird die Sammelform `closed`.
      */
     public function closeIfDone(string $gangId): void

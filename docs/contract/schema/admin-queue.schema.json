@@ -36,28 +36,8 @@
       "required": ["stepId", "status", "ready", "job", "waitingSince", "startedAt", "startedBy", "finishedAt", "finishedBy", "note", "previousStation", "nextStation", "allowedActions"],
       "additionalProperties": false,
       "properties": {
-        "moveIn": {
-          "oneOf": [
-            {
-              "type": "object",
-              "required": ["moveId", "fromWorkspaceName", "fromStationName", "userName", "reason", "text", "at", "canUndo", "canReturn"],
-              "additionalProperties": false,
-              "properties": {
-                "moveId": { "type": "string" },
-                "fromWorkspaceName": { "type": ["string", "null"] },
-                "fromStationName": { "type": ["string", "null"] },
-                "userName": { "type": ["string", "null"] },
-                "reason": { "type": ["string", "null"] },
-                "text": { "type": ["string", "null"] },
-                "at": { "type": "string", "format": "date-time" },
-                "canUndo": { "type": "boolean" },
-                "canReturn": { "type": "boolean" }
-              }
-            },
-            { "type": "null" }
-          ],
-          "description": "0.31: hierher verschoben („von Produktion, Sepp: Material fehlt“), aus Ordos Lesedienst ordo.move_info (Ordo-Vertrag 1.52, 5.34.4) unverändert durchgereicht; null = nicht verschoben oder Dienst fehlt; fehlt vor 0.31"
-        },
+        "moveIn": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/moveIn" }, { "type": "null" }], "description": "0.31: hierher verschoben („von Produktion, Sepp: Material fehlt“), aus Ordos Lesedienst ordo.move_info (Ordo-Vertrag 1.52, 5.34.4) unverändert durchgereicht; null = nicht verschoben oder Dienst fehlt; fehlt vor 0.31" },
+        "ordoPositionId": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/id" }, { "type": "null" }], "description": "0.31.1: Position in Ordo für „Verschieben“, aus ordo.move_info; nur an dem Schritt, an dem der Auftrag gerade liegt, sonst null (auch ohne Ordo-Position und bei Ersatz-Aufträgen); fehlt vor 0.31.1" },
         "instructions": { "type": "object", "required": ["job", "step"], "additionalProperties": false, "description": "0.31: Anweisungen auf der Karte: für alle Stationen und für diesen Schritt; fehlt vor 0.31", "properties": { "job": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/instruction" }, { "type": "null" }] }, "step": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/instruction" }, { "type": "null" }] } } },
         "orderDeviation": { "type": "boolean", "description": "0.31: wie job.orderDeviation, Kennzeichen „weicht von der Bestellung ab“; fehlt vor 0.31" },
         "stepId": { "$ref": "admin-job.schema.json#/$defs/id" },

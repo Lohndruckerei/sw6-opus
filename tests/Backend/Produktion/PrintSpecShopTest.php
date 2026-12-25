@@ -160,7 +160,9 @@ try {
     $log = array_values(array_filter($job['log'], fn ($l) => $l['action'] === 'job.repeat_of'))[0] ?? [];
     $check(($log['reason'] ?? null) === 'Vorauftrag ZP-10042 - 3 nicht intern gefertigt – normales Routing' && ($log['newValue']['position'] ?? null) === 3, 'Protokoll job.repeat_of in neuer Schreibweise', $log);
     $ticket = fn (array $job, string $locale) => array_column(JobTicketData::build($job, null, null, $locale, new \DateTimeImmutable())['configuration'] ?? [], 'value', 'label');
-    $check(($ticket($job, 'de-DE')['Druck'] ?? null) === 'beidseitig · Weiß partiell unter den Farben' && ($ticket($job, 'de-DE')['Vorauftrag'] ?? null) === 'ZP-10042 - 3 nicht intern gefertigt', 'Laufzettel de: Zeilen Druck und Vorauftrag', $ticket($job, 'de-DE'));
+    // Zeilen als Liste: Die Bestellung kann daneben eine eigene Mensura-Option „Druck“ haben, der Laufzettel zeigt beide
+    $lines = JobTicketData::build($job, null, null, 'de-DE', new \DateTimeImmutable())['configuration'] ?? [];
+    $check(in_array(['label' => 'Druck', 'value' => 'beidseitig · Weiß partiell unter den Farben'], $lines, true) && ($ticket($job, 'de-DE')['Vorauftrag'] ?? null) === 'ZP-10042 - 3 nicht intern gefertigt', 'Laufzettel de: Zeilen Druck und Vorauftrag', $ticket($job, 'de-DE'));
     $jobEn = $reader->job($withPrint, $admin);
     $check(($ticket($jobEn, 'en-GB')['Print'] ?? null) === $jobEn['lineItem']['printLabel'], 'Laufzettel en: Zeile Print (Text aus der Akte)', $ticket($jobEn, 'en-GB'));
 

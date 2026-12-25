@@ -23,6 +23,7 @@ class OpusStationEntity extends Entity
     protected bool $inDefaultRoute = true;
     protected bool $gangs = false;
     protected ?int $capacity = null;
+    protected ?string $routeLevel = null;
     /** @var array{key: string, label: string}|null */
     protected ?array $statusOnStart = null;
     /** @var array{key: string, label: string}|null */

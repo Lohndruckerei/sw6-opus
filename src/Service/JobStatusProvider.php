@@ -248,6 +248,8 @@ class JobStatusProvider
             // 0.14
             ...JobNumber::fields($job->getBaseNumber(), $job->getKind(), $job->getCounter(), $job->getComplaintId()),
             'version' => $job->getVersion(),
+            // 0.31: offene Abweichungen von der Bestellung (Anweisungen stehen hier nie)
+            'orderDeviations' => $job->getOrderDeviations(),
         ];
     }
 

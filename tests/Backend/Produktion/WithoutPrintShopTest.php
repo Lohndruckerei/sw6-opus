@@ -131,6 +131,13 @@ try {
     $setPayload($print, $base($print) + ['ldDeliveryDate' => '2026-12-21', 'ldMensura' => ['schema' => 1, 'calculation' => 'zo-calc', 'configuration' => ['zo' => true],
         'material' => ['id' => str_repeat('0', 32), 'key' => 'zo-folie', 'name' => 'ZO Folie'], 'format' => ['width' => 300, 'height' => 200, 'rotated' => false, 'unit' => 'mm'], 'motifs' => 1, 'options' => []]]);
     $setPayload($plain, $base($plain) + ['ldDeliveryDate' => null]);
+    // weitere Positionen der Bestellung ohne Termin: Opus nimmt sonst den spätesten aller Positionen
+    foreach ($conn->fetchAllAssociative("SELECT LOWER(HEX(id)) id, payload FROM order_line_item WHERE order_id = UNHEX(?) AND version_id = UNHEX(?)", [$orderId, Defaults::LIVE_VERSION]) as $row) {
+        if (!in_array($row['id'], [$print, $plain], true) && isset((json_decode((string) $row['payload'], true) ?: [])['ldDeliveryDate'])) {
+            $payloads[$row['id']] = $row['payload'];
+            $setPayload($row['id'], ['ldDeliveryDate' => null] + json_decode($row['payload'], true));
+        }
+    }
     $sub = $subscriber($provider);
     $provider->targets = [$print => ['internal' => true], $plain => ['internal' => true]];
 

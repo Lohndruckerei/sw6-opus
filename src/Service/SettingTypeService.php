@@ -24,8 +24,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 class SettingTypeService
 {
-    private const CREATE_FIELDS = ['key', 'name', 'kind', 'options', 'unit', 'help', 'position', 'active', 'repeat'];
-    private const PATCH_FIELDS = ['name', 'options', 'unit', 'help', 'position', 'active', 'repeat'];
+    private const CREATE_FIELDS = ['key', 'name', 'kind', 'options', 'unit', 'help', 'position', 'active', 'repeat', 'reportDeviation'];
+    private const PATCH_FIELDS = ['name', 'options', 'unit', 'help', 'position', 'active', 'repeat', 'reportDeviation'];
 
     public function __construct(
         private readonly Connection $connection,
@@ -68,7 +68,7 @@ class SettingTypeService
     public function create(array $data, Context $context): array
     {
         $actor = $this->actorResolver->resolve($context);
-        $data += ['options' => [], 'unit' => null, 'help' => null, 'active' => true, 'repeat' => false];
+        $data += ['options' => [], 'unit' => null, 'help' => null, 'active' => true, 'repeat' => false, 'reportDeviation' => false];
         $errors = $this->validate($data, null, $actor->german);
         if ($errors !== []) {
             throw OpusException::validationFailed($errors, $actor->german);
@@ -116,8 +116,8 @@ class SettingTypeService
         $actor = $this->actorResolver->resolve($context);
         $type = $this->find($id) ?? throw OpusException::settingTypeNotFound($id, $actor->german);
         $usage = $this->usage([$type['key']])[$type['key']];
-        if ($usage['stationCount'] > 0 || $usage['stepCount'] > 0 || $usage['rules'] !== []) {
-            throw OpusException::settingTypeInUse($type['id'], $type['name'], $usage['stationCount'], $usage['stepCount'], $usage['rules'], $actor->german);
+        if ($usage['stationCount'] > 0 || $usage['stepCount'] > 0 || $usage['rules'] !== [] || $usage['processes'] !== []) {
+            throw OpusException::settingTypeInUse($type['id'], $type['name'], $usage['stationCount'], $usage['stepCount'], $usage['rules'], $actor->german, $usage['processes']);
         }
         $this->connection->transactional(function () use ($type, $actor): void {
             $this->connection->delete('ld_opus_setting_type', ['id' => Uuid::fromHexToBytes($type['id'])]);
@@ -131,13 +131,21 @@ class SettingTypeService
      *
      * @param list<string> $keys
      *
-     * @return array<string, array{stationCount: int, stepCount: int, rules: list<array{id: string, name: string}>, values: array<string, true>}>
+     * @return array<string, array{stationCount: int, stepCount: int, rules: list<array{id: string, name: string}>, processes: list<string>, values: array<string, true>}>
      */
     public function usage(array $keys): array
     {
-        $result = array_fill_keys($keys, ['stationCount' => 0, 'stepCount' => 0, 'rules' => [], 'values' => []]);
+        $result = array_fill_keys($keys, ['stationCount' => 0, 'stepCount' => 0, 'rules' => [], 'processes' => [], 'values' => []]);
         if ($keys === []) {
             return $result;
+        }
+        // 0.31: Feld im Produktionsweg eines Prozesses
+        foreach ($this->connection->fetchAllAssociative('SELECT name, fields FROM ld_opus_process WHERE fields IS NOT NULL ORDER BY position, name') as $row) {
+            foreach (ProcessService::fields($row['fields']) as $key) {
+                if (isset($result[$key])) {
+                    $result[$key]['processes'][] = (string) $row['name'];
+                }
+            }
         }
         foreach ($this->connection->fetchAllAssociative('SELECT capabilities, defaults, presets FROM ld_opus_station') as $row) {
             $capabilities = self::decode($row['capabilities']);
@@ -209,7 +217,7 @@ class SettingTypeService
 
     /**
      * @param array<string, mixed>                                                                              $type
-     * @param array{stationCount: int, stepCount: int, rules: list<array{id: string, name: string}>, values: array<string, true>} $usage
+     * @param array{stationCount: int, stepCount: int, rules: list<array{id: string, name: string}>, processes: list<string>, values: array<string, true>} $usage
      *
      * @return array<string, mixed>
      */
@@ -235,7 +243,8 @@ class SettingTypeService
             'position' => $type['position'],
             'active' => $type['active'],
             'repeat' => $type['repeat'], // 0.9
-            'inUse' => $usage['stationCount'] > 0 || $usage['stepCount'] > 0 || $usage['rules'] !== [],
+            'reportDeviation' => $type['reportDeviation'], // 0.31
+            'inUse' => $usage['stationCount'] > 0 || $usage['processes'] !== [] || $usage['stepCount'] > 0 || $usage['rules'] !== [],
         ];
     }
 
@@ -286,6 +295,9 @@ class SettingTypeService
         }
         if (\array_key_exists('repeat', $data) && !\is_bool($data['repeat'])) {
             $add('repeat', 'Ja oder nein.', 'Yes or no.');
+        }
+        if (\array_key_exists('reportDeviation', $data) && !\is_bool($data['reportDeviation'])) {
+            $add('reportDeviation', 'Ja oder nein.', 'Yes or no.');
         }
         if ($current === null || \array_key_exists('options', $data)) {
             $options = $data['options'] ?? [];
@@ -354,7 +366,7 @@ class SettingTypeService
             return null;
         }
         $row = $this->connection->fetchAssociative(
-            'SELECT LOWER(HEX(id)) AS id, `key`, name, name_en, kind, options, unit, help, help_en, position, active, `repeat` FROM ld_opus_setting_type WHERE id = :id',
+            'SELECT LOWER(HEX(id)) AS id, `key`, name, name_en, kind, options, unit, help, help_en, position, active, `repeat`, report_deviation FROM ld_opus_setting_type WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($id)],
         );
 
@@ -380,6 +392,7 @@ class SettingTypeService
             'position' => $type['position'],
             'active' => $type['active'],
             'repeat' => $type['repeat'],
+            'reportDeviation' => $type['reportDeviation'],
         ];
     }
 
@@ -405,6 +418,7 @@ class SettingTypeService
             'position' => (int) ($data['position'] ?? 0),
             'active' => (bool) ($data['active'] ?? true),
             'repeat' => (bool) ($data['repeat'] ?? false),
+            'reportDeviation' => (bool) ($data['reportDeviation'] ?? false),
         ];
     }
 
@@ -427,6 +441,7 @@ class SettingTypeService
             'position' => $values['position'],
             'active' => (int) $values['active'],
             '`repeat`' => (int) $values['repeat'],
+            'report_deviation' => (int) $values['reportDeviation'],
         ];
     }
 

@@ -157,6 +157,35 @@ class StationAccess implements ResetInterface
     }
 
     /**
+     * 0.31: Maschinen, die in mindestens einem aktiven Ordo-Arbeitsplatz liegen (Ordo-Vertrag 1.52,
+     * `stationsWithWorkspace`); null = Ordo kann es nicht sagen, dann entfällt die Warnung.
+     *
+     * @return array<string, true>|null
+     */
+    public function stationsWithWorkspace(): ?array
+    {
+        if ($this->ordoStationAccess === null || !method_exists($this->ordoStationAccess, 'stationsWithWorkspace') || !$this->usesOrdo()) {
+            return null;
+        }
+        try {
+            $ids = [];
+            foreach ((array) $this->ordoStationAccess->stationsWithWorkspace('opus') as $station) {
+                if (\is_array($station) && ($station['typeKey'] ?? null) === HomeTileRules::STATION_TYPE) {
+                    foreach (HomeTileRules::machineIds($station) as $id) {
+                        $ids[$id] = true;
+                    }
+                }
+            }
+
+            return $ids;
+        } catch (\Throwable $e) {
+            $this->logger?->error('Opus: Arbeitsplätze zu Maschinen nicht aus Ordo lesbar', ['exception' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
      * @return array{mode: string, assignedStationIds: list<string>, hint: ?string} admin-station.schema.json#/$defs/visibility
      */
     public function visibility(Context $context, bool $german): array

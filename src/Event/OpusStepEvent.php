@@ -22,7 +22,8 @@ use Symfony\Contracts\EventDispatcher\Event;
 /**
  * Ereignis der Produktion (KONZEPT 5, Vertrag 0.6 schema/events.schema.json): opus.job.created, opus.job.started,
  * opus.job.finished, opus.job.cancelled, opus.step.ready, opus.step.started, opus.step.finished, opus.step.skipped,
- * opus.step.blocked, opus.step.unblocked, opus.step.problem_reported; 0.8: opus.step.rerouted.
+ * opus.step.blocked, opus.step.unblocked, opus.step.problem_reported; 0.8: opus.step.rerouted;
+ * 0.31: opus.route.changed, opus.order.deviation_changed.
  *
  * - 0.8: jedes Ereignis trägt eine eigene eventId (bei erneuter Zustellung desselben Objekts dieselbe).
  *
@@ -57,6 +58,12 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
     public const STEP_PROBLEM_REPORTED = 'opus.step.problem_reported';
     /** 0.8: umgeleitet bzw. verschoben (Ausgangsschritt; Ziel in reroute) */
     public const STEP_REROUTED = 'opus.step.rerouted';
+    /** 0.31: Produktionsweg geplant oder Maschine gewechselt (route) */
+    public const ROUTE_CHANGED = 'opus.route.changed';
+    /** 0.31: Abweichung von der Bestellung gemeldet, geändert oder zurückgenommen (deviation) */
+    public const DEVIATION_CHANGED = 'opus.order.deviation_changed';
+    /** Ereignisse am Job, ohne Schritt und Station */
+    public const JOB_EVENTS = [self::JOB_CREATED, self::JOB_FINISHED, self::JOB_CANCELLED, self::ROUTE_CHANGED, self::DEVIATION_CHANGED];
 
     public const CLASSES = [
         self::JOB_CREATED => JobCreatedEvent::class,
@@ -71,6 +78,8 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         self::STEP_SKIPPED => StepSkippedEvent::class,
         self::STEP_PROBLEM_REPORTED => StepProblemReportedEvent::class,
         self::STEP_REROUTED => StepReroutedEvent::class,
+        self::ROUTE_CHANGED => RouteChangedEvent::class,
+        self::DEVIATION_CHANGED => OrderDeviationChangedEvent::class,
     ];
 
     /** Felder aus $details, die getValues() weitergibt (events.schema.json) */
@@ -89,6 +98,8 @@ class OpusStepEvent extends Event implements ShopwareEvent, FlowEventAware, Orde
         'quantity',
         // 0.21: Sammelform eines aktiven Mitglieds (sonst null)
         'gang',
+        // 0.31: nur bei opus.route.changed bzw. opus.order.deviation_changed (sonst null)
+        'route', 'deviation',
     ];
 
     private readonly string $eventId;

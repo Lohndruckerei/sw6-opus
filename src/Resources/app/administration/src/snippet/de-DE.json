@@ -1365,6 +1365,8 @@
                 "label": "Opus – Produktion",
                 "worker": "Schritte starten und fertig melden",
                 "planner": "Schritte planen",
+                "route": "Produktionsweg anpassen (an den eigenen Stationen)",
+                "route_all": "Produktionsweg jedes Auftrags anpassen",
                 "setup_view": "Einrichtung ansehen",
                 "admin": "Maschinen, Arbeitsschritte und Regeln für den Weg pflegen",
                 "metrics": "Kennzahlen sehen"

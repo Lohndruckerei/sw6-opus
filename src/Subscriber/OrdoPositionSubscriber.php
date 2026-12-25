@@ -36,6 +36,8 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * - 0.18 (Ordo 1.22, 5.13.6): to on_hold → aktueller Schritt blocked ordo_hold; danach in der Datenprüfung bleibt der Halt,
  *   sonst werden nur die ordo_hold-Schritte frei; released mit afterArtworkRequest → derselbe Job beginnt beim RIP neu
  *   (OrdoPathService). Nie abbrechen.
+ * - 0.31 (Ordo 1.52, 5.34.6, 5.34.14): to artwork_check mit moveId (in die Datenprüfung verschoben) hält den Job wie on_hold an. Wechsel aus
+ *   einer Verschiebung kommen ohne FlowEventAware; hier zählen nur Name und getValues().
  *
  * Der Lieferantenname kommt mit dem Ereignis (`supplierName`, Ordo-Vertrag 1.48).
  * Ein Fehler in Opus darf Ordos Ablauf nicht abbrechen: er wird protokolliert (Shopware-Log), mehr nicht.
@@ -99,7 +101,7 @@ class OrdoPositionSubscriber implements EventSubscriberInterface
                     return;
                 }
                 $this->ordoPath->stateChanged($lineItemId, self::text($position['from'] ?? null), self::text($position['to'] ?? null),
-                    self::text($position['reason'] ?? null), self::text($position['afterArtworkRequest'] ?? null), $context);
+                    self::text($position['reason'] ?? null), self::text($position['afterArtworkRequest'] ?? null), $context, self::text($position['moveId'] ?? null));
             });
         }
         if ($position !== null && ($position['to'] ?? null) === self::STATE_RELEASED) {

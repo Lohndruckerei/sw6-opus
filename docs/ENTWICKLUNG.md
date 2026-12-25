@@ -112,6 +112,9 @@ Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 - Im Worktree: Auf der VM gibt es weder `php` noch `node`. PHP-Syntax geht ohne Testfenster per stdin im Container
   (`docker exec -i shopware php -l < <datei>`); den vollen `check-all.sh` auf dem Worktree-Stand im Hauptordner
   (Testfenster) oder in der CI.
+- Shop-Test aus einem Worktree, ohne Hauptordner und ohne Push (seit 25.12.): `bash .github/scripts/wttest.sh <Testname> …`. Kopiert die
+  Shop-Datenbank nach `opus_wt_test`, führt die Migrationen des Worktrees dort aus, lädt dessen Klassen mit eigenem Cache und löscht
+  beides danach. Immer nur ein Aufruf gleichzeitig. Ausgaben in `/tmp/opus-out-route` prüft `check-output.py <Ordner>` gegen den Vertrag.
 - Shop-Test eines Commits im Hauptordner (Testfenster nötig): `.github/scripts/ldtest.sh` mit `REF=<commit>` und
   `TESTS="<namen>"` (PHP-Testskripte aus `/tmp/kern-tests/`). Das Skript prüft, ob der Hauptordner frei ist, checkt aus,
   löscht den Cache und stellt am Ende auf `main` zurück. Dabei setzt es Build-Dateien unter `src/Resources/public`

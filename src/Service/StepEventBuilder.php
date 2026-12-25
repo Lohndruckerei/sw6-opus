@@ -18,7 +18,7 @@ use Shopware\Core\Framework\Context;
 class StepEventBuilder
 {
     /** Felder, die ein Aufrufer setzen bzw. überschreiben darf */
-    private const EXTRA = ['blockReason', 'blockReasonCode', 'cancelReason', 'cancelReasonCode', 'haltedStepId', 'reroute', 'statusKey', 'statusLabel', 'note', 'holdJob', 'text', 'workspaceId', 'eventId', 'gang'];
+    private const EXTRA = ['blockReason', 'blockReasonCode', 'cancelReason', 'cancelReasonCode', 'haltedStepId', 'reroute', 'statusKey', 'statusLabel', 'note', 'holdJob', 'text', 'workspaceId', 'eventId', 'gang', 'route', 'deviation'];
 
     /** 0.18: eventId von Ordo für das erste passende Ereignis eines Vorgangs (ordo.position_path.execute) */
     private ?string $claimedEventId = null;
@@ -68,7 +68,7 @@ class StepEventBuilder
             $this->claimedEventId = null;
         }
         $customer = $job->getOrder()?->getOrderCustomer();
-        $jobEvent = \in_array($name, [OpusStepEvent::JOB_CREATED, OpusStepEvent::JOB_FINISHED, OpusStepEvent::JOB_CANCELLED], true);
+        $jobEvent = \in_array($name, OpusStepEvent::JOB_EVENTS, true);
         $step = $jobEvent ? null : $step;
         $mark = match ($name) {
             OpusStepEvent::STEP_STARTED, OpusStepEvent::JOB_STARTED => StatusMark::normalize($step?->getStation()?->getStatusOnStart()),

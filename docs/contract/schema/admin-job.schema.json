@@ -5,6 +5,7 @@
   "description": "Antwort von GET job/{jobId} und von jeder Schritt-Aktion. Enthält nie Preise, EK oder Marge: alle Objekte sind geschlossen (additionalProperties false).",
   "$ref": "#/$defs/job",
   "$defs": {
+    "moveIn": {"type": "object", "required": ["moveId", "fromWorkspaceName", "fromStationName", "userName", "reason", "text", "at", "canUndo", "canReturn"], "additionalProperties": false, "properties": {"moveId": {"type": "string"}, "fromWorkspaceName": {"type": ["string", "null"]}, "fromStationName": {"type": ["string", "null"]}, "userName": {"type": ["string", "null"]}, "reason": {"type": ["string", "null"]}, "text": {"type": ["string", "null"]}, "at": {"type": "string", "format": "date-time"}, "canUndo": {"type": "boolean"}, "canReturn": {"type": "boolean"}}},
     "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
     "dateTime": { "type": "string", "format": "date-time" },
     "nullableDateTime": { "type": ["string", "null"], "format": "date-time" },
@@ -295,6 +296,8 @@
       "additionalProperties": false,
       "properties": {
         "orderDeviations": { "type": "array", "items": { "$ref": "admin-route.schema.json#/$defs/orderDeviation" }, "description": "0.31: offene Abweichungen von der Bestellung, leer = keine; fehlt vor 0.31" },
+        "ordoPositionId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "0.31.1: Position in Ordo für „Verschieben“; null ohne Ordo-Position, bei fertigen, abgebrochenen und Ersatz-Aufträgen; fehlt vor 0.31.1" },
+        "moveIn": { "oneOf": [{ "$ref": "#/$defs/moveIn" }, { "type": "null" }], "description": "0.31.1: hierher verschoben, wie queueItem.moveIn; fehlt vor 0.31.1" },
         "instruction": { "oneOf": [{ "$ref": "admin-route.schema.json#/$defs/instruction" }, { "type": "null" }], "description": "0.31: Anweisung für alle Stationen; fehlt vor 0.31" },
         "orderDeviation": { "type": "boolean", "description": "0.31: true = orderDeviations ist nicht leer; fehlt vor 0.31" },
         "id": { "$ref": "#/$defs/id" },
