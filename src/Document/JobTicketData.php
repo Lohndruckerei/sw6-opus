@@ -15,7 +15,7 @@ final class JobTicketData
 {
     private const LABELS = [
         'de' => [
-            'locale' => 'de-DE', 'changed_title' => 'GEÄNDERT', 'now' => 'gilt jetzt', 'ordered_value' => 'bestellt', 'changed_by' => 'geändert von', 'ordered_title' => 'Bestellt', 'ordered_help' => 'So war die Position bestellt. Produziert wird nach „Konfiguration“.', 'as_ordered' => 'wie bestellt', 'by_hand' => 'keine Angabe in der Bestellung', 'state' => 'Stand', 'revision' => 'Revision', 'preview' => 'Vorschau',
+            'changed_title' => 'GEÄNDERT', 'now' => 'gilt jetzt', 'ordered_value' => 'bestellt', 'changed_by' => 'geändert von', 'ordered_title' => 'Bestellt', 'ordered_help' => 'So war die Position bestellt. Produziert wird nach „Konfiguration“.', 'as_ordered' => 'wie bestellt', 'by_hand' => 'keine Angabe in der Bestellung', 'state' => 'Stand', 'revision' => 'Revision', 'preview' => 'Vorschau',
             'title' => 'Laufzettel', 'job' => 'Arbeitsauftrag', 'order' => 'Bestellung', 'order_date' => 'vom', 'customer' => 'Kunde',
             'position' => 'Position', 'quantity' => 'Menge', 'due' => 'Termin', 'express' => 'EXPRESS', 'priority' => 'Priorität',
             'configuration' => 'Konfiguration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motive',
@@ -30,7 +30,7 @@ final class JobTicketData
             'status' => ['waiting' => 'offen', 'in_progress' => 'in Arbeit', 'done' => 'fertig', 'blocked' => 'gesperrt', 'skipped' => 'übersprungen'],
         ],
         'en' => [
-            'locale' => 'en-GB', 'changed_title' => 'CHANGED', 'now' => 'valid now', 'ordered_value' => 'ordered', 'changed_by' => 'changed by', 'ordered_title' => 'Ordered', 'ordered_help' => 'This is how the item was ordered. Production follows “Configuration”.', 'as_ordered' => 'as ordered', 'by_hand' => 'not specified in the order', 'state' => 'State', 'revision' => 'revision', 'preview' => 'Preview',
+            'changed_title' => 'CHANGED', 'now' => 'valid now', 'ordered_value' => 'ordered', 'changed_by' => 'changed by', 'ordered_title' => 'Ordered', 'ordered_help' => 'This is how the item was ordered. Production follows “Configuration”.', 'as_ordered' => 'as ordered', 'by_hand' => 'not specified in the order', 'state' => 'State', 'revision' => 'revision', 'preview' => 'Preview',
             'title' => 'Job ticket', 'job' => 'Work order', 'order' => 'Order', 'order_date' => 'of', 'customer' => 'Customer',
             'position' => 'Item', 'quantity' => 'Quantity', 'due' => 'Due', 'express' => 'EXPRESS', 'priority' => 'Priority',
             'configuration' => 'Configuration', 'material' => 'Material', 'format' => 'Format', 'motifs' => 'Motifs',
@@ -231,6 +231,7 @@ final class JobTicketData
         $steps = array_values(array_filter($job['steps'] ?? [], static fn (array $s) => $s['status'] !== 'skipped'));
         $rows = $job['configuration'] ?? [];
         $changes = [];
+        // die Zeilen enthalten jede Abweichung, auch weggelassene und zusätzliche Schritte (CurrentConfiguration::rows)
         foreach ($rows as $row) {
             if ($row['ordered'] === null) {
                 continue;
@@ -246,15 +247,7 @@ final class JobTicketData
             $changes[] = ['label' => $labels[$row['key']] ?? $row['label'], 'value' => $row['value'], 'ordered' => $row['ordered'], 'by' => (string) ($row['by'] ?? ''),
                 'at' => $date($row['at'] ?? null, true), 'instruction' => $texts === [] ? null : implode(' · ', array_unique($texts))];
         }
-        // auch weggelassene und zusätzliche Schritte („Laminat: 3J matt → entfällt“)
-        foreach ($job['orderDeviations'] ?? [] as $d) {
-            $text = static fn (string $field): string => (string) ($d[$field][$labels['locale']] ?? '');
-            $same = array_filter($changes, static fn (array $c) => $c['label'] === $text('label') || ($c['value'] === $text('changed') && $c['ordered'] === $text('ordered')));
-            if ($same === []) {
-                $changes[] = ['label' => $text('label'), 'value' => $text('changed'), 'ordered' => $text('ordered'), 'by' => (string) ($d['by']['name'] ?? ''), 'at' => $date($d['at'] ?? null, true), 'instruction' => null];
-            }
-        }
-        $known = array_merge(array_column($changes, 'value'), array_column($rows, 'value'), array_column($rows, 'ordered'));
+        $known = array_merge(array_column($rows, 'value'), array_column($rows, 'ordered'));
         foreach ($steps as $step) {
             foreach ($step['settings'] ?? [] as $setting) {
                 $value = self::settingValue($setting['valueLabel'] ?? $setting['value']);

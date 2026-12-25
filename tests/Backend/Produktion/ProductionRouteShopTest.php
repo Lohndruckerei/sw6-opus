@@ -599,7 +599,11 @@ try {
     $clean = JobTicketData::build($reader->job($k2 = $job(), $admin), null, null, 'de-DE', new \DateTimeImmutable());
     $check($clean['changes'] === [] && $clean['ordered'] === [], 'ohne Änderung: „wie bestellt“', [$clean['changes'], $clean['ordered']]);
     $print = fn (string $id) => $conn->executeStatement('UPDATE ld_opus_job SET ticket = ? WHERE id = UNHEX(?)', [json_encode(['documentId' => str_repeat('a', 32), 'documentNumber' => '1', 'deepLinkCode' => 'x', 'createdAt' => '2026-12-25T10:00:00+01:00', 'createdBy' => null, 'qr' => true, 'jobSheet' => null, 'version' => $reader->ticketVersion($reader->load($id, $admin))]), $id]);
-    $outdated = fn (string $id) => [$reader->job($id, $admin)['ticket']['outdated'], $cardAt($s['rip'], $id, $admin)['ticketOutdated']];
+    $outdated = function (string $id) use ($reader, $admin, $s): array {
+        $q = $reader->queue($s['rip'], [], $admin);
+        $cards = array_column(array_map(fn ($x) => [$x['job']['id'], $x['ticketOutdated']], [...$q['waiting'], ...$q['inProgress']]), 1, 0);
+        return [$reader->job($id, $admin)['ticket']['outdated'], $cards[$id] ?? null];
+    };
     $check($reader->job($k2, $admin)['ticket'] === null && $cardAt($s['rip'], $k2, $admin)['ticketOutdated'] === false, 'nie gedruckt: nicht veraltet');
     $print($k2);
     $check($outdated($k2) === [false, false], 'gedruckt: aktuell', $outdated($k2));

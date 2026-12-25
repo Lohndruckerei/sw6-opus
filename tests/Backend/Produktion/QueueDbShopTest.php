@@ -230,6 +230,11 @@ try {
                 if ($entry['ordoPositionId'] !== $expected) {
                     $check(false, 'Ordo-Position an der Karte: ' . $name . ' ' . $k, [$entry['ordoPositionId'], $expected]);
                 }
+                // 0.33: Werkzeugkasten genau dort, wo auch die Ordo-Position steht
+                if (is_array($entry['moveButton']) !== ($expected !== null) || is_array($entry['returnButton']) !== ($expected !== null)) {
+                    $check(false, 'Werkzeugkasten an der Karte: ' . $name . ' ' . $k, [$entry['moveButton'], $entry['returnButton'], $expected]);
+                }
+                $b[$k][$n]['moveButton'] = $b[$k][$n]['returnButton'] = null;
                 $b[$k][$n]['ordoPositionId'] = null;
             }
         }

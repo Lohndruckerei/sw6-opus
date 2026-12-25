@@ -54,8 +54,13 @@ Beispiel: *Folie, Laminat glänzend, Freiformschnitt* → Datenprüfung → Druc
   (Suche per Auftragsnummer, später Smartphone-App).
 - **Bedienung seit Dezember 2026 (umg-30-6):** Bestellnummer in Karte und Akte führt zum Auftrag in Ordo
   (U2, ohne Ordo zur Shopware-Bestellung). Bei gefilterter Liste „Alle gefilterten starten/fertig“ für den Sammeldruck (U3,
-  ohne Pflicht-Prüfliste). Feld „Laufzettel scannen“ (U4): QR oder Jobnummer, erster Scan startet, zweiter
-  meldet fertig (mit Prüfliste Dialog); ein Scanner ist dafür nicht nötig, Tippen der Jobnummer geht ebenso.
+  ohne Pflicht-Prüfliste). Feld „Laufzettel scannen“ (U4): QR oder Jobnummer, seit 0.29 meldet ein Scan
+  fertig (mit Prüfliste Dialog); ein Scanner ist dafür nicht nötig, Tippen der Jobnummer geht ebenso.
+- **Laufzettel an jeder Station (0.33):** Knopf „Laufzettel“ an Karte und Akte zeigt ihn frisch aus dem aktuellen Stand: Kasten „GEÄNDERT“ (gilt jetzt,
+  bestellt, wer, wann, Anweisung) und Block „Bestellt“, sonst „wie bestellt“. Gedruckt wird aus dem Fenster. Ändert sich danach etwas, steht an der Karte
+  „Laufzettel veraltet, bitte neu drucken“; Start und Fertig zählen nicht als Änderung.
+- **Werkzeugkasten (0.33, Admin-Design 7.53):** „Verschieben“ und „Zurückgeben“ an Karte, Akte und für alle markierten Karten, auch für Ersatz-Aufträge.
+  „Umleiten“, „Verlegen“ und „Andere Maschine“ heißen überall „Verschieben“; im Code bleiben `reroute` und `relocate`.
 - **Problem melden:** Grund (Datenfehler, Material fehlt, Fehldruck/Nachdruck …) → Schritt `blocked`,
   Kundenservice wird benachrichtigt.
 - Mitarbeiter sehen nur ihre Stationen und wo ein Auftrag gerade liegt; keine Preise.
