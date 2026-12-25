@@ -1,0 +1,13 @@
+import{k as t}from"./ld-opus-7PrVPL0E.js";import{m as n,a as s}from"./move-CIfZ1xDm.js";const i={template:`
+<div v-if="moveIn && !done" class="ldd-move-note" :class="lddDesignClass" role="note" @click.stop @keydown.stop>
+    <mt-icon name="regular-long-arrow-right" size="14px" class="ldd-move-note__icon" />
+    <span class="ldd-move-note__text">
+        <strong>{{ sender }}</strong><template v-if="why">: {{ why }}</template>
+    </span>
+    <span class="ldd-move-note__actions">
+        <button v-if="moveIn.canUndo" type="button" class="ldd-move-note__action" :disabled="busy" @click="act('undo')">
+            {{ $tc('ldd-design.move.undo') }}
+        </button>
+    </span>
+    <span v-if="error" class="ldd-move-note__error" role="alert">{{ error }}</span>
+</div>`,mixins:[Shopware.Mixin.getByName("ldd-design")],emits:["changed"],props:{moveIn:{type:Object,default:null},client:{type:Object,default:null}},data(){return{busy:!1,error:null,done:!1}},computed:{sender(){const e=[this.moveIn.fromWorkspaceName||this.moveIn.fromStationName,this.moveIn.userName].filter(Boolean).join(", ");return this.$tc("ldd-design.move.from",0,{from:e})},why(){return[this.moveIn.reason||this.moveIn.reasonLabel,this.moveIn.text].filter(Boolean).join(" – ")}},watch:{"moveIn.moveId"(){this.done=!1,this.error=null}},methods:{act(e){this.busy=!0,this.error=null,(this.client||n()).post(`/move/${this.moveIn.moveId}/${e}`,{}).then(o=>{this.done=!0,s({type:e,moveId:this.moveIn.moveId,result:o}),this.$emit("changed",{type:e,moveId:this.moveIn.moveId})}).catch(o=>{this.error=t(o,this.$tc("ldd-design.move.failed"))}).finally(()=>{this.busy=!1})}}};export{i as default};
