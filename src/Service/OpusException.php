@@ -50,6 +50,24 @@ class OpusException extends HttpException
     public const ROUTE_CONFIRMATION_REQUIRED = 'OPUS__ROUTE_CONFIRMATION_REQUIRED';
     public const GANG_DECISION_REQUIRED = 'OPUS__GANG_DECISION_REQUIRED';
     public const STATION_HAS_WORK = 'OPUS__STATION_HAS_WORK';
+    public const MOVE_NOT_POSSIBLE = 'OPUS__MOVE_NOT_POSSIBLE';
+    public const MOVE_WARNING = 'OPUS__MOVE_WARNING';
+
+    /**
+     * 409 (0.31.2): „Verschieben“ bzw. Rückgängig eines Ersatz-Auftrags geht nicht (mehr); der Satz steht in `detail`.
+     */
+    public static function moveNotPossible(string $jobId, string $detail, bool $german): self
+    {
+        return new self(Response::HTTP_CONFLICT, self::MOVE_NOT_POSSIBLE, $german ? 'Verschieben nicht möglich' : 'Move not possible', $detail, ['jobId' => $jobId]);
+    }
+
+    /**
+     * 409 (0.31.2): Ziel mit Warnung ohne confirmWarnings.
+     */
+    public static function moveWarning(string $jobId, string $detail, bool $german): self
+    {
+        return new self(Response::HTTP_CONFLICT, self::MOVE_WARNING, $german ? 'Bitte bestätigen' : 'Please confirm', $detail, ['jobId' => $jobId]);
+    }
 
     /**
      * 403 (0.31): Stufe reicht nicht.

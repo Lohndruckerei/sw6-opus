@@ -6,6 +6,20 @@ Android-App) reden **nur** über die hier beschriebene Admin-API miteinander. So
 erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
+## 0.31.2 (Entwurf, 25.12.2026): „Verschieben“ für Ersatz-Aufträge
+
+**Nur ergänzt**, betrifft nur Kern ↔ Arbeitsplatz. Ersatz-Aufträge (ND, REKLA) haben keine Ordo-Position. An der Maschine ist es dieselbe Arbeit, also
+derselbe Knopf, dasselbe Fenster und dieselben Worte (Umgebung LD-DEV, 25.12.2026).
+- `GET job/{id}/move-targets`, `POST job/{id}/move`, `POST job/{id}/move/{moveId}/undo`; Antwort in der Form von Ordos `move-targets` (5.34.8), damit `ldd-move` sie
+  über `client` annimmt. Aufträge mit Ordo-Position → 409, sie gehen weiter über Ordo.
+- Neue Fehler 409: `OPUS__MOVE_NOT_POSSIBLE` (Satz für den Benutzer in `detail`) und `OPUS__MOVE_WARNING` (Warnung noch nicht bestätigt).
+- **Maschinen:** gleiche Arbeit, Stationen früherer und späterer Schritte dieses Auftrags; wie eine Verschiebung aus Ordo, mit Rückgängig.
+- **Kundenservice und Datenprüfung** (`service`, `artwork`): „Problem melden“ (`opus.step.problem_reported`) mit der Nummer des Ersatz-Auftrags im Text. Ordo legt daraus
+  wie bisher die Aufgabe beim Kundenservice an: bei REKLA an der Reklamation, bei ND an der ursprünglichen Position. Rückgängig gibt den Schritt frei, Ordo erledigt die Aufgabe.
+  War der Auftrag schon angehalten, wird nur gemeldet (`undoable: false`).
+- `more` je Ziel wie in Ordo („Weitere Ziele“), hier immer `false`: Die Liste enthält nur Stationen im Weg, gleiche Arbeit, Kundenservice und Datenprüfung.
+- Recht `ld_opus.worker` und Zuordnung zur Station, an der der Auftrag liegt.
+
 ## 0.31.1 (Entwurf, 25.12.2026): Ordo-Position für „Verschieben“
 
 **Nur ergänzt**, betrifft nur Kern ↔ Arbeitsplatz. `ldd-move` (Admin-Design 7.51) braucht die ID der Ordo-Position; Opus kannte bisher nur die Bestellposition.

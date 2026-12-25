@@ -73,6 +73,7 @@
         </service>
         <service id="Lohndruckerei\Opus\Service\Route\RelocateService" public="true"/>
         <service id="Lohndruckerei\Opus\Service\Route\OrdoMoveService" public="true"/>
+        <service id="Lohndruckerei\Opus\Service\Route\ReplacementMoveService" public="true"/>
 
         <!-- Admin-API 0.4 (Entwurf): Kennzahlen, nur lesend -->
         <service id="Lohndruckerei\Opus\Service\MetricsService" public="true"/>

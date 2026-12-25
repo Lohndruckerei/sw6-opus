@@ -336,6 +336,56 @@
         },
         "openWork": { "$ref": "#/$defs/openWork", "description": "was danach noch an der Station liegt" }
       }
+    },
+    "moveTarget": {
+      "type": "object",
+      "required": ["stationId", "name", "workspaceName", "waiting", "enabled", "blocked", "warning", "hint", "more"],
+      "additionalProperties": false,
+      "description": "0.31.2: Ziel in „Verschieben“, Form wie in Ordos move-targets (Ordo-Vertrag 1.52, 5.34.8)",
+      "properties": {
+        "stationId": { "type": "string", "pattern": "^([0-9a-f]{32}|service|artwork)$", "description": "Opus-Station, service = Kundenservice, artwork = Datenprüfung" },
+        "name": { "type": "string" },
+        "workspaceName": { "type": ["string", "null"] },
+        "waiting": { "type": ["integer", "null"], "minimum": 0 },
+        "enabled": { "type": "boolean" },
+        "blocked": { "type": "null" },
+        "warning": { "oneOf": [{ "type": "null" }, { "type": "object", "required": ["code", "text"], "additionalProperties": false, "properties": { "code": { "type": "string" }, "text": { "type": "string" } } }] },
+        "hint": { "type": ["string", "null"] },
+        "more": { "type": "boolean", "description": "true = selteneres Ziel, die Oberfläche klappt es unter „Weitere Ziele“ ein. Hier immer false: angeboten werden nur Stationen im Weg, gleiche Arbeit auf anderer Maschine, Kundenservice und Datenprüfung" }
+      }
+    },
+    "moveTargets": {
+      "type": "object",
+      "required": ["movable", "reason", "source", "groups", "reasons", "moveIn"],
+      "additionalProperties": false,
+      "description": "0.31.2: GET job/{jobId}/move-targets, nur Ersatz-Aufträge",
+      "properties": {
+        "movable": { "type": "boolean" },
+        "reason": { "oneOf": [{ "type": "null" }, { "type": "object", "required": ["code", "text"], "additionalProperties": false, "properties": { "code": { "type": "string" }, "text": { "type": "string" } } }] },
+        "source": { "oneOf": [{ "type": "null" }, { "type": "object", "required": ["stationId", "stationName"], "additionalProperties": false, "properties": { "stationId": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/id" }, { "type": "null" }] }, "stationName": { "type": ["string", "null"] } } }] },
+        "groups": { "type": "array", "items": { "type": "object", "required": ["key", "label", "targets"], "additionalProperties": false, "properties": { "key": { "enum": ["back", "same", "handover"] }, "label": { "type": "string" }, "targets": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/moveTarget" } } } } },
+        "reasons": { "type": "array", "maxItems": 0, "description": "leer; die Oberfläche nimmt Ordos Gründe" },
+        "moveIn": { "type": "null" }
+      }
+    },
+    "moveRequest": {
+      "type": "object",
+      "required": ["toStationId"],
+      "additionalProperties": false,
+      "properties": {
+        "toStationId": { "type": "string", "pattern": "^([0-9a-f]{32}|service|artwork)$" },
+        "reason": { "type": ["string", "null"], "description": "freiwillig; länger als 900 Zeichen wird gekürzt" },
+        "confirmWarnings": { "type": "boolean", "default": false, "description": "nötig, wenn das Ziel eine warning trägt, sonst 409 OPUS__MOVE_WARNING" }
+      }
+    },
+    "moveResponse": {
+      "type": "object",
+      "required": ["moveId", "undoable"],
+      "additionalProperties": false,
+      "properties": {
+        "moveId": { "$ref": "admin-job.schema.json#/$defs/id" },
+        "undoable": { "type": "boolean", "description": "false = nur gemeldet, der Auftrag war schon angehalten" }
+      }
     }
   }
 }

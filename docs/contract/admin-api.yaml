@@ -1647,6 +1647,71 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Invalid' }
 
+  /_action/ld-opus/job/{jobId}/move-targets:
+    get:
+      summary: Ziele für „Verschieben“ eines Ersatz-Auftrags (0.31.2)
+      description: Nur ND und REKLA; Aufträge mit Ordo-Position gehen über Ordo (409). Form wie Ordos move-targets.
+      operationId: opusJobMoveTargets
+      x-acl: ld_opus.worker und Zuordnung zur Station, an der der Auftrag liegt
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Ziele nach Gruppen
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-route.schema.json#/$defs/moveTargets' }
+              examples:
+                beispiel: { externalValue: 'fixtures/admin/v031/move-targets.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MoveConflict' }
+
+  /_action/ld-opus/job/{jobId}/move:
+    post:
+      summary: Ersatz-Auftrag verschieben (0.31.2)
+      description: An eine Maschine wie eine Verschiebung aus Ordo; an `service` oder `artwork` als „Problem melden“, Ordo legt die Aufgabe an.
+      operationId: opusJobMove
+      x-acl: wie move-targets
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-route.schema.json#/$defs/moveRequest' }
+            examples:
+              beispiel: { externalValue: 'fixtures/admin/v031/move-request.json' }
+      responses:
+        '200':
+          description: verschoben
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-route.schema.json#/$defs/moveResponse' }
+              examples:
+                beispiel: { externalValue: 'fixtures/admin/v031/move-response.json' }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MoveConflict' }
+
+  /_action/ld-opus/job/{jobId}/move/{moveId}/undo:
+    post:
+      summary: Verschiebung eines Ersatz-Auftrags zurücknehmen (0.31.2)
+      operationId: opusJobMoveUndo
+      x-acl: ld_opus.worker und Zuordnung zur Station, von der der Auftrag kam
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: moveId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: zurückgenommen
+          content:
+            application/json:
+              schema: { type: object, required: [undone], properties: { undone: { const: true } } }
+        '403': { $ref: '#/components/responses/NotAssigned' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MoveConflict' }
+
 components:
   schemas:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }
@@ -1674,6 +1739,13 @@ components:
           schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
           examples:
             regel: { externalValue: 'fixtures/admin/routing/rule-invalid.json' }
+    MoveConflict:
+      description: 0.31.2 – `OPUS__MOVE_NOT_POSSIBLE` (Satz für den Benutzer in `detail`) oder `OPUS__MOVE_WARNING` (Ziel mit Warnung, `confirmWarnings` fehlt)
+      content:
+        application/json:
+          schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
+          examples:
+            nichtMehr: { externalValue: 'fixtures/admin/v031/move-not-possible.json' }
     Conflict:
       description: |
         `OPUS__STEP_STATUS_CHANGED`: Der Status ist nicht mehr der erwartete (z. B. schon von einem Kollegen gestartet).
