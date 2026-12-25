@@ -153,13 +153,13 @@
     "admin/v031/route-not-allowed.json": "admin-action.schema.json#/$defs/errors",
     "admin/v031/gang-decision-required.json": "admin-action.schema.json#/$defs/errors",
     "admin/v031/station-has-work.json": "admin-action.schema.json#/$defs/errors",
-    "admin/v031/disturbance-request.json": "admin-route.schema.json#/$defs/disturbanceWrite",
-    "admin/v031/station-disturbed.json": "admin-station.schema.json#/$defs/station",
     "admin/v031/relocate-preview.json": "admin-route.schema.json#/$defs/relocatePreview",
     "admin/v031/relocate-request.json": "admin-route.schema.json#/$defs/relocateRequest",
     "admin/v031/relocate-response.json": "admin-route.schema.json#/$defs/relocateResponse",
     "admin/v031/process-patch-route-request.json": "admin-process.schema.json#/$defs/processPatch",
     "admin/v031/setting-type-cut-marks-request.json": "admin-setting.schema.json#/$defs/settingTypeWrite",
     "admin/v031/queue-item-instructions.json": "admin-queue.schema.json#/$defs/queueItem",
-    "events/v031/route-changed.json": "events.schema.json"
+    "events/v031/route-changed.json": "events.schema.json",
+    "events/v031/deviation-reported.json": "events.schema.json",
+    "events/v031/deviation-cleared.json": "events.schema.json"
 }

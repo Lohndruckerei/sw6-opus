@@ -42,6 +42,7 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "orderDeviations": { "type": "array", "items": { "$ref": "admin-route.schema.json#/$defs/orderDeviation" }, "description": "0.31: offene Abweichungen von der Bestellung (Stand wie im letzten opus.order.deviation_changed), zum Nachlesen; leer = keine; fehlt vor 0.31" },
         "lineItemId": { "$ref": "#/$defs/id" },
         "jobId": { "$ref": "#/$defs/id" },
         "jobNumber": { "type": "string" },

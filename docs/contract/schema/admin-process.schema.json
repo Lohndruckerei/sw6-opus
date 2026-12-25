@@ -128,8 +128,8 @@
       "properties": {
         "station": { "$ref": "admin-job.schema.json#/$defs/stationBrief" },
         "result": {
-          "enum": ["chosen", "candidate", "inactive", "capability", "excluded", "not_preferred", "disturbed"],
-          "description": "chosen = gewählt; candidate = hätte gepasst, verlor gegen die gewählte; inactive = Station inaktiv; capability = Fähigkeit passt nicht (siehe settingKey); excluded = von einer Regel ausgeschlossen; not_preferred = andere Station bevorzugt; 0.31: disturbed = Maschine gestört"
+          "enum": ["chosen", "candidate", "inactive", "capability", "excluded", "not_preferred"],
+          "description": "chosen = gewählt; candidate = hätte gepasst, verlor gegen die gewählte; inactive = Station inaktiv; capability = Fähigkeit passt nicht (siehe settingKey); excluded = von einer Regel ausgeschlossen; not_preferred = andere Station bevorzugt"
         },
         "settingKey": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingKey" }, { "type": "null" }], "description": "nur bei result capability: die Einstellung, an der es scheitert" },
         "ruleId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "bei excluded/not_preferred: die Regel" },

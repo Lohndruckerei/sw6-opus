@@ -57,7 +57,8 @@
           "selected": false,
           "issues": []
         }
-      ]
+      ],
+      "status": "waiting"
     },
     {
       "stepId": "0196000000007000800000000000b303",
@@ -103,7 +104,8 @@
           "selected": false,
           "issues": []
         }
-      ]
+      ],
+      "status": "waiting"
     },
     {
       "stepId": "0196000000007000800000000000b103",
@@ -149,7 +151,8 @@
           "selected": false,
           "issues": []
         }
-      ]
+      ],
+      "status": "waiting"
     }
   ]
 }

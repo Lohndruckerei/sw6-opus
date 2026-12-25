@@ -90,8 +90,8 @@ info:
     den Ordo-Arbeitsplätzen. Bricht Bestehendes.
     **0.31 (Entwurf 25.12.2026, Bauplan „Verschieben und Weg“ §3):** Produktionsweg planen – `job/{jobId}/route` lesen, prüfen
     (`…/preview`) und in einem Vorgang speichern; Anweisungen je Job und je Schritt; Stufe je Station und Prozess; Rechte
-    `ld_opus.route` und `ld_opus.route_all`; Felder je Prozess; Maschine gestört (`station/{stationId}/disturbance`), wartende
-    Schritte gesammelt verlegen (`…/relocate`); Ereignis `opus.route.changed`. Nur erweitert, eine Ausnahme: `active: false` an einer
+    `ld_opus.route` und `ld_opus.route_all`; Felder je Prozess; Maschine frei wechseln, auch für
+    mehrere Schritte (`station/{stationId}/relocate`); Ereignisse `opus.route.changed` und `opus.order.deviation_changed`. Nur erweitert, eine Ausnahme: `active: false` an einer
     Station mit offenen Schritten wird abgelehnt (409 `OPUS__STATION_HAS_WORK`). README 0.31.
     Dienste: docs/contract/README.md.
 
@@ -1515,7 +1515,8 @@ paths:
       description: |
         Alles oder nichts, eine Transaktion, ein Protokolleintrag `route.changed` (alt/neu), danach `opus.route.changed`.
         `steps` nennt alle noch nicht begonnenen Schritte in neuer Reihenfolge. Ändert sich nichts, bleibt `revision` gleich, ohne
-        Protokoll und Ereignis. Den Schritt, an dem der Job gerade liegt, bewegt Ordo („Verschieben“), nicht diese Route
+        Protokoll und Ereignis. Der Schritt, an dem der Job gerade liegt, lässt sich hier nur an eine andere Maschine desselben
+        Prozesses legen, solange er wartet; alles andere macht Ordo („Verschieben“)
         (README 0.31 §2).
       operationId: opusJobRouteSave
       x-acl: ld_opus.route (Stufe der Station, README 0.31 §3), ld_opus.route_all oder ld_opus.planner
@@ -1595,56 +1596,11 @@ paths:
               schema: { $ref: 'schema/admin-action.schema.json#/$defs/errors' }
         '422': { $ref: '#/components/responses/Invalid' }
 
-  /_action/ld-opus/station/{stationId}/disturbance:
-    put:
-      summary: Maschine als gestört melden oder die Meldung ändern (0.31)
-      description: |
-        Opus schlägt die Station nicht mehr vor. Schritte, die dort liegen, bleiben und lassen sich weiter bearbeiten oder mit
-        `relocate` verlegen. Erneuter Aufruf ändert Grund und `until`, `since` bleibt. Protokoll der Station.
-      operationId: opusStationDisturbance
-      x-acl: ld_opus.worker (zugeordnete Station), ld_opus.planner oder ld_opus.admin
-      parameters:
-        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: 'schema/admin-route.schema.json#/$defs/disturbanceWrite' }
-            examples:
-              gestoert: { externalValue: 'fixtures/admin/v031/disturbance-request.json' }
-      responses:
-        '200':
-          description: Station
-          content:
-            application/json:
-              schema: { $ref: 'schema/admin-station.schema.json#/$defs/station' }
-              examples:
-                gestoert: { externalValue: 'fixtures/admin/v031/station-disturbed.json' }
-        '403': { $ref: '#/components/responses/NotAssigned' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Invalid' }
-    delete:
-      summary: Störung beenden (0.31)
-      description: |
-        Die Station wird wieder vorgeschlagen. Verlegte Schritte kommen nicht zurück. Ohne Störung ohne Wirkung (200).
-      operationId: opusStationDisturbanceEnd
-      x-acl: ld_opus.worker (zugeordnete Station), ld_opus.planner oder ld_opus.admin
-      parameters:
-        - { name: stationId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
-      responses:
-        '200':
-          description: Station
-          content:
-            application/json:
-              schema: { $ref: 'schema/admin-station.schema.json#/$defs/station' }
-        '403': { $ref: '#/components/responses/NotAssigned' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
   /_action/ld-opus/station/{stationId}/relocate-preview:
     get:
-      summary: Wartende Schritte einer Station mit möglichen Zielen (0.31)
+      summary: Offene Schritte einer Station mit möglichen Zielen (0.31)
       description: |
-        Für „Maschine gestört“ und vor dem Abschalten einer Station. Vorschlag je Schritt = nächste passende Station nach den Regeln,
+        Für mehrere markierte Arbeitsgänge und vor dem Abschalten einer Station. Vorschlag je Schritt = nächste passende Station nach den Regeln,
         bei mehreren gleich guten die mit den wenigsten Wartenden. Ändert nichts.
       operationId: opusStationRelocatePreview
       x-acl: wie relocate
@@ -1657,16 +1613,16 @@ paths:
             application/json:
               schema: { $ref: 'schema/admin-route.schema.json#/$defs/relocatePreview' }
               examples:
-                gestoert: { externalValue: 'fixtures/admin/v031/relocate-preview.json' }
+                markiert: { externalValue: 'fixtures/admin/v031/relocate-preview.json' }
         '403': { $ref: '#/components/responses/NotAssigned' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /_action/ld-opus/station/{stationId}/relocate:
     post:
-      summary: Wartende Schritte gesammelt verlegen (0.31)
+      summary: Mehrere Schritte auf eine andere Maschine legen (0.31)
       description: |
-        Je Job (bzw. Sammelform) eine eigene Transaktion: Was geht, wird verlegt, der Rest steht mit Grund in `results`. Nur Schritte
-        mit Status `waiting`, nur innerhalb des Prozesses. Protokoll `route.changed` je Job, `opus.route.changed`, und für Schritte,
+        Je Job (bzw. Sammelform) eine eigene Transaktion: Was geht, wird verlegt, der Rest steht mit Grund in `results`. Nur innerhalb
+        des Prozesses, ohne Grund. Wartende Schritte behalten ihre ID, laufende und angehaltene werden umgeleitet (0.8). Protokoll `route.changed` je Job, `opus.route.changed`, und für Schritte,
         die dran sind, wie bei `step/{stepId}/station` auch `opus.step.ready` für die neue Station.
       operationId: opusStationRelocate
       x-acl: ld_opus.route mit Stufe open_steps oder full an dieser zugeordneten Station, ld_opus.route_all, ld_opus.planner oder ld_opus.admin

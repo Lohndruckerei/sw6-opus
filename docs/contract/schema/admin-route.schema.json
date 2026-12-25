@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contract.ld-opus.local/schema/admin-route.schema.json",
   "title": "0.31: Produktionsweg eines Jobs planen",
-  "description": "Weg lesen, Vorschau, in einem Vorgang speichern; Anweisungen, Stufen, gestörte Maschine, gesammelt verlegen (README 0.31). Nichts ist an Namen oder Codes von Stationen, Prozessen oder Einstellungsarten gebunden. Keine Beträge.",
+  "description": "Weg lesen, Vorschau, in einem Vorgang speichern; Anweisungen, Stufen, Maschine wechseln und gesammelt verlegen, Abweichung von der Bestellung (README 0.31). Nichts ist an Namen oder Codes von Stationen, Prozessen oder Einstellungsarten gebunden. Keine Beträge.",
   "$ref": "#/$defs/routeResponse",
   "$defs": {
     "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
@@ -43,33 +43,12 @@
         "at": { "$ref": "admin-job.schema.json#/$defs/dateTime" }
       }
     },
-    "disturbance": {
-      "type": "object",
-      "required": ["reason", "since", "until", "by"],
-      "additionalProperties": false,
-      "description": "Maschine gestört. Unabhängig von active: Die Station bleibt eingerichtet und sichtbar, Opus schlägt sie nur nicht mehr vor",
-      "properties": {
-        "reason": { "type": "string", "minLength": 1, "maxLength": 255 },
-        "since": { "$ref": "admin-job.schema.json#/$defs/dateTime" },
-        "until": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/dateTime" }, { "type": "null" }], "description": "voraussichtlich bis, nur Anzeige; die Störung endet nie von selbst" },
-        "by": { "$ref": "admin-job.schema.json#/$defs/actor" }
-      }
-    },
-    "disturbanceWrite": {
-      "type": "object",
-      "required": ["reason"],
-      "additionalProperties": false,
-      "properties": {
-        "reason": { "type": "string", "minLength": 1, "maxLength": 255 },
-        "until": { "oneOf": [{ "$ref": "admin-job.schema.json#/$defs/dateTime" }, { "type": "null" }], "default": null }
-      }
-    },
     "machineIssue": {
       "type": "object",
       "required": ["code", "message"],
       "additionalProperties": false,
       "properties": {
-        "code": { "enum": ["capability", "excluded", "disturbed", "without_workspace"], "description": "capability = kann einen Wert nicht; excluded = von einer Regel ausgeschlossen; disturbed = gestört; without_workspace = in Ordo keinem Arbeitsplatz zugeordnet, niemand sähe den Schritt" },
+        "code": { "enum": ["capability", "excluded", "without_workspace"], "description": "capability = kann einen Wert nicht; excluded = von einer Regel ausgeschlossen; without_workspace = in Ordo keinem Arbeitsplatz zugeordnet, niemand sähe den Schritt" },
         "message": { "type": "string", "description": "Satz in der Sprache des Benutzers, aus den Namen der Einrichtung gebildet, z. B. „Mimaki A kann „Weiß + 4C“ nicht.“" },
         "settingKey": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingKey" }, { "type": "null" }], "description": "nur bei capability" },
         "ruleName": { "type": ["string", "null"], "description": "nur bei excluded" }
@@ -95,10 +74,24 @@
       "type": "object",
       "required": ["ordered", "orderedLabel"],
       "additionalProperties": false,
-      "description": "Weicht von der Bestellung ab: Der Wert ist nicht der, den die Regel „Einstellung aus der Bestellung“ (0.10) liefert. Rein produktionsintern, ohne Wirkung auf Bestellung und Rechnung",
+      "description": "Von Hand gesetzter Wert weicht von der Bestellung ab (README 0.31 §5a); nur bei Einstellungsarten mit reportDeviation",
       "properties": {
         "ordered": { "oneOf": [{ "$ref": "admin-setting.schema.json#/$defs/settingValue" }, { "type": "null" }] },
         "orderedLabel": { "type": "string", "description": "bestellter Wert, lesbar, z. B. „3J Laminat matt“" }
+      }
+    },
+    "orderDeviation": {
+      "type": "object",
+      "required": ["key", "label", "ordered", "changed", "by", "at"],
+      "additionalProperties": false,
+      "description": "Eine Abweichung von der Bestellung, zusammengefasst je bestelltem Merkmal (nicht je Schritt). Für andere Plugins, keine Beträge",
+      "properties": {
+        "key": { "type": "string", "maxLength": 190, "description": "stabil je Job und Merkmal, z. B. „option:laminat“, „material“, sonst „setting:<Schlüssel>“; undurchsichtig" },
+        "label": { "$ref": "admin-setting.schema.json#/$defs/translated", "description": "Merkmal, z. B. „Laminat“" },
+        "ordered": { "$ref": "admin-setting.schema.json#/$defs/translated", "description": "bestellt, z. B. „3J Laminat matt“; „nicht bestellt“, wenn die Bestellung nichts dazu enthält" },
+        "changed": { "$ref": "admin-setting.schema.json#/$defs/translated", "description": "geändert auf, z. B. „3J Laminat glänzend“; „entfällt“, wenn der Schritt weggelassen wurde" },
+        "by": { "$ref": "admin-job.schema.json#/$defs/actor" },
+        "at": { "$ref": "admin-job.schema.json#/$defs/dateTime" }
       }
     },
     "routeField": {
@@ -162,7 +155,7 @@
       "additionalProperties": false,
       "properties": {
         "key": { "type": "string", "minLength": 1, "maxLength": 190, "description": "undurchsichtige Kennung der Warnung samt Inhalt; ändert sich der Inhalt, ändert sich der key und eine alte Bestätigung gilt nicht mehr" },
-        "code": { "enum": ["machine_unsuitable", "machine_disturbed", "machine_missing", "station_without_workspace", "order_deviation", "step_dropped", "order_unusual", "values_differ"], "description": "machine_missing = Schritt ohne Maschine; step_dropped = Pflicht- oder Regelschritt weggelassen; order_unusual = Reihenfolge anders als in der Einrichtung; values_differ = dieselbe Einstellung hat in zwei offenen Schritten verschiedene Werte. Die Liste kann wachsen: Unbekanntes mit message anzeigen" },
+        "code": { "enum": ["machine_unsuitable", "machine_missing", "station_without_workspace", "order_deviation", "step_dropped", "order_unusual", "values_differ"], "description": "machine_missing = Schritt ohne Maschine; step_dropped = Pflicht- oder Regelschritt weggelassen; order_unusual = Reihenfolge anders als in der Einrichtung; values_differ = dieselbe Einstellung hat in zwei offenen Schritten verschiedene Werte. Die Liste kann wachsen: Unbekanntes mit message anzeigen" },
         "message": { "type": "string" },
         "confirm": { "type": "boolean", "description": "true = Speichern verlangt die Bestätigung; false = nur Hinweis" },
         "stepId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
@@ -263,7 +256,7 @@
       "type": "object",
       "required": ["waiting", "upcoming", "inProgress", "blocked"],
       "additionalProperties": false,
-      "description": "Offene Schritte an einer Station. waiting und upcoming lassen sich gesammelt verlegen, inProgress und blocked nicht",
+      "description": "Offene Schritte an einer Station. Verlegen lassen sich alle außer den gesperrten (Datentausch, Halt durch Ordo)",
       "properties": {
         "waiting": { "type": "integer", "minimum": 0 },
         "upcoming": { "type": "integer", "minimum": 0 },
@@ -280,15 +273,16 @@
         "openWork": { "$ref": "#/$defs/openWork" },
         "steps": {
           "type": "array",
-          "description": "verlegbare Schritte: erst die dranen, dann die kommenden",
+          "description": "verlegbare Schritte: erst die, die dran sind (wartend, laufend, angehalten), dann die kommenden",
           "items": {
             "type": "object",
-            "required": ["stepId", "job", "revision", "ready", "gangId", "suggestedStationId", "machines"],
+            "required": ["stepId", "job", "revision", "status", "ready", "gangId", "suggestedStationId", "machines"],
             "additionalProperties": false,
             "properties": {
               "stepId": { "$ref": "#/$defs/id" },
               "job": { "$ref": "#/$defs/jobRef" },
               "revision": { "type": "integer", "minimum": 0 },
+              "status": { "$ref": "admin-job.schema.json#/$defs/stepStatus" },
               "ready": { "type": "boolean" },
               "gangId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "Mitglieder derselben Sammelform gehen nur zusammen an dieselbe Station" },
               "suggestedStationId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }], "description": "nächste passende Station; null = keine passt" },
@@ -319,7 +313,7 @@
             }
           }
         },
-        "reason": { "type": ["string", "null"], "maxLength": 1000, "description": "fehlt er und ist die Station gestört, gilt der Grund der Störung" }
+        "reason": { "type": ["string", "null"], "maxLength": 1000, "description": "freiwillig" }
       }
     },
     "relocateResponse": {
@@ -335,7 +329,7 @@
             "additionalProperties": false,
             "properties": {
               "stepId": { "$ref": "#/$defs/id" },
-              "result": { "enum": ["moved", "changed", "not_waiting", "unsuitable", "gang_split", "invalid_target"], "description": "moved = verlegt; changed = Job inzwischen geändert; not_waiting = läuft schon oder angehalten; unsuitable = Bestätigung fehlt; gang_split = andere Mitglieder der Sammelform fehlen oder haben ein anderes Ziel; invalid_target = Ziel inaktiv, anderer Prozess oder null bei dranem Schritt" },
+              "result": { "enum": ["moved", "changed", "locked", "unsuitable", "gang_split", "invalid_target"], "description": "moved = verlegt; changed = Job inzwischen geändert; locked = fertig oder gesperrt (Datentausch, Halt durch Ordo); unsuitable = Bestätigung fehlt; gang_split = andere Mitglieder der Sammelform fehlen oder haben ein anderes Ziel; invalid_target = Ziel inaktiv, anderer Prozess oder null bei dranem Schritt" },
               "message": { "type": ["string", "null"], "description": "Satz für den Benutzer; bei moved null" }
             }
           }

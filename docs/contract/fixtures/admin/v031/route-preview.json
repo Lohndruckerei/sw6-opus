@@ -533,7 +533,7 @@
     {
       "key": "order_deviation:b104:laminate=3j-laminat-glanz",
       "code": "order_deviation",
-      "message": "Bestellt ist „3J Laminat matt“, geplant „3J Laminat glänzend“. Der Auftrag wird gekennzeichnet, die Rechnung bleibt unverändert.",
+      "message": "Bestellt ist „3J Laminat matt“, geplant „3J Laminat glänzend“. Der Auftrag läuft weiter, der Kundenservice bekommt einen Hinweis.",
       "confirm": true,
       "stepId": "0196000000007000800000000000b104",
       "ref": null,

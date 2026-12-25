@@ -3,7 +3,7 @@
     {
       "status": "409",
       "code": "OPUS__STATION_HAS_WORK",
-      "detail": "An „Mimaki A“ liegen noch 4 Arbeitsgänge. Bitte 3 davon verlegen, 1 läuft gerade und muss erst fertig werden.",
+      "detail": "An „Mimaki A“ liegen noch 4 Arbeitsgänge. Bitte zuerst auf eine andere Maschine verlegen.",
       "meta": {
         "stationId": "01960000000070008000000000005111",
         "openWork": {

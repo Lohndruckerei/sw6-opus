@@ -1,0 +1,65 @@
+{
+  "name": "opus.order.deviation_changed",
+  "occurredAt": "2026-12-28T08:12:00+01:00",
+  "actor": {
+    "type": "user",
+    "name": "Sepp Beispiel",
+    "userId": "0196000000007000800000000000f002"
+  },
+  "jobId": "0196000000007000800000000000a001",
+  "jobNumber": "270061 - 1",
+  "orderId": "0196000000007000800000000000c210",
+  "lineItemId": "0196000000007000800000000000d211",
+  "lineItemLabel": "Aufkleber rund 80 × 80 mm, 500 Stück, matt laminiert",
+  "jobStatus": "in_progress",
+  "stepId": null,
+  "stationId": null,
+  "stationName": null,
+  "statusKey": null,
+  "statusLabel": null,
+  "blockReason": null,
+  "blockReasonCode": null,
+  "customerActionRequired": null,
+  "note": null,
+  "skipReason": null,
+  "cancelReason": null,
+  "cancelReasonCode": null,
+  "haltedStepId": null,
+  "baseNumber": "270061 - 1",
+  "kind": null,
+  "counter": null,
+  "complaintId": null,
+  "version": 1,
+  "eventId": "01960000000070008000000000009832",
+  "quantity": null,
+  "gang": null,
+  "processId": null,
+  "processName": null,
+  "deviation": {
+    "items": [
+      {
+        "key": "option:laminat",
+        "label": {
+          "de-DE": "Laminat",
+          "en-GB": "Laminate"
+        },
+        "ordered": {
+          "de-DE": "3J Laminat matt",
+          "en-GB": "3y laminate matt"
+        },
+        "changed": {
+          "de-DE": "3J Laminat glänzend",
+          "en-GB": "3y laminate gloss"
+        },
+        "by": {
+          "type": "user",
+          "name": "Sepp Beispiel",
+          "userId": "0196000000007000800000000000f002"
+        },
+        "at": "2026-12-28T08:12:00+01:00"
+      }
+    ],
+    "clearedKeys": [],
+    "revision": 4
+  }
+}
