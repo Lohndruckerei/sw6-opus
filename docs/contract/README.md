@@ -21,6 +21,7 @@ Position sehen. bzw. sich anzeigen lassen können.“ Bisher zeigten Karte, Akte
   Der gemeinsame Start ist über die Revision der Sammelform geschützt.
 - Druckangaben der Bestellung (Weiß, Seiten) heißen „Druck laut Bestellung“, weil keine Einstellung im Weg sie ersetzt; wie gedruckt wird, steht am Schritt.
 - Lesen mit `ld_opus.viewer`, ohne `ld_opus.route`.
+- `JobStatusProvider`: neues Feld `currentWork {startedAt, byName}`, solange am aktuellen Schritt gearbeitet wird (für Ordos Warnung vor „Zu mir holen“, Ordo 5.34.15).
 
 ## 0.31.2 (Entwurf, 25.12.2026): „Verschieben“ für Ersatz-Aufträge
 

@@ -250,6 +250,9 @@ class JobStatusProvider
             'version' => $job->getVersion(),
             // 0.31: offene Abweichungen von der Bestellung (Anweisungen stehen hier nie)
             'orderDeviations' => $job->getOrderDeviations(),
+            // 0.32: Daran wird gerade gearbeitet (Ordo warnt vor „Zu mir holen“); null, solange der Schritt wartet oder angehalten ist
+            'currentWork' => $currentStep?->getStatus() === StepStatus::IN_PROGRESS
+                ? ['startedAt' => OpusTime::dateTime($currentStep->getStartedAt()), 'byName' => $currentStep->getStartedByName()] : null,
         ];
     }
 

@@ -571,7 +571,10 @@ try {
     $check(($err['code'] ?? null) === 'OPUS__CONFIGURATION_CHANGED', 'direkt „Fertig“ mit altem Stand → 409', $err['code'] ?? $err);
     $check($conn->fetchOne('SELECT status FROM ld_opus_job_step WHERE id = UNHEX(?)', [$old['stepId']]) === 'waiting', 'nichts gestartet');
     $now = $cardAt($s['rip'], $k1, $admin);
+    $work = fn () => array_values($c->get(JobStatusProvider::class)->forLineItems([$conn->fetchOne('SELECT LOWER(HEX(order_line_item_id)) FROM ld_opus_job WHERE id = UNHEX(?)', [$k1])], Context::createDefaultContext()))[0]['currentWork'];
+    $check($work() === null, 'wartender Schritt: currentWork null');
     $steps->start($now['stepId'], 'waiting', $admin, $now['configurationVersion']);
+    $check(($work()['startedAt'] ?? null) !== null && array_key_exists('byName', $work()), 'laufender Schritt: currentWork nennt Zeit und Person', $work());
     $steps->finish($now['stepId'], 'in_progress', null, $admin, null, $old['configurationVersion']);
     $check(true, 'Start mit aktuellem Stand geht; „Fertig“ eines laufenden Schritts fragt nicht nach');
     // dieselben Werte auf Karte (nur ansehen), Akte, Laufzettel, Prüfliste
