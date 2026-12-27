@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.25.2 (4caae21) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.25.3 (55b5779) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -3872,8 +3872,9 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
 // Balken „Verschoben an … · Rückgängig“ (hängt an <body>, daher eigene Werte statt .ldd-design)
 // Werkzeugkasten „Position bewegen“ (4.25, DESIGN.md 7.53): ruhig umrandet, „Weiter“ bleibt der auffälligste Knopf
 .ldd-tools {
-    display: inline-flex;
-    flex-wrap: wrap;
+    // Raster statt Umbruch (4.25.3): in schmalen Spalten werden die Plätze schmaler, der Kasten bleibt einzeilig
+    display: inline-grid;
+    grid-template-columns: minmax(0, auto) minmax(118px, 142px) minmax(118px, 142px);
     align-items: center;
     gap: 4px;
     max-width: 100%;
@@ -3887,7 +3888,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     // damit sie in rechtsbündigen Zeilen genau untereinander stehen
     &__slot.is--move,
     &__slot.is--return {
-        width: 142px;
+        width: 100%;
 
         > *,
         .sw-tooltip--wrapper, // v-tooltip legt eine Hülle um den Knopf
@@ -3949,13 +3950,13 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         @media (max-width: 599px) { position: fixed; right: 12px; bottom: 12px; left: 12px; width: auto; max-width: none; }
     }
 
-    &__confirm { display: flex; flex-wrap: wrap; flex-basis: 100%; align-items: center; gap: 6px; padding: 4px; font-size: 12px; }
+    // width 0 + min-width 100 %: lange Texte machen die Plätze nicht breiter
+    &__confirm { grid-column: 1 / -1; width: 0; min-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px; font-size: 12px; }
 
-    &__error { flex-basis: 100%; padding: 0 4px; color: var(--ldd-err); font-size: 12px; }
+    &__error { grid-column: 1 / -1; width: 0; min-width: 100%; padding: 0 4px; color: var(--ldd-err); font-size: 12px; }
 
     // Tabellen und schmale Fenster: nur Symbole, der Name steht im Tooltip
-    &.is--compact .ldd-tools__slot.is--move,
-    &.is--compact .ldd-tools__slot.is--return { width: 40px; }
+    &.is--compact { grid-template-columns: minmax(0, auto) 40px 40px; }
 
     &.is--compact .ldd-tools__text,
     &.is--compact .ldd-move__caption { display: none; }
@@ -3966,31 +3967,52 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         .ldd-tools__slot.is--move .ldd-tools__text,
         .ldd-tools__slot.is--return .ldd-tools__text { display: none; }
 
-        .ldd-tools__slot.is--move,
-        .ldd-tools__slot.is--return { width: 44px; }
+        &,
+        &.is--compact { grid-template-columns: minmax(0, auto) 44px 44px; }
 
         .ldd-tools__slot .mt-button,
         .ldd-tools__off { min-width: 40px; min-height: 40px; }
     }
 }
 
-// Akte (linksbündig): auch Platz 1 mit fester Breite, lange Stationsnamen werden gekürzt (Name als Tooltip)
-.ldd-station-actions .ldd-tools__slot.is--next {
-    .ldd-next-step__main,
-    > .mt-button,
-    > .ldd-tools__off { width: 230px; max-width: 230px; justify-content: center; }
+// Akte (linksbündig): auch Platz 1 mit fester Breite, lange Stationsnamen werden gekürzt (Name als Tooltip).
+// Ist die Spalte schmal, wird zuerst Platz 1 schmaler; „…“ bleibt neben dem Kasten (4.25.3).
+.ldd-station-actions .ldd-tools {
+    grid-template-columns: minmax(96px, 230px) minmax(118px, 142px) minmax(118px, 142px);
+    flex: 1 1 340px; // 340 + „…“ passen in eine 420 px breite Akte-Spalte
+    min-width: 0; // sonst zählt die volle Breite beim Umbruch und „…“ rutscht darunter
+    max-width: max-content;
 
-    @media (max-width: 599px) {
+    // Teilschritte vor dem Weiter-Knopf brauchen ihren Platz zusätzlich
+    &:has(.ldd-next-step__sub) { grid-template-columns: minmax(96px, auto) minmax(118px, 142px) minmax(118px, 142px); }
+
+    // weniger Innenabstand, damit „Verschieben“ und „Zurückgeben“ auch schmal ganz lesbar bleiben
+    .ldd-tools__slot.is--move, .ldd-tools__slot.is--return { .mt-button, .ldd-tools__off { padding-inline: 2px; } }
+
+    .ldd-tools__slot.is--next {
+        .ldd-next-step,
+        .ldd-next-step > .sw-tooltip--wrapper, // v-tooltip legt eine Hülle um den Knopf
         .ldd-next-step__main,
         > .mt-button,
-        > .ldd-tools__off { width: 190px; max-width: 190px; }
+        > .ldd-tools__off { width: 100%; max-width: 100%; justify-content: center; }
+
+        .ldd-next-step:has(.ldd-next-step__sub) {
+            flex-wrap: nowrap;
+            > .sw-tooltip--wrapper { width: 230px; min-width: 0; }
+        }
+    }
+
+    @media (max-width: 599px) {
+        grid-template-columns: minmax(110px, 190px) 44px 44px;
+        flex-basis: 212px;
     }
 }
 
-.ldd-station-actions.is--compact .ldd-tools__slot.is--next {
-    .ldd-next-step__main,
-    > .mt-button,
-    > .ldd-tools__off { width: 104px; max-width: 104px; }
+.ldd-station-actions.is--compact .ldd-tools {
+    grid-template-columns: 104px 40px 40px;
+    flex: 0 0 auto;
+
+    @media (max-width: 599px) { grid-template-columns: 104px 44px 44px; }
 }
 
 .ldd-work-card-actions__more.is--empty,
