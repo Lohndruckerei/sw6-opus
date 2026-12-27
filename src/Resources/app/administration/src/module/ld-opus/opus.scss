@@ -1978,13 +1978,24 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
     .ldd-station-actions { margin-bottom: 0; }
 
-    // „…“ bleibt neben dem Werkzeugkasten; wird es eng, bricht der Kasten in sich um
-    .ldd-station-actions__buttons { flex-wrap: nowrap; }
+    // „Weg bestätigen und weiter an …“ immer ganz lesbar: Platz 1 so breit wie der Text; reicht die Breite nicht, rücken Platz 2
+    // und 3 im Kasten darunter, „…“ bleibt daneben
+    .ldd-station-actions .ldd-station-actions__buttons { flex-wrap: nowrap; }
 
-    .ldd-tools { flex: 0 1 auto; min-width: 0; }
+    .ldd-station-actions .ldd-tools {
+        display: flex;
+        flex: 0 1 auto;
+        flex-wrap: wrap;
+        max-width: 100%;
 
-    // „Weg bestätigen und weiter an …“ ganz lesbar statt auf feste Breite gekürzt
-    .ldd-tools__slot.is--next > .mt-button { width: auto; min-width: 230px; max-width: 100%; }
+        .ldd-tools__slot.is--next { flex: 0 0 auto; max-width: 100%; }
+
+        .ldd-tools__slot.is--move,
+        .ldd-tools__slot.is--return { flex: 0 0 142px; }
+
+        .ldd-tools__confirm,
+        .ldd-tools__error { flex: 1 0 100%; }
+    }
 }
 
 .lu-job-file__now {
