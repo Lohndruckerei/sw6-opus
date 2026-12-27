@@ -1991,7 +1991,7 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         .ldd-tools__slot.is--next { flex: 0 0 auto; max-width: 100%; }
 
         .ldd-tools__slot.is--move,
-        .ldd-tools__slot.is--return { flex: 0 0 142px; }
+        .ldd-tools__slot.is--return { flex: 0 0 auto; width: 142px; }
 
         .ldd-tools__confirm,
         .ldd-tools__error { flex: 1 0 100%; }
