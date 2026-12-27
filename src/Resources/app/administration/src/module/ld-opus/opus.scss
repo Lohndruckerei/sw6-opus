@@ -10,6 +10,11 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 // ---------- Vollbild (eigene Route ohne Shopware-Menü) ----------
 .lu-workspace {
     // Kopfleiste, Scroll-Bereich und Rahmen kommen aus ldd-workspace-frame (ld-admin-design)
+    // Schmal: das Suchfeld bleibt lesbar, dafür kürzt sich der Pfad (der Stationsname steht groß darunter)
+    @media (min-width: 600px) {
+        .ldd-workspace-frame__search { min-width: 180px; }
+    }
+
     &__picker {
         min-width: 0;
     }
@@ -69,6 +74,14 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
     @media (max-width: 1280px) {
         &__button-text { display: none; }
     }
+
+    // sehr schmal: der Platz gehört dem Feld, gesucht wird mit der Eingabetaste
+    @media (max-width: 1100px) {
+        > .mt-button { display: none; }
+    }
+
+    // Testsystem: unter dem Sandbox-Schild bleiben, das oben in der Mitte über der Kopfleiste liegt
+    body:has(#ldd-sandbox-band) & { margin-top: 16px; }
 
     &__hits {
         position: absolute;

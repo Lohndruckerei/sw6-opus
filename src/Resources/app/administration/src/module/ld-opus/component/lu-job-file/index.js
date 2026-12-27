@@ -252,7 +252,7 @@ export default {
                         <mt-button v-if="rights.canWork && job.ticket && job.ticket.jobSheet" variant="secondary" size="small" @click="openDocument(job.ticket.jobSheet)">
                             <mt-icon name="regular-external-link" size="14px" /> {{ $tc('ld-opus.ticket.openSheet') }}
                         </mt-button>
-                        <mt-button variant="primary" size="small" aria-haspopup="dialog" @click="ticketOpen = true">
+                        <mt-button variant="secondary" size="small" aria-haspopup="dialog" @click="ticketOpen = true">
                             <mt-icon name="regular-file-text" size="14px" /> {{ $tc('ld-opus.ticket.title') }}
                         </mt-button>
                     </div>
