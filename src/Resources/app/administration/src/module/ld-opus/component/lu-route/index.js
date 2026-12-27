@@ -25,9 +25,18 @@ export default {
         <a href="#" @click.prevent="load()">{{ $tc('ld-opus.station.reload') }}</a>
     </p>
     <template v-if="view">
-        <!-- vor dem Weg: „Weg bestätigen“ ist damit immer der letzte Handgriff -->
+        <!-- erst auf Klick offen, damit der Weg ohne Scrollen zu sehen ist (Gesamttest G5) -->
+        <div v-if="editable && !writingAll" class="lu-route__all-closed">
+            <p v-if="jobInstruction" class="lu-route__all-text">
+                <mt-icon name="regular-exclamation-circle" size="16px" />
+                <span><strong>{{ $tc('ld-opus.route.instructionAll') }}:</strong> {{ jobInstruction }}</span>
+            </p>
+            <mt-button size="small" variant="secondary" :disabled="saving" @click="writeAll">
+                <mt-icon name="regular-pencil-s" size="12px" /> {{ $tc(jobInstruction ? 'ld-opus.route.instructionAllEdit' : 'ld-opus.route.instructionAllAdd') }}
+            </mt-button>
+        </div>
         <mt-textarea
-            v-if="editable"
+            v-if="editable && writingAll"
             class="lu-route__all"
             :model-value="jobInstruction"
             :label="$tc('ld-opus.route.instructionAll')"
@@ -45,7 +54,7 @@ export default {
             :instruction="editable ? '' : jobInstruction"
             :warnings="hints"
             :next-label="nextLabel"
-            :confirmable="canForward && isFull"
+            :confirmable="false"
             :dirty="dirty"
             :busy="busy || saving"
             :error="error"
@@ -102,8 +111,13 @@ export default {
                     <mt-button size="small" variant="secondary" @click="adding = false">{{ $tc('global.default.cancel') }}</mt-button>
                 </div>
             </template>
-            <template v-if="canSuggest" #footer>
-                <mt-button size="small" variant="secondary" :disabled="saving" :title="$tc('ld-opus.route.suggestHelp')" @click="useSuggestion">
+            <template v-if="canSuggest || (dirty && canForward)" #footer>
+                <!-- der Hauptknopf steht oben im Werkzeugkasten; nach einer Änderung geht es auch von hier weiter -->
+                <mt-button v-if="dirty && canForward" size="small" variant="secondary" :disabled="busy || saving" @click="confirm">
+                    <mt-icon name="regular-long-arrow-right" size="12px" />
+                    {{ nextLabel ? $tc('ld-opus.route.saveForward', 0, { station: nextLabel }) : $tc('ld-opus.route.saveFinish') }}
+                </mt-button>
+                <mt-button v-if="canSuggest" size="small" variant="secondary" :disabled="saving" :title="$tc('ld-opus.route.suggestHelp')" @click="useSuggestion">
                     <mt-icon name="regular-undo" size="12px" /> {{ $tc('ld-opus.route.suggest') }}
                 </mt-button>
             </template>
@@ -140,7 +154,7 @@ export default {
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('ldd-design')],
 
-    emits: ['saved', 'forward', 'dirty', 'loaded'],
+    emits: ['saved', 'forward', 'dirty', 'loaded', 'next'],
 
     props: {
         jobId: { type: String, required: true },
@@ -148,7 +162,7 @@ export default {
         revision: { type: Number, default: 0 },
         /** false = „Nur ansehen“ im Arbeitsplatz-Rahmen */
         canEdit: { type: Boolean, default: true },
-        /** true = der aktuelle Schritt lässt sich fertig melden; dann steht unten „Weg bestätigen und weiter an …“ */
+        /** true = von hier geht es mit „Weg bestätigen und weiter an …“ weiter (Knopf oben in der Akte, ruft confirm()) */
         canForward: { type: Boolean, default: false },
         busy: { type: Boolean, default: false },
     },
@@ -162,6 +176,7 @@ export default {
             allInstruction: undefined, // undefined = unverändert
             open: [],
             adding: false,
+            writingAll: false,
             isLoading: false,
             saving: false,
             loadError: null,
@@ -196,7 +211,7 @@ export default {
         },
         /** Nächste Station nach dem Schritt, an dem der Auftrag liegt. */
         nextLabel() {
-            const steps = this.view.steps;
+            const steps = this.view?.steps || [];
             const index = steps.findIndex((s) => s.state === 'current');
             const next = index < 0 ? null : steps.slice(index + 1).find((s) => s.state === 'planned');
             return next ? (next.station?.name || next.process?.label || '') : '';
@@ -254,6 +269,9 @@ export default {
         dirty(value) {
             this.$emit('dirty', value);
         },
+        nextLabel(value) {
+            this.$emit('next', value);
+        },
     },
 
     created() {
@@ -288,6 +306,7 @@ export default {
             this.edits = {};
             this.allInstruction = undefined;
             this.adding = false;
+            this.writingAll = false;
             this.error = null;
             this.view = this.base;
         },
@@ -378,6 +397,12 @@ export default {
 
         setInstruction(key, text) {
             this.edit(key, { instruction: text || null });
+        },
+
+        async writeAll() {
+            this.writingAll = true;
+            await this.$nextTick();
+            this.$el.querySelector('.lu-route__all textarea')?.focus();
         },
 
         setJobInstruction(text) {
@@ -526,7 +551,11 @@ export default {
             return this.view.warnings.filter((w) => w.confirm && !known.includes(w.key));
         },
 
+        /** Hauptknopf der Akte: ohne Änderung nur weiter, sonst erst speichern. */
         async confirm() {
+            if (!this.view || this.saving) {
+                return;
+            }
             if (!this.dirty) {
                 this.$emit('forward');
                 return;
@@ -544,6 +573,7 @@ export default {
                 // letzter Stand der Eingaben, bevor nach Bestätigungen gefragt wird
                 await this.preview();
                 if (this.error) {
+                    this.$nextTick(() => this.$el.querySelector?.('.ldd-route__error')?.scrollIntoView({ block: 'center' }));
                     return;
                 }
                 const warnings = this.openWarnings();
@@ -593,6 +623,10 @@ export default {
                 this.load(true);
             } else {
                 this.error = (meta?.errors || []).map((e) => e.message).join(' ') || detail || this.$tc('ld-opus.errors.action');
+                if (forward) {
+                    // der Knopf steht oben, die Meldung am Weg
+                    this.$nextTick(() => this.$el.querySelector?.('.ldd-route__error')?.scrollIntoView({ block: 'center' }));
+                }
             }
         },
 

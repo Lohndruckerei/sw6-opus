@@ -45,12 +45,29 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 .lu-job-search {
     position: relative;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     gap: 8px;
 
     &__field {
-        width: 220px;
+        flex: 0 1 260px;
+        min-width: 0;
         margin-bottom: 0;
+
+        // sichtbar bleibt der Platzhalter
+        .mt-field__label,
+        .mt-block-field__label,
+        label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    }
+
+    @media (max-width: 1280px) {
+        &__button-text { display: none; }
     }
 
     &__hits {
@@ -1945,9 +1962,35 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 .lu-job-file__current {
     display: grid;
     gap: 8px;
-    margin-bottom: 16px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid $lu-border;
+
+    .ldd-station-actions { margin-bottom: 0; }
+
+    // „…“ bleibt neben dem Werkzeugkasten; wird es eng, bricht der Kasten in sich um
+    .ldd-station-actions__buttons { flex-wrap: nowrap; }
+
+    .ldd-tools { flex: 0 1 auto; min-width: 0; }
+
+    // „Weg bestätigen und weiter an …“ ganz lesbar statt auf feste Breite gekürzt
+    .ldd-tools__slot.is--next > .mt-button { width: auto; min-width: 230px; max-width: 100%; }
+}
+
+.lu-job-file__now {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.lu-route__all-closed {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+}
+
+.lu-route__all-text {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    white-space: pre-line;
 }
 
 .lu-job-file__here {

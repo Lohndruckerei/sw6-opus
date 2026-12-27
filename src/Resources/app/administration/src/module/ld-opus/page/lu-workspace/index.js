@@ -104,7 +104,7 @@ export default {
                 <mt-icon name="regular-chevron-left-xs" size="12px" />
                 {{ activeStation ? $tc('ld-opus.workspace.backTo', 0, { station: activeStation.name }) : $tc('ld-opus.workspace.back') }}
             </mt-button>
-            <lu-job-file ref="jobFile" :key="jobId" :job-id="jobId" :can-work="canWork" :can-plan="canPlan" :shipping-station-ids="shippingStationIds" @loaded="onJobLoaded" />
+            <lu-job-file ref="jobFile" :key="jobId" :job-id="jobId" :can-work="canWork" :can-plan="canPlan" :shipping-station-ids="shippingStationIds" :release-station-ids="releaseStationIds" @loaded="onJobLoaded" />
         </template>
 
         <template v-else-if="activeStation">
@@ -203,6 +203,10 @@ export default {
         /** Testtag 15.12. (A9): Verpackung (Code shipping) – dort schließt die Akte die Prüfliste mit einem Knopf ab */
         shippingStationIds() {
             return this.stations.filter((station) => station.shipping).map((station) => station.id);
+        },
+        /** Stationen, die den Produktionsweg freigeben (geltende Stufe full): Hauptknopf „Weg bestätigen“ in der Akte */
+        releaseStationIds() {
+            return this.stations.filter((station) => station.effectiveRouteLevel === 'full').map((station) => station.id);
         },
         /** Ü1: leerer Zustand „kein Job“ nur auf der Adresse, auf die der Sprung ohne Treffer geführt hat. */
         showNotFound() {

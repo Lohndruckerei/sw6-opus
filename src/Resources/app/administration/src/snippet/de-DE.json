@@ -208,7 +208,7 @@
         "search": {
             "label": "Arbeitsauftrag suchen",
             "help": "Bestellnummer (10061), Arbeitsauftragsnummer (10061 - 1, auch 10061-1 oder ND_10061 - 1) oder QR-Code vom Laufzettel. Die Grundnummer findet alle Arbeitsaufträge der Position. Ein Treffer öffnet direkt die Akte.",
-            "placeholder": "z. B. 10061 - 1",
+            "placeholder": "Auftrag suchen …",
             "button": "Suchen",
             "hits": "Treffer",
             "none": "Kein Arbeitsauftrag zu „{term}“ gefunden."
@@ -1401,6 +1401,8 @@
             "instructionStepHelp": "Sieht, wer diesen Schritt macht, auf Karte und Laufzettel, z. B. „Weiß zweimal drucken“. Nur intern, der Kunde sieht es nicht.",
             "instructionStepPlaceholder": "z. B. Weiß zweimal drucken",
             "instructionAll": "Anweisung für alle Stationen",
+            "instructionAllAdd": "Anweisung für alle Stationen",
+            "instructionAllEdit": "Anweisung ändern",
             "instructionAllHelp": "Steht an jeder Station oben auf der Karte und auf dem Laufzettel, z. B. „Eilig, bitte bis 14 Uhr fertig“. Nur intern, der Kunde sieht es nicht.",
             "instructionAllPlaceholder": "z. B. Eilig, bitte bis 14 Uhr fertig",
             "instructionHere": "Für diesen Schritt:",
@@ -1408,6 +1410,8 @@
             "instructionBy": "{name}, {time}",
             "add": "Schritt hinzufügen",
             "addWhich": "Welcher Schritt?",
+            "saveForward": "Speichern und weiter an {station}",
+            "saveFinish": "Speichern und fertig",
             "suggest": "Zurück auf Vorschlag",
             "suggestHelp": "Setzt Schritte, Maschinen und Einstellungen so, wie Opus sie nach den Regeln wählen würde. Anweisungen bleiben. Gilt erst nach dem Speichern.",
             "saved": "Produktionsweg von {number} gespeichert.",
