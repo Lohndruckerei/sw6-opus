@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.3 (55b5779) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.4 (c4e03d4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { helpMixin } from '../../help';
 import { isFileWindow, isWorkspaceWindow, openFileWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
@@ -374,8 +374,9 @@ export default {
                     <mt-icon name="regular-chevron-left-xs" size="12px" />
                     {{ backLabel || $tc('ldd-design.workspace.back') }}
                 </mt-button>
-                <div class="ldd-workspace-frame__head">
-                    <h1 class="ldd-workspace-frame__heading">{{ fileTitle }}</h1>
+                <div class="ldd-workspace-frame__head is--file">
+                    <!-- Nummer steht im Pfad und in der Kopfkarte; die Überschrift bleibt nur für Vorlesegeräte -->
+                    <h1 class="ldd-workspace-frame__heading is--hidden">{{ fileTitle }}</h1>
                     <slot name="heading-actions" />
                 </div>
                 <slot name="station-actions" />

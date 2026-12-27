@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.3 (55b5779) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.4 (c4e03d4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { apiError, apiErrorText } from '../../api';
 import { announceMoved, moveClient, showMoveBar } from '../../move';
 
@@ -493,6 +493,7 @@ export default {
                 closeLabel: this.$tc('ldd-design.move.close'),
                 errorText: (error) => apiErrorText(error, failedText),
                 onUndo: () => this.undo(moved),
+                moveIds: moved.map((result) => result.moveId),
             });
         },
 

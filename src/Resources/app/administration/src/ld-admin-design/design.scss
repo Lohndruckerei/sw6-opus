@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.25.3 (55b5779) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.25.4 (c4e03d4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -496,6 +496,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         display: flex;
         align-items: center;
         gap: 6px;
+        flex: 0 1 auto;
         min-width: 0;
         color: var(--ldd-brand-ink);
         font-size: 16px;
@@ -504,6 +505,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 
     &__path-part {
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         color: $p-text2;
@@ -531,6 +533,11 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         min-width: 0;
         margin-left: auto;
 
+        // Die Suche behält Platz; stattdessen kürzt der Pfad
+        @media (min-width: 900px) {
+            &:not(:empty) { min-width: clamp(220px, 24vw, 320px); }
+        }
+
         &:empty {
             flex: 0;
         }
@@ -538,6 +545,17 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         .mt-field--text-field,
         .mt-block-field {
             margin-bottom: 0;
+        }
+    }
+
+    // Enge Kopfleiste mit Suche: vom Pfad bleibt der letzte Teil, vom Datum das Kalenderzeichen
+    @media (min-width: 900px) and (max-width: 1199px) {
+        &__bar:has(.ldd-workspace-frame__search:not(:empty)) {
+            .ldd-workspace-frame__path { min-width: 150px; }
+            .ldd-workspace-frame__path-sep,
+            .ldd-workspace-frame__path-part:not(.is--last),
+            .ldd-clock__date > span:not(.mt-icon) { display: none; }
+            .ldd-workspace-frame__search { min-width: 200px; }
         }
     }
 
@@ -1152,6 +1170,17 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         margin: 0;
         font-size: 22px;
         font-weight: 600;
+    }
+
+    // Akte: Überschrift nur für Vorlesegeräte, die Kopfaktionen bleiben rechts
+    &__head.is--file { justify-content: flex-end; }
+    &__head.is--file:has(> .is--hidden:only-child) { margin: 0; }
+    &__heading.is--hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
     }
 
     &__back {

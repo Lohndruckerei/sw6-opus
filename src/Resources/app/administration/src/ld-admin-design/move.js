@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.3 (55b5779) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.4 (c4e03d4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * „Verschieben“ (4.20, DESIGN.md 7.51, Ordo-Vertrag 1.52 §5.34): Aufrufe, Ereignis „etwas wurde verschoben“ und der
  * Rückgängig-Balken. Der Balken hängt an <body>, damit er bleibt, wenn die Zeile nach dem Verschieben aus der Liste verschwindet.
@@ -20,6 +20,10 @@ export function moveClient() {
 
 /** Meldet, dass sich etwas verschoben hat (`type`: move | undo | return): Zähler der Leiste neu, Listen laden neu. */
 export function announceMoved(detail) {
+    // „Rückgängig“/„Zurückgeben“ an anderer Stelle: Der Balken derselben Verschiebung ist überholt
+    if (detail?.moveId && document.getElementById(BAR_ID)?.lddMoveIds?.includes(detail.moveId)) {
+        closeMoveBar();
+    }
     workspaces()?.refresh?.();
     window.dispatchEvent(new CustomEvent(EVENT, { detail }));
 }
@@ -41,12 +45,13 @@ export function closeMoveBar() {
 
 /**
  * „Verschoben an Mimaki B · Rückgängig“. `onUndo` gibt ein Promise; scheitert es, bleibt der Balken mit dem Fehlertext stehen.
- * @param {{ text: string, undoLabel?: string, onUndo?: Function, undoneText?: string, closeLabel: string, errorText?: Function }} options
+ * @param {{ text: string, moveIds?: string[], undoLabel?: string, onUndo?: Function, undoneText?: string, closeLabel: string, errorText?: Function }} options
  */
-export function showMoveBar({ text, undoLabel, onUndo, undoneText, closeLabel, errorText }) {
+export function showMoveBar({ text, undoLabel, onUndo, undoneText, closeLabel, errorText, moveIds = [] }) {
     closeMoveBar();
     const bar = document.createElement('div');
     bar.id = BAR_ID;
+    bar.lddMoveIds = moveIds;
     bar.className = 'ldd-move-bar';
     bar.setAttribute('role', 'status');
     const label = document.createElement('span');

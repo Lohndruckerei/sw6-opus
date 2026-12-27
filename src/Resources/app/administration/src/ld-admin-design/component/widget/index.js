@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.3 (55b5779) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.4 (c4e03d4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { formatWidgetValue, widgetSchema, widgetSize, widgetText, WIDGET_SIZES } from '../../widget';
 
 /**
@@ -23,7 +23,7 @@ export default {
     <header class="ldd-widget__head">
         <mt-icon v-if="widget.icon" :name="widget.icon" size="14px" class="ldd-widget__icon" />
         <h3 class="ldd-widget__title" :title="heading">{{ heading }}</h3>
-        <mt-icon v-if="isRequired" name="regular-lock" size="12px" class="ldd-widget__lock" v-tooltip="$tc('ldd-design.widget.' + (widget.movable || item?.movable ? 'requiredMovable' : 'required'))" />
+        <mt-icon v-if="isRequired && !(widget.movable || item?.movable)" name="regular-lock" size="12px" class="ldd-widget__lock" v-tooltip="$tc('ldd-design.widget.required')" />
         <span class="ldd-widget__tools">
             <button
                 v-if="hasSettings"

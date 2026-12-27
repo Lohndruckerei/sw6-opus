@@ -267,7 +267,6 @@
             "sorted": "Wieder nach Arbeitsplatz geordnet.",
             "undo": "Rückgängig",
             "undone": "Rückgängig gemacht.",
-            "requiredMovable": "Pflicht-Widget: lässt sich verschieben, nicht entfernen",
             "moveHelp": "Verschieben: ziehen oder Pfeiltasten",
             "moved": "Verschoben an Stelle {position} von {total}",
             "catalogTitle": "Widget hinzufügen",
@@ -414,6 +413,7 @@
             "failed": "Verschieben ging nicht.",
             "loadFailed": "Die Ziele ließen sich nicht laden.",
             "from": "von {from}",
+            "fromFetched": "von {from}, geholt durch {user}",
             "where": "Wohin?",
             "more": "Weitere Ziele ({count})",
             "fetch": "Zu mir holen"

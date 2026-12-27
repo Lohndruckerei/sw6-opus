@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.3 (55b5779) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.4 (c4e03d4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { apiErrorText } from '../../api';
 import { announceMoved, moveClient } from '../../move';
 
@@ -40,6 +40,14 @@ export default {
     computed: {
         sender() {
             const from = [this.moveIn.fromWorkspaceName || this.moveIn.fromStationName, this.moveIn.userName].filter(Boolean).join(', ');
+
+            // Ordo-Vertrag 1.53.9 (`kind`): selbst geholt statt geschickt; ohne `kind` der alte Text
+            if (this.moveIn.kind === 'fetch' && this.moveIn.userName) {
+                return this.$tc('ldd-design.move.fromFetched', 0, {
+                    from: this.moveIn.fromWorkspaceName || this.moveIn.fromStationName,
+                    user: this.moveIn.userName,
+                });
+            }
 
             return this.$tc('ldd-design.move.from', 0, { from });
         },

@@ -267,7 +267,6 @@
             "sorted": "Sorted by workplace again.",
             "undo": "Undo",
             "undone": "Undone.",
-            "requiredMovable": "Required widget: can be moved, not removed",
             "moveHelp": "Move: drag or use arrow keys",
             "moved": "Moved to position {position} of {total}",
             "catalogTitle": "Add widget",
@@ -414,6 +413,7 @@
             "failed": "Moving did not work.",
             "loadFailed": "Destinations could not be loaded.",
             "from": "from {from}",
+            "fromFetched": "from {from}, brought over by {user}",
             "where": "Where to?",
             "more": "More destinations ({count})",
             "fetch": "Bring to me"
