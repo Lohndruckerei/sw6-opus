@@ -400,6 +400,7 @@
             "waiting": "{count} wartet | {count} warten",
             "blocked": "Gesperrt",
             "confirm": "Trotzdem verschieben",
+            "confirmFetch": "Trotzdem holen",
             "cancel": "Abbrechen",
             "reason": "Grund (freiwillig)",
             "reasonPlaceholder": "Kurz schreiben, wenn du magst",

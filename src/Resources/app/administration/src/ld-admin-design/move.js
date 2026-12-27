@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.4 (c4e03d4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.5 (93dfc83) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * „Verschieben“ (4.20, DESIGN.md 7.51, Ordo-Vertrag 1.52 §5.34): Aufrufe, Ereignis „etwas wurde verschoben“ und der
  * Rückgängig-Balken. Der Balken hängt an <body>, damit er bleibt, wenn die Zeile nach dem Verschieben aus der Liste verschwindet.
@@ -16,6 +16,21 @@ const BAR_MS = 30000;
 
 export function moveClient() {
     return apiClient('/_action/ld-ordo');
+}
+
+/**
+ * Läuft das Rückgängig derselben Verschiebung an anderer Stelle (Kennzeichen), ist „Rückgängig“ im Balken gesperrt, damit nicht
+ * zweimal zurückgenommen wird. Zurück kommt die Freigabe für den Fehlerfall; bei Erfolg schließt `announceMoved` den Balken.
+ */
+export function holdMoveBar(moveId) {
+    const bar = document.getElementById(BAR_ID);
+    const button = bar?.lddMoveIds?.includes(moveId) ? bar.querySelector('.ldd-move-bar__undo') : null;
+    if (!button) {
+        return () => {};
+    }
+    button.disabled = true;
+
+    return () => { button.disabled = false; };
 }
 
 /** Meldet, dass sich etwas verschoben hat (`type`: move | undo | return): Zähler der Leiste neu, Listen laden neu. */

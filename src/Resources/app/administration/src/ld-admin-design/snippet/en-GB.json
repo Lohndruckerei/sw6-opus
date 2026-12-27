@@ -400,6 +400,7 @@
             "waiting": "{count} waiting | {count} waiting",
             "blocked": "Locked",
             "confirm": "Move anyway",
+            "confirmFetch": "Bring anyway",
             "cancel": "Cancel",
             "reason": "Reason (optional)",
             "reasonPlaceholder": "Add a short note if you like",

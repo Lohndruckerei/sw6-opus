@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.25.4 (c4e03d4) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.25.5 (93dfc83) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -545,6 +545,30 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         .mt-field--text-field,
         .mt-block-field {
             margin-bottom: 0;
+        }
+    }
+
+    // Akte (4.25.5): Die Nummer im letzten Pfadteil wird nie gekürzt, und die Suche bekommt mehr Breite. Dafür weichen
+    // bis 1599 px das Datum (es bleibt das Kalenderzeichen) und bis 1365 px die vorderen Pfadteile.
+    @media (min-width: 900px) {
+        &:has(.ldd-workspace-frame__head.is--file) {
+            .ldd-workspace-frame__path { flex-shrink: 0; }
+            .ldd-workspace-frame__path-part.is--last { flex-shrink: 0; }
+        }
+    }
+
+    @media (min-width: 900px) and (max-width: 1599px) {
+        &:has(.ldd-workspace-frame__head.is--file) .ldd-clock__date > span:not(.mt-icon) { display: none; }
+    }
+
+    @media (min-width: 900px) and (max-width: 1099px) {
+        &:has(.ldd-workspace-frame__head.is--file) .ldd-clock__date { display: none; }
+    }
+
+    @media (min-width: 900px) and (max-width: 1365px) {
+        &:has(.ldd-workspace-frame__head.is--file) {
+            .ldd-workspace-frame__path-sep,
+            .ldd-workspace-frame__path-part:not(.is--last) { display: none; }
         }
     }
 
@@ -3985,8 +4009,6 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     &__error { grid-column: 1 / -1; width: 0; min-width: 100%; padding: 0 4px; color: var(--ldd-err); font-size: 12px; }
 
     // Tabellen und schmale Fenster: nur Symbole, der Name steht im Tooltip
-    &.is--compact { grid-template-columns: minmax(0, auto) 40px 40px; }
-
     &.is--compact .ldd-tools__text,
     &.is--compact .ldd-move__caption { display: none; }
 
@@ -3996,8 +4018,7 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         .ldd-tools__slot.is--move .ldd-tools__text,
         .ldd-tools__slot.is--return .ldd-tools__text { display: none; }
 
-        &,
-        &.is--compact { grid-template-columns: minmax(0, auto) 44px 44px; }
+        & { grid-template-columns: minmax(0, auto) 44px 44px; }
 
         .ldd-tools__slot .mt-button,
         .ldd-tools__off { min-width: 40px; min-height: 40px; }
@@ -4037,15 +4058,33 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
     }
 }
 
-.ldd-station-actions.is--compact .ldd-tools {
-    grid-template-columns: 104px 40px 40px;
-    flex: 0 0 auto;
-
-    @media (max-width: 599px) { grid-template-columns: 104px 44px 44px; }
-}
+.ldd-station-actions.is--compact .ldd-tools { flex: 0 0 auto; }
 
 .ldd-work-card-actions__more.is--empty,
 .ldd-station-actions__more.is--empty { visibility: hidden; }
+
+// Tabellen und Listenzeilen (4.25.5): Platz 1 ist nie schmaler als sein Knopf, sonst legen sich „Verschieben“ und
+// „Zurückgeben“ über den Hauptschritt. Gekürzt wird nur noch in der Akte (.ldd-station-actions, nicht kompakt).
+.ldd-station-actions.is--compact .ldd-tools {
+    grid-template-columns: max-content 40px 40px;
+
+    .ldd-tools__slot.is--next { min-width: 104px; }
+
+    @media (max-width: 599px) { grid-template-columns: max-content 44px 44px; }
+}
+
+.ldd-tools.is--compact {
+    grid-template-columns: max-content 40px 40px;
+
+    @media (max-width: 599px) { grid-template-columns: max-content 44px 44px; }
+}
+
+td .ldd-tools:not(.is--compact),
+td .ldd-station-actions:not(.is--compact) .ldd-tools {
+    grid-template-columns: max-content minmax(118px, 142px) minmax(118px, 142px);
+
+    @media (max-width: 599px) { grid-template-columns: max-content 44px 44px; }
+}
 
 .ldd-move-bar {
     position: fixed;
