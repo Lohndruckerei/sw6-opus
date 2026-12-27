@@ -5,6 +5,7 @@ const { Mixin } = Shopware;
 
 /**
  * Suche in der Kopfleiste (GET job/search): Bestellnummer, Jobnummer oder Inhalt des QR-Codes vom Laufzettel.
+ * Beschriftung nur für Vorleseprogramme, sichtbar ist der Platzhalter: Die Kopfleiste ist niedrig, oben hängt das Sandbox-Schild.
  * Ein Treffer öffnet direkt die Akte, mehrere zeigen eine Auswahl. Ein QR-Leser, der wie eine Tastatur tippt und
  * Enter sendet, funktioniert damit ohne weitere Einrichtung.
  * 0.14: Die Grundnummer findet alle Jobs der Position (normal, ND, REKLA), mit und ohne Leerzeichen („270001 - 1“,
@@ -18,18 +19,17 @@ const { Mixin } = Shopware;
  */
 export default {
     template: `
-<form class="lu-job-search" role="search" @submit.prevent="search">
+<form class="lu-job-search" role="search" :aria-label="$tc('ld-opus.search.label')" :title="$tc('ld-opus.search.help')" @submit.prevent="search">
     <mt-text-field
         v-model="term"
         class="lu-job-search__field"
         :label="$tc('ld-opus.search.label')"
-        :help-text="$tc('ld-opus.search.help')"
         :placeholder="$tc('ld-opus.search.placeholder')"
         size="small"
     />
-    <mt-button variant="secondary" size="small" type="submit" :disabled="term.trim().length < 2 || isLoading">
+    <mt-button variant="secondary" size="small" type="submit" :aria-label="$tc('ld-opus.search.button')" :disabled="term.trim().length < 2 || isLoading">
         <mt-icon name="regular-search" size="14px" />
-        {{ $tc('ld-opus.search.button') }}
+        <span class="lu-job-search__button-text">{{ $tc('ld-opus.search.button') }}</span>
     </mt-button>
     <ul v-if="hits.length > 1" class="lu-job-search__hits" :aria-label="$tc('ld-opus.search.hits')">
         <li v-for="hit in hits" :key="hit.id">

@@ -117,28 +117,34 @@ export default {
             <a href="#" @click.prevent="openRepeatJob(job.replacement.originalJob.jobId)">{{ $tc('ld-opus.replacement.openOriginal', 0, { number: job.replacement.originalJob.jobNumber }) }}</a>
         </mt-banner>
 
+        <!-- über den Karten in ganzer Breite: der nächste Handgriff ist ohne Scrollen zu sehen (Gesamttest G5, G3) -->
+        <div v-if="current || job.moveIn || job.moveOut" class="lu-job-file__now">
+            <ldd-move-note v-if="job.moveIn" :move-in="job.moveIn" @changed="load" />
+            <lu-move-out :move-out="job.moveOut || null" />
+            <div v-if="current" class="lu-job-file__current">
+                <p class="lu-job-file__here">
+                    <span class="ldd-muted">{{ $tc('ld-opus.route.here') }}</span> <strong>{{ stepName(current) }}</strong>
+                    <ldd-status :state="stepDesign(current)" :label="stepLabel(current)" />
+                </p>
+                <p v-if="current.status === 'blocked'" class="lu-job-file__blocked">
+                    <mt-icon name="regular-ban" size="12px" /> <span>{{ current.blockReason || $tc('ld-opus.station.blockedNoReason') }}</span>
+                </p>
+                <ldd-station-actions v-if="currentActions.length || move || (rights.canWork && job.moveButton)" :actions="currentActions" :move="move" :move-button="job.moveButton || null" :return-button="job.returnButton || null" :move-in="job.moveIn || null" :busy="busy" @action="onAction" />
+            </div>
+        </div>
+
         <div class="lu-job-file__grid">
             <div class="lu-job-file__main">
             <mt-card :title="$tc('ld-opus.route.title')" position-identifier="lu-job-file-route">
-                <ldd-move-note v-if="job.moveIn" :move-in="job.moveIn" @changed="load" />
-                <lu-move-out :move-out="job.moveOut || null" />
-                <div v-if="current" class="lu-job-file__current">
-                    <p class="lu-job-file__here">
-                        <span class="ldd-muted">{{ $tc('ld-opus.route.here') }}</span> <strong>{{ stepName(current) }}</strong>
-                        <ldd-status :state="stepDesign(current)" :label="stepLabel(current)" />
-                    </p>
-                    <p v-if="current.status === 'blocked'" class="lu-job-file__blocked">
-                        <mt-icon name="regular-ban" size="12px" /> <span>{{ current.blockReason || $tc('ld-opus.station.blockedNoReason') }}</span>
-                    </p>
-                    <ldd-station-actions v-if="currentActions.length || move || (rights.canWork && job.moveButton)" :actions="currentActions" :move="move" :move-button="job.moveButton || null" :return-button="job.returnButton || null" :move-in="job.moveIn || null" :busy="busy" @action="onAction" />
-                </div>
                 <lu-route
+                    ref="route"
                     :job-id="job.id"
                     :revision="job.revision || 0"
                     :can-edit="luCanEdit"
-                    :can-forward="canForward"
+                    :can-forward="canRelease"
                     :busy="busy"
                     @loaded="routeLevel = $event"
+                    @next="routeNext = $event"
                     @saved="routeSaved"
                     @forward="forward"
                 />
@@ -246,7 +252,7 @@ export default {
                         <mt-button v-if="rights.canWork && job.ticket && job.ticket.jobSheet" variant="secondary" size="small" @click="openDocument(job.ticket.jobSheet)">
                             <mt-icon name="regular-external-link" size="14px" /> {{ $tc('ld-opus.ticket.openSheet') }}
                         </mt-button>
-                        <mt-button variant="primary" size="small" aria-haspopup="dialog" @click="ticketOpen = true">
+                        <mt-button variant="secondary" size="small" aria-haspopup="dialog" @click="ticketOpen = true">
                             <mt-icon name="regular-file-text" size="14px" /> {{ $tc('ld-opus.ticket.title') }}
                         </mt-button>
                     </div>
@@ -386,6 +392,8 @@ export default {
         canPlan: { type: Boolean, default: false },
         /** Testtag 15.12. (A9): Stationen mit Code shipping (Verpackung) – dort Prüfliste ohne Einzel-Haken */
         shippingStationIds: { type: Array, default: () => [] },
+        /** Stationen, die den Weg freigeben (geltende Stufe full, z. B. RIP): dort ist „Weg bestätigen“ der Hauptknopf, sonst „Start“ */
+        releaseStationIds: { type: Array, default: () => [] },
     },
 
     data() {
@@ -396,8 +404,8 @@ export default {
             job: null, isLoading: false, busy: false, finishing: null,
             blocking: null, unblocking: null,
             modalError: null, rerouting: null,
-            // 0.31: Stufe des Benutzers an diesem Weg (lu-route); bei full übernimmt dessen Knopf das „Fertig“
-            routeLevel: 'view',
+            // 0.31: Stufe des Benutzers an diesem Weg (lu-route) und die nächste Station für „Weg bestätigen und weiter an …“
+            routeLevel: 'view', routeNext: '',
             presetKeys: null, reroutePreset: null, replacing: false, replacementErrors: {},
             // 0.16: nachgeladene ältere Protokolleinträge und Marke der nächsten Seite
             olderLog: [], logCursor: null, logLoading: false,
@@ -459,13 +467,23 @@ export default {
         canForward() {
             return !!this.current && this.actions(this.current).includes('finish');
         },
+        /** Hier wird der Weg freigegeben: Bestätigen statt „Start“ und „Fertig“ als Hauptknopf. */
+        canRelease() {
+            return this.canForward && this.routeLevel === 'full' && this.releaseStationIds.includes(this.current.station?.id);
+        },
         currentActions() {
             const has = (key) => this.actions(this.current).includes(key);
             const list = [];
-            if (has('start')) {
-                list.push({ key: 'start', label: this.$tc('ld-opus.actions.start'), icon: 'regular-play', main: true });
+            if (this.canRelease) {
+                list.push({
+                    key: 'confirm', icon: 'regular-long-arrow-right', main: true,
+                    label: this.routeNext ? this.$tc('ldd-design.route.confirmNext', 0, { station: this.routeNext }) : this.$tc('ldd-design.route.confirm'),
+                });
             }
-            if (has('finish') && this.routeLevel !== 'full') {
+            if (has('start')) {
+                list.push({ key: 'start', label: this.$tc('ld-opus.actions.start'), icon: 'regular-play', main: !this.canRelease, reason: false });
+            }
+            if (has('finish') && !this.canRelease) {
                 list.push({ key: 'finish', label: this.$tc('ld-opus.actions.finish'), icon: 'regular-checkmark-s', main: !has('start') });
             }
             if (has('unblock')) {
@@ -709,7 +727,9 @@ export default {
 
         async onAction({ key }) {
             const step = this.current;
-            if (key === 'start') {
+            if (key === 'confirm') {
+                await this.$refs.route?.confirm();
+            } else if (key === 'start') {
                 const result = await this.run(() => opusApi.start(step.id, step.status, step.configurationVersion));
                 if (result && result !== true) {
                     this.createNotificationError({ message: apiError(result).detail || this.$tc('ld-opus.errors.action') });

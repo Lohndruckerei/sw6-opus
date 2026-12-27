@@ -208,7 +208,7 @@
         "search": {
             "label": "Find work order",
             "help": "Order number (10061), work order number (10061 - 1, also 10061-1 or ND_10061 - 1) or QR code from the job ticket. The base number finds all work orders of the item. A single hit opens the work order file directly.",
-            "placeholder": "e.g. 10061 - 1",
+            "placeholder": "Find work order …",
             "button": "Search",
             "hits": "Results",
             "none": "No work order found for “{term}”."
@@ -1401,6 +1401,8 @@
             "instructionStepHelp": "Shown on the card and job ticket to whoever does this step, e.g. “print white twice”. Internal only, the customer does not see it.",
             "instructionStepPlaceholder": "e.g. print white twice",
             "instructionAll": "Instruction for all stations",
+            "instructionAllAdd": "Instruction for all stations",
+            "instructionAllEdit": "Edit instruction",
             "instructionAllHelp": "Shown at every station on the card and on the job ticket, e.g. “urgent, please finish by 2 pm”. Internal only, the customer does not see it.",
             "instructionAllPlaceholder": "e.g. urgent, please finish by 2 pm",
             "instructionHere": "For this step:",
@@ -1408,6 +1410,8 @@
             "instructionBy": "{name}, {time}",
             "add": "Add step",
             "addWhich": "Which step?",
+            "saveForward": "Save and pass on to {station}",
+            "saveFinish": "Save and finish",
             "suggest": "Back to suggestion",
             "suggestHelp": "Sets steps, machines and settings as Opus would choose them by the rules. Instructions stay. Only applies once saved.",
             "saved": "Production route of {number} saved.",

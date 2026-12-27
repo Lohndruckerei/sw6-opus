@@ -7,6 +7,7 @@ Vertrag Kern ↔ Arbeitsplatz: Admin-API 0.33.
 - Aktuelle Konfiguration an Karte, Akte, Laufzettel, Prüfliste und Sammelform; kein stiller Start mit altem Stand.
 - Laufzettel an jeder Station ansehen und drucken, mit Kasten „GEÄNDERT“ und Block „Bestellt“; Hinweis, wenn der gedruckte veraltet ist.
 - Werkzeugkasten „Position bewegen“ an Karte, Akte und für alle markierten Karten, auch für Ersatz-Aufträge (ND, REKLA) mit „Zurückgeben“.
+- Akte am RIP: „Weg bestätigen und weiter an …“ ist der Hauptknopf oben, „Start“ steht unter „…“; die Anweisung für alle Stationen öffnet sich auf Klick.
 - Feste Wörter: „Verschieben“ statt „Umleiten“, „Verlegen“ und „Andere Maschine“.
 
 ## 0.5.0 – 2026-12-25 (Produktionsweg)

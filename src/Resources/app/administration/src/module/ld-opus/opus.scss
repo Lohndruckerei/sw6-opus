@@ -10,6 +10,11 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 // ---------- Vollbild (eigene Route ohne Shopware-Menü) ----------
 .lu-workspace {
     // Kopfleiste, Scroll-Bereich und Rahmen kommen aus ldd-workspace-frame (ld-admin-design)
+    // Schmal: das Suchfeld bleibt lesbar, dafür kürzt sich der Pfad (der Stationsname steht groß darunter)
+    @media (min-width: 600px) {
+        .ldd-workspace-frame__search { min-width: 180px; }
+    }
+
     &__picker {
         min-width: 0;
     }
@@ -45,13 +50,38 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 .lu-job-search {
     position: relative;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     gap: 8px;
 
     &__field {
-        width: 220px;
+        flex: 0 1 260px;
+        min-width: 0;
         margin-bottom: 0;
+
+        // sichtbar bleibt der Platzhalter
+        .mt-field__label,
+        .mt-block-field__label,
+        label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
     }
+
+    @media (max-width: 1280px) {
+        &__button-text { display: none; }
+    }
+
+    // sehr schmal: der Platz gehört dem Feld, gesucht wird mit der Eingabetaste
+    @media (max-width: 1100px) {
+        > .mt-button { display: none; }
+    }
+
+    // Testsystem: unter dem Sandbox-Schild bleiben, das oben in der Mitte über der Kopfleiste liegt
+    body:has(#ldd-sandbox-band) & { margin-top: 16px; }
 
     &__hits {
         position: absolute;
@@ -1945,9 +1975,46 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 .lu-job-file__current {
     display: grid;
     gap: 8px;
-    margin-bottom: 16px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid $lu-border;
+
+    .ldd-station-actions { margin-bottom: 0; }
+
+    // „Weg bestätigen und weiter an …“ immer ganz lesbar: Platz 1 so breit wie der Text; reicht die Breite nicht, rücken Platz 2
+    // und 3 im Kasten darunter, „…“ bleibt daneben
+    .ldd-station-actions .ldd-station-actions__buttons { flex-wrap: nowrap; }
+
+    .ldd-station-actions .ldd-tools {
+        display: flex;
+        flex: 0 1 auto;
+        flex-wrap: wrap;
+        max-width: 100%;
+
+        .ldd-tools__slot.is--next { flex: 0 0 auto; max-width: 100%; }
+
+        .ldd-tools__slot.is--move,
+        .ldd-tools__slot.is--return { flex: 0 0 auto; width: 142px; }
+
+        .ldd-tools__confirm,
+        .ldd-tools__error { flex: 1 0 100%; }
+    }
+}
+
+.lu-job-file__now {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.lu-route__all-closed {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+}
+
+.lu-route__all-text {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    white-space: pre-line;
 }
 
 .lu-job-file__here {
