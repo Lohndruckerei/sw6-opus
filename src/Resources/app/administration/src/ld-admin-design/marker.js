@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.5 (93dfc83) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.6 (593ce35) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Plugin-Markierung (Testmodus) – gemeinsam für alle Lohndruckerei-Plugins.
  *
