@@ -32,52 +32,54 @@ export default {
         </mt-button>
     </div>
 
-    <table v-if="kinds.length" class="lu-setup__table">
-        <thead>
-            <tr>
-                <th>{{ $tc('ld-opus.setup.jobKinds.columnName') }}</th>
-                <th>{{ $tc('ld-opus.setup.jobKinds.columnExample') }}</th>
-                <th>{{ $tc('ld-opus.setup.jobKinds.columnJobs') }}</th>
-                <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
-                <th class="lu-setup__actions-col"><span class="lu-visually-hidden">{{ $tc('ld-opus.setup.columnActions') }}</span></th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr v-for="kind in kinds" :key="kind.code" :class="{ 'is--inactive': !kind.active }">
-                <td>
-                    <div class="ldd-namecell">
-                        <lu-job-kind-chip :kind="kind.code" />
-                        <div>
-                            <a href="#" @click.prevent="editing = kind">{{ kind.label }}</a>
-                            <small><code>{{ kind.code }}</code>
-                                <template v-if="kind.system"> · {{ $tc('ld-opus.setup.jobKinds.system') }}</template></small>
+    <div v-if="kinds.length" class="lu-setup__scroll">
+        <table class="lu-setup__table">
+            <thead>
+                <tr>
+                    <th>{{ $tc('ld-opus.setup.jobKinds.columnName') }}</th>
+                    <th>{{ $tc('ld-opus.setup.jobKinds.columnExample') }}</th>
+                    <th>{{ $tc('ld-opus.setup.jobKinds.columnJobs') }}</th>
+                    <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
+                    <th class="lu-setup__actions-col"><span class="lu-visually-hidden">{{ $tc('ld-opus.setup.columnActions') }}</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="kind in kinds" :key="kind.code" :class="{ 'is--inactive': !kind.active }">
+                    <td>
+                        <div class="ldd-namecell">
+                            <lu-job-kind-chip :kind="kind.code" />
+                            <div>
+                                <a href="#" @click.prevent="editing = kind">{{ kind.label }}</a>
+                                <small><code>{{ kind.code }}</code>
+                                    <template v-if="kind.system"> · {{ $tc('ld-opus.setup.jobKinds.system') }}</template></small>
+                            </div>
                         </div>
-                    </div>
-                </td>
-                <td><code>{{ kind.code }}_270001 - 1</code> · <code>{{ kind.code }}2_270001 - 1</code></td>
-                <td class="lu-num-inline">{{ kind.jobCount }}</td>
-                <td>
-                    <ldd-status v-if="!kind.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
-                    <ldd-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
-                </td>
-                <td class="lu-setup__actions-col">
-                    <sw-context-button>
-                        <sw-context-menu-item @click="editing = kind">
-                            {{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}
-                        </sw-context-menu-item>
-                        <sw-context-menu-item
-                            v-tooltip="{ message: deleteHint(kind), disabled: canDelete(kind) }"
-                            variant="danger"
-                            :disabled="!canDelete(kind)"
-                            @click="deleting = kind"
-                        >
-                            {{ $tc('ld-opus.setup.delete') }}
-                        </sw-context-menu-item>
-                    </sw-context-button>
-                </td>
-            </tr>
-        </tbody>
-    </table>
+                    </td>
+                    <td><code>{{ kind.code }}_270001 - 1</code> · <code>{{ kind.code }}2_270001 - 1</code></td>
+                    <td class="lu-num-inline">{{ kind.jobCount }}</td>
+                    <td>
+                        <ldd-status v-if="!kind.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
+                        <ldd-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
+                    </td>
+                    <td class="lu-setup__actions-col">
+                        <sw-context-button>
+                            <sw-context-menu-item @click="editing = kind">
+                                {{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}
+                            </sw-context-menu-item>
+                            <sw-context-menu-item
+                                v-tooltip="{ message: deleteHint(kind), disabled: canDelete(kind) }"
+                                variant="danger"
+                                :disabled="!canDelete(kind)"
+                                @click="deleting = kind"
+                            >
+                                {{ $tc('ld-opus.setup.delete') }}
+                            </sw-context-menu-item>
+                        </sw-context-button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 
     <mt-empty-state
         v-else-if="!isLoading"

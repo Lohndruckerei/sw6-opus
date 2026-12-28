@@ -15,6 +15,14 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         .ldd-workspace-frame__search { min-width: 180px; }
     }
 
+    // „Nur ansehen“ neben der Suche: bis 1199 px bleibt das Auge mit Tooltip, sonst rutscht die Glocke aus dem Fenster
+    // (der Hinweisbalken auf der Seite sagt dasselbe)
+    @media (max-width: 1199px) {
+        .ldd-workspace-frame__search:not(:empty) ~ .ldd-workspace-frame__readonly { gap: 0; font-size: 0; }
+
+        .ldd-workspace-frame__bar:has(.ldd-workspace-frame__readonly) .ldd-workspace-frame__path { min-width: 0; }
+    }
+
     &__picker {
         min-width: 0;
     }
@@ -549,6 +557,13 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
         margin-bottom: 16px;
     }
 
+    // Sicherung: Reicht die Breite trotz der engeren Fassung nicht, scrollt die Tabelle in sich, nie die ganze Seite
+    &__scroll {
+        position: relative; // sonst ragen die nur vorgelesenen Beschriftungen aus dem Rollbereich und verbreitern die Seite
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
     &__table {
         width: 100%;
         border-collapse: collapse;
@@ -575,6 +590,28 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
         .ldd-chip + .ldd-chip {
             margin-left: 4px;
+        }
+
+        // Neben dem Menü bleiben bei 1024 px nur rund 730 px: enger, ohne Zierbild vor dem Namen, Merkmale untereinander
+        @media (max-width: 1280px) {
+            th,
+            td { padding: 10px 5px; }
+
+            th { font-size: 12px; }
+
+            .ldd-namecell a { font-size: 13px; }
+
+            .lu-setup__move { display: block; }
+
+            .lu-setup__move + .lu-setup__move { margin: 4px 0 0; }
+
+            .ldd-sicon { display: none; }
+
+            .ldd-chip + .ldd-chip { margin: 4px 0 0; }
+
+            // der Text sagt dasselbe; der Stern (Standard) bleibt
+            .ldd-chip .icon--regular-list,
+            .ldd-chip .icon--regular-sliders-v { display: none; }
         }
     }
 
