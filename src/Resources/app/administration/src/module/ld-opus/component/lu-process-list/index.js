@@ -33,93 +33,95 @@ export default {
         <span v-if="orderChanged" class="ldd-muted">{{ $tc('ld-opus.setup.processes.orderHint') }}</span>
     </div>
 
-    <table v-if="processes.length" class="lu-setup__table">
-        <thead>
-            <tr>
-                <th class="lu-setup__order-col">{{ $tc('ld-opus.setup.stations.columnOrder') }}</th>
-                <th>{{ $tc('ld-opus.setup.processes.columnName') }}</th>
-                <th>{{ $tc('ld-opus.setup.processes.columnMode') }}</th>
-                <th>{{ $tc('ld-opus.setup.processes.columnStations') }}</th>
-                <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
-                <th class="lu-setup__actions-col"><span class="lu-visually-hidden">{{ $tc('ld-opus.setup.columnActions') }}</span></th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr
-                v-for="(process, index) in processes"
-                :key="process.id"
-                :class="{ 'is--inactive': !process.active, 'is--dragging': dragIndex === index }"
-                :draggable="canAdmin"
-                @dragstart="dragIndex = index"
-                @dragover.prevent="dragOver(index)"
-                @dragend="dragIndex = null"
-            >
-                <td class="lu-setup__order-col">
-                    <span v-if="canAdmin" class="lu-process-list__grip" :title="$tc('ld-opus.setup.processes.dragHint')">
-                        <mt-icon name="regular-grip-vertical" size="14px" />
-                    </span>
-                    <button type="button" class="lu-setup__move" :disabled="!canAdmin || index === 0"
-                        :aria-label="$tc('ld-opus.setup.stations.moveUp', 0, { name: process.label })" @click="move(index, -1)">
-                        <mt-icon name="regular-chevron-up-s" size="14px" />
-                    </button>
-                    <button type="button" class="lu-setup__move" :disabled="!canAdmin || index === processes.length - 1"
-                        :aria-label="$tc('ld-opus.setup.stations.moveDown', 0, { name: process.label })" @click="move(index, 1)">
-                        <mt-icon name="regular-chevron-down-s" size="14px" />
-                    </button>
-                </td>
-                <td>
-                    <div class="ldd-namecell">
-                        <span class="ldd-sicon" :class="{ 'is--off': !process.active }"><mt-icon name="regular-list" size="18px" /></span>
-                        <div>
-                            <a href="#" @click.prevent="editing = process">{{ process.label }}</a>
-                            <small>{{ defaultText(process) }}</small>
+    <div v-if="processes.length" class="lu-setup__scroll">
+        <table class="lu-setup__table">
+            <thead>
+                <tr>
+                    <th class="lu-setup__order-col">{{ $tc('ld-opus.setup.stations.columnOrder') }}</th>
+                    <th>{{ $tc('ld-opus.setup.processes.columnName') }}</th>
+                    <th>{{ $tc('ld-opus.setup.processes.columnMode') }}</th>
+                    <th>{{ $tc('ld-opus.setup.processes.columnStations') }}</th>
+                    <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
+                    <th class="lu-setup__actions-col"><span class="lu-visually-hidden">{{ $tc('ld-opus.setup.columnActions') }}</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr
+                    v-for="(process, index) in processes"
+                    :key="process.id"
+                    :class="{ 'is--inactive': !process.active, 'is--dragging': dragIndex === index }"
+                    :draggable="canAdmin"
+                    @dragstart="dragIndex = index"
+                    @dragover.prevent="dragOver(index)"
+                    @dragend="dragIndex = null"
+                >
+                    <td class="lu-setup__order-col">
+                        <span v-if="canAdmin" class="lu-process-list__grip" :title="$tc('ld-opus.setup.processes.dragHint')">
+                            <mt-icon name="regular-grip-vertical" size="14px" />
+                        </span>
+                        <button type="button" class="lu-setup__move" :disabled="!canAdmin || index === 0"
+                            :aria-label="$tc('ld-opus.setup.stations.moveUp', 0, { name: process.label })" @click="move(index, -1)">
+                            <mt-icon name="regular-chevron-up-s" size="14px" />
+                        </button>
+                        <button type="button" class="lu-setup__move" :disabled="!canAdmin || index === processes.length - 1"
+                            :aria-label="$tc('ld-opus.setup.stations.moveDown', 0, { name: process.label })" @click="move(index, 1)">
+                            <mt-icon name="regular-chevron-down-s" size="14px" />
+                        </button>
+                    </td>
+                    <td>
+                        <div class="ldd-namecell">
+                            <span class="ldd-sicon" :class="{ 'is--off': !process.active }"><mt-icon name="regular-list" size="18px" /></span>
+                            <div>
+                                <a href="#" @click.prevent="editing = process">{{ process.label }}</a>
+                                <small>{{ defaultText(process) }}</small>
+                            </div>
                         </div>
-                    </div>
-                </td>
-                <td>
-                    <ldd-chip v-if="process.mode === 'required'" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.processes.modes.required')" />
-                    <ldd-chip v-else color="c3" icon="regular-sliders-v" :label="$tc('ld-opus.setup.processes.modes.rule')" />
-                    <ldd-chip v-if="process.checklist && process.checklist.length" :color="process.checklistRequired === false ? 'c4' : 'c1'" icon="regular-check-square"
-                        :label="$tc('ld-opus.checklist.chipProcess', process.checklist.length, { n: process.checklist.length })"
-                        :title="$tc(process.checklistRequired === false ? 'ld-opus.checklist.chipHelpOptional' : 'ld-opus.checklist.chipHelpRequired')" />
-                </td>
-                <td>
-                    <ldd-chip
-                        v-for="station in stationsOf(process)"
-                        :key="station.id"
-                        :color="station.color || 'c1'"
-                        :icon="station.id === process.defaultStationId ? 'regular-star' : (station.icon || 'regular-cog')"
-                        :label="station.active === false ? $tc('ld-opus.setup.stations.inactiveStation', 0, { name: station.name }) : station.name"
-                        :title="station.id === process.defaultStationId ? $tc('ld-opus.setup.processes.isDefault') : null"
-                    />
-                    <span v-if="!process.stationIds.length" class="ldd-muted">{{ $tc('ld-opus.setup.processes.noStations') }}</span>
-                </td>
-                <td>
-                    <ldd-status v-if="!process.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
-                    <ldd-status v-else-if="process.counts && process.counts.withoutStation"
-                        state="warn" :label="$tc('ld-opus.setup.processes.withoutStation', process.counts.withoutStation, { n: process.counts.withoutStation })" />
-                    <ldd-status v-else-if="!activeStations(process).length" state="warn" :label="$tc('ld-opus.setup.processes.noActiveStation')" />
-                    <ldd-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
-                </td>
-                <td class="lu-setup__actions-col">
-                    <sw-context-button>
-                        <sw-context-menu-item @click="editing = process">
-                            {{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}
-                        </sw-context-menu-item>
-                        <sw-context-menu-item @click="logFor = process">{{ $tc('ld-opus.setup.history') }}</sw-context-menu-item>
-                        <sw-context-menu-item
-                            v-tooltip="{ message: deleteHint(process), disabled: canAdmin && !process.inUse }"
-                            variant="danger"
-                            :disabled="!canAdmin || process.inUse"
-                            @click="deleting = process"
-                        >
-                            {{ $tc('ld-opus.setup.delete') }}
-                        </sw-context-menu-item>
-                    </sw-context-button>
-                </td>
-            </tr>
-        </tbody>
-    </table>
+                    </td>
+                    <td>
+                        <ldd-chip v-if="process.mode === 'required'" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.processes.modes.required')" />
+                        <ldd-chip v-else color="c3" icon="regular-sliders-v" :label="$tc('ld-opus.setup.processes.modes.rule')" />
+                        <ldd-chip v-if="process.checklist && process.checklist.length" :color="process.checklistRequired === false ? 'c4' : 'c1'" icon="regular-check-square"
+                            :label="$tc('ld-opus.checklist.chipProcess', process.checklist.length, { n: process.checklist.length })"
+                            :title="$tc(process.checklistRequired === false ? 'ld-opus.checklist.chipHelpOptional' : 'ld-opus.checklist.chipHelpRequired')" />
+                    </td>
+                    <td>
+                        <ldd-chip
+                            v-for="station in stationsOf(process)"
+                            :key="station.id"
+                            :color="station.color || 'c1'"
+                            :icon="station.id === process.defaultStationId ? 'regular-star' : (station.icon || 'regular-cog')"
+                            :label="station.active === false ? $tc('ld-opus.setup.stations.inactiveStation', 0, { name: station.name }) : station.name"
+                            :title="station.id === process.defaultStationId ? $tc('ld-opus.setup.processes.isDefault') : null"
+                        />
+                        <span v-if="!process.stationIds.length" class="ldd-muted">{{ $tc('ld-opus.setup.processes.noStations') }}</span>
+                    </td>
+                    <td>
+                        <ldd-status v-if="!process.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
+                        <ldd-status v-else-if="process.counts && process.counts.withoutStation"
+                            state="warn" :label="$tc('ld-opus.setup.processes.withoutStation', process.counts.withoutStation, { n: process.counts.withoutStation })" />
+                        <ldd-status v-else-if="!activeStations(process).length" state="warn" :label="$tc('ld-opus.setup.processes.noActiveStation')" />
+                        <ldd-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
+                    </td>
+                    <td class="lu-setup__actions-col">
+                        <sw-context-button>
+                            <sw-context-menu-item @click="editing = process">
+                                {{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}
+                            </sw-context-menu-item>
+                            <sw-context-menu-item @click="logFor = process">{{ $tc('ld-opus.setup.history') }}</sw-context-menu-item>
+                            <sw-context-menu-item
+                                v-tooltip="{ message: deleteHint(process), disabled: canAdmin && !process.inUse }"
+                                variant="danger"
+                                :disabled="!canAdmin || process.inUse"
+                                @click="deleting = process"
+                            >
+                                {{ $tc('ld-opus.setup.delete') }}
+                            </sw-context-menu-item>
+                        </sw-context-button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 
     <mt-empty-state
         v-else-if="!isLoading"

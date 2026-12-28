@@ -32,93 +32,95 @@ export default {
         <mt-button v-if="orderChanged" variant="secondary" @click="load">{{ $tc('global.default.cancel') }}</mt-button>
     </div>
 
-    <table v-if="stations.length" class="lu-setup__table">
-        <thead>
-            <tr>
-                <th class="lu-setup__order-col">{{ $tc('ld-opus.setup.stations.columnOrder') }}</th>
-                <th>{{ $tc('ld-opus.setup.stations.columnName') }}</th>
-                <th v-if="hasProcesses">{{ $tc('ld-opus.setup.stations.columnProcess') }}</th>
-                <th>{{ $tc('ld-opus.setup.stations.columnRoute') }}</th>
-                <th class="lu-num-inline">{{ $tc('ld-opus.setup.stations.columnCapacity') }}</th>
-                <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
-                <th class="lu-setup__actions-col"><span class="lu-visually-hidden">{{ $tc('ld-opus.setup.columnActions') }}</span></th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr v-for="(station, index) in stations" :key="station.id" :class="{ 'is--inactive': !station.active }">
-                <td class="lu-setup__order-col">
-                    <button type="button" class="lu-setup__move" :disabled="!canAdmin || index === 0"
-                        :aria-label="$tc('ld-opus.setup.stations.moveUp', 0, { name: station.name })" @click="move(index, -1)">
-                        <mt-icon name="regular-chevron-up-s" size="14px" />
-                    </button>
-                    <button type="button" class="lu-setup__move" :disabled="!canAdmin || index === stations.length - 1"
-                        :aria-label="$tc('ld-opus.setup.stations.moveDown', 0, { name: station.name })" @click="move(index, 1)">
-                        <mt-icon name="regular-chevron-down-s" size="14px" />
-                    </button>
-                </td>
-                <td>
-                    <div class="ldd-namecell">
-                        <span class="ldd-sicon" :class="{ 'is--off': !station.active }"><mt-icon :name="station.icon || 'regular-cog'" size="18px" /></span>
-                        <div>
-                            <a href="#" @click.prevent="editing = station">{{ station.name }}</a>
-                            <small>{{ station.shortName }}</small>
+    <div v-if="stations.length" class="lu-setup__scroll">
+        <table class="lu-setup__table">
+            <thead>
+                <tr>
+                    <th class="lu-setup__order-col">{{ $tc('ld-opus.setup.stations.columnOrder') }}</th>
+                    <th>{{ $tc('ld-opus.setup.stations.columnName') }}</th>
+                    <th v-if="hasProcesses">{{ $tc('ld-opus.setup.stations.columnProcess') }}</th>
+                    <th>{{ $tc('ld-opus.setup.stations.columnRoute') }}</th>
+                    <th class="lu-num-inline">{{ $tc('ld-opus.setup.stations.columnCapacity') }}</th>
+                    <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
+                    <th class="lu-setup__actions-col"><span class="lu-visually-hidden">{{ $tc('ld-opus.setup.columnActions') }}</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="(station, index) in stations" :key="station.id" :class="{ 'is--inactive': !station.active }">
+                    <td class="lu-setup__order-col">
+                        <button type="button" class="lu-setup__move" :disabled="!canAdmin || index === 0"
+                            :aria-label="$tc('ld-opus.setup.stations.moveUp', 0, { name: station.name })" @click="move(index, -1)">
+                            <mt-icon name="regular-chevron-up-s" size="14px" />
+                        </button>
+                        <button type="button" class="lu-setup__move" :disabled="!canAdmin || index === stations.length - 1"
+                            :aria-label="$tc('ld-opus.setup.stations.moveDown', 0, { name: station.name })" @click="move(index, 1)">
+                            <mt-icon name="regular-chevron-down-s" size="14px" />
+                        </button>
+                    </td>
+                    <td>
+                        <div class="ldd-namecell">
+                            <span class="ldd-sicon" :class="{ 'is--off': !station.active }"><mt-icon :name="station.icon || 'regular-cog'" size="18px" /></span>
+                            <div>
+                                <a href="#" @click.prevent="editing = station">{{ station.name }}</a>
+                                <small>{{ station.shortName }}</small>
+                            </div>
                         </div>
-                    </div>
-                </td>
-                <td v-if="hasProcesses">
-                    <template v-if="processOf(station)">
-                        <ldd-chip
-                            :color="processOf(station).active ? 'c1' : 'c4'"
-                            :icon="processOf(station).defaultStationId === station.id ? 'regular-star' : 'regular-list'"
-                            :label="processOf(station).label"
-                            :title="processOf(station).defaultStationId === station.id ? $tc('ld-opus.setup.processes.isDefault') : null"
-                        />
-                        <small v-if="settingSummary(station)" class="ldd-muted lu-station-admin__caps">{{ settingSummary(station) }}</small>
-                    </template>
-                    <span v-else class="ldd-muted">–</span>
-                </td>
-                <td>
-                    <!-- ab 0.7 aus dem Prozess (mode, defaultStationId); inDefaultRoute ist dort abgeleitet und nur bei der
-                         Standardstation eines Pflichtprozesses true, Vertrag README 0.7 -->
-                    <template v-if="hasProcesses && processOf(station)">
-                        <ldd-chip v-if="processOf(station).mode === 'required'" color="c1" icon="regular-list"
-                            :label="$tc('ld-opus.setup.processes.modes.required')" :title="$tc('ld-opus.setup.stations.requiredTitle')" />
-                        <ldd-chip v-else color="c3" icon="regular-sliders-v"
-                            :label="$tc('ld-opus.setup.processes.modes.rule')" :title="$tc('ld-opus.setup.stations.ruleTitle')" />
-                        <ldd-chip v-if="processOf(station).defaultStationId === station.id" color="c1" icon="regular-star"
-                            :label="$tc('ld-opus.setup.stations.isDefault')" :title="$tc('ld-opus.setup.stations.isDefaultTitle')" />
-                    </template>
-                    <template v-else>
-                        <ldd-chip v-if="station.inDefaultRoute !== false" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.stations.defaultRoute')" />
-                        <ldd-chip v-else color="c3" icon="regular-sliders-v" :label="$tc('ld-opus.setup.stations.byRule')" />
-                    </template>
-                    <ldd-chip v-if="station.dataCheck" color="c2" icon="regular-search" :label="$tc('ld-opus.setup.stations.dataCheck')" />
-                    <ldd-chip v-if="station.shipping" color="c1" icon="regular-truck" :label="$tc('ld-opus.setup.stations.shipping')"
-                        :title="$tc('ld-opus.setup.stations.shippingTitle')" />
-                </td>
-                <td class="lu-num-inline">{{ station.capacity || '–' }}</td>
-                <td>
-                    <ldd-status :state="station.active ? 'ok' : 'off'" :label="$tc(station.active ? 'ld-opus.setup.active' : 'ld-opus.setup.inactive')" />
-                </td>
-                <td class="lu-setup__actions-col">
-                    <sw-context-button>
-                        <sw-context-menu-item @click="editing = station">
-                            {{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}
-                        </sw-context-menu-item>
-                        <sw-context-menu-item @click="logFor = station">{{ $tc('ld-opus.setup.history') }}</sw-context-menu-item>
-                        <sw-context-menu-item
-                            v-tooltip="{ message: deleteHint(station), disabled: canAdmin && !station.inUse }"
-                            variant="danger"
-                            :disabled="!canAdmin || station.inUse"
-                            @click="deleting = station"
-                        >
-                            {{ $tc('ld-opus.setup.delete') }}
-                        </sw-context-menu-item>
-                    </sw-context-button>
-                </td>
-            </tr>
-        </tbody>
-    </table>
+                    </td>
+                    <td v-if="hasProcesses">
+                        <template v-if="processOf(station)">
+                            <ldd-chip
+                                :color="processOf(station).active ? 'c1' : 'c4'"
+                                :icon="processOf(station).defaultStationId === station.id ? 'regular-star' : 'regular-list'"
+                                :label="processOf(station).label"
+                                :title="processOf(station).defaultStationId === station.id ? $tc('ld-opus.setup.processes.isDefault') : null"
+                            />
+                            <small v-if="settingSummary(station)" class="ldd-muted lu-station-admin__caps">{{ settingSummary(station) }}</small>
+                        </template>
+                        <span v-else class="ldd-muted">–</span>
+                    </td>
+                    <td>
+                        <!-- ab 0.7 aus dem Prozess (mode, defaultStationId); inDefaultRoute ist dort abgeleitet und nur bei der
+                             Standardstation eines Pflichtprozesses true, Vertrag README 0.7 -->
+                        <template v-if="hasProcesses && processOf(station)">
+                            <ldd-chip v-if="processOf(station).mode === 'required'" color="c1" icon="regular-list"
+                                :label="$tc('ld-opus.setup.processes.modes.required')" :title="$tc('ld-opus.setup.stations.requiredTitle')" />
+                            <ldd-chip v-else color="c3" icon="regular-sliders-v"
+                                :label="$tc('ld-opus.setup.processes.modes.rule')" :title="$tc('ld-opus.setup.stations.ruleTitle')" />
+                            <ldd-chip v-if="processOf(station).defaultStationId === station.id" color="c1" icon="regular-star"
+                                :label="$tc('ld-opus.setup.stations.isDefault')" :title="$tc('ld-opus.setup.stations.isDefaultTitle')" />
+                        </template>
+                        <template v-else>
+                            <ldd-chip v-if="station.inDefaultRoute !== false" color="c1" icon="regular-list" :label="$tc('ld-opus.setup.stations.defaultRoute')" />
+                            <ldd-chip v-else color="c3" icon="regular-sliders-v" :label="$tc('ld-opus.setup.stations.byRule')" />
+                        </template>
+                        <ldd-chip v-if="station.dataCheck" color="c2" icon="regular-search" :label="$tc('ld-opus.setup.stations.dataCheck')" />
+                        <ldd-chip v-if="station.shipping" color="c1" icon="regular-truck" :label="$tc('ld-opus.setup.stations.shipping')"
+                            :title="$tc('ld-opus.setup.stations.shippingTitle')" />
+                    </td>
+                    <td class="lu-num-inline">{{ station.capacity || '–' }}</td>
+                    <td>
+                        <ldd-status :state="station.active ? 'ok' : 'off'" :label="$tc(station.active ? 'ld-opus.setup.active' : 'ld-opus.setup.inactive')" />
+                    </td>
+                    <td class="lu-setup__actions-col">
+                        <sw-context-button>
+                            <sw-context-menu-item @click="editing = station">
+                                {{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}
+                            </sw-context-menu-item>
+                            <sw-context-menu-item @click="logFor = station">{{ $tc('ld-opus.setup.history') }}</sw-context-menu-item>
+                            <sw-context-menu-item
+                                v-tooltip="{ message: deleteHint(station), disabled: canAdmin && !station.inUse }"
+                                variant="danger"
+                                :disabled="!canAdmin || station.inUse"
+                                @click="deleting = station"
+                            >
+                                {{ $tc('ld-opus.setup.delete') }}
+                            </sw-context-menu-item>
+                        </sw-context-button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 
     <mt-empty-state
         v-else-if="!isLoading"

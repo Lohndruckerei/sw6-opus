@@ -29,67 +29,69 @@ export default {
         </mt-button>
     </div>
 
-    <table v-if="types.length" class="lu-setup__table">
-        <thead>
-            <tr>
-                <th>{{ $tc('ld-opus.setup.settingTypes.columnName') }}</th>
-                <th>{{ $tc('ld-opus.setup.settingTypes.columnKind') }}</th>
-                <th>{{ $tc('ld-opus.setup.settingTypes.columnValues') }}</th>
-                <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
-                <th class="lu-setup__actions-col"><span class="lu-visually-hidden">{{ $tc('ld-opus.setup.columnActions') }}</span></th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr v-for="type in types" :key="type.id" :class="{ 'is--inactive': !type.active }">
-                <td>
-                    <div class="ldd-namecell">
-                        <span class="ldd-sicon" :class="{ 'is--off': !type.active }"><mt-icon :name="kindIcon(type.kind)" size="18px" /></span>
-                        <div>
-                            <a href="#" @click.prevent="editing = type">{{ type.label }}</a>
-                            <small><code>{{ type.key }}</code></small>
+    <div v-if="types.length" class="lu-setup__scroll">
+        <table class="lu-setup__table">
+            <thead>
+                <tr>
+                    <th>{{ $tc('ld-opus.setup.settingTypes.columnName') }}</th>
+                    <th>{{ $tc('ld-opus.setup.settingTypes.columnKind') }}</th>
+                    <th>{{ $tc('ld-opus.setup.settingTypes.columnValues') }}</th>
+                    <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
+                    <th class="lu-setup__actions-col"><span class="lu-visually-hidden">{{ $tc('ld-opus.setup.columnActions') }}</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="type in types" :key="type.id" :class="{ 'is--inactive': !type.active }">
+                    <td>
+                        <div class="ldd-namecell">
+                            <span class="ldd-sicon" :class="{ 'is--off': !type.active }"><mt-icon :name="kindIcon(type.kind)" size="18px" /></span>
+                            <div>
+                                <a href="#" @click.prevent="editing = type">{{ type.label }}</a>
+                                <small><code>{{ type.key }}</code></small>
+                            </div>
                         </div>
-                    </div>
-                </td>
-                <td>
-                    <ldd-chip color="c2" :icon="kindIcon(type.kind)" :label="$tc('ld-opus.setup.settingTypes.kinds.' + type.kind)" />
-                    <ldd-chip v-if="type.repeat" color="c4" icon="regular-repeat" :label="$tc('ld-opus.setup.settingTypes.repeatChip')" :title="$tc('ld-opus.setup.settingTypes.helpRepeat')" />
-                </td>
-                <td>
-                    <template v-if="type.kind === 'select'">
-                        <ldd-chip
-                            v-for="option in type.options"
-                            :key="option.key"
-                            color="c1"
-                            :label="option.active === false ? $tc('ld-opus.setup.stations.inactiveStation', 0, { name: option.label }) : option.label"
-                        />
-                    </template>
-                    <span v-else-if="type.kind === 'number'" class="ldd-muted">{{ type.unit || $tc('ld-opus.setup.settingTypes.noUnit') }}</span>
-                    <span v-else class="ldd-muted">–</span>
-                </td>
-                <td>
-                    <ldd-status v-if="!type.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
-                    <ldd-status v-else-if="!type.helpText" state="warn" :label="$tc('ld-opus.setup.settingTypes.noHelp')" />
-                    <ldd-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
-                </td>
-                <td class="lu-setup__actions-col">
-                    <sw-context-button>
-                        <sw-context-menu-item @click="editing = type">
-                            {{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}
-                        </sw-context-menu-item>
-                        <sw-context-menu-item @click="logFor = type">{{ $tc('ld-opus.setup.history') }}</sw-context-menu-item>
-                        <sw-context-menu-item
-                            v-tooltip="{ message: deleteHint(type), disabled: canAdmin && !type.inUse }"
-                            variant="danger"
-                            :disabled="!canAdmin || type.inUse"
-                            @click="deleting = type"
-                        >
-                            {{ $tc('ld-opus.setup.delete') }}
-                        </sw-context-menu-item>
-                    </sw-context-button>
-                </td>
-            </tr>
-        </tbody>
-    </table>
+                    </td>
+                    <td>
+                        <ldd-chip color="c2" :icon="kindIcon(type.kind)" :label="$tc('ld-opus.setup.settingTypes.kinds.' + type.kind)" />
+                        <ldd-chip v-if="type.repeat" color="c4" icon="regular-repeat" :label="$tc('ld-opus.setup.settingTypes.repeatChip')" :title="$tc('ld-opus.setup.settingTypes.helpRepeat')" />
+                    </td>
+                    <td>
+                        <template v-if="type.kind === 'select'">
+                            <ldd-chip
+                                v-for="option in type.options"
+                                :key="option.key"
+                                color="c1"
+                                :label="option.active === false ? $tc('ld-opus.setup.stations.inactiveStation', 0, { name: option.label }) : option.label"
+                            />
+                        </template>
+                        <span v-else-if="type.kind === 'number'" class="ldd-muted">{{ type.unit || $tc('ld-opus.setup.settingTypes.noUnit') }}</span>
+                        <span v-else class="ldd-muted">–</span>
+                    </td>
+                    <td>
+                        <ldd-status v-if="!type.active" state="off" :label="$tc('ld-opus.setup.inactive')" />
+                        <ldd-status v-else-if="!type.helpText" state="warn" :label="$tc('ld-opus.setup.settingTypes.noHelp')" />
+                        <ldd-status v-else state="ok" :label="$tc('ld-opus.setup.active')" />
+                    </td>
+                    <td class="lu-setup__actions-col">
+                        <sw-context-button>
+                            <sw-context-menu-item @click="editing = type">
+                                {{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}
+                            </sw-context-menu-item>
+                            <sw-context-menu-item @click="logFor = type">{{ $tc('ld-opus.setup.history') }}</sw-context-menu-item>
+                            <sw-context-menu-item
+                                v-tooltip="{ message: deleteHint(type), disabled: canAdmin && !type.inUse }"
+                                variant="danger"
+                                :disabled="!canAdmin || type.inUse"
+                                @click="deleting = type"
+                            >
+                                {{ $tc('ld-opus.setup.delete') }}
+                            </sw-context-menu-item>
+                        </sw-context-button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 
     <mt-empty-state
         v-else-if="!isLoading"

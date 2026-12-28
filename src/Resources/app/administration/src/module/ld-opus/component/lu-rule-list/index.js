@@ -23,46 +23,48 @@ export default {
         </mt-button>
     </div>
 
-    <table v-if="rules.length" class="lu-setup__table">
-        <thead>
-            <tr>
-                <th class="lu-num-inline">{{ $tc('ld-opus.setup.rules.columnPriority') }}</th>
-                <th>{{ $tc('ld-opus.setup.rules.columnName') }}</th>
-                <th>{{ $tc('ld-opus.setup.rules.columnConditions') }}</th>
-                <th>{{ $tc('ld-opus.setup.rules.columnActions') }}</th>
-                <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
-                <th class="lu-setup__actions-col"><span class="lu-visually-hidden">{{ $tc('ld-opus.setup.columnActions') }}</span></th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr v-for="rule in rules" :key="rule.id" :class="{ 'is--inactive': !rule.active }">
-                <td class="lu-num-inline">{{ rule.priority }}</td>
-                <td>
-                    <a href="#" class="lu-setup__strong" @click.prevent="open(rule.id)">{{ rule.name }}</a>
-                    <div v-if="rule.description" class="ldd-muted">{{ rule.description }}</div>
-                </td>
-                <td>{{ rule.summary.conditions }}</td>
-                <td>{{ rule.summary.actions }}</td>
-                <td><ldd-status :state="rule.active ? 'ok' : 'off'" :label="$tc(rule.active ? 'ld-opus.setup.active' : 'ld-opus.setup.inactive')" /></td>
-                <td class="lu-setup__actions-col">
-                    <sw-context-button>
-                        <sw-context-menu-item @click="open(rule.id)">{{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}</sw-context-menu-item>
-                        <sw-context-menu-item :disabled="!canAdmin" @click="toggle(rule)">
-                            {{ $tc(rule.active ? 'ld-opus.setup.rules.deactivate' : 'ld-opus.setup.rules.activate') }}
-                        </sw-context-menu-item>
-                        <sw-context-menu-item
-                            v-tooltip="{ message: $tc('ld-opus.setup.noPermission'), disabled: canAdmin }"
-                            variant="danger"
-                            :disabled="!canAdmin"
-                            @click="deleting = rule"
-                        >
-                            {{ $tc('ld-opus.setup.delete') }}
-                        </sw-context-menu-item>
-                    </sw-context-button>
-                </td>
-            </tr>
-        </tbody>
-    </table>
+    <div v-if="rules.length" class="lu-setup__scroll">
+        <table class="lu-setup__table">
+            <thead>
+                <tr>
+                    <th class="lu-num-inline">{{ $tc('ld-opus.setup.rules.columnPriority') }}</th>
+                    <th>{{ $tc('ld-opus.setup.rules.columnName') }}</th>
+                    <th>{{ $tc('ld-opus.setup.rules.columnConditions') }}</th>
+                    <th>{{ $tc('ld-opus.setup.rules.columnActions') }}</th>
+                    <th>{{ $tc('ld-opus.setup.stations.columnStatus') }}</th>
+                    <th class="lu-setup__actions-col"><span class="lu-visually-hidden">{{ $tc('ld-opus.setup.columnActions') }}</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="rule in rules" :key="rule.id" :class="{ 'is--inactive': !rule.active }">
+                    <td class="lu-num-inline">{{ rule.priority }}</td>
+                    <td>
+                        <a href="#" class="lu-setup__strong" @click.prevent="open(rule.id)">{{ rule.name }}</a>
+                        <div v-if="rule.description" class="ldd-muted">{{ rule.description }}</div>
+                    </td>
+                    <td>{{ rule.summary.conditions }}</td>
+                    <td>{{ rule.summary.actions }}</td>
+                    <td><ldd-status :state="rule.active ? 'ok' : 'off'" :label="$tc(rule.active ? 'ld-opus.setup.active' : 'ld-opus.setup.inactive')" /></td>
+                    <td class="lu-setup__actions-col">
+                        <sw-context-button>
+                            <sw-context-menu-item @click="open(rule.id)">{{ $tc(canAdmin ? 'ld-opus.setup.edit' : 'ld-opus.setup.view') }}</sw-context-menu-item>
+                            <sw-context-menu-item :disabled="!canAdmin" @click="toggle(rule)">
+                                {{ $tc(rule.active ? 'ld-opus.setup.rules.deactivate' : 'ld-opus.setup.rules.activate') }}
+                            </sw-context-menu-item>
+                            <sw-context-menu-item
+                                v-tooltip="{ message: $tc('ld-opus.setup.noPermission'), disabled: canAdmin }"
+                                variant="danger"
+                                :disabled="!canAdmin"
+                                @click="deleting = rule"
+                            >
+                                {{ $tc('ld-opus.setup.delete') }}
+                            </sw-context-menu-item>
+                        </sw-context-button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 
     <mt-empty-state
         v-else-if="!isLoading"
