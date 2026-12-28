@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.6 (593ce35) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.7 (82dae1e) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Link-Ziel für Bestellungen (ab 4.8, DESIGN.md 7.36, Testtag A5 „Bestellung immer als Akte“).
  *

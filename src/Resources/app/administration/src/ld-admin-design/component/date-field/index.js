@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.6 (593ce35) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.7 (82dae1e) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Datumsfeld (ab 4.11, DESIGN.md 7.39, Testtag 20.12.): ersetzt `mt-datepicker`/`sw-datepicker` in Lohndruckerei-Plugins.
  * Shopwares Datumswähler (Meteor) lädt die Kalendersprache im Browser nicht (`import('date-fns/locale/de-DE')` scheitert) und zeigt Monate und

@@ -1,4 +1,4 @@
-// GENERIERT aus ld-admin-design 4.25.6 (593ce35) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+// GENERIERT aus ld-admin-design 4.25.7 (82dae1e) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 // Lohndruckerei Admin-Design: Richtung B · Druckbogen (entschieden am 02.12.2026).
 // Alle Regeln hängen an .ldd-design; Shopware-Klassen werden nur innerhalb dieses Wurzelelements
 // angepasst. Das Präfix ldd gehört allen Plugins gemeinsam; die Stile werden nur einmal geladen (index.js).
@@ -3715,6 +3715,17 @@ $p-primary: var(--color-interaction-primary-default, #0870ff);
         padding: 2px 8px;
         font-size: 12px;
     }
+}
+
+// Sandbox-Band (7.32, 4.25.7): Es steht fest oben in der Mitte (19 px hoch); Kopfzeilen beginnen darunter, damit es keinen
+// Knopf verdeckt. Nur solange das Band angezeigt wird.
+.ldd-has-sandbox {
+    .ldd-workspace-frame__bar { padding-top: 18px; }
+
+    .sw-page__head-area { padding-top: 20px; }
+
+    // im Arbeitsplatz-Rahmen liegt die Shopware-Seite schon unter der Kopfleiste
+    .ldd-page-frame__page .sw-page__head-area { padding-top: 0; }
 }
 
 .ldd-reload-hint {
