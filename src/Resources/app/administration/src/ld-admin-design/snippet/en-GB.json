@@ -173,6 +173,7 @@
         "api": {
             "forbidden": "You are not allowed to do this. Ask the administrator for the matching permission.",
             "offline": "No connection to the server. Check the network and try again.",
+            "timeout": "The server is taking longer than usual. The action may still be running – please reload and check before you repeat it.",
             "failed": "That did not work. Please try again; if the error persists, inform the administrator."
         },
         "reasonModal": {

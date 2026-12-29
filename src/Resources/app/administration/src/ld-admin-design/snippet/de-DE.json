@@ -173,6 +173,7 @@
         "api": {
             "forbidden": "Keine Berechtigung für diese Aktion. Bitte die Einrichtung (Chef) um das passende Recht bitten.",
             "offline": "Keine Verbindung zum Server. Netzwerk prüfen und erneut versuchen.",
+            "timeout": "Der Server braucht länger als üblich. Die Aktion läuft vielleicht noch – bitte neu laden und nachsehen, bevor du es wiederholst.",
             "failed": "Das hat nicht geklappt. Bitte erneut versuchen; bleibt der Fehler, die Einrichtung informieren."
         },
         "reasonModal": {

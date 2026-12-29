@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 4.25.8 (7278e85) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 4.25.9 (d5ed889) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Admin-API-Helfer für alle Plugins (ab 4.4, DESIGN.md 7.26, Korrektur AD1): Header, Fehlertext, Meldungen.
  *
@@ -10,7 +10,8 @@
  *
  * - `authHeaders()` ersetzt die Kopien in Opus, Ordo und Proba: Token und **Sprache der Oberfläche** (`sw-language-id` aus
  *   `session.languageId`), damit Texte vom Server (Fehler, Textbausteine) in der Sprache des Benutzers kommen.
- * - `apiError(error)` liefert immer `{ status, code, detail, meta }`, auch bei Netzfehlern (status 0).
+ * - `apiError(error)` liefert immer `{ status, code, detail, meta, timeout }`, auch bei Netzfehlern (status 0).
+ *   `timeout: true` (4.25.9): Zeitüberschreitung, der Server arbeitet vielleicht noch. Nicht einfach wiederholen.
  * - Meldungen nur über `notifySuccess`/`notifyError` bzw. die Shopware-Mixins; **eine** Erfolgsmeldung je Aktion (7.26).
  */
 
@@ -58,7 +59,7 @@ export function apiClient(prefix = '') {
     };
 }
 
-/** Erster Fehler einer Antwort als `{ status, code, detail, meta }` (Shopware `{ errors: [...] }`, `{ message }` oder Netzfehler). */
+/** Erster Fehler einer Antwort als `{ status, code, detail, meta, timeout }` (Shopware `{ errors: [...] }`, `{ message }` oder Netzfehler). */
 export function apiError(error) {
     const response = error?.response;
     const data = response?.data || {};
@@ -69,12 +70,15 @@ export function apiError(error) {
         code: first.code || data.code || null,
         detail: first.detail || first.title || data.message || error?.message || '',
         meta: first.meta || {},
+        // Shopware bricht Admin-Anfragen nach 30 s ab; ohne Antwort heißt das nicht, dass nichts passiert ist
+        timeout: !response && ['ECONNABORTED', 'ETIMEDOUT'].includes(error?.code),
     };
 }
 
 /**
  * Fehlertext für den Benutzer: Text vom Server, sonst `fallback`. Bei Rechten (403) und Netzfehlern (0) feste Sätze aus der
- * Vorlage, damit der Benutzer weiß, was zu tun ist (7.9): „Keine Berechtigung …“, „Keine Verbindung …“.
+ * Vorlage, damit der Benutzer weiß, was zu tun ist (7.9): „Keine Berechtigung …“, „Keine Verbindung …“, bei
+ * Zeitüberschreitung „Der Server braucht länger …“.
  */
 export function apiErrorText(error, fallback = '') {
     const failure = apiError(error);
@@ -84,7 +88,7 @@ export function apiErrorText(error, fallback = '') {
         return failure.detail && failure.code && !/^FRAMEWORK__/.test(failure.code) ? failure.detail : tc('ldd-design.api.forbidden');
     }
     if (failure.status === 0) {
-        return tc('ldd-design.api.offline');
+        return tc(failure.timeout ? 'ldd-design.api.timeout' : 'ldd-design.api.offline');
     }
 
     return failure.detail || fallback || tc('ldd-design.api.failed');
