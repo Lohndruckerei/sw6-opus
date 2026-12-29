@@ -27,6 +27,9 @@ final class RerouteReason
         self::OTHER => ['Sonstiges', 'Other'],
     ];
 
+    /** Ohne Grund verschoben: der Text sagt nur, dass verschoben wurde. */
+    private const PLAIN = ['Verschoben', 'Moved', 'in Ordo verschoben', 'moved in Ordo'];
+
     private function __construct()
     {
     }
@@ -36,8 +39,19 @@ final class RerouteReason
         return self::LABELS[$code][$german ? 0 : 1] ?? $code;
     }
 
+    /** Bei „Sonstiges“ zählt nur der Hinweis: Der Code sagt nichts, was nicht im Hinweis steht. */
     public static function text(string $code, ?string $note, bool $german): string
     {
+        if ($code === self::OTHER && $note !== null && $note !== '') {
+            return $note;
+        }
+
         return $note === null || $note === '' ? self::label($code, $german) : self::label($code, $german) . ': ' . $note;
+    }
+
+    /** „Verschoben an Mimaki A“ bzw. mit Grund „Verschoben an Mimaki A: Maschine belegt“; ohne Grund kein Anhang. */
+    public static function append(string $text, ?string $reason): string
+    {
+        return $reason === null || $reason === '' || \in_array($reason, self::PLAIN, true) ? $text : $text . ': ' . $reason;
     }
 }

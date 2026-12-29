@@ -241,7 +241,7 @@ try {
         && $stepOf($job, $a5)['ready'] && count($job['steps']) === 8 && $stepOf($job, $n3['id'])['reroute']['toStepId'] === $a5, 'nach vorn: dazwischen übersprungen, Packtisch dran, kein neuer Schritt', array_map(fn ($s) => [$s['position'], $s['status'], $s['ready']], $job['steps']));
     $ev4 = $take();
     $check($names($ev4) === ['opus.step.rerouted', 'opus.step.skipped', 'opus.step.skipped', 'opus.step.ready'] && ($ev4[0]['reroute']['skippedStepIds'] ?? null) === [$n2['id'], $a4] && $ev4[0]['reroute']['newStepIds'] === []
-        && $ev4[0]['reroute']['reason'] === 'Sonstiges: Kunde will ohne Laminat', 'Ereignisse nach vorn: rerouted, skipped ×2, ready', [$names($ev4), $ev4[0]['reroute'] ?? null]);
+        && $ev4[0]['reroute']['reason'] === 'Kunde will ohne Laminat', 'Ereignisse nach vorn: rerouted, skipped ×2, ready', [$names($ev4), $ev4[0]['reroute'] ?? null]);
     $check(count(array_unique(array_column([...$ev, ...$ev2, ...$ev3, ...$ev4], 'eventId'))) === count([...$ev, ...$ev2, ...$ev3, ...$ev4]), 'alle eventId verschieden');
 
     // --- 7. Datentausch: kein Umleiten (409)

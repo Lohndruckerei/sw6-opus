@@ -1117,11 +1117,11 @@
             "demo": "Moving is not possible with the test data – the preview only shows the example from the contract.",
             "offRoute": "leaves the planned route",
             "offRouteHelp": "The work order has been moved at least once. The flag stays until the work order is finished.",
-            "offRouteLast": "Moved: from {from} to {to} – {reason} | Moved: from {from} to {to} – {reason} | Moved {n} times, last from {from} to {to} – {reason}",
+            "offRouteLast": "Moved: from {from} to {to} | Moved: from {from} to {to} | Moved {n} times, last from {from} to {to}",
             "originFrom": "moved from {station}",
             "originFollowUp": "Suggestion",
             "originFollowUpHelp": "Follow-up step suggested by Opus when moving, e.g. laminating again after the reprint.",
-            "stepRerouted": "Moved to {station}: {reason}"
+            "stepRerouted": "Moved to {station}"
         },
         "repeat": {
             "title": "Like previous order",
@@ -1278,7 +1278,7 @@
             "expressHelp": "Preset like the work order. Express work orders are listed first at every machine, e.g. when the customer is already waiting.",
             "dataHint": "The new work order will be named about {number} (with a counter for further replacements, e.g. ND2_…) and prints with the last approved artwork. If there is none yet, the first step stays on hold until Proba approves artwork.",
             "button": "Create replacement",
-            "originalRouteChanged": "The route of {number} was changed by hand. The replacement does not adopt this, please compare."
+            "originalRouteChanged": "The route of {number} was changed by hand. Machines and print settings are taken from there where suitable. Material, laminate, steps and instructions are not adopted, please compare."
         },
         "print": {
             "chip": {

@@ -1,7 +1,7 @@
 import opusApi, { apiError } from '../../service/opus-api';
 import { JOB_DESIGN, STEP_DESIGN, URGENCY_DESIGN, permittedActions } from '../../constants';
 import { formatDate, formatDateTime } from '../../../../ld-admin-design/format';
-import { repeatLabel } from '../../format';
+import { moveReason, repeatLabel } from '../../format';
 import { onMoved } from '../../../../ld-admin-design/move';
 import { clearChecklistDraft } from '../lu-checklist';
 import { moveProps } from '../../move';
@@ -74,8 +74,7 @@ export default {
                             n: job.offRoute.count,
                             from: job.offRoute.lastFromStationName,
                             to: job.offRoute.lastToStationName,
-                            reason: job.offRoute.lastReason,
-                        }) }}
+                        }) }}<template v-if="moveReason(job.offRoute.lastReason)"> – {{ moveReason(job.offRoute.lastReason) }}</template>
                         · {{ job.offRoute.lastBy?.name || '–' }}, {{ formatDateTime(job.offRoute.lastAt, { short: true }) }}
                     </span>
                 </p>
@@ -204,7 +203,7 @@ export default {
                             <p v-if="step.reroute" class="lu-job-file__rerouted">
                                 <mt-icon name="regular-shuffle" size="12px" />
                                 <span>
-                                    {{ $tc('ld-opus.reroute.stepRerouted', 0, { station: step.reroute.toStation.name, reason: step.reroute.reason }) }}
+                                    {{ $tc('ld-opus.reroute.stepRerouted', 0, { station: step.reroute.toStation.name }) }}<template v-if="moveReason(step.reroute.reason)">: {{ moveReason(step.reroute.reason) }}</template>
                                     · {{ step.reroute.by?.name || '–' }}, {{ formatDateTime(step.reroute.at, { short: true }) }}
                                 </span>
                             </p>
@@ -528,6 +527,7 @@ export default {
 
     methods: {
         formatDate,
+        moveReason,
         formatDateTime,
 
         async load() {
