@@ -538,7 +538,7 @@ class RouteService
             }
             $confirmed = array_values(array_filter($plan['warnings'], static fn (array $w) => $w['confirm'] && !\in_array($w['key'], array_column($plan['warningsBefore'] ?? [], 'key'), true)));
             if ($confirmed !== []) {
-                $newValue['warnings'] = array_column($confirmed, 'message');
+                $newValue['warnings'] = array_values(array_unique(array_column($confirmed, 'message'))); // gleicher Satz an mehreren Schritten: einmal
             }
             $this->stepService->logStation($job, null, null, null, 'route.changed', $oldValue, $newValue, $reason, $actor, $now, $context);
 

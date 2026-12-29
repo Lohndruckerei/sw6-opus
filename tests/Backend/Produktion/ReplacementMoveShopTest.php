@@ -75,6 +75,9 @@ try {
 
     $r = $moves->move($id, ['toStationId' => $by('back')[0]['stationId'], 'confirmWarnings' => true], $admin);
     $check($cur()['station']['id'] === $by('back')[0]['stationId'], 'zurück an ' . $by('back')[0]['name'], $cur());
+    $off = $conn->fetchOne('SELECT off_route FROM ld_opus_job WHERE id = UNHEX(?)', [$id]);
+    $skip = $conn->fetchOne("SELECT skip_reason FROM ld_opus_job_step WHERE job_id = UNHEX(?) AND reroute IS NOT NULL AND status = 'skipped' ORDER BY updated_at DESC LIMIT 1", [$id]);
+    $check((json_decode((string) $off, true)['lastReason'] ?? null) === 'Verschoben' && $skip === 'Verschoben an ' . $by('back')[0]['name'], 'ohne Grund: nur „Verschoben“', [$off, $skip]);
     $u = $fail(fn () => $moves->undo($id, $r['moveId'], $admin));
     $check($u === null && $shape() === $before, 'Rückgängig: Weg wie davor', $u);
 

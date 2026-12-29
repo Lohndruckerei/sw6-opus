@@ -604,7 +604,7 @@ class StepService
                 'toStepId' => $plan['targetId'], 'toStation' => $plan['briefs'][$to['id']], 'reasonCode' => $reasonCode, 'reason' => $reason,
                 'at' => OpusTime::dateTime($now), 'by' => $actor->toArray(),
             ];
-            $skipReason = mb_substr(($german ? 'Verschoben an ' : 'Moved to ') . $toName . ': ' . $reason, 0, self::NOTE_LENGTH);
+            $skipReason = mb_substr(RerouteReason::append(($german ? 'Verschoben an ' : 'Moved to ') . $toName, $reason), 0, self::NOTE_LENGTH);
             $this->ldOpusJobStepRepository->update([['id' => $step->getId(), 'status' => StepStatus::SKIPPED, 'skipReason' => $skipReason, 'reroute' => $rerouteInfo]], $context);
             $step->setStatus(StepStatus::SKIPPED);
             $step->setSkipReason($skipReason);

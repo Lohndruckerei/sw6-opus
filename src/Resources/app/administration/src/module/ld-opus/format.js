@@ -46,3 +46,11 @@ export function printChip(print, tc) {
 export function foldUmlauts(text) {
     return String(text || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
 }
+
+const PLAIN_MOVE = ['Verschoben', 'Moved', 'in Ordo verschoben', 'moved in Ordo'];
+
+/** Grund einer Verschiebung zum Anhängen; '' ohne Grund. Ältere Einträge beginnen noch mit „Sonstiges: “. */
+export function moveReason(reason) {
+    const text = (reason || '').replace(/^(Sonstiges|Other): /, '');
+    return PLAIN_MOVE.includes(text) ? '' : text;
+}

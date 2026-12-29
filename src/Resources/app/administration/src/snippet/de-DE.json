@@ -1117,11 +1117,11 @@
             "demo": "In den Testdaten kann nicht verschoben werden – die Vorschau zeigt nur das Beispiel aus dem Vertrag.",
             "offRoute": "verlässt den geplanten Weg",
             "offRouteHelp": "Der Arbeitsauftrag wurde mindestens einmal verschoben. Das Kennzeichen bleibt bis zum Ende des Arbeitsauftrags.",
-            "offRouteLast": "Verschoben: von {from} nach {to} – {reason} | Verschoben: von {from} nach {to} – {reason} | {n}× verschoben, zuletzt von {from} nach {to} – {reason}",
+            "offRouteLast": "Verschoben: von {from} nach {to} | Verschoben: von {from} nach {to} | {n}× verschoben, zuletzt von {from} nach {to}",
             "originFrom": "verschoben von {station}",
             "originFollowUp": "Vorschlag",
             "originFollowUpHelp": "Von Opus beim Verschieben vorgeschlagener Folgeschritt, z. B. neu Laminieren nach dem Neudruck.",
-            "stepRerouted": "Verschoben an {station}: {reason}"
+            "stepRerouted": "Verschoben an {station}"
         },
         "repeat": {
             "title": "Wie Vorauftrag",
@@ -1278,7 +1278,7 @@
             "expressHelp": "Vorbelegt wie der Arbeitsauftrag. Eilaufträge stehen an jeder Maschine oben, z. B. wenn der Kunde schon wartet.",
             "dataHint": "Der neue Arbeitsauftrag heißt etwa {number} (bei weiteren Ersatz-Arbeitsaufträgen mit Zähler, z. B. ND2_…) und druckt mit den zuletzt freigegebenen Daten. Gibt es noch keine, wartet der erste Schritt angehalten, bis Proba Daten freigibt.",
             "button": "Ersatz anlegen",
-            "originalRouteChanged": "Der Weg von {number} war von Hand geändert. Der Ersatz übernimmt das nicht, bitte vergleichen."
+            "originalRouteChanged": "Der Weg von {number} war von Hand geändert. Maschinen und Druckeinstellungen sind von dort übernommen, soweit sie passen. Material, Laminat, Schritte und Anweisungen sind nicht übernommen, bitte vergleichen."
         },
         "print": {
             "chip": {

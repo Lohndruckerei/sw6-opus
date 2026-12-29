@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Opus\Subscriber;
 
 use Lohndruckerei\Opus\Core\Content\JobStep\BlockReason;
+use Lohndruckerei\Opus\Core\Content\JobStep\RerouteReason;
 use Lohndruckerei\Opus\Core\Content\JobStep\StepStatus;
 use Lohndruckerei\Opus\Event\OpusStepEvent;
 use Lohndruckerei\Opus\Service\Actor;
@@ -53,7 +54,7 @@ class GangSubscriber implements EventSubscriberInterface
             return; // 0.31: die ganze Sammelform wechselt gemeinsam die Maschine
         }
         $reason = $values['reroute']['reason'] ?? null;
-        $this->leave($event, 'Verschoben' . (\is_string($reason) && $reason !== '' ? ': ' . $reason : ''));
+        $this->leave($event, RerouteReason::append('Verschoben', \is_string($reason) ? $reason : null));
     }
 
     public function onSkipped(OpusStepEvent $event): void

@@ -129,7 +129,7 @@ export default {
         <div v-if="asking">
             <sw-modal class="lu-modal" :class="lddDesignClass" :title="$tc('ld-opus.route.confirmTitle')" variant="small" @modal-close="asking = null">
                 <ul class="lu-route__asking">
-                    <li v-for="warning in asking.warnings" :key="warning.key">
+                    <li v-for="warning in distinct(asking.warnings)" :key="warning.key">
                         <mt-icon name="regular-exclamation-triangle" size="14px" /> {{ warning.message }}
                     </li>
                 </ul>
@@ -219,7 +219,7 @@ export default {
         hints() {
             // gespeicherte Abweichungen stehen schon am Schritt; hier nur, was dort nicht zu sehen ist
             const known = this.base.warnings.map((w) => w.key);
-            return this.editable ? this.view.warnings.filter((w) => w.code !== 'order_deviation' || !known.includes(w.key)) : [];
+            return this.editable ? this.distinct(this.view.warnings.filter((w) => w.code !== 'order_deviation' || !known.includes(w.key))) : [];
         },
         rows() {
             const shown = {};
@@ -543,6 +543,11 @@ export default {
                     this.fail(error);
                 }
             }
+        },
+
+        /** Derselbe Satz an mehreren Schritten (z. B. Material an RIP und Druck) steht nur einmal da; bestätigt werden alle. */
+        distinct(warnings) {
+            return warnings.filter((w, i) => warnings.findIndex((other) => other.message === w.message) === i);
         },
 
         /** Warnungen, die erst durch diese Änderung entstehen und eine Bestätigung brauchen. */
