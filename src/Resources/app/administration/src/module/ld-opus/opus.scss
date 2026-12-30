@@ -123,23 +123,27 @@ $lu-sunken: var(--color-background-tertiary-default, #f0f2f5);
 
 // ---------- Stationsansicht ----------
 .lu-station-view {
-    // Welle 5: Suche und Scan in der Stationsleiste (ldd-station-bar, Slot search), ohne eigene Beschriftung
-    &__term,
-    &__scan {
-        width: 240px;
+    // Welle 5: Suche und Scan in der Stationsleiste (ldd-station-bar, Slot search), ohne eigene Beschriftung. Beide Felder stehen in
+    // einer Reihe und ohne den unteren Feldabstand von Shopware, damit „Filter“ mit ihnen auf einer Linie sitzt (N26)
+    .ldd-station-bar__search {
+        display: flex;
+        gap: 8px;
 
-        .mt-field, .sw-field, .mt-block-field {
-            margin-bottom: 0;
+        .mt-field { margin-bottom: 0; }
+
+        &:has(.lu-station-view__scan) {
+            flex: 1 1 380px;
+            max-width: 488px;
         }
     }
 
-    &__scan {
-        display: inline-block;
-        margin-right: 8px;
-    }
+    // Reicht die Breite nicht, rücken die Werkzeuge rechts in die zweite Reihe, nicht „Filter“ über die Felder
+    .ldd-station-bar__left:has(.lu-station-view__scan) { flex-basis: 490px; }
 
-    &__term {
-        display: inline-block;
+    &__term,
+    &__scan {
+        flex: 1 1 0;
+        min-width: 0;
     }
 
     &__stand {
